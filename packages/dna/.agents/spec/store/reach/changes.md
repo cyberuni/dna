@@ -1692,6 +1692,10 @@ Revised on 2026-12-26 after an independent review of the work (decisions#D150). 
 
 Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
 
+The fault report [dna#132](https://github.com/cyberuni/dna/issues/132), 2026-12-26, decided by the coordinating agent. The wording is the agent's choice. Updated: text.
+
+The review of [dna#143](https://github.com/cyberuni/dna/pull/143), 2026-12-27, decided by the coordinating agent. The wording is the agent's choice. Updated: text.
+
 ## R1082
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1760,11 +1764,15 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, decided by the coordinating agent (decisions#D151). Updated: text.
 
+The fault report [dna#137](https://github.com/cyberuni/dna/issues/137), 2026-12-26, decided by the coordinating agent (decisions#D151). The wording is the agent's choice. Updated: text.
+
 ## R1175
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
 The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, decided by the coordinating agent (decisions#D151). Updated: text.
+
+The fault report [dna#137](https://github.com/cyberuni/dna/issues/137), 2026-12-26, decided by the coordinating agent (decisions#D151). The wording is the agent's choice. Updated: text.
 
 ## R1176
 

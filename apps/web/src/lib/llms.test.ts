@@ -1,8 +1,11 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { llmsText, versionIn } from './llms.ts'
 import { readingOrder } from './reading-order.ts'
+
+vi.mock('@astrojs/starlight/route-data', () => ({ defineRouteMiddleware: (middleware: unknown) => middleware }))
+const { releasedAddress } = await import('./next.ts')
 
 const site = {
 	home: 'https://example.com/dna/',
@@ -37,6 +40,19 @@ describe('llmsText', () => {
 	})
 	it('refuses a page that says nothing about itself', () => {
 		expect(() => llmsText([{ label: 'Gone', link: '/gone/' }], site)).toThrow('/gone/')
+	})
+})
+
+describe('llmsText of the next version', () => {
+	const text = llmsText([], { ...site, home: 'https://example.com/dna/next/', released: releasedAddress })
+
+	it('says so, and where the released site is', () => {
+		expect(text).toContain('describe the next version of DNA.')
+		expect(text).toContain('at `cyberuni.github.io/dna/`.')
+		expect(text).not.toContain('1.2.3')
+	})
+	it('gives an address that the workflow does not move to /dna/next/', () => {
+		expect(releasedAddress).not.toContain('://')
 	})
 })
 

@@ -92,7 +92,9 @@ fn the_text_of_an_alias_that_may_not_go_is_left_and_is_no_thing() {
     for named in [&alias, &its] {
         let told = ada.run(&["datum", "erase", named, "--yes", "--by", "Bot"]);
         assert!(
-            told.out.contains(&format!("adawords ({words}),alias,Ada")) || told.out.contains(&format!("{words},alias")),
+            told.out
+                .contains(&format!("adawords ({words}),the word of an alias of it,Ada"))
+                || told.out.contains(&format!("{words},the word of an alias of it")),
             "R432: {}",
             told.out
         );
@@ -131,12 +133,13 @@ fn a_fact_about_two_things_stays_for_the_other_one() {
         let told = ada.run(typed);
         assert!(
             told.out
-                .contains(&format!("left[{count}]{{datum,role,field,by,also_about}}:")),
+                .contains(&format!("left[{count}]{{datum,what,field,by,also_about}}:")),
             "R1175: {}",
             told.out
         );
         assert!(
-            told.out.contains(&format!(",subject,text,Ada ({}),Bb ({b})", ada.me)),
+            told.out
+                .contains(&format!(",a fact about it,text,Ada ({}),Bb ({b})", ada.me)),
             "R1175: {}",
             told.out
         );
@@ -183,7 +186,10 @@ fn a_reason_is_named_also_when_its_words_are_in_facts() {
         "do": "capture", "by": ada.me, "why": why, "datums": [{ "key": "it" }, { "content": "Eve", "connects": { "subject": "#it", "field": "name" } }],
     }).to_string()]);
     let told = ada.done(&["datum", "erase", &text(&made["ids"][0])]);
-    assert!(told.contains(&format!("She asked for it ({why}),why")), "R1165: {told}");
+    assert!(
+        told.contains(&format!("She asked for it ({why}),a reason for it")),
+        "R1165: {told}"
+    );
 }
 
 /// F103, R432: a message that answers has its words in a fact, and so has whatever else connects it by a role.
@@ -200,7 +206,7 @@ fn what_is_attached_is_named_also_when_its_words_are_in_facts() {
     );
     let told = ada.done(&["datum", "erase", &eve]);
     assert!(
-        told.contains(&format!("{},answers", text(&made["ids"][0]))),
+        told.contains(&format!("{},links to it as answers", text(&made["ids"][0]))),
         "R432: {told}"
     );
 }
@@ -250,9 +256,9 @@ fn a_field_that_a_merged_thing_still_has_is_named() {
         ]),
     );
     let told = ada.done(&["datum", "erase", &a, "--field", "job"]);
-    assert!(told.contains(&format!("({b}),of,job")), "R1165: {told}");
+    assert!(told.contains(&format!("({b}),merged with it,job")), "R1165: {told}");
     assert!(
-        told.contains(&format!("({c}),duplicate,job")),
+        told.contains(&format!("({c}),merged with it,job")),
         "R1165: also through another one: {told}"
     );
     assert!(!told.contains(&d), "R1165: it has no job: {told}");
@@ -354,4 +360,182 @@ fn the_link_that_an_older_dna_left_is_told_and_goes() {
     ada.follow_all(&told);
     let told = ada.done(&["datum", "erase", &fact]);
     assert!(told.contains("nothing, it is erased already"), "R1175: {told}");
+}
+
+/// R1165: what an erased fact was said because of.
+#[test]
+fn what_an_erased_fact_names_as_its_reason_is_left() {
+    let ada = Ada::new();
+    let why = ada.add(&["Fired for whysecret"]);
+    let gil = ada.add(&["Gil"]);
+    ada.done(&["fact", "add", &gil, "job=none", "--because", &why]);
+    for typed in [
+        &["datum", "erase", &gil][..],
+        &["datum", "erase", &gil, "--field", "job"],
+    ] {
+        let told = ada.done(typed);
+        let row = format!("Fired for whysecret ({why}),a reason for it,Ada ({})", ada.me);
+        assert!(told.contains(&row), "R1165: {told}");
+    }
+}
+
+/// R1161
+#[test]
+fn a_thing_that_was_erased_as_a_whole_holds_nothing_back() {
+    let ada = Ada::new();
+    let (a, b) = (ada.add(&["Aa"]), ada.add(&["Bb"]));
+    let datums = json!([
+        { "key": "f", "content": "fact-of-both", "connects": { "subject": [a, b], "field": "text" } },
+        { "content": "remark-on-it", "connects": { "subject": "#f", "field": "text" } },
+        { "key": "t", "content": "alias-of-both" }, { "connects": { "alias": "#t", "of": [a, b] } },
+        { "content": "note-of-both", "connects": { "subject": [a, b], "field": "note" } },
+    ]);
+    // `note` is no word of DNA.
+    ada.done(&["fact", "add", &a, "note=x"]);
+    let shown = ada.json(&["datum", "show", &a]);
+    let shown = shown["facts"].as_array().unwrap().iter();
+    let note = shown.clone().find(|one| one["value"] == "x").unwrap()["fact"].clone();
+    let field = text(&ada.got(&text(&note))["connects"]["field"][0]);
+    let datums: Value = serde_json::from_str(&datums.to_string().replace("\"note\"", &format!("\"{field}\""))).unwrap();
+    capture(&ada, &ada.me, &datums);
+    ada.done(&["datum", "erase", &a, "--yes"]);
+    assert!(is_in_the_files(&ada, "fact-of-both"), "R1161: Bb is still there");
+    ada.done(&["datum", "erase", &b, "--field", "note", "--yes"]);
+    assert!(!is_in_the_files(&ada, "note-of-both"), "R431");
+    let told = ada.done(&["datum", "erase", &b, "--yes"]);
+    assert!(told.contains("left: 0 datums"), "R1161: {told}");
+    for words in ["fact-of-both", "remark-on-it", "alias-of-both"] {
+        assert!(!is_in_the_files(&ada, words), "R1161: {words}");
+    }
+}
+
+/// R1175: of an alias that stays, the word is told.
+#[test]
+fn an_alias_that_stays_is_told_by_its_word() {
+    let ada = Ada::new();
+    let bot = bot(&ada);
+    let its = capture(&ada, &bot, &json!([{ "content": "Its" }]));
+    let its = text(&its["ids"][0]);
+    let made = ada.json(&["alias", "add", &its, "adaword"]);
+    let told = ada.done(&["datum", "erase", &its, "--by", "Bot"]);
+    let row = format!("adaword ({}),an alias of it,Ada ({})", text(&made["ids"][1]), ada.me);
+    assert!(told.contains("left[1]{datum,what,by}:"), "R1175: {told}");
+    assert!(told.contains(&row), "R1175: {told}");
+    let told = ada.json(&["datum", "erase", &its, "--by", "Bot"]);
+    assert_eq!(told["left"][0]["alias"], "adaword", "R1175: {told}");
+    assert_eq!(told["left"][0]["what"], "alias", "R1175: {told}");
+    // Without its text it says nothing.
+    let word = text(&made["ids"][0]);
+    let request = json!({ "do": "erase", "datums": [word], "by": ada.me, "view": "chat" });
+    ada.done(&["do", &request.to_string()]);
+    let told = ada.done(&["datum", "erase", &its, "--by", "Bot"]);
+    assert!(told.contains("left: 0 datums"), "R1165: {told}");
+}
+
+/// R1175: each row says in plain words how the datum has to do with what goes.
+#[test]
+fn what_is_left_is_told_in_plain_words() {
+    let ada = Ada::new();
+    let bot = bot(&ada);
+    let its = capture(&ada, &bot, &json!([{ "content": "Its" }]));
+    let its = text(&its["ids"][0]);
+    let other = ada.add(&["Other"]);
+    capture(
+        &ada,
+        &ada.me,
+        &json!([
+            { "content": "said by Ada", "connects": { "subject": its, "field": "text" } },
+            { "connects": { "subject": other, "field": "text", "value": its } },
+            { "content": "a summary", "connects": { "derived from": its } },
+            { "content": "an answer", "connects": { "answers": its } },
+            { "connects": { "duplicate": its, "of": other } },
+        ]),
+    );
+    let told = ada.done(&["datum", "erase", &its, "--by", "Bot"]);
+    for what in [
+        "a fact about it",
+        "a fact that links to it",
+        "links to it as derived from",
+        "links to it as answers",
+        "merged with it",
+    ] {
+        assert!(
+            told.contains(&format!("),{what},")) || told.contains(&format!(",{what},")),
+            "R1175: {what}: {told}"
+        );
+    }
+}
+
+/// R1160: a fact that goes needs no text.
+#[test]
+fn the_first_command_takes_all_that_the_second_would() {
+    let ada = Ada::new();
+    let bb = ada.add(&["Bb"]);
+    let made = ada.json(&["alias", "add", &bb, "aliassecret"]);
+    let word = text(&made["ids"][0]);
+    capture(
+        &ada,
+        &ada.me,
+        &json!([{ "connects": { "subject": bb, "field": "text", "value": word } }]),
+    );
+    let told = ada.done(&["datum", "erase", &bb, "--yes"]);
+    assert!(told.contains("left: 0 datums"), "R1160: {told}");
+    assert!(!is_in_the_files(&ada, "aliassecret"), "R1160");
+    let again = ada.done(&["datum", "erase", &bb, "--yes"]);
+    assert!(again.starts_with("erased: \"nothing"), "R413: {again}");
+}
+
+/// R432: what goes is not counted among what DNA looks at.
+#[test]
+fn many_facts_that_go_do_not_hide_what_stays() {
+    let ada = Ada::new();
+    let many = ada.add(&["Many"]);
+    for _ in 0..3 {
+        let facts: Vec<Value> = (0..3500)
+            .map(|at| json!({ "content": at, "connects": { "subject": many, "field": "text" } }))
+            .collect();
+        capture_long(&ada, &json!({ "do": "capture", "by": ada.me, "datums": facts }));
+    }
+    let note = capture(
+        &ada,
+        &ada.me,
+        &json!([{ "content": "a late note", "connects": { "derived from": many } }]),
+    );
+    let told = ada.json(&["datum", "erase", &many]);
+    assert_eq!(told["more_left"], false, "R432: {}", told["left"]);
+    assert_eq!(
+        told["left"][0]["id"].as_str().or(told["left"][0]["datum"].as_str()),
+        note["ids"][0].as_str(),
+        "R432"
+    );
+}
+
+/// R432: a thing that was erased as a whole is no reason why a fact stays, so it is not named as one.
+#[test]
+fn what_a_fact_is_also_about_leaves_out_what_was_erased() {
+    let ada = Ada::new();
+    let bot = bot(&ada);
+    let gone = ada.add(&["Gone"]);
+    let its = capture(&ada, &bot, &json!([{ "content": "Its" }]));
+    let its = text(&its["ids"][0]);
+    let about = json!([{ "content": "of both", "connects": { "subject": [gone, its], "field": "text" } }]);
+    capture(&ada, &ada.me, &about);
+    let also = |by: &str| ada.json(&["datum", "erase", &its, "--by", by])["left"][0]["also_about"].clone();
+    assert_eq!(also("Bot"), json!([gone]), "R432");
+    ada.done(&["datum", "erase", &gone, "--yes"]);
+    assert_eq!(also("Bot"), json!([]), "R432");
+}
+
+/// R1164, R1165: an alias whose word goes in the same erasure is not named, before it as after it.
+#[test]
+fn an_alias_whose_word_goes_too_is_not_left() {
+    let ada = Ada::new();
+    let (a, b) = (ada.add(&["Aa"]), ada.add(&["Bb"]));
+    let datums = json!([{ "key": "t", "content": "ofboth" }, { "connects": { "alias": "#t", "of": [a, b] } }]);
+    let made = capture(&ada, &ada.me, &datums);
+    let word = text(&made["ids"][0]);
+    let before = ada.json(&["datum", "erase", &a, &word]);
+    let after = ada.json(&["datum", "erase", &a, &word, "--yes"]);
+    assert_eq!(before["left"], json!([]), "R1165");
+    assert_eq!(after["left"], json!([]), "R1165");
 }

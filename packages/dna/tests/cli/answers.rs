@@ -405,3 +405,279 @@ fn the_group_answer_is_gone_and_each_command_tells_its_new_form() {
     assert!(out.starts_with("answers["), "R1083: {out}");
     ada.follow_all(&ada.run(&["do", &derived.to_string()]));
 }
+
+/// R1081: a field that holds many values does not fill the answer (dna#132).
+#[test]
+fn a_reason_with_many_values_counts_them() {
+    let ada = Ada::new();
+    ada.add(&["Ann", "--alias", "ann", "job=nurse"]);
+    let text = ada.add(&["Ann is a nurse.", "--derived-from", "ann"]);
+    ada.done(&["fact", "add", "ann", "note=n0"]);
+    let shown = |full: &[&str]| ada.done(&[&["datum", "show", &text][..], full].concat());
+    assert!(
+        shown(&[]).contains("Ann: note was nothing, now n0"),
+        "R1081: {}",
+        shown(&[])
+    );
+    ada.done(&["fact", "add", "ann", "note=n1"]);
+    assert!(
+        shown(&[]).contains("Ann: note: 2 new, n0 / n1"),
+        "R1081: {}",
+        shown(&[])
+    );
+    for at in 2..40 {
+        ada.done(&["fact", "add", "ann", &format!("note=n{at}")]);
+    }
+    let told = shown(&[]);
+    assert!(
+        told.contains("Ann: note: 40 new, such as n0 / n1 / n2"),
+        "R1081: {told}"
+    );
+    assert!(!told.contains("/ n3") && told.contains("--full"), "R1081: {told}");
+    assert!(
+        shown(&["--full"]).contains("n3 / n4 / n5"),
+        "R1081: {}",
+        shown(&["--full"])
+    );
+    let found = ada.done(&["datum", "search", "--stale"]);
+    assert!(
+        found.contains("40 new, such as n0 / n1 / n2") && !found.contains("/ n3"),
+        "R1081: {found}"
+    );
+    let json = ada.json(&["datum", "show", &text]);
+    assert!(json["stale"].as_str().unwrap().contains("n39"), "R1081: {json}");
+    assert_eq!(json["because"][0]["now"].as_array().unwrap().len(), 40, "R1081");
+    // One of many changes, and then of many some go.
+    let second = ada.add(&["Ann has many notes.", "--derived-from", "ann"]);
+    let shown = |full: &[&str]| ada.done(&[&["datum", "show", &second][..], full].concat());
+    let notes = ada.json(&["fact", "show", "ann", "note"])["facts"].clone();
+    let fact = |value: &str| {
+        let one = notes.as_array().unwrap().iter().find(|one| one["value"] == value);
+        one.unwrap()["fact"].as_str().unwrap().to_owned()
+    };
+    ada.done(&["fact", "correct", &fact("n39"), "other"]);
+    assert!(
+        shown(&[]).contains("note: 1 new, other, 1 gone, n39"),
+        "R1081: {}",
+        shown(&[])
+    );
+    for at in 0..4 {
+        ada.done(&["fact", "remove", &fact(&format!("n{at}"))]);
+    }
+    assert!(shown(&[]).contains("5 gone, such as "), "R1081: {}", shown(&[]));
+    let whole = shown(&["--full"]);
+    assert!(
+        whole.contains("5 gone, n") && !whole.contains("such as"),
+        "R1081: {whole}"
+    );
+}
+
+/// R1081: values that are said again are the same ones, and of many only the first are named.
+#[test]
+fn a_value_that_was_said_again_is_told_as_that() {
+    let ada = Ada::new();
+    ada.add(&["Ann", "--alias", "ann", "note=n0"]);
+    let one = ada.add(&["Ann has a note.", "--derived-from", "ann"]);
+    ada.done(&["fact", "add", "ann", "note=n0"]);
+    assert_eq!(
+        stale(&ada, &one, "name"),
+        "Ann: note is n0 still, and was said again",
+        "R1081"
+    );
+    for at in 1..5 {
+        ada.done(&["fact", "add", "ann", &format!("note=n{at}")]);
+    }
+    let many = ada.add(&["Ann has many notes.", "--derived-from", "ann"]);
+    ada.done(&["fact", "add", "ann", "note=n4"]);
+    let shown = |full: &[&str]| ada.done(&[&["datum", "show", &many][..], full].concat());
+    let short = shown(&[]);
+    assert!(
+        short.contains("note is n0 / n1 / n2 and 2 more still, and was said again; --full"),
+        "R1081: {short}"
+    );
+    let whole = shown(&["--full"]);
+    assert!(
+        whole.contains("note is n0 / n1 / n2 / n3 / n4 still, and was said again"),
+        "R1081: {whole}"
+    );
+}
+
+/// R1081: what was there before a fact was corrected or changed is not new.
+#[test]
+fn a_changed_fact_counts_only_what_came_in_its_place() {
+    for change in ["correct", "change"] {
+        let ada = Ada::new();
+        ada.add(&["Eel"]);
+        let few = ada.add(&["Few"]);
+        for at in 1..6 {
+            ada.done(&["fact", "add", "Eel", &format!("note=v{at}")]);
+        }
+        ada.done(&["fact", "add", "Few", "note=v1"]);
+        ada.done(&["fact", "add", &few, "note=v2"]);
+        let fact = |thing: &str, value: &str| {
+            let shown = ada.json(&["fact", "show", thing, "note"]);
+            let facts = shown["facts"].as_array().unwrap();
+            let one = facts.iter().find(|one| one["value"] == value);
+            one.unwrap_or_else(|| panic!("{shown}"))["fact"]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        };
+        let (second, one) = (fact("Eel", "v2"), fact("Few", "v1"));
+        // A fact named by its identity is what the text rests on, and not its thing.
+        let of_many = ada.add(&["Of many", "--derived-from", &second]);
+        let of_few = ada.add(&["Of few", "--derived-from", &one]);
+        ada.done(&["fact", change, &second, "w2"]);
+        ada.done(&["fact", change, &one, "w1"]);
+        assert_eq!(
+            stale(&ada, &of_many, "name"),
+            "Eel: note: 1 new, w2, 1 gone, v2",
+            "R1081: {change}"
+        );
+        assert_eq!(
+            stale(&ada, &of_few, "name"),
+            "Few: note was v2 / v1, now v2 / w1",
+            "R1081: {change}"
+        );
+        // Nothing was left out, so `--full` shows no more (F119).
+        let shown = ada.done(&["datum", "show", &of_many]);
+        assert!(!shown.contains("shows all"), "R1081: {shown}");
+    }
+}
+
+/// R1081: the same values are the same in any order.
+#[test]
+fn values_that_came_back_in_another_order_are_the_same() {
+    let ada = Ada::new();
+    ada.add(&["Ann", "note=a"]);
+    ada.done(&["fact", "add", "Ann", "note=b"]);
+    let text = ada.add(&["Two notes", "--derived-from", "Ann"]);
+    let shown = ada.json(&["fact", "show", "Ann", "note"]);
+    for fact in shown["facts"].as_array().unwrap() {
+        ada.done(&["fact", "remove", fact["fact"].as_str().unwrap()]);
+    }
+    ada.done(&["fact", "add", "Ann", "note=b"]);
+    ada.done(&["fact", "add", "Ann", "note=a"]);
+    assert_eq!(
+        stale(&ada, &text, "name"),
+        "Ann: note is a / b still, and was said again",
+        "R1081"
+    );
+}
+
+/// R1081: of two who say the same, one can take it back.
+#[test]
+fn a_value_that_one_of_two_took_back_was_not_said_again() {
+    let ada = Ada::new();
+    ada.done(&["view", "change", "chat", "--include", "Bot"]);
+    ada.add(&["Eel", "note=x"]);
+    ada.done(&["fact", "add", "Eel", "note=x", "--by", "Bot"]);
+    let text = ada.add(&["A note", "--derived-from", "Eel"]);
+    let shown = ada.json(&["fact", "show", "Eel", "note"]);
+    ada.done(&["fact", "remove", shown["facts"][0]["fact"].as_str().unwrap()]);
+    assert_eq!(
+        stale(&ada, &text, "name"),
+        "Eel: note is x still, and a fact that said so is gone",
+        "R1081"
+    );
+}
+
+/// R1081: what was recorded before a text, and held only later, was not there when the text was made.
+#[test]
+fn a_planned_value_that_came_to_hold_is_new() {
+    let ada = Ada::new();
+    ada.add(&["Trip"]);
+    ada.done(&["fact", "add", "Trip", "note=a"]);
+    let shown = ada.json(&["fact", "show", "Trip", "note"]);
+    let one = shown["facts"][0]["fact"].as_str().unwrap().to_owned();
+    ada.done(&["fact", "add", "Trip", "note=z"]);
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap();
+    let soon = dna::ask::moment::format((now + std::time::Duration::from_secs(4)).as_micros() as i64);
+    ada.done(&["fact", "add", "Trip", "note=b", "--since", &soon]);
+    let text = ada.add(&["Plan", "--derived-from", &one]);
+    // It keeps the sources, as of when they were read (derive#R815).
+    ada.done(&["fact", "add", "Trip", "note=c"]);
+    ada.done(&["fact", "correct", &text, "name=The plan"]);
+    std::thread::sleep(std::time::Duration::from_secs(5));
+    ada.done(&["fact", "remove", &one]);
+    let told = stale(&ada, &text, "name");
+    assert_eq!(told, "Trip: note was z / a, now z / b / c", "R1081");
+}
+
+/// R1081: how many said the same and took it back.
+#[test]
+fn a_value_that_two_of_three_took_back_counts_them() {
+    let ada = Ada::new();
+    ada.done(&["view", "change", "chat", "--include", "Bot", "--include", "Cat"]);
+    ada.add(&["Eel", "note=x"]);
+    ada.done(&["fact", "add", "Eel", "note=x", "--by", "Bot"]);
+    ada.done(&["fact", "add", "Eel", "note=x", "--by", "Cat"]);
+    let text = ada.add(&["A note", "--derived-from", "Eel"]);
+    let shown = ada.json(&["fact", "show", "Eel", "note"]);
+    for at in [0, 1] {
+        ada.done(&["fact", "remove", shown["facts"][at]["fact"].as_str().unwrap()]);
+    }
+    assert_eq!(
+        stale(&ada, &text, "name"),
+        "Eel: note is x still, and 2 facts that said so are gone",
+        "R1081"
+    );
+}
+
+/// R1081: beside a plan that was given up, what holds in the field is told.
+#[test]
+fn a_plan_that_was_given_up_leaves_what_holds() {
+    let ada = Ada::new();
+    ada.add(&["Trip", "hotel=Hilton"]);
+    ada.done(&["fact", "add", "Trip", "hotel=Ritz", "--since", "2999-01-01"]);
+    let shown = ada.json(&["fact", "show", "Trip", "hotel", "--history"]);
+    let facts = shown["facts"].as_array().unwrap();
+    let plan = facts.iter().find(|one| one["value"] == "Ritz");
+    let plan = plan.unwrap_or_else(|| panic!("{shown}"))["fact"].as_str().unwrap();
+    let text = ada.add(&["A plan", "--derived-from", plan]);
+    ada.done(&["fact", "remove", plan]);
+    assert_eq!(
+        stale(&ada, &text, "name"),
+        "Trip: hotel was Hilton / Ritz, now Hilton",
+        "R1081"
+    );
+}
+
+/// R1081: a text can say when its sources were read, by a recording or by a time.
+#[test]
+fn what_came_after_the_sources_were_read_is_new() {
+    let ada = Ada::new();
+    ada.add(&["Trip", "note=a"]);
+    ada.done(&["fact", "add", "Trip", "note=z"]);
+    let shown = ada.json(&["fact", "show", "Trip", "note"]);
+    let facts = shown["facts"].as_array().unwrap();
+    let id = |value: &str| {
+        facts.iter().find(|one| one["value"] == value).unwrap()["fact"]
+            .as_str()
+            .unwrap()
+    };
+    let (one, last) = (id("a"), ada.got(id("z"))["recording"].clone());
+    ada.done(&["fact", "add", "Trip", "note=b"]);
+    let texts: Vec<String> = ["id", "at"]
+        .map(|named| {
+            let mut datums =
+                vec![json!({ "content": "a text", "connects": { "derived from": [one], "seen at": ["#t"] } })];
+            match named {
+                "id" => datums[0]["connects"]["seen at"] = json!([last["id"]]),
+                _ => datums.push(json!({ "key": "t", "content": last["at"] })),
+            }
+            let request = json!({ "by": ada.me, "datums": datums }).to_string();
+            ada.json(&["do", &captured(&request)])["ids"][0]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
+        .into();
+    ada.done(&["fact", "remove", one]);
+    for text in texts {
+        let shown = ada.json(&["datum", "show", &text]);
+        assert_eq!(shown["stale"], "Trip: note was z / a, now z / b", "R1081: {shown}");
+    }
+}

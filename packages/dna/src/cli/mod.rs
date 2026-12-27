@@ -304,7 +304,11 @@ enum DatumDo {
     /// nothing, and says what it would erase. For one fact, name the fact.
     ///
     /// What is recorded about it between the two commands goes too, and the answer says what was erased. A fact about two
-    /// things stays for the other one.
+    /// things stays for the other one, until that one is erased too.
+    ///
+    /// The answer names under `left` what stays and can still be read, with what it is to the datum: `a fact about it`,
+    /// `a fact that links to it`, `an alias of it`, `the word of an alias of it`, `merged with it`, `a reason for it`, or
+    /// `links to it as` and the role, such as `answers`.
     Erase(remove::Erase),
     /// What 0.1.0 found by an alias
     #[command(hide = true)]

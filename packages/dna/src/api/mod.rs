@@ -24,13 +24,14 @@ use crate::{
     datum::{vocabulary as v, Content, Id, Link, Recording},
     derive::{self, Gone, Judge, State, Wanted},
     follow::BEGINNING,
-    forget::{self, Erasure, What},
+    forget::{self, Erasure, How, What},
     store::Store,
 };
 use names::Names;
 use part::{After, Part};
 use request::{
-    Asked, AskedCopy, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat, AskedWithout, OneOrMany,
+    Asked, AskedCopy, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat, AskedWithout,
+    OneOrMany,
 };
 use serde_json::{json, Map, Value};
 use std::{cell::RefCell, num::NonZeroUsize, rc::Rc};
@@ -189,72 +190,10 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             let (view, by) = (names.text(written.ids()[0]), names.text(written.recording.by));
             Ok(json!({ "view": view, "by": by, "point": names.text(written.recording.id) }))
         }
-        Request::Erase(asked) => {
-            let request = {
-                let names = Names::of(store)?;
-                forget::Request {
-                    datums: asked.datums.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
-                    fields: asked.fields.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
-                    by: names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?,
-                    why: asked.why.as_deref().map(|why| names.id(why)).transpose()?,
-                    view: match &asked.view {
-                        Some(view) => names.view(Some(view))?,
-                        None => None,
-                    },
-                    what: match asked.what {
-                        None => What::Content,
-                        Some(AskedWhat::OnlyFields) => What::OnlyFields,
-                        Some(AskedWhat::Whole) => What::Whole,
-                    },
-                }
-            };
-            let erased = match asked.only_tell {
-                true => {
-                    let mut told = forget::plan_erasure(&*store, Id::BEFORE_MINTED, now, &request)?.0;
-                    told.record = None;
-                    told
-                }
-                false => store.erase(&request, now)?,
-            };
-            let names = Names::of(store)?;
-            let marks = store.marks()?;
-            let own = marks.last().filter(|_| marks.len() > 1).map(|(first, _)| *first);
-            let elsewhere = elsewhere(store, &erased.named().collect::<Vec<_>>(), own)?;
-            let mut copies = vec![];
-            for copy in elsewhere.copies {
-                let at = store.recording(copy)?.map(|recording| moment::format(recording.at));
-                copies.push(json!({ "record": names.text(copy), "place": names.said(copy)?, "at": at }));
-            }
-            let mut left = vec![];
-            for one in &erased.left {
-                left.push(json!({
-                    "id": names.text(one.id),
-                    "role": names.said(one.role)?,
-                    "field": one.field.map(|field| names.said(field)).transpose()?.flatten(),
-                    "by": store.recording(one.id)?.map(|recording| names.text(recording.by)),
-                    "also_about": names.texts(&one.also_about),
-                }));
-            }
-            Ok(json!({
-                "erased": names.texts(&erased.erased),
-                "already_erased": names.texts(&erased.already_erased),
-                "already_dropped": names.texts(&erased.already_dropped),
-                "record": erased.record.map(|id| names.text(id)),
-                "pending": erased.pending,
-                "linked": names.texts(&erased.linked),
-                "about": names.texts(&erased.about),
-                "left": left,
-                "more_left": erased.more_left,
-                "copies": copies,
-                "copied_from_another": elsewhere.copied_from,
-                "parts": {
-                    "names": erased.parts.names,
-                    "aliases": erased.parts.aliases,
-                    "facts": erased.parts.facts,
-                    "old_facts": erased.parts.old_facts,
-                },
-                "only_told": asked.only_tell,
-            }))
+        Request::Erase(asked) if !asked.only_tell => {
+            let request = to_erasure(&Names::of(store)?, asked)?;
+            let erased = store.erase(&request, now)?;
+            told_of_erasure(store, asked, &erased)
         }
         Request::Drop(asked) => {
             let (view, by) = {
@@ -381,6 +320,89 @@ pub fn to_copy(store: &dyn Store, asked: &AskedCopy) -> Result<copy::Request, Fa
         why: asked.why.as_ref().map(held).transpose()?,
         place: asked.place.clone().into(),
     })
+}
+
+/// What an erasure is asked to take.
+fn to_erasure(names: &Names<'_>, asked: &AskedErase) -> Result<forget::Request, Failure> {
+    Ok(forget::Request {
+        datums: asked.datums.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
+        fields: asked.fields.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
+        by: names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?,
+        why: asked.why.as_deref().map(|why| names.id(why)).transpose()?,
+        view: match &asked.view {
+            Some(view) => names.view(Some(view))?,
+            None => None,
+        },
+        what: match asked.what {
+            None => What::Content,
+            Some(AskedWhat::OnlyFields) => What::OnlyFields,
+            Some(AskedWhat::Whole) => What::Whole,
+        },
+    })
+}
+
+/// What was erased, or would be, and what is left.
+fn told_of_erasure(store: &dyn Store, asked: &AskedErase, erased: &forget::Erased) -> Answer {
+    let names = Names::of(store)?;
+    let marks = store.marks()?;
+    let own = marks.last().filter(|_| marks.len() > 1).map(|(first, _)| *first);
+    let elsewhere = elsewhere(store, &erased.named().collect::<Vec<_>>(), own)?;
+    let mut copies = vec![];
+    for copy in elsewhere.copies {
+        let at = store.recording(copy)?.map(|recording| moment::format(recording.at));
+        copies.push(json!({ "record": names.text(copy), "place": names.said(copy)?, "at": at }));
+    }
+    let mut left = vec![];
+    for one in &erased.left {
+        // What connects an alias has no words of its own.
+        let alias = match one.how {
+            How::Alias => store.find(one.id)?.and_then(|alias| alias.one(v::ALIAS)),
+            _ => None,
+        };
+        let alias = alias.map(|text| names.said(text)).transpose()?.flatten();
+        left.push(json!({
+            "id": names.text(one.id),
+            "what": what_it_is(one.how),
+            "alias": alias,
+            "role": names.said(one.role)?,
+            "field": one.field.map(|field| names.said(field)).transpose()?.flatten(),
+            "by": store.recording(one.id)?.map(|recording| names.text(recording.by)),
+            "also_about": names.texts(&one.also_about),
+        }));
+    }
+    Ok(json!({
+        "erased": names.texts(&erased.erased),
+        "already_erased": names.texts(&erased.already_erased),
+        "already_dropped": names.texts(&erased.already_dropped),
+        "record": erased.record.map(|id| names.text(id)),
+        "pending": erased.pending,
+        "linked": names.texts(&erased.linked),
+        "about": names.texts(&erased.about),
+        "left": left,
+        "more_left": erased.more_left,
+        "copies": copies,
+        "copied_from_another": elsewhere.copied_from,
+        "parts": {
+            "names": erased.parts.names,
+            "aliases": erased.parts.aliases,
+            "facts": erased.parts.facts,
+            "old_facts": erased.parts.old_facts,
+        },
+        "only_told": asked.only_tell,
+    }))
+}
+
+/// What something that stays is to what was erased, for programs.
+fn what_it_is(how: How) -> &'static str {
+    match how {
+        How::Fact => "fact",
+        How::Value => "value",
+        How::Alias => "alias",
+        How::AliasText => "alias-text",
+        How::Merged => "merged",
+        How::Reason => "reason",
+        How::Links => "links",
+    }
 }
 
 /// What is told of a copy that is at its place.
@@ -1247,6 +1269,11 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             json!({
                 "answers": shown, "more": next.is_some(), "next": next, "history_dropped": derived.history_dropped,
             })
+        }
+        Request::Erase(asked) if asked.only_tell => {
+            let (mut told, _) = forget::plan_erasure(store, Id::BEFORE_MINTED, now, &to_erasure(&names, asked)?)?;
+            told.record = None;
+            return told_of_erasure(store, asked, &told);
         }
         _ => return Err(Failure::new("needs-writing", "this request changes the store")),
     };

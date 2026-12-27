@@ -106,7 +106,7 @@ impl Run {
         run.begins("a/x.dna");
         if run.below(2) == 0 {
             run.place
-                .dna("b/x.dna", &["view", "new", "home", "--by", "Ada"])
+                .dna("b/x.dna", &["view", "add", "home", "--by", "Ada"])
                 .unwrap();
             run.begins("b/x.dna");
         }

@@ -598,8 +598,8 @@ fn check_a_view_that_is_back(store: Box<dyn Store>) {
     ] {
         let why = world.change(&ask).expect_err("R1141: refused");
         assert_eq!(why.cause, "view-stays", "{ask}: {why:?}");
-        let said = format!("old ({old}) is the first view");
-        assert!(why.message.starts_with(&said), "{}", why.message);
+        let said = format!("old ({old}) is a built-in view and cannot be removed");
+        assert_eq!(why.message, said, "R1141");
     }
     // The other one is no longer the oldest that is there.
     world.done(&json!({ "do": "remove", "datum": main, "by": ada, "view": old }));

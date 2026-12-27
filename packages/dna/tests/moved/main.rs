@@ -299,7 +299,7 @@ fn the_old_place_of_a_store_makes_no_new_one() {
         place.holds("b/x.dna", &said);
         // What it says to do for a new store.
         fs::remove_file(place.at("a/x.dna.door")).unwrap();
-        let new = place.dna("a/x.dna", &["view", "new", "home", "--by", "Ada"]);
+        let new = place.dna("a/x.dna", &["view", "add", "home", "--by", "Ada"]);
         assert!(new.is_ok(), "{new:?}");
         assert!(place.say("a/x.dna", "new", 1).is_ok());
     }
@@ -579,7 +579,7 @@ fn is_replaced(new: &str, way: &str, put: fn(&Place), is_long: bool) {
         place.copies("a/x.dna", "b/new.dna", FILE);
         before
     } else {
-        place.dna("b/new.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
+        place.dna("b/new.dna", &["view", "add", "home", "--by", "Ada"]).unwrap();
         let said = place.say("b/new.dna", "other", 3).unwrap();
         place.dna("b/new.dna", &["service", "stop"]).unwrap();
         said
@@ -1095,7 +1095,7 @@ fn a_service_whose_store_was_deleted_goes_on_and_leaves_the_log() {
         place.dna("a/x.dna", &["service", "stop"]).unwrap();
         ends(service);
         assert_eq!(place.log("a/x.dna"), log);
-        let begins = place.dna("a/x.dna", &["view", "new", "home", "--by", "Ada"]);
+        let begins = place.dna("a/x.dna", &["view", "add", "home", "--by", "Ada"]);
         if holds_captures {
             assert!(log > 0);
             assert_eq!(begins.unwrap_err()["cause"], "leftovers");

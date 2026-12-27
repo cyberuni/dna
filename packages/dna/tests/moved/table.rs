@@ -61,7 +61,7 @@ fn kinds(place: &Place) {
     place.kill("a/x.dna");
     keep("a/x.dna", "file needs a later log");
     keep("a/x.dna-wal", "log later");
-    place.dna("b/x.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
+    place.dna("b/x.dna", &["view", "add", "home", "--by", "Ada"]).unwrap();
     place.stop();
     place.say("b/x.dna", "other", 3).unwrap();
     keep("b/x.dna.door", "door of another");

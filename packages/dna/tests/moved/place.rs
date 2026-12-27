@@ -32,7 +32,7 @@ impl Place {
             fs::create_dir(place.at(name)).unwrap();
         }
         place
-            .reaches("a/x.dna", &["view", "new", "home", "--by", "Ada"])
+            .reaches("a/x.dna", &["view", "add", "home", "--by", "Ada"])
             .unwrap();
         place
     }

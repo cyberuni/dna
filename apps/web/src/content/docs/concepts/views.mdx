@@ -3,11 +3,27 @@ title: Views
 description: A view includes what was recorded by the datums you choose, and says how to read it. Its schema says whose datums count, how fields are read, and what an edit means.
 ---
 
+A view decides whose datums count when you ask. Everybody can record in a store, and you see what the view includes:
+
+```sh
+dna view new notebook --by Ada --include Ada --include helper
+dna view list
+```
+
+```text
+views[1]{id,name,includes}:
+  0frshajj/1,notebook,Ada (0frshajj/3); helper (0frshajj/5)
+help[1]:
+  dna thread list --view notebook
+```
+
+This view includes Ada and an agent called `helper`. Name it with `--view notebook`, or once for all commands with `DNA_VIEW`.
+
 Three words go together:
 
 - **Store:** the file that holds all the datums.
 - **View:** it includes what was recorded by the datums you choose, and says how to read it.
-- **Include:** to make what one datum recorded count in a view. The datum can be any datum: a person, an agent, a program. What comes in is what it recorded, not the datum itself.
+- **Include:** to make what one datum recorded count in a view. The datum can be any datum: a person, an agent, a program.
 
 There is a view for each way of using DNA, such as fiction writing or agent communication. One view serves every story a writer writes. One store can hold several views. [How many stores](/dna/using/stores/) says when to make another store.
 
@@ -24,7 +40,7 @@ Its **schema** answers the questions that a reader should not have to ask each t
 A schema is made of datums too. To include more later, someone the view already includes changes it. Give `--include` once for each:
 
 ```sh
-dna view change notebook --include helper --by Ada
+dna view change notebook --include reviewer --by Ada
 ```
 
 `--include` takes an identity, an alias, or a name. A name that one datum has includes that datum, and only a name that nobody has makes a new person or agent. The answer tells which were there before and which are new.
@@ -37,6 +53,17 @@ The command sets only who the view includes. To set the rest at the start, send 
 dna do '{ "do": "new-view", "name": "family", "by": "Ada", "include": ["Ada"],
   "reads": { "name": "every" }, "edits": { "text": "recorded wrongly" }, "may_drop": ["text"], "may_erase": ["keeper"] }'
 ```
+
+## Another view for the same people
+
+`dna view new` reads a name as the view in use has it. So name a view that you have, and Ada and `helper` are the same ones in the new view:
+
+```sh
+export DNA_VIEW=notebook
+dna view new home --by Ada --include Ada --include helper
+```
+
+When no view is named, a name makes a new person, and the answer lists that one under `new`. In the request above, give the identity that `dna view list` shows: there a name always makes a new person.
 
 ## A schema guides, it does not fence
 

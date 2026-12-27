@@ -6,7 +6,43 @@ description: World time is when something holds in the world described. Author t
 import DatumGraph from '../../../components/DatumGraph.astro'
 import { characterView, twoClocks } from '../../../lib/examples'
 
-DNA has no built-in clock. Times are connected, like anything else, and there are two kinds.
+Mara was recorded as a nurse. That was a mistake: she was a doctor all along. In September she became a surgeon.
+
+```sh
+dna datum add Mara job=nurse
+dna fact correct Mara job=doctor
+dna fact change Mara job=surgeon --since 2026-09-01
+```
+
+Now there are two ways to ask about the past. What was her job in March?
+
+```sh
+dna fact show Mara job --at 2026-03-01
+```
+
+```text
+facts[1]{value,by,fact}:
+  doctor,Ada (ny781zkp/3),ny781zkp/15
+help[1]:
+  dna fact show Mara job --history --view notebook
+```
+
+And what did the store say after the first command? That point is the identity of the fact that it recorded:
+
+```sh
+dna fact show Mara job --recorded-by ny781zkp/13
+```
+
+```text
+facts[1]{value,by,fact}:
+  nurse,Ada (ny781zkp/3),ny781zkp/13
+help[1]:
+  dna fact show Mara job --history --view notebook
+```
+
+She was a doctor in March, and the store said nurse at first. Both answers are right, because there are two kinds of time.
+
+## Two kinds of time
 
 | | World time | Author time |
 | --- | --- | --- |
@@ -26,9 +62,9 @@ World time is a point on a **timeline**. On the real one the points are dates. A
 A fact holds from its `starts at`. With no start, it holds from the beginning. It holds until its own `ends at`, or until a later fact ends it:
 
 - a fact that `follows` it, whoever says so, or
-- for a field with one value at a time, a fact from the same source that starts later.
+- for a field with one value at a time, a fact by the same person that starts later.
 
-A value that was added beside others, with `dna fact add`, is one of several values and has a line of its own. A later value from the same source ends only what is in its own line. A change or a correction stays in the line of the value that it names, so `dna fact change` ends that one and leaves the others.
+A value that was added beside others, with `dna fact add`, is one of several values and has a line of its own. A later value by the same person ends only what is in its own line. A change or a correction stays in the line of the value that it names, so `dna fact change` ends that one and leaves the others.
 
 A fact can also be **removed**, with `dna fact remove`. It held until then, and nothing takes its place. The removal is a datum that names the fact in the role `removes` and copies nothing of it. A value that was planned for later and removed before it started never held, so what it would have ended goes on.
 
@@ -36,7 +72,7 @@ A later fact from someone else that follows nothing does not end it. The two **d
 
 ## As of a point
 
-"Who is Ann at chapter 10?" and "what was Mara's job in March?" are questions about world time. "What did we believe last week?" is about author time. A question can choose both.
+"Who is Ann at chapter 10?" is a question about world time. "What did we believe last week?" is about author time. A question can choose both.
 
 <DatumGraph graph={characterView} />
 

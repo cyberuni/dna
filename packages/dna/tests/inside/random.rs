@@ -489,10 +489,15 @@ impl Maker {
         };
         let first = self.dice.roll(self.views.len());
         let three = [0, 1, 2].map(|nth| self.views[(first + nth) % self.views.len()]);
-        if !self.dice.chance(3) {
+        let giver = self.dice.roll(3);
+        if !self.dice.chance(4) {
             let role = self.dice.one(&[v::WITHDRAWS, v::CONFIRMS, v::REMOVES]);
-            let To::There(other) = self.some_thing() else { return };
-            let old = self.dice.one(&three);
+            // Often one that nothing else brings in.
+            let new = if self.dice.chance(3) { None } else { say(self, &[]) };
+            let To::There(other) = new.map_or_else(|| self.some_thing(), To::There) else {
+                return;
+            };
+            let old = three[giver];
             // Today the views say who may take back what is theirs.
             if !self.is_of_a_view(other) && self.ways_back(old) <= 2 {
                 let made = say(self, &[(v::REPLACES, old), (role, other)]);
@@ -504,20 +509,21 @@ impl Maker {
         for nth in 0..3 {
             say(self, &[(v::VIEW, three[nth]), (v::INCLUDES, three[(nth + 1) % 3])]);
         }
-        if !self.dice.chance(3) {
-            let nth = self.dice.roll(3);
-            // Mostly not the one that it includes itself, because that ends the circle.
-            let other = if self.dice.chance(4) { 1 } else { 2 };
-            say(
-                self,
-                &[(v::VIEW, three[nth]), (self.world.excludes, three[(nth + other) % 3])],
-            );
+        if !self.dice.chance(4) {
+            // Mostly the one that it includes takes it out, because to take out what it includes itself ends the circle.
+            let by = if self.dice.chance(4) {
+                self.dice.roll(3)
+            } else {
+                giver + 1
+            };
+            let out = if self.dice.chance(4) { by + 2 } else { giver };
+            say(self, &[(v::VIEW, three[by % 3]), (self.world.excludes, three[out % 3])]);
         }
     }
 
     pub fn step(&mut self) {
-        match self.dice.roll(25) {
-            24 => return self.three_in_a_circle(),
+        match self.dice.roll(26) {
+            24 | 25 => return self.three_in_a_circle(),
             7 | 8 => return self.corrected_in_part(),
             4..=6 => return self.changed_after_it_was_spoken_of(),
             2 | 3 => return self.rewritten_with_another(),

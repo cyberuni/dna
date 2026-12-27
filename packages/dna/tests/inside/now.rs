@@ -352,6 +352,30 @@ fn a_correction_can_turn_what_a_view_said() {
     sees_all(&world, mission, &[tom], &[]);
 }
 
+/// K68, K69: the mission includes the membership of Tom, and one correction replaces that and the one of Ben.
+#[test]
+fn what_was_put_together_gives_all_that_it_says() {
+    let (mut world, main, [mission]) = views();
+    let [crew, tom, ben, reason] = [(); 4].map(|()| world.thing(Some(main)));
+    let [of_tom, of_ben] = [tom, ben].map(|who| world.say(Some(main), &[(v::SET, crew), (v::MEMBER, who)]));
+    world.include(mission, of_tom);
+    sees_all(&world, mission, &[crew, tom], &[ben]);
+    let both = [(v::REPLACES, of_tom), (v::REPLACES, of_ben), (v::BECAUSE, reason)];
+    world.say(Some(main), &both);
+    sees_all(&world, mission, &[crew, tom, ben], &[]);
+}
+
+/// K62, K66: a correction names only the new member. It is seen where that one is, also without the list.
+#[test]
+fn what_a_correction_leaves_out_is_not_needed_to_see_it() {
+    let (mut world, main, [mission]) = views();
+    let [crew, tom, ben] = [(); 3].map(|()| world.thing(Some(main)));
+    let old = world.say(Some(main), &[(v::SET, crew), (v::MEMBER, tom)]);
+    let new = world.say(Some(main), &[(v::REPLACES, old), (v::MEMBER, ben)]);
+    world.include(mission, ben);
+    sees_all(&world, mission, &[ben, new], &[crew, old, tom]);
+}
+
 /// One correction of two says what each of them said, and mixes nothing.
 #[test]
 fn a_correction_of_two_inclusions_says_each_apart() {

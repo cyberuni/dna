@@ -1124,6 +1124,8 @@ Cold judge, 2026-12-27, first round: J6. Updated through the command: text.
 
 The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
+Cold judge after the rethink on corrections, 2026-12-27, first round: what a view has by one of two sayings that one correction replaces, and what a correction does not name itself. Updated through the command: text.
+
 ## K63
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G9 of the plan.
@@ -1213,6 +1215,8 @@ The random worlds, 2026-12-27: what a view includes is in it while it is there, 
 ## K68
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
+
+Cold judge after the rethink on corrections, 2026-12-27, first round: what a view has by one of two sayings that one correction replaces, and what a correction does not name itself. Updated through the command: text.
 
 ## K69
 

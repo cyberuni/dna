@@ -323,7 +323,8 @@ impl From<RemoveRefusal> for Failure {
             ),
             RemoveRefusal::ViewOfOthers(id) => Failure::about(
                 "not-allowed",
-                "only somebody whom the view {} includes can remove it or bring it back",
+                "only somebody whom the view {} includes can remove it or bring it back, or who recorded it, when it never included \
+                 anybody",
                 &[id],
             ),
             RemoveRefusal::NoEnd(id) => Failure::about(

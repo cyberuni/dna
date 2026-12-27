@@ -2,7 +2,7 @@
 
 use super::{Capture, CaptureRefusal, Meaning, NewDatum, Ref};
 use crate::{
-    ask::{person, to_exclude, Network, Reader, Refusal, Schema, Settings, Whose},
+    ask::{person, to_exclude, Network, Reader, Refusal, Schema, Settings},
     datum::{vocabulary as v, Id},
 };
 use std::{collections::HashSet, rc::Rc};
@@ -203,25 +203,21 @@ pub fn views<N: Network + ?Sized>(network: &N) -> Result<Vec<Id>, Refusal> {
     Ok(found)
 }
 
-/// Whether a view was removed, by somebody whom it included itself at that point (R1147). One that includes nobody, which
-/// only a raw capture makes, can be removed by anybody.
+/// Whether a view was removed, by somebody whom it included itself at that point (R1147). One that never included anybody,
+/// which only a raw capture makes, is removed by its author (R1250).
 pub fn is_removed_view<N: Network + ?Sized>(network: &N, view: Id) -> Result<bool, Refusal> {
     if !network.roles(view)?.contains(&v::REMOVES) {
         return Ok(false);
     }
     let now = network.last()?.map_or(0, |last| last.at);
-    itself_or_everybody(network, view, now)?.is_away(view)
+    Reader::of_view_itself(network, view, now)?.is_away(view)
 }
 
-/// Who says whether a view is removed.
-fn itself_or_everybody<N: Network + ?Sized>(network: &N, view: Id, now: i64) -> Result<Reader<'_, N>, Refusal> {
-    let everybody = Settings {
-        view: None,
-        whose: Whose::Every,
-        ..Settings::of(view, now)
-    };
-    match Reader::of_view_itself(network, view, now) {
-        Err(Refusal::NotAView(_)) => Reader::new(network, &everybody),
+/// What a view reads, to tell of the view. One that says nothing of itself, which only a raw capture makes, sets no rule
+/// and includes nobody. It is still listed and shown, and must not take that away from the others.
+pub fn as_it_reads<N: Network + ?Sized>(network: &N, view: Id, now: i64) -> Result<Reader<'_, N>, Refusal> {
+    match Reader::new(network, &Settings::of(view, now)) {
+        Err(Refusal::NotAView(_)) => Reader::of_view_itself(network, view, now),
         reader => reader,
     }
 }
@@ -232,7 +228,7 @@ pub fn would_be_removed<N: Network + ?Sized>(network: &N, view: Id, removes: &[I
         return Ok(removes.contains(&view));
     }
     let now = network.last()?.map_or(0, |last| last.at);
-    let its_own = itself_or_everybody(network, view, now)?;
+    let its_own = Reader::of_view_itself(network, view, now)?;
     let after = its_own.taking_as_removed(Rc::new(removes.to_vec()));
     Ok(!is_removed_view(network, view)? && after.is_away(view)?)
 }

@@ -951,13 +951,16 @@ fn renamed(old: &str, verbs: &[&str], typed: &Typed<'_>) -> Stop {
         let mut words = command(&["fact", verb]);
         let pairs = matches!(*verb, "change" | "correct");
         match (typed.fact, typed.words) {
-            (Some(fact), [value]) if pairs => words.extend(command(&[fact, &as_value(value)])),
-            (Some(fact), []) if *verb == "remove" => words.extend(command(&[fact])),
+            (Some(fact), [value]) if pairs => words.extend(written(&[fact, &as_value(value)])),
+            (Some(fact), []) if *verb == "remove" => words.extend(written(&[fact])),
             (None, [thing, field, value]) if pairs && !field.contains('=') => {
-                words.extend(command(&[thing, &format!("{field}={value}")]));
+                words.extend(written(&[thing, &format!("{field}={value}")]));
             }
-            (None, [thing, field]) if *verb == "remove" => words.extend(command(&[thing, field])),
-            (None, [thing, field]) if *verb == "show" => words.extend(command(&[thing, field, "--history"])),
+            (None, [thing, field]) if *verb == "remove" => words.extend(written(&[thing, field])),
+            (None, [thing, field]) if *verb == "show" => {
+                words.extend(written(&[thing, field]));
+                words.extend(command(&["--history"]));
+            }
             _ => continue,
         }
         // Only `change` and `correct` take a start.

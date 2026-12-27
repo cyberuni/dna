@@ -6,7 +6,7 @@ use super::{
     new_datum::taken_already,
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
-    steps::{Steps, ALIAS, IDENTITY},
+    steps::{written, Steps, ALIAS, IDENTITY},
 };
 use crate::service::caseless;
 use clap::Subcommand;
@@ -274,7 +274,7 @@ fn also_name_of(names: &Names<'_>, alias: &str, datum: &str) -> Result<Vec<Value
 
 /// The next step after an alias was given.
 fn find_it(steps: &mut Steps<'_>, alias: &str, view: &str) {
-    steps.offer(&["datum", "show", alias], Some(view));
+    steps.offer(&["datum", "show", &written(alias)], Some(view));
 }
 
 fn told(

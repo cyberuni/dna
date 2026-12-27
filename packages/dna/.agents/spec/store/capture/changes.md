@@ -480,6 +480,10 @@ the owner answered Q103 on 2026-12-26: the view `main` can never be removed or e
 
 the judge of the specs, in the round after the second review of dna#147 (J24) Updated through the command: text.
 
+Independent review, 2026-12-27, F316: a view made by hand that includes nobody made `view list`, `view add` and `view remove` fail. Updated: text.
+
+2026-12-27. Independent review, F318: anybody could take a datum of another away by calling it a view. Who recorded a view that never included anybody decides on it, and nobody else. Decided by the coordinating agent. Updated: text.
+
 ## R1138
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -534,6 +538,14 @@ Cold judge, 2026-12-27, last round: J3. Updated: text.
 
 Merge of the reworked definition, 2026-12-27: R1200 refuses such a capture after the switch. Updated: text.
 
+Independent review, 2026-12-27, F316: a view made by hand that includes nobody made `view list`, `view add` and `view remove` fail. Updated: text.
+
+Read again before the judge, 2026-12-27, against a later withdrawal, removal and replacement: a view that lost everybody is not one that never included anybody, and what is said at the edges. Updated: text.
+
+2026-12-27. Independent review, F318: anybody could take a datum of another away by calling it a view. Who recorded a view that never included anybody decides on it, and nobody else. Decided by the coordinating agent. Updated: text.
+
+Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
+
 ## R1251
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -548,6 +560,10 @@ Cold judge, 2026-12-27, first round: J1, J6. Updated: text.
 
 Merge of the reworked definition, 2026-12-27: What replaced a view is a view for a capture, as K69 has it. Before, R1252 refused what R1211 describes. Decided by the coordinating agent. Updated: text.
 
+2026-12-27. A reader who saw only the specs read a withdrawn replacement, and one of a list and a view, as refused. Said anew. Updated: text.
+
+Cold judge, 2026-12-27, by the rule of [Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576): passed, with wording left (J1, in UC3.9 and E926). Updated: text.
+
 ## R1253
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -557,6 +573,12 @@ Cold judge, 2026-12-27, first round: J4, J5. Updated: text.
 Cold judge, 2026-12-27, second round: J14. Updated: text.
 
 Merge of the reworked definition, 2026-12-27: A replacement of a view takes what is recorded and decides nothing yet. Decided by the agent. Updated: text.
+
+Read again before the judge, 2026-12-27, against a later withdrawal, removal and replacement: a view that lost everybody is not one that never included anybody, and what is said at the edges. Updated: text.
+
+2026-12-27. A reader who saw only the specs took it for a rule about a plain capture. Updated: text.
+
+Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
 
 ## R1254
 

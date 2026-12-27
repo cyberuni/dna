@@ -85,8 +85,8 @@ export interface Requests {
 	 * names nobody, all are given.
 	 */
 	views: { most?: number; newest_first?: boolean; including?: string }
-	/** All about one view, by name or identity. */
-	view: { view: string }
+	/** All about one view, by name or identity. With `only_identity`, it gives only `view`, however many the view includes. */
+	view: { view: string; only_identity?: boolean }
 	/** Each text is an identity, a name or an alias. A name or an alias that some view has for one whom it includes means that one,
 	 * and else a new person. */
 	'new-view': {
@@ -236,7 +236,14 @@ export interface Requests {
 	recent: { before?: Id | 'beginning'; most?: number; within?: number; view?: string }
 	changes: { after?: Id | 'beginning' | 'now'; most?: number; within?: number; view?: string }
 	/** Takes a datum away from now on, or, given a removal, brings back what that took away. */
-	remove: { datum: Id; by: Id; why?: Id; view?: string }
+	remove: {
+		datum: Id
+		/** With `true`, remove nothing, and answer what the removal would name, as `OnlyTold`. It is refused as the removal would be. */
+		only_tell?: false
+		by: Id
+		why?: Id
+		view?: string
+	}
 	erase: {
 		datums: Id[]
 		/** The facts about the datums in these fields go too, in every version. `text` for the words of a message. */
@@ -714,6 +721,13 @@ export interface Answers {
 	copy: { copy: string; record: Id; point: Id; at: string }
 }
 
+/** The answer to `remove` with `only_tell`. Nothing was removed. */
+export type OnlyTold = {
+	only_told: true
+	/** What the removal would name: the datum with those that it was merged with, or a removal. */
+	removes: Id[]
+} & Named
+
 export type Action = keyof Requests
 
 /**
@@ -798,6 +812,11 @@ export class DnaError extends Error {
 }
 
 export interface Dna {
+	/** Asks what a removal would name. Nothing is removed. */
+	ask(
+		request: { do: 'remove'; only_tell: true } & Omit<Requests['remove'], 'only_tell'>,
+		how?: { wait?: number; signal?: AbortSignal },
+	): Promise<OnlyTold>
 	/**
 	 * Sends one request, and starts DNA when it is not running. A refusal is thrown as a `DnaError`. When its cause is
 	 * `result-not-known`, look before you send the request again. With `wait`, in milliseconds and 60,000 at most, a

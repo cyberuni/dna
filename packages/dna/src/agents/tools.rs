@@ -570,6 +570,7 @@ pub fn all() -> Vec<Value> {
             &["datum"],
             json!({
                 "datum": text("The identity of what to remove, or of the removal to take back"),
+                "only_tell": { "type": "boolean", "description": "Remove nothing, and answer what would be removed" },
                 "by": by(),
                 "why": text("Why: an identity"),
                 "view": text("The view in use")

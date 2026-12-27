@@ -6,6 +6,7 @@ use super::{
     new_datum::{differing_by_case, hinted, name_is_alias_of, New},
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
+    steps::written,
     Asked, Only, Part,
 };
 use crate::service::for_a_reader;
@@ -199,7 +200,7 @@ impl Add {
         })?;
         let added = datum.clone().or_else(|| answer["keys"]["it"].as_str().map(Into::into));
         let mut steps = cli.out.steps();
-        steps.offer(&["set", "show", &names.said(&set)], Some(&view));
+        steps.offer(&["set", "show", &written(&names.said(&set))], Some(&view));
         let mut lead = vec![
             ("datum", added.unwrap_or_default().into()),
             ("membership", answer["keys"]["place"].clone()),
@@ -290,7 +291,7 @@ impl Move {
             })
         })?;
         let mut steps = cli.out.steps();
-        steps.offer(&["set", "show", &names.said(&to)], Some(&view));
+        steps.offer(&["set", "show", &written(&names.said(&to))], Some(&view));
         let lead = [
             ("datum", datum.clone().into()),
             ("withdrawn", old.into()),

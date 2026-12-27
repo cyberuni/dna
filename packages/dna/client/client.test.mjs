@@ -99,6 +99,10 @@ async function everything({ ask }) {
 	await keep({ do: 'newest', most: 1, fields: ['name'], asked: { view: 'x' } })
 	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
 	await keep({ do: 'copy', place: join(folder, `copy-${count++}.dna`), by })
+	const would = await ask({ do: 'remove', datum: keys.ann, only_tell: true, by, view: 'x' })
+	assert.deepEqual([would.only_told, would.removes], [true, [keys.ann]])
+	const { removals } = await ask({ do: 'removed', asked })
+	assert.ok(!removals.some((one) => one.removes.includes(keys.ann)), 'nothing is removed')
 	const { removal } = await keep({ do: 'remove', datum: keys.ann, by, view: 'x' })
 	const removed = await keep({ do: 'removed', most: 1, asked })
 	assert.deepEqual([removed.removals[0].removal, removed.removed[keys.ann]], [removal, [removal]], 'R1145, R1150')
@@ -509,4 +513,18 @@ test('a service whose store is gone is not replaced', async () => {
 	// Also when it is too old for the program, which another client learns from its door.
 	writeFileSync(`${store}.door`, JSON.stringify({ ...door, speaks: 0 }))
 	await refused(dna({ store, program }), 'R506, R572')
+})
+
+test('a stranger takes no note away by calling it a view', async () => {
+	const { ask } = opened()
+	const { by } = await ask({ do: 'new-view', name: 'main', by: 'Ada', include: ['Ada'] })
+	const datums = [{ key: 'bo', content: 'Bo' }]
+	const [bo] = (await ask({ do: 'capture', by: '#bo', view: 'main', datums })).ids
+	for (const typedFirst of [false, true]) {
+		const [note] = (await ask({ do: 'capture', by, view: 'main', datums: [{ content: 'tea' }] })).ids
+		const said = [{ connects: { removes: note } }, { connects: { typed: note, type: 'view' } }]
+		await ask({ do: 'capture', by: bo, view: 'main', datums: typedFirst ? said.reverse() : said })
+		const newest = await ask({ do: 'newest', asked: { view: 'main' } })
+		assert.ok(JSON.stringify(newest).includes(note))
+	}
 })

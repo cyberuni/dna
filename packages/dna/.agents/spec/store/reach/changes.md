@@ -2172,6 +2172,20 @@ F162 of the second review of dna#147 Updated through the command: text.
 
 the judge of the specs, in the round after the second review of dna#147 (J21) Updated through the command: text.
 
+Independent review, 2026-12-27, F316: a view made by hand that includes nobody made `view list`, `view add` and `view remove` fail. Updated: text.
+
+Read again before the judge, 2026-12-27, against a later withdrawal, removal and replacement: a view that lost everybody is not one that never included anybody, and what is said at the edges. Updated: text.
+
+2026-12-27. Independent review, F318: anybody could take a datum of another away by calling it a view. Who recorded a view that never included anybody decides on it, and nobody else. Decided by the coordinating agent. Updated: text.
+
+Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
+
+Cold judge, 2026-12-27, next round: J4, a store in which no view includes anybody. The command was refused there already. Updated: text.
+
+Cold judge, 2026-12-27: J6 and J7, the second failed round in a row, so the rule was thought through anew ([Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576)). In place of a list of what is offered in which case, `view show` offers only what would succeed, and a view is removed and brought back from another one. The program now asks before it offers. Decided by the coordinating agent. Updated: text.
+
+Cold judge, 2026-12-27, after the rethink: J8, with R1181. It passed in the round after. Updated: text.
+
 ## R1181
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -2183,6 +2197,22 @@ Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163)
 the owner answered Q103 on 2026-12-26: the view `main` can never be removed or erased, in place of the check for the last view (dna#147, decisions#D162). F162 of its review: a view that was erased cannot come back. Updated through the command: text.
 
 the judge of the specs, in the round after the second review of dna#147 (J17) Updated through the command: text.
+
+Independent review, 2026-12-27, F316: a view made by hand that includes nobody made `view list`, `view add` and `view remove` fail. Updated: text.
+
+Read again before the judge, 2026-12-27, against a later withdrawal, removal and replacement: a view that lost everybody is not one that never included anybody, and what is said at the edges. Updated: text.
+
+2026-12-27. Independent review, F318: anybody could take a datum of another away by calling it a view. Who recorded a view that never included anybody decides on it, and nobody else. Decided by the coordinating agent. Updated: text.
+
+Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
+
+Cold judge, 2026-12-27, by the rule of [Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576): passed, with wording left (J2). Updated: text.
+
+Cold judge, 2026-12-27, next round: J5, a store in which no view includes anybody. The command was refused there already. Updated: text.
+
+Cold judge, 2026-12-27: J6 and J7, the second failed round in a row, so the rule was thought through anew ([Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576)). In place of a list of what is offered in which case, `view show` offers only what would succeed, and a view is removed and brought back from another one. The program now asks before it offers. Decided by the coordinating agent. Updated: text.
+
+Cold judge, 2026-12-27, after the rethink: J8, the first view stays also where no other view includes anybody. It passed in the round after. Updated: text.
 
 ## R1182
 
@@ -2297,6 +2327,10 @@ Cold judge, 2026-12-27, after the second review of the rows: J18 and J19. Update
 Cold judge, 2026-12-27, next round: J20. The rule is said anew. Updated: text.
 
 Cold judge, 2026-12-27, last round: J21. Updated: text.
+
+Read again before the judge, 2026-12-27, against a later withdrawal, removal and replacement: a view that lost everybody is not one that never included anybody, and what is said at the edges. Updated: text.
+
+Cold judge, 2026-12-27, by the rule of [Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576): passed, with wording left (J3). Updated: text.
 
 ## R1258
 

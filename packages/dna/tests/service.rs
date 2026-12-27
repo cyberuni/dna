@@ -1938,6 +1938,12 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     let mut agent = Agent::new(&place, &["--by", keeper, "--view", "kept"]);
     let erased = agent.call("dna_erase", &json!({ "datums": [secret] }));
     assert_eq!(erased["structuredContent"]["erased"], json!([secret]), "R24: {erased}");
+    // A removal that only tells removes nothing.
+    let note = place.note("a note", keeper).unwrap()["ids"][0].clone();
+    let would = agent.call("dna_remove", &json!({ "datum": note, "only_tell": true }));
+    assert_eq!(would["structuredContent"]["removes"], json!([note]), "{would}");
+    let removed = agent.call("dna_removed", &json!({}));
+    assert_eq!(removed["structuredContent"]["removals"], json!([]), "{removed}");
     // A message goes with its words (forget#R431), and what is left is told (forget#R432).
     let thread = place.note("a thread", keeper).unwrap()["ids"][0].clone();
     let post = json!({ "thread": thread, "text": "a secret" });
@@ -3028,13 +3034,60 @@ fn an_agent_whose_view_is_removed_while_it_runs_is_told() {
         .dna(&["view", "remove", "mission", "--by", &me, "--view", "chat"])
         .unwrap();
     let before = place.dna(&["store", "show"]).unwrap();
-    assert_eq!(by_name.refusal("dna_capture", &capture).0, "removed-view");
+    let (cause, message) = by_name.refusal("dna_capture", &capture);
+    assert_eq!(cause, "removed-view");
+    assert!(message.ends_with("Name another view in the call"), "{message}");
+    // So is a call that names the view itself.
+    let named = json!({ "datums": [{ "content": "x" }], "view": "mission" });
+    let (cause, message) = by_identity.refusal("dna_capture", &named);
+    assert_eq!(cause, "removed-view");
+    assert!(message.ends_with("Name another view in the call"), "{message}");
     assert_eq!(place.dna(&["store", "show"]).unwrap(), before, "nothing was recorded");
     // Whoever named the identity meant this view, removed or not.
     assert_eq!(by_identity.call("dna_capture", &capture)["isError"], false);
     assert_eq!(recorded_in(&place), mission);
     by_name.end();
     by_identity.end();
+}
+
+/// F318, by `dna do` and by a tool for agents. The client sends the same (`client/client.test.mjs`).
+#[test]
+fn a_stranger_takes_no_note_away_by_calling_it_a_view() {
+    let place = Place::new();
+    let me = place.me();
+    let mut agent = Agent::new(&place, &[]);
+    for by_agent in [false, true] {
+        for is_typed_first in [false, true] {
+            let words = format!("tea{by_agent}{is_typed_first}");
+            let note = place.note(&words, &me).unwrap()["ids"][0].clone();
+            let mut capture = |request: Value| match by_agent {
+                true => agent.call("dna_capture", &request)["structuredContent"].clone(),
+                false => {
+                    let mut request = request;
+                    request["do"] = "capture".into();
+                    place.dna(&["do", &request.to_string()]).unwrap()
+                }
+            };
+            let bo = capture(json!({ "by": "#bo", "view": "chat", "datums": [{ "key": "bo", "content": "Bo" }] }));
+            let mut datums = vec![
+                json!({ "connects": { "removes": note } }),
+                json!({ "connects": { "typed": note, "type": "view" } }),
+            ];
+            if is_typed_first {
+                datums.reverse();
+            }
+            let made = capture(json!({ "by": bo["ids"][0], "view": "chat", "datums": datums }));
+            assert_eq!(made["ids"].as_array().unwrap().len(), 2, "{made}");
+            for asked in [
+                json!({ "do": "newest", "asked": { "view": "chat" } }),
+                json!({ "do": "search", "words": words, "asked": { "view": "chat" } }),
+            ] {
+                let told = place.dna(&["do", &asked.to_string()]).unwrap();
+                assert!(told.to_string().contains(note.as_str().unwrap()), "{asked}: {told}");
+            }
+        }
+    }
+    agent.end();
 }
 
 /// A view that is replaced keeps its name, so nobody who uses it is locked out (capture#R1252).

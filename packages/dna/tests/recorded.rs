@@ -279,7 +279,7 @@ fn the_name_of_a_view_leads_to_the_first_one_that_has_it() {
     assert_eq!(both.last()["view"], made["keys"]["again"]);
 }
 
-/// A view that was typed by hand includes nobody, so no one in it can say that it is removed. Anybody can (capture#R1250).
+/// A view that was typed by hand includes nobody, so no one in it can say that it is removed. Who recorded it can (capture#R1250).
 #[test]
 fn a_view_that_includes_nobody_can_be_removed_and_stops_nothing() {
     let mut both = Both::new();
@@ -311,6 +311,199 @@ fn a_view_that_includes_nobody_can_be_removed_and_stops_nothing() {
     ] }));
     both.ask(no_view);
     assert_eq!(both.last()["view"], Value::Null, "it is back");
+}
+
+/// F316: views made by hand that include nobody. One has nothing but its type, one has a rule, and one was given somebody
+/// by an author who is not in it.
+#[test]
+fn a_view_that_includes_nobody_takes_no_request_away() {
+    let (mut both, main, mission, ada) = Both::two();
+    let made = both.ask(json!({ "do": "capture", "by": ada, "view": "main", "datums": [
+        { "key": "bare", "content": "bare" }, { "connects": { "typed": "#bare", "type": "view" } },
+        { "key": "field", "content": "job" },
+        { "key": "rule", "content": "rule" }, { "connects": { "typed": "#rule", "type": "view" } },
+        { "connects": { "view": "#rule", "reads": "#field", "by rule": "every" } },
+        { "key": "late", "content": "late" }, { "connects": { "typed": "#late", "type": "view" } },
+        { "key": "bo", "content": "Bo" }, { "key": "tom", "content": "Tom" },
+    ] }))["keys"]
+        .clone();
+    both.connect(&ada, json!({ "view": made["late"], "includes": ada }));
+    let bo = made["bo"].as_str().unwrap();
+    let odd = [&made["bare"], &made["rule"], &made["late"]];
+
+    let listed = both.ask(json!({ "do": "views" }))["views"].clone();
+    let ids: Vec<&Value> = listed.as_array().unwrap().iter().map(|view| &view["id"]).collect();
+    assert_eq!(ids, [&json!(main), &json!(mission), odd[0], odd[1], odd[2]]);
+    for at in 2..5 {
+        assert_eq!(listed[at]["includes"], json!([]), "store#K18");
+    }
+    let having = both.ask(json!({ "do": "views", "including": "Ada" }));
+    assert_eq!(having["including_count"], 2, "{having}");
+    both.view("third", Some("main"));
+    both.ask(json!({ "do": "change-view", "view": "mission", "by": "Ada", "include": [bo] }));
+    both.connect(&ada, json!({ "view": main, "may drop": made["field"] }));
+    let about = json!({ "subject": bo, "field": made["field"] });
+    let old = both.connect(&ada, about.clone());
+    let mut new = about;
+    new["replaces"] = json!(old);
+    both.connect(&ada, new);
+    let dropped = both.ask(json!({ "do": "drop", "by": ada, "view": "main" }));
+    assert_eq!(dropped["dropped"], json!([old]));
+
+    for view in odd {
+        assert_eq!(both.ask(json!({ "do": "view", "view": view }))["includes"], json!([]));
+        let itself = json!({ "do": "remove", "datum": view, "by": ada, "view": view });
+        assert_eq!(both.refused(itself), "view-in-use");
+        let by_another = json!({ "do": "remove", "datum": view, "by": bo, "view": "main" });
+        assert_eq!(both.refused(by_another), "not-allowed", "capture#R1250");
+        let removed = both.ask(json!({ "do": "remove", "datum": view, "by": ada, "view": "main" }));
+        assert_eq!(removed["taken_away"], json!([view]), "capture#R1250");
+        let left = both.ask(json!({ "do": "views" }))["views"].clone();
+        assert!(left.as_array().unwrap().iter().all(|one| one["id"] != *view), "{left}");
+        let again = json!({ "do": "remove", "datum": view, "by": ada, "view": "main" });
+        assert_eq!(both.refused(again), "already-removed");
+        let told = both.ask(json!({ "do": "view", "view": view }));
+        assert_eq!(told["removed_by"], json!([removed["removal"]]));
+        let back = json!({ "do": "remove", "datum": removed["removal"], "by": ada, "view": "main" });
+        assert_eq!(both.ask(back)["brought_back"], json!([view]));
+        let there = both.ask(json!({ "do": "views" }))["views"].clone();
+        assert!(
+            there.as_array().unwrap().iter().any(|one| one["id"] == *view),
+            "{there}"
+        );
+    }
+    // It is told before, and then nothing is recorded.
+    let before = both.last();
+    let only_tell = json!({ "do": "remove", "datum": mission, "by": ada, "view": "main", "only_tell": true });
+    assert_eq!(
+        both.ask(only_tell),
+        json!({ "only_told": true, "removes": [mission], "names": { mission.clone(): "mission" } })
+    );
+    assert_eq!(both.last(), before);
+    // A view that includes somebody is still removed only by one of them.
+    let of_others = json!({ "do": "remove", "datum": mission, "by": made["tom"], "view": "main" });
+    assert_eq!(both.refused(of_others), "not-allowed", "R1137");
+}
+
+impl Both {
+    /// `main` with Ada and Cy, a note of Ada in it, and Bo, whom no view includes.
+    fn with_a_stranger() -> (Both, [String; 4]) {
+        let mut both = Both::new();
+        let made = both.ask(json!({ "do": "new-view", "name": "main", "by": "Ada", "include": ["Ada", "Cy"] }));
+        let ada = made["by"].as_str().unwrap().to_owned();
+        let includes = both.ask(json!({ "do": "views" }))["views"][0]["includes"].clone();
+        let cy = includes
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|one| **one != json!(ada))
+            .unwrap();
+        let cy = cy.as_str().unwrap().to_owned();
+        let datums = json!([{ "key": "bo", "content": "Bo" }]);
+        let bo = both.ask(json!({ "do": "capture", "by": "#bo", "view": "main", "datums": datums }));
+        let datums = json!([{ "content": "a note about tea" }]);
+        let note = both.ask(json!({ "do": "capture", "by": ada, "view": "main", "datums": datums }));
+        let ids = [bo, note].map(|made| made["ids"][0].as_str().unwrap().to_owned());
+        let [bo, note] = ids;
+        (both, [ada, cy, bo, note])
+    }
+
+    /// What `main` tells of what is there, and of what is not.
+    fn told_in_main(&mut self, note: &str) -> Vec<Value> {
+        let asked = json!({ "view": "main" });
+        let requests = [
+            json!({ "do": "newest", "asked": asked }),
+            json!({ "do": "search", "words": "tea", "asked": asked }),
+            json!({ "do": "removed", "asked": asked }),
+            json!({ "do": "get", "ids": [note], "view": "main" }),
+        ];
+        let mut told: Vec<Value> = requests.map(|request| self.ask(request)).into();
+        // In which roles anybody connects it is told whoever did.
+        told[3]["datums"][0].as_object_mut().unwrap().remove("connected_as");
+        told
+    }
+}
+
+/// F318: somebody whom `main` does not include says that a note of Ada is a view, and takes it away. In `main` nothing
+/// of that has effect, in whatever order it was recorded.
+#[test]
+fn a_stranger_takes_nothing_away_by_calling_it_a_view() {
+    let typed = |note: &str| json!({ "connects": { "typed": note, "type": "view" } });
+    for role in ["removes", "withdraws", "replaces"] {
+        for (is_typed_first, is_one) in [(true, true), (true, false), (false, true), (false, false)] {
+            let (mut both, [ada, cy, bo, note]) = Both::with_a_stranger();
+            let before = both.told_in_main(&note);
+            assert!(before[0].to_string().contains(&note) && before[1].to_string().contains(&note));
+            let mut datums = vec![json!({ "connects": { role: note } }), typed(&note)];
+            if is_typed_first {
+                datums.reverse();
+            }
+            let captures = match is_one {
+                true => vec![datums],
+                false => datums.into_iter().map(|one| vec![one]).collect(),
+            };
+            for datums in captures {
+                both.ask(json!({ "do": "capture", "by": bo, "view": "main", "datums": datums }));
+            }
+            let context = format!("{role}, typed first: {is_typed_first}, in one: {is_one}");
+            assert_eq!(both.told_in_main(&note), before, "{context}");
+            // Nor by a request, in whatever view.
+            for view in ["main", &note] {
+                for asked in [
+                    json!({ "do": "remove", "datum": note, "by": bo, "view": view }),
+                    json!({ "do": "erase", "datums": [note], "by": bo, "view": view }),
+                    json!({ "do": "erase", "datums": [note], "what": "whole", "by": bo, "view": view }),
+                    json!({ "do": "drop", "by": bo, "view": view }),
+                ] {
+                    both.refused(asked);
+                }
+            }
+            assert_eq!(both.told_in_main(&note), before, "{context}");
+            // Whom `main` includes still takes it away there.
+            both.ask(
+                json!({ "do": "capture", "by": cy, "view": "main", "datums": [{ "connects": { "removes": note } }] }),
+            );
+            assert!(!both.told_in_main(&note)[0].to_string().contains(&note), "{context}");
+            assert_ne!(ada, cy);
+        }
+    }
+}
+
+/// capture#R1250: it is not who said that it is a view.
+#[test]
+fn a_view_that_includes_nobody_is_decided_on_by_who_recorded_it() {
+    let (mut both, [ada, cy, bo, note]) = Both::with_a_stranger();
+    let datums =
+        json!([{ "connects": { "typed": note, "type": "view" } }, { "connects": { "view": note, "includes": bo } }]);
+    both.ask(json!({ "do": "capture", "by": bo, "view": "main", "datums": datums }));
+    let is_listed = |both: &mut Both| both.ask(json!({ "do": "views" }))["views"][1]["id"] == json!(note);
+    assert!(is_listed(&mut both));
+    for other in [&bo, &cy] {
+        let asked = json!({ "do": "remove", "datum": note, "by": other, "view": "main" });
+        assert_eq!(both.refused(asked), "not-allowed");
+        let removes = json!([{ "key": "gone", "connects": { "removes": note } }]);
+        both.ask(json!({ "do": "capture", "by": other, "view": "main", "datums": removes }));
+        assert!(is_listed(&mut both), "{other}");
+        assert_eq!(both.ask(json!({ "do": "view", "view": note }))["removed_by"], json!([]));
+    }
+    let removed = both.ask(json!({ "do": "remove", "datum": note, "by": ada, "view": "main" }));
+    assert!(!is_listed(&mut both));
+    let back = json!({ "do": "remove", "datum": removed["removal"], "by": bo, "view": "main" });
+    assert_eq!(both.refused(back.clone()), "not-allowed");
+    let mut by_ada = back;
+    by_ada["by"] = json!(ada);
+    both.ask(by_ada);
+    assert!(is_listed(&mut both));
+}
+
+/// F315: whom the view includes is not read for that.
+#[test]
+fn the_identity_of_a_view_is_told_alone() {
+    let (mut both, _, mission, ada) = Both::two();
+    let asked = json!({ "do": "view", "view": "mission", "only_identity": true });
+    assert_eq!(both.ask(asked.clone()), json!({ "view": mission }));
+    both.ask(json!({ "do": "remove", "datum": mission, "by": ada, "view": "main" }));
+    assert_eq!(both.refused(asked), "removed-view");
 }
 
 #[test]

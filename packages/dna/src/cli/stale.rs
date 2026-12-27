@@ -34,8 +34,8 @@ pub struct Told {
 struct Reason {
     short: String,
     whole: String,
-    /// The short words count values that they do not name.
-    is_counted: bool,
+    /// The short words leave out values, so that the whole ones say more.
+    leaves_out: bool,
 }
 
 /// The two states that are told, as a person reads them.
@@ -81,7 +81,7 @@ impl Told {
         let more = self.lines.len().saturating_sub(TOLD);
         match (first.is_empty(), more) {
             (true, _) => "".into(),
-            (false, 0) if told().any(|one| one.is_counted) => format!("{}; --full shows all", first.join("; ")).into(),
+            (false, 0) if told().any(|one| one.leaves_out) => format!("{}; --full shows all", first.join("; ")).into(),
             (false, 0) => first.join("; ").into(),
             (false, more) => format!("{}; and {more} more, --full shows all", first.join("; ")).into(),
         }
@@ -178,7 +178,7 @@ struct Line {
     is_named: bool,
     short: String,
     whole: String,
-    is_counted: bool,
+    leaves_out: bool,
 }
 
 impl<'n, 'a> Known<'n, 'a> {
@@ -266,6 +266,13 @@ impl<'n, 'a> Known<'n, 'a> {
         all
     }
 
+    /// Whether a datum was recorded by a time.
+    fn is_recorded_by(&self, id: &str, until: Option<&str>) -> bool {
+        // DNA writes each time in the same form, so the texts are in the order of the times.
+        let at = self.datums.get(id).and_then(|one| one["recording"]["at"].as_str());
+        at.is_some_and(|at| until.is_some_and(|until| at <= until))
+    }
+
     /// The values that hold now in a field and that are not among `new`: they held before as well.
     fn beside(&mut self, field: &Field, new: &[&str]) -> Result<Vec<String>, Stop> {
         if !self.holding.contains_key(field) {
@@ -303,8 +310,10 @@ impl<'n, 'a> Known<'n, 'a> {
         let is_unknown = report.state == "unknown";
         // What the text itself is about needs no name, as the text stands beside it.
         let own = self.connects(&report.id, "subject").unwrap_or(&report.id).to_owned();
+        let until = self.datums.get(&report.id).map(|one| &one["recording"]["at"]);
+        let until = until.and_then(Value::as_str).map(str::to_owned);
         for reason in each(&report.because) {
-            all.extend(self.reason(reason, is_unknown, &own)?);
+            all.extend(self.reason(reason, is_unknown, &own, until.clone())?);
         }
         // Of a thing that was erased as a whole, nothing else needs to be told.
         let erased = each(&report.because).filter(|reason| reason["cause"] == "erased");
@@ -324,7 +333,7 @@ impl<'n, 'a> Known<'n, 'a> {
             let line = Reason {
                 short: with(&line.short, false),
                 whole: with(&line.whole, true),
-                is_counted: line.is_counted,
+                leaves_out: line.leaves_out,
             };
             if !lines.iter().any(|one| one.whole == line.whole) {
                 lines.push(line);
@@ -333,7 +342,13 @@ impl<'n, 'a> Known<'n, 'a> {
         Ok(lines)
     }
 
-    fn reason(&mut self, reason: &Value, is_unknown: bool, own: &str) -> Result<Vec<Line>, Stop> {
+    fn reason(
+        &mut self,
+        reason: &Value,
+        is_unknown: bool,
+        own: &str,
+        until: Option<String>,
+    ) -> Result<Vec<Line>, Stop> {
         let source = reason["source"].as_str().unwrap_or_default();
         // A fact, or a reading, is about another datum than itself.
         let about = self.connects(source, "subject").or_else(|| self.connects(source, "of"));
@@ -342,7 +357,7 @@ impl<'n, 'a> Known<'n, 'a> {
         let said = |thing: &str, words: String| Line {
             thing: thing.to_owned(),
             is_named: false,
-            is_counted: false,
+            leaves_out: false,
             short: words.clone(),
             whole: words,
         };
@@ -397,7 +412,16 @@ impl<'n, 'a> Known<'n, 'a> {
                     ..said(&about, why(&reason["why"], &name))
                 }]
             }
-            cause => self.differs(source, &about, cause == "corrected", (&was, &now), &reason["totals"])?,
+            cause => {
+                let sides = (&was[..], &now[..]);
+                self.differs(
+                    source,
+                    &about,
+                    (cause == "corrected", until.as_deref()),
+                    sides,
+                    &reason["totals"],
+                )?
+            }
         })
     }
 
@@ -423,7 +447,7 @@ impl<'n, 'a> Known<'n, 'a> {
         Line {
             thing: thing.to_owned(),
             is_named: false,
-            is_counted: false,
+            leaves_out: false,
             short: format!("{field} {}", words(&short(value))),
             whole: format!("{field} {}", words(value)),
         }
@@ -434,7 +458,7 @@ impl<'n, 'a> Known<'n, 'a> {
         &mut self,
         source: &str,
         about: &str,
-        is_corrected: bool,
+        (is_corrected, until): (bool, Option<&str>),
         (was, now): (&[&str], &[&str]),
         totals: &Value,
     ) -> Result<Vec<Line>, Stop> {
@@ -469,38 +493,51 @@ impl<'n, 'a> Known<'n, 'a> {
             if summed.contains(&(field.0.clone(), field.1.clone())) {
                 continue;
             }
-            // What held then and holds now is in neither list. A correction lists all that holds.
-            let beside = match is_corrected {
-                true => vec![],
-                false => self.beside(&field, &now)?,
+            // What held then and holds now is in neither list. Only where the source is a fact that gave way, all that holds
+            // now is listed, so what was recorded before the text is no news.
+            let (beside, now) = match was.contains(&source) {
+                true => {
+                    let (before, now): (Vec<&str>, Vec<&str>) =
+                        now.into_iter().partition(|one| self.is_recorded_by(one, until));
+                    (self.values(&before), now)
+                }
+                false => (self.beside(&field, &now)?, now),
             };
+            let (gone, is_said_again) = (was.len(), !now.is_empty());
             let with = |facts: &[&str]| {
                 let mut all = beside.clone();
                 all.extend(self.values(facts).into_iter().filter(|value| !beside.contains(value)));
                 all
             };
             let (was, now) = (with(&was), with(&now));
-            if was == now {
-                let words = format!("is {} still, and was said again", joined(&was, true));
-                let whole = format!("is {} still, and was said again", joined(&was, false));
+            let is_same = was.len() == now.len() && was.iter().all(|value| now.contains(value));
+            if is_same {
+                let why = match (is_said_again, gone) {
+                    (true, _) => "was said again".to_owned(),
+                    (false, 1) => "a fact that said so is gone".to_owned(),
+                    (false, gone) => format!("{gone} facts that said so are gone"),
+                };
+                let words = format!("is {} still, and {why}", joined(&was, true));
+                let whole = format!("is {} still, and {why}", joined(&was, false));
                 let name = self.name(&field.1);
                 lines.push(Line {
                     thing: field.0,
                     is_named: false,
-                    is_counted: was.len() > TOLD,
+                    leaves_out: was.len() > TOLD,
                     short: format!("{name} {words}"),
                     whole: format!("{name} {whole}"),
                 });
                 continue;
             }
             let name = self.name(&field.1);
-            let words = |cut: bool| format!("{name}{}", turned(&was, &now, cut));
+            let (short, leaves_out) = turned(&was, &now, true);
+            let (whole, _) = turned(&was, &now, false);
             lines.push(Line {
                 thing: field.0,
                 is_named: false,
-                is_counted: was.len().max(now.len()) > TOLD,
-                short: words(true),
-                whole: words(false),
+                leaves_out,
+                short: format!("{name}{short}"),
+                whole: format!("{name}{whole}"),
             });
         }
         // What is there at both moments, such as a member at another place, is told once.
@@ -550,7 +587,7 @@ impl<'n, 'a> Known<'n, 'a> {
             return Line {
                 thing: set.to_owned(),
                 is_named: true,
-                is_counted: false,
+                leaves_out: false,
                 short: words(&self.told(set), &self.told(member)),
                 whole: words(&self.label(set), &self.label(member)),
             };
@@ -568,7 +605,7 @@ impl<'n, 'a> Known<'n, 'a> {
         Line {
             thing: about.to_owned(),
             is_named: one == about || self.connects(one, "of") == Some(about),
-            is_counted: false,
+            leaves_out: false,
             short: words(&self.told(one)),
             whole: words(&self.label(one)),
         }
@@ -585,26 +622,25 @@ enum Turn {
     Other,
 }
 
-/// What a field held and holds. Of one that holds many values, what is new and what is gone is counted.
-fn turned(was: &[String], now: &[String], cut: bool) -> String {
+/// What a field held and holds, and whether some values are left out. Of one that holds many values, what is new and what
+/// is gone is counted.
+fn turned(was: &[String], now: &[String], cut: bool) -> (String, bool) {
     let is_new_list = was.is_empty() && now.len() > 1;
     if !is_new_list && was.len().max(now.len()) <= TOLD {
-        return format!(" was {}, now {}", joined(was, cut), joined(now, cut));
+        return (format!(" was {}, now {}", joined(was, cut), joined(now, cut)), false);
     }
-    let differ = |all: &[String], other: &[String], what: &str| {
+    let mut leaves_out = false;
+    let mut differ = |all: &[String], other: &[String], what: &str| {
         let other: HashSet<&String> = other.iter().collect();
         let all: Vec<String> = all.iter().filter(|one| !other.contains(one)).cloned().collect();
         let first = &all[..if cut { all.len().min(TOLD) } else { all.len() }];
+        leaves_out |= first.len() < all.len();
         let such_as = if first.len() < all.len() { "such as " } else { "" };
         (!all.is_empty()).then(|| format!("{} {what}, {such_as}{}", all.len(), joined(first, cut)))
     };
     let both = [differ(now, was, "new"), differ(was, now, "gone")];
     let both: Vec<String> = both.into_iter().flatten().collect();
-    // Without a difference only the order is another.
-    match both.is_empty() {
-        true => format!(" was {}, now {}", joined(was, cut), joined(now, cut)),
-        false => format!(": {}", both.join(", ")),
-    }
+    (format!(": {}", both.join(", ")), leaves_out)
 }
 
 /// Values beside each other. Told short, of many only the first ones, and how many there are.

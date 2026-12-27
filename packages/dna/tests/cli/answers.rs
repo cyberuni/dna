@@ -501,3 +501,77 @@ fn a_value_that_was_said_again_is_told_as_that() {
         "R1081: {whole}"
     );
 }
+
+/// R1081: what was there before a fact was corrected or changed is not new.
+#[test]
+fn a_changed_fact_counts_only_what_came_in_its_place() {
+    for change in ["correct", "change"] {
+        let ada = Ada::new();
+        ada.add(&["Eel"]);
+        let facts: Vec<String> = (1..6)
+            .map(|at| {
+                let made = ada.json(&["fact", "add", "Eel", &format!("note=v{at}")]);
+                made["fact"].as_str().or(made["ids"][0].as_str()).unwrap().to_owned()
+            })
+            .collect();
+        let few = ada.add(&["Few"]);
+        let one = ada.json(&["fact", "add", "Few", "note=v1"]);
+        ada.done(&["fact", "add", &few, "note=v2"]);
+        let one = one["fact"].as_str().or(one["ids"][0].as_str()).unwrap().to_owned();
+        // A fact named by its identity is what the text rests on, and not its thing.
+        let of_many = ada.add(&["Of many", "--derived-from", &facts[1]]);
+        let of_few = ada.add(&["Of few", "--derived-from", &one]);
+        ada.done(&["fact", change, &facts[1], "w2"]);
+        ada.done(&["fact", change, &one, "w1"]);
+        assert_eq!(
+            stale(&ada, &of_many, "name"),
+            "Eel: note: 1 new, w2, 1 gone, v2",
+            "R1081: {change}"
+        );
+        assert_eq!(
+            stale(&ada, &of_few, "name"),
+            "Few: note was v2 / v1, now v2 / w1",
+            "R1081: {change}"
+        );
+        // Nothing was left out, so `--full` shows no more (F119).
+        let shown = ada.done(&["datum", "show", &of_many]);
+        assert!(!shown.contains("shows all"), "R1081: {shown}");
+    }
+}
+
+/// R1081: the same values are the same in any order.
+#[test]
+fn values_that_came_back_in_another_order_are_the_same() {
+    let ada = Ada::new();
+    ada.add(&["Ann", "note=a"]);
+    ada.done(&["fact", "add", "Ann", "note=b"]);
+    let text = ada.add(&["Two notes", "--derived-from", "Ann"]);
+    let shown = ada.json(&["fact", "show", "Ann", "note"]);
+    for fact in shown["facts"].as_array().unwrap() {
+        ada.done(&["fact", "remove", fact["fact"].as_str().unwrap()]);
+    }
+    ada.done(&["fact", "add", "Ann", "note=b"]);
+    ada.done(&["fact", "add", "Ann", "note=a"]);
+    assert_eq!(
+        stale(&ada, &text, "name"),
+        "Ann: note is a / b still, and was said again",
+        "R1081"
+    );
+}
+
+/// R1081: of two who say the same, one can take it back.
+#[test]
+fn a_value_that_one_of_two_took_back_was_not_said_again() {
+    let ada = Ada::new();
+    ada.done(&["view", "change", "chat", "--include", "Bot"]);
+    ada.add(&["Eel", "note=x"]);
+    ada.done(&["fact", "add", "Eel", "note=x", "--by", "Bot"]);
+    let text = ada.add(&["A note", "--derived-from", "Eel"]);
+    let shown = ada.json(&["fact", "show", "Eel", "note"]);
+    ada.done(&["fact", "remove", shown["facts"][0]["fact"].as_str().unwrap()]);
+    assert_eq!(
+        stale(&ada, &text, "name"),
+        "Eel: note is x still, and a fact that said so is gone",
+        "R1081"
+    );
+}

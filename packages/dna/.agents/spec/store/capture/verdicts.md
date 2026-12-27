@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 5, 2 | J12, R1254: a question for what connects a view finds the recordings made there; J14, R1253: a plain capture that changes whom a view includes | claude-sonnet-5-6 |  |  |  | 01c168e5466a | 2026-12-27 | a6b5a2c0 |
+| README.md | 5, 2, 0 |  | claude-sonnet-5-6 | One rule says for every recording which view it names, so each kind of request needs no rule of its own | A test sent each kind of request that records with a view, and each recording named that view; the third round then found nothing in these statements |  | d845d511558e | 2026-12-27 | 322dda12 |

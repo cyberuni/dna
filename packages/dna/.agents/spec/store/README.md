@@ -455,7 +455,7 @@ flowchart TD
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D144 -->
 - **R1255** (assumed) A store that an older DNA wrote names no view in the recordings that it has, and DNA adds none to them. A question about it has the same answer before and after, but that the view of a recording is told as none (capture#R1254) (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D181 -->
-- **R1256** (assumed) A program of an older DNA records through a newer service as before, without a view, so capture#R1250 decides the view. A service that does not know the view is too old for a newer program that sends it, so what reach#R506 and reach#R555 say of such a service holds (E1).
+- **R1256** (assumed) A program of an older DNA records through a newer service as before. Where its request names a view already, as an edit does, capture#R1253 says in which view that is recorded. Where it cannot name one, as in a plain capture, capture#R1250 does. A service of a DNA before this one is too old for a program of this one, also for a request that it would know, so what reach#R506 and reach#R555 say of such a service holds (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D182 -->
 
 ### UC2

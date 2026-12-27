@@ -1,6 +1,7 @@
 name: release
 # Offers the version in packages/dna/Cargo.toml for install and update (D101, D108, D111). Start it by hand on main.
 # It publishes only after the tests passed on every supported system and a reviewer of the environment `release` said yes.
+# Then the released site begins anew at that version (D161). The steps are in packages/dna/docs/design.md.
 on:
   workflow_dispatch:
 
@@ -21,6 +22,12 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@v7
+      - name: Check that the site at /dna/ follows the releases
+        run: |
+          if ! grep -qxF "    if: github.ref == 'refs/heads/released-site'" .github/workflows/deploy-docs.yml; then
+            echo "::error::The site at /dna/ still follows main. In .github/workflows/deploy-docs.yml, under root, change refs/heads/main to refs/heads/released-site."
+            exit 1
+          fi
       - run: node packages/dna/release/check.mjs
         env:
           GH_TOKEN: ${{ github.token }}
@@ -92,3 +99,27 @@ jobs:
       - run: node packages/dna/release/offer.mjs offer
         env:
           GH_TOKEN: ${{ github.token }}
+
+  # Apart from `publish`, so that it can be run again when only this fails.
+  site:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      # To move the branch.
+      contents: write
+      # To start deploy-docs. A push with this token starts no workflow.
+      actions: write
+    steps:
+      - name: Begin the released site at this version, and publish it
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          refs="repos/$GH_REPO/git/refs"
+          found=$(gh api "repos/$GH_REPO/git/matching-refs/heads/released-site" --jq 'any(.[]; .ref == "refs/heads/released-site")')
+          if [ "$found" = true ]; then
+            gh api --silent --method PATCH "$refs/heads/released-site" -f sha="$GITHUB_SHA" -F force=true
+          else
+            gh api --silent --method POST "$refs" -f ref=refs/heads/released-site -f sha="$GITHUB_SHA"
+          fi
+          gh workflow run deploy-docs.yml --ref released-site

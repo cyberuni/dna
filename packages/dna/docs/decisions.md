@@ -548,7 +548,7 @@ owner asked to bring the repository up to the standard of the others. The result
 drift. A check that the shared workflow cannot run would change this.
 
 **D100. The documentation site is published.** Owner, on 2026-12-22, who answered yes when asked whether it should go live now that the
-repository is public. This ends D46. Agent: it goes to GitHub Pages whenever it changes on `main`. Alternative: publish only
+repository is public. This ends D46. Agent: it goes to GitHub Pages by itself. What is published where is in D161. Alternative: publish only
 by hand. Rejected because the site would then fall behind. What would change it: the repository becomes private again.
 
 **D101. The program is installed with curl, and updates itself with `dna update`.** Owner, on 2026-12-23: "I thought we are installing through
@@ -968,6 +968,13 @@ It goes on for a while, because it is the last that holds the data, and because 
 The five minutes are only for a file that no name leads to any more, so that nobody else can open it. The system tells that of the file which the service holds open. Somebody may go on with a file that was moved, or that has another hard link, and when the old service stops, SQLite writes the end of its log into that file. So such a service goes on for the hour, as before, and also where the system does not tell.
 Alternatives: give every file that is not at its place the five minutes, which makes that harm come sooner; stop at once, which takes the data from somebody who could still get it back; and a method of the client that stops the service, which helps only a program that knows to call it, and can still be added.
 What would change it: somebody who needed the data after the five minutes, or an end of the service that writes nothing into a file that was moved.
+
+**D161. The site shows the released version, and `main` is beside it at `/dna/next/`.** Owner, on 2026-12-26, on [dna#140](https://github.com/cyberuni/dna/issues/140), who answered its question Q89: "yes, set up the release site and /next/".
+The site described `main`, and the install command gives the latest release. So a visitor read about commands that the program did not have.
+Agent: the released site is built from the branch `released-site`. The release makes it begin at the commit of the version, and small fixes of texts go there too. Every page of `/dna/next/` says that it is about the next version, and search engines are told not to list them.
+The released site follows `main` until 0.2.0, because the pages of 0.1.0 are older and worse than those that are there now. The install command, `dna docs` and the addresses in the program lead to the released site. The steps are in [design.md](design.md).
+Alternatives: one site from `main` with notes on what is new, which is easy to forget; a copy of the site for each version, too much for 0.x; and to build the released site from the tag, where a wrong word stays until the next release.
+What would change it: people who stay on an older version and need its pages on the web.
 
 ## Known tensions
 

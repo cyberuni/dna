@@ -87,6 +87,13 @@ enum Step {
         scope: bool,
         seen: Option<usize>,
     },
+    /// Something noted of the place of somebody in a set, or a reading of that place.
+    About {
+        by: usize,
+        what: usize,
+        field: usize,
+        reading: bool,
+    },
     /// Something worked out from others. It can be a fact itself.
     Derive {
         by: usize,
@@ -179,6 +186,8 @@ fn step() -> impl Strategy<Value = Step> {
         1 => (0..3usize, n).prop_map(|(by, what)| Step::Erase { by, what }),
         3 => (0..3usize, 0..4usize, prop::option::of(0..9usize), prop::option::of(0..8usize), any::<bool>(), prop::option::of(any_one()))
             .prop_map(|(by, thing, part, start, scope, seen)| Step::Read { by, thing, part, start, scope, seen }),
+        3 => (0..3usize, any_one(), 0..4usize, any::<bool>())
+            .prop_map(|(by, what, field, reading)| Step::About { by, what, field, reading }),
         8 => (0..3usize, prop::collection::vec(any_one(), 1..4), prop::option::of((0..4usize, 0..4usize)), any::<bool>(), prop::option::of(any_one()))
             .prop_map(|(by, from, about, scope, seen)| Step::Derive { by, from, about, scope, seen }),
         3 => (0..3usize, 0..4usize, 0..4usize, prop::option::of(0..4usize), prop::option::of(any_one()))
@@ -410,6 +419,25 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
                 reading = reading.link(v::STARTS_AT, cast.days[start]);
             }
             capture(*by, placed(reading, *scope, *seen, cast, store))
+        }
+        Step::About {
+            by,
+            what,
+            field,
+            reading,
+        } => {
+            let is_place = |id: &Id| {
+                let datum = store.find(*id).unwrap().unwrap();
+                datum.one(v::MEMBER).is_some() && datum.one(v::SET).is_some()
+            };
+            let places: Vec<Id> = all.iter().copied().filter(is_place).collect();
+            pick(&places, *what).map_or(Act::Nothing, |place| {
+                let datum = match reading {
+                    true => NewDatum::new().link(v::OF, place),
+                    false => NewDatum::fact(place, cast.fields[*field]).with(4),
+                };
+                capture(*by, datum)
+            })
         }
         Step::Derive {
             by,
@@ -1242,8 +1270,9 @@ fn shape_of(shape: &str, cast: &Cast, next: Id, many: usize) -> (Vec<NewDatum>, 
     }
 }
 
-/// derive#R1190: a membership goes with its member and with its set, so a text that was worked out from it, or from a reading
-/// of it, is stale without either. The report names what was removed.
+/// derive#R1190, derive#R1191: a membership goes with its member and with its set. So a text that was worked out from it, from
+/// a reading of it, or from what was noted of it, is stale without either, and without the membership itself. The report
+/// names what was removed.
 #[test]
 fn a_membership_goes_with_its_member_and_with_its_set() {
     let folder = tempfile::tempdir().unwrap();
@@ -1267,7 +1296,11 @@ fn a_membership_goes_with_its_member_and_with_its_set() {
         let member = put(store.as_mut(), NewDatum::new().link(v::MEMBER, ben).link(v::SET, trip));
         let reading = put(store.as_mut(), NewDatum::new().link(v::OF, member));
         let on = |source: Id| NewDatum::saying("a text").link(v::DERIVED_FROM, source);
-        let texts = [member, reading].map(|source| put(store.as_mut(), on(source)));
+        let role = put(store.as_mut(), NewDatum::fact(member, cast.fields[0]).with("driver"));
+        let remark = put(store.as_mut(), NewDatum::fact(role, cast.fields[0]).with("since May"));
+        let of_remark = put(store.as_mut(), NewDatum::new().link(v::OF, remark));
+        let sources = [member, reading, role, remark, of_remark];
+        let texts = sources.map(|source| put(store.as_mut(), on(source)));
         let check = |store: &dyn Store, change: Id, removed: &[Id]| {
             let found = kept(store, &cast, Some(&[change]), Whose::Included, None);
             assert_eq!(
@@ -1291,6 +1324,10 @@ fn a_membership_goes_with_its_member_and_with_its_set() {
         check(store.as_ref(), trip_again, &[ben]);
         let ben_again = put(store.as_mut(), remove(no_ben));
         check(store.as_ref(), ben_again, &[]);
+        let off_the_trip = put(store.as_mut(), remove(member));
+        check(store.as_ref(), off_the_trip, &[member]);
+        let on_the_trip = put(store.as_mut(), remove(off_the_trip));
+        check(store.as_ref(), on_the_trip, &[]);
     }
 }
 

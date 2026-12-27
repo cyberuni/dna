@@ -7,6 +7,7 @@
 //! ```
 //!
 //! Each `part` is one that answers have now and the other build does not give, such as `takes_over`. It is left out.
+//! `views.names` leaves out only the `names` of each item of `views`, which a build from before D162 does not give.
 //! With `removed` among them, no thing and no note is removed, since the other build does not know what that means.
 //! A correction of a removal then has no text and names something, because it would be a note otherwise.
 //! Half of the stores are made mostly of edits that meet: plans, corrections and texts that rest on them, some by
@@ -175,6 +176,12 @@ fn even(value: &mut Value, left_out: &[String]) {
         Value::Object(parts) => {
             parts.retain(|part, _| !left_out.contains(part));
             for (part, value) in parts {
+                let inside = left_out.iter().filter_map(|out| out.strip_prefix(&format!("{part}.")));
+                let inside: Vec<&str> = inside.collect();
+                let items = value.as_array_mut().into_iter().flatten();
+                for item in items.filter_map(Value::as_object_mut) {
+                    item.retain(|name, _| !inside.contains(&name.as_str()));
+                }
                 if let ("removed_by", Some(removals)) = (part.as_str(), value.as_array_mut()) {
                     removals.sort_by_key(Value::to_string);
                 }

@@ -233,7 +233,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     if self.scopes.contains(&Some(scope)) || found.contains(&scope) {
                         continue;
                     }
-                    match self.holds(id, Some(scope)) {
+                    match self.is_shown_and_holds(id, Some(scope)) {
                         Ok(true) => found.insert(scope),
                         // The moment that is asked about can be none of a story.
                         Ok(false) | Err(Refusal::NotOnTimeline { .. }) => continue,
@@ -245,7 +245,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(found.into_iter().collect())
     }
 
-    /// The facts of a field that count and that its state does not give: what was corrected, what was removed, what
+    /// The facts of a field that are shown and that its state does not give: what was corrected, what was removed, what
     /// ended, and what starts later. The oldest first (R1033).
     pub fn others(&self, thing: Id, state: &FieldState) -> Result<Others, Refusal> {
         self.others_that(thing, state, Those::All)
@@ -276,7 +276,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut ids = BTreeSet::new();
         for &thing in self.all_merged(thing)?.iter() {
             for id in self.facts(thing, v::SUBJECT, field)? {
-                if given.contains(&id) || !self.counted(id)? || !self.in_scope(id, scope)? {
+                if given.contains(&id) || !self.is_shown(id)? || !self.in_scope(id, scope)? {
                     continue;
                 }
                 // What became of a fact takes longer to find than whether it is asked about.
@@ -398,7 +398,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         // What was removed is not given, whatever the rule (R1032).
         if rule == v::CURRENT {
             for (id, ended_by) in self.sift(&left.placed, &*self.lines(thing, field, scope)?, scope, at)? {
+                // What holds was worked out from every fact of the field, whether or not it is shown.
                 match ended_by {
+                    _ if !self.is_shown(id)? => {}
                     None => ids.push(id),
                     Some(by) => history_dropped |= self.held(by)?.is_dropped(),
                 }
@@ -406,7 +408,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         } else {
             let own_end = rule == v::SUM;
             for (id, span) in &left.placed {
-                if span.started(at) && !(own_end && span.over(at)) && !self.is_removed(*id, scope, at)? {
+                if self.is_shown(*id)?
+                    && span.started(at)
+                    && !(own_end && span.over(at))
+                    && !self.is_removed(*id, scope, at)?
+                {
                     ids.push(*id);
                 }
             }
@@ -428,6 +434,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 in_doubt,
             });
         }
+        let mut unplaced = vec![];
+        for id in &left.unplaced {
+            if self.is_shown(*id)? {
+                unplaced.push(*id);
+            }
+        }
         let (mut summed, mut total_in_doubt) = (vec![], vec![]);
         let reading = if rule == v::SUM && !standing.is_empty() {
             summed.extend(standing.iter().map(|one| one.fact.id));
@@ -443,12 +455,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             rule_unusable,
             summed,
             total_in_doubt,
-            unplaced: left.unplaced.clone(),
+            unplaced,
             history_dropped,
         })
     }
 
-    /// Steps 1 to 3: gather, keep what counts, and leave out what is corrected.
+    /// Steps 1 to 3: gather, and keep what stands. Whether it is shown is asked where the answer is made.
     fn left(&self, thing: Id, field: Id, scope: Option<Id>) -> Result<Rc<Left>, Refusal> {
         let key = self.in_field(thing, field, scope)?;
         if let Some(left) = self.left.borrow().get(&key) {

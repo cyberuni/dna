@@ -122,7 +122,7 @@ fn why_gone<N: Network + ?Sized>(reader: &Reader<'_, N>, datum: &Datum) -> Resul
     if datum.is_erased() {
         return Ok(Gone::Erased);
     }
-    if !reader.heeds(datum.id)? {
+    if !reader.is_shown_whenever_recorded(datum.id)? {
         return Ok(Gone::NotCounted);
     }
     if reader.is_corrected(datum.id)? {

@@ -23,6 +23,9 @@ pub(super) type InField = (Id, Id, Option<Id>);
 /// The facts of a field, for each scope that they are of.
 pub(super) type InScopes = HashMap<Option<Id>, Vec<Id>>;
 
+/// The points of a timeline, each with its place and the membership that gives it.
+type Points = HashMap<Id, (i64, Id)>;
+
 /// A datum in a scope, at a place on its timeline.
 type Placed = (Id, Option<Id>, i64);
 
@@ -71,7 +74,7 @@ pub struct Reader<'n, N: Network + ?Sized> {
     pub(super) listed: Seen<Id, Option<Id>>,
     /// Whether all that were merged with each other are removed, by the first of them.
     pub(super) away: Seen<Id, bool>,
-    lines: Seen<Id, Option<Rc<HashMap<Id, i64>>>>,
+    lines: Seen<Id, Option<Rc<Points>>>,
     /// The line of values that each fact belongs to. What was captured decides it, so it never changes.
     values: Rc<Seen<Id, Option<Id>>>,
     pub(super) current: Seen<InField, Rc<HashSet<Id>>>,
@@ -318,8 +321,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                     .is_some_and(|recording| self.also.contains(&recording.id))))
     }
 
-    /// Whether its author counts, whenever it was recorded.
-    pub fn heeds(&self, id: Id) -> Result<bool, Refusal> {
+    /// Whether the view includes its author, whenever it was recorded. No place asks this itself: see `stands` and
+    /// `is_shown`.
+    fn is_by_included(&self, id: Id) -> Result<bool, Refusal> {
         if let Some((_, times)) = self.itself.as_ref().filter(|_| !id.is_vocabulary()) {
             return Ok(self.recording(id)?.is_some_and(|recording| times.counts(&recording)));
         }
@@ -368,21 +372,58 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(recording)
     }
 
-    /// Recorded by the chosen point, by an author that counts. The starting vocabulary always counts.
+    /// Recorded by the chosen point, by an author whom the view includes. A word of DNA always is. Both of the questions
+    /// below go by this for now, so a place that asks one of them does not ask this.
     pub fn counted(&self, id: Id) -> Result<bool, Refusal> {
         if id.is_vocabulary() {
             return Ok(true);
         }
-        Ok(self.is_recorded(id)? && self.heeds(id)?)
+        Ok(self.is_recorded(id)? && self.is_by_included(id)?)
     }
 
-    /// The same, where who recorded it is at hand.
-    pub(super) fn counted_by(&self, id: Id, by: Option<Id>) -> Result<bool, Refusal> {
+    // Two questions are asked of an entry. "Does it hold" is asked where something is worked out: what corrects, removes,
+    // ends, merges or places what. "Is it shown" is asked of what an answer gives, or leads to. Both go by who recorded it
+    // for now, so they agree. No place may rest on that: what holds is going to be asked of the whole store, and then an
+    // entry that is not shown can end one that is. A place that needs both asks both.
+
+    /// Does it hold: whether it has a say in what holds, unless it is corrected.
+    fn has_a_say(&self, id: Id) -> Result<bool, Refusal> {
+        self.counted(id)
+    }
+
+    /// Does it hold: it has a say, and nobody corrected it. When and where it holds is asked with `holds`.
+    pub fn stands(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(self.has_a_say(id)? && !self.is_corrected(id)?)
+    }
+
+    /// Does it hold: it stands, in the scope, and at the chosen world time.
+    pub(crate) fn holds(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        Ok(self.stands(id)? && self.is_about(id, scope)? && self.holds_in_time(id, scope)?)
+    }
+
+    /// Is it shown: whether an answer can give it. This says nothing of whether it holds, so a question for what was
+    /// corrected asks it too.
+    pub fn is_shown(&self, id: Id) -> Result<bool, Refusal> {
+        self.counted(id)
+    }
+
+    /// Is it shown, whenever it was recorded.
+    pub fn is_shown_whenever_recorded(&self, id: Id) -> Result<bool, Refusal> {
+        self.is_by_included(id)
+    }
+
+    /// Both questions.
+    pub(crate) fn is_shown_and_holds(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        Ok(self.is_shown(id)? && self.holds(id, scope)?)
+    }
+
+    /// Is it shown, where who recorded it is at hand.
+    pub(super) fn is_shown_by(&self, id: Id, by: Option<Id>) -> Result<bool, Refusal> {
         match by {
             Some(by) if !id.is_vocabulary() && self.itself.is_none() => {
                 Ok(self.is_recorded(id)? && self.counts.as_ref().is_none_or(|counts| counts.contains(&by)))
             }
-            _ => self.counted(id),
+            _ => self.is_shown(id),
         }
     }
 
@@ -426,16 +467,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             self.corrected.borrow_mut().insert(one, corrected);
             // Nobody asked about this one as a correction.
             if one != id {
-                let is_upheld = is_replaced || (!corrected && self.counted(one)?);
+                let is_upheld = is_replaced || (!corrected && self.has_a_say(one)?);
                 self.upheld.borrow_mut().insert(one, is_upheld);
             }
         }
         Ok(corrected)
-    }
-
-    /// It counts, and nobody corrected it.
-    pub fn stands(&self, id: Id) -> Result<bool, Refusal> {
-        Ok(self.counted(id)? && !self.is_corrected(id)?)
     }
 
     /// The line of values that a fact belongs to, by the fact that began it, or `None` for the one that the plain facts
@@ -629,8 +665,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         })
     }
 
-    /// The points of a scope's own timeline with their places, or `None` when it uses the real one.
-    fn line(&self, scope: Option<Id>) -> Result<Option<Rc<HashMap<Id, i64>>>, Refusal> {
+    /// The points of a scope's own timeline with their places, or `None` when it uses the real one. What holds is worked out
+    /// from them, so this does not ask whether they are shown.
+    fn line(&self, scope: Option<Id>) -> Result<Option<Rc<Points>>, Refusal> {
         let Some(scope) = scope else { return Ok(None) };
         if let Some(line) = self.lines.borrow().get(&scope) {
             return Ok(line.clone());
@@ -657,7 +694,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                     members
                         .iter()
                         .zip(0..)
-                        .map(|(member, place)| (member.datum, place))
+                        .map(|(member, place)| (member.datum, (place, member.membership)))
                         .collect(),
                 ))
             }
@@ -666,14 +703,20 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(line)
     }
 
-    /// The points of the timeline that a scope has of its own, in order.
+    /// The points of the timeline that a scope has of its own, in order, as far as they are shown.
     pub fn points(&self, scope: Id) -> Result<Option<Vec<Id>>, Refusal> {
         self.named(scope)?;
-        Ok(self.line(Some(scope))?.map(|line| {
-            let mut points: Vec<(i64, Id)> = line.iter().map(|(id, place)| (*place, *id)).collect();
-            points.sort_unstable();
-            points.into_iter().map(|(_, id)| id).collect()
-        }))
+        let Some(line) = self.line(Some(scope))? else {
+            return Ok(None);
+        };
+        let mut points = vec![];
+        for (id, (place, membership)) in line.iter() {
+            if self.is_shown(*membership)? {
+                points.push((*place, *id));
+            }
+        }
+        points.sort_unstable();
+        Ok(Some(points.into_iter().map(|(_, id)| id).collect()))
     }
 
     pub fn has_own_timeline(&self, scope: Id) -> Result<bool, Refusal> {
@@ -682,7 +725,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
 
     pub(crate) fn place(&self, point: Id, scope: Option<Id>) -> Result<Option<i64>, Refusal> {
         match self.line(scope)? {
-            Some(line) => Ok(line.get(&point).copied()),
+            Some(line) => Ok(line.get(&point).map(|(place, _)| *place)),
             None => Ok(match self.held(point)?.content() {
                 Some(Content::Text(text)) => moment::parse(text),
                 _ => None,
@@ -799,14 +842,6 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         }
         self.facts.borrow_mut().insert((to, role, field), found.clone());
         Ok(found)
-    }
-
-    /// Counted, not corrected, in the scope, and holding at the chosen world time.
-    pub(crate) fn holds(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
-        Ok(self.counted(id)?
-            && !self.is_corrected(id)?
-            && self.is_about(id, scope)?
-            && self.holds_in_time(id, scope)?)
     }
 
     /// A correction counts whatever scope it is in (K18), and so does a removal (R1032).

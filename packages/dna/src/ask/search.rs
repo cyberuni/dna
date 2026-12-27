@@ -482,8 +482,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let may_be_plain = !matches!(part, Part::Alias(_));
         for (one, told) in proposed.iter().zip(self.network.telling(proposed)?) {
             let by = told.by.or(one.by);
-            // Nothing bears on it, so it counts when its author does, and it holds.
-            if !self.counted_by(one.datum, by)? {
+            // When nothing bears on it, it holds, so only this is asked.
+            if !self.is_shown_by(one.datum, by)? {
                 continue;
             }
             if let Some((thing, is_name)) = told
@@ -529,7 +529,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     ) -> Result<Vec<Evidence>, Refusal> {
         let mut found = vec![];
         for id in of_it {
-            if self.counted(*id)? {
+            if self.is_shown(*id)? {
                 let evidence = self.evidence(part, *id, work)?;
                 found.extend(evidence.into_iter().filter(|(of, _)| *of == thing).map(|(_, one)| one));
             }
@@ -537,7 +537,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(found)
     }
 
-    /// The things that a counted datum tells of, when it fits a part and counts for them.
+    /// The things that a datum that is shown tells of, when it fits a part and counts for them.
     fn evidence(&self, part: &Part<'_, '_>, id: Id, work: &mut Work) -> Result<Vec<(Id, Evidence)>, Refusal> {
         let datum = self.held(id)?;
         if datum.is_dropped() || !may_fit(part, &datum) {
@@ -600,8 +600,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(fits)
     }
 
-    /// Whether a counted datum is about the scope and is not corrected, or `None`, and then whether it holds. A name, an
-    /// alias, and what connects nothing count in every scope when they belong to none (R1064).
+    /// Whether a datum that is shown is about the scope and is not corrected, or `None`, and then whether it holds. A
+    /// name, an alias, and what connects nothing count in every scope when they belong to none (R1064).
     fn counts_for(&self, datum: &Datum, work: &mut Work) -> Result<Option<bool>, Refusal> {
         let (id, scope) = (datum.id, work.scope);
         let corrected = self.is_corrected(id)?;
@@ -699,7 +699,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let id = datum.id;
         let mut was_alias = false;
         for connection in self.attached(id, v::ALIAS)? {
-            if !self.counted(connection)? {
+            if !self.is_shown(connection)? {
                 continue;
             }
             was_alias = true;
@@ -714,7 +714,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 holds,
             }));
         }
-        if was_alias && datum.links.is_empty() && !self.is_used_otherwise(id, work.scope)? {
+        if was_alias && datum.links.is_empty() && !self.is_shown_in_other_use(id, work.scope)? {
             return Ok(());
         }
         if !is_for_itself(datum) {
@@ -744,12 +744,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(())
     }
 
-    /// Whether a fact that counts is about a part of something, such as a field.
+    /// Whether a fact that is shown is about a part of something, such as a field.
     fn is_spoken_of(&self, id: Id, work: &Work) -> Result<bool, Refusal> {
         for fact in self.attached(id, v::SUBJECT)? {
             let is_fact = Made::of_datum(&*self.held(fact)?) == Made::Fact;
             if is_fact
-                && self.counted(fact)?
+                && self.is_shown(fact)?
                 && self.is_about(fact, work.scope)?
                 && (work.history || self.stands(fact)? && self.holds_in_time(fact, work.scope)?)
             {
@@ -806,9 +806,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// Whether the newest things and notes would have it, but for others that it was merged with.
     fn is_listed(&self, id: Id) -> Result<bool, Refusal> {
         let datum = self.held(id)?;
-        Ok(self.counted(id)?
+        Ok(self.is_shown(id)?
             && !datum.is_gone()
-            && !self.is_corrected(id)?
+            && self.stands(id)?
             && self.can_be_given(id, false)?
             && is_for_itself(&datum)
             && !is_a_part(self.network, id)?)

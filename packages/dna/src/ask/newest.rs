@@ -141,10 +141,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     fn is_there(&self, id: Id) -> Result<bool, Refusal> {
-        Ok(self.counted(id)?
-            && !self.held(id)?.is_gone()
-            && !self.is_corrected(id)?
-            && self.thing_removed_by(id)?.is_empty())
+        Ok(
+            self.is_shown(id)?
+                && !self.held(id)?.is_gone()
+                && self.stands(id)?
+                && self.thing_removed_by(id)?.is_empty(),
+        )
     }
 
     /// Whether it is the one that is listed of those that it was merged with: the first that was merged into no other, or,

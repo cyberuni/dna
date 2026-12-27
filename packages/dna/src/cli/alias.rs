@@ -372,7 +372,7 @@ fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
     let datum = names.datum(datum)?;
     names.can_be_an_alias(alias, Some(&datum))?;
     let unless = json!([{ "do": "alias", "alias": alias, "any_case": true, "asked": names.now()? }]);
-    let capture = json!({ "do": "capture", "by": by, "datums": given(alias, &datum), "unless": unless });
+    let capture = json!({ "do": "capture", "by": by, "datums": given(alias, &datum), "unless": unless, "view": names.view_if_any() });
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(|refused| match refused["cause"] == "already-there" {
             true => taken(cli, &names, (alias, &datum), &who.by, &refused, None),

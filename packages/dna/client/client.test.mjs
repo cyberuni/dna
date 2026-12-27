@@ -223,6 +223,21 @@ test('a wait can be given up', async () => {
 	assert.ok(Date.now() - since < 2000)
 })
 
+test('a program says in which view it records, and is told it (capture#R1250)', async () => {
+	const { ask, stop } = opened()
+	const { by, view } = await ask({ do: 'new-view', name: 'main', by: 'Ada', include: ['Ada'] })
+	const other = await ask({ do: 'new-view', name: 'mission', by, include: [by], view: 'main' })
+	const { keys } = await ask({ do: 'capture', by, datums: [{ key: 'talk' }], view: 'mission' })
+	const last = async () => (await ask({ do: 'recent', most: 1 })).changes[0].recording.view
+	assert.equal(await last(), other.view)
+	await ask({ do: 'post', thread: keys.talk, text: 'hi', by, view })
+	assert.equal(await last(), view)
+	await ask({ do: 'post', thread: keys.talk, text: 'hi', by })
+	assert.equal(await last(), null, 'there are two')
+	await assert.rejects(ask({ do: 'capture', by, datums: [{}], view: 'nothing' }), { cause: 'not-a-view' })
+	await stop?.()
+})
+
 test('it installs nothing else (R541)', () => {
 	const about = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8'))
 	assert.deepEqual(

@@ -2952,6 +2952,55 @@ fn dna_mcp_is_refused_when_its_author_leads_nobody_and_speaks_no_protocol() {
     agent.end();
 }
 
+/// The view of what was recorded last.
+fn recorded_in(place: &Place) -> Value {
+    let recent = place.dna(&["do", r#"{"do":"recent","most":1}"#]).unwrap();
+    recent["changes"][0]["recording"]["view"].clone()
+}
+
+#[test]
+fn an_agent_records_in_the_view_that_it_was_started_with() {
+    let place = Place::new();
+    let me = place.me();
+    let chat = recorded_in(&place);
+    place
+        .dna(&["view", "add", "mission", "--by", &me, "--view", "chat"])
+        .unwrap();
+    let mission = place.dna(&["view", "list"]).unwrap()["views"][1]["id"].clone();
+    let mut agent = Agent::new(&place, &["--by", &me, "--view", "mission"]);
+    let made = agent.call("dna_capture", &json!({ "datums": [{ "key": "t", "content": "talk" }] }));
+    assert_eq!(recorded_in(&place), mission, "R1257: {made}");
+    let thread = made["structuredContent"]["keys"]["t"].clone();
+    let post = json!({ "thread": thread, "text": "hi", "view": "chat" });
+    assert_eq!(agent.call("dna_post", &post)["isError"], false);
+    assert_eq!(recorded_in(&place), chat, "R1257: the one that the call names");
+    let third = json!({ "name": "third", "include": [me] });
+    assert_eq!(agent.call("dna_new_view", &third)["isError"], false);
+    assert_eq!(recorded_in(&place), mission, "R1257: a new view");
+    agent.end();
+}
+
+/// Somebody can name the view when they start the agent, and the agent then sets it up.
+#[test]
+fn an_agent_sets_up_the_view_that_it_was_started_with() {
+    let place = Place::new();
+    let mut agent = Agent::new(&place, &["--view", "chat"]);
+    let named = json!({ "by": "#me", "datums": [{ "key": "me", "content": "me" }] });
+    let made = agent.call("dna_capture", &named);
+    assert_eq!(made["isError"], false, "R1257: there is no view yet: {made}");
+    assert_eq!(recorded_in(&place), Value::Null);
+    let me = made["structuredContent"]["keys"]["me"].clone();
+    let chat = agent.call("dna_new_view", &json!({ "name": "chat", "by": me, "include": [me] }));
+    assert_eq!(chat["isError"], false, "R1257: {chat}");
+    assert_eq!(recorded_in(&place), chat["structuredContent"]["view"], "capture#R1251");
+    agent.end();
+    // With a view in the store, one that is not there is refused.
+    let mut agent = Agent::new(&place, &["--view", "nothing"]);
+    let refused = agent.call("dna_capture", &named);
+    assert_eq!(refused["structuredContent"]["cause"], "not-a-view", "{refused}");
+    agent.end();
+}
+
 /// D144.
 #[test]
 fn an_agent_that_uses_an_old_name_is_told_the_new_one() {

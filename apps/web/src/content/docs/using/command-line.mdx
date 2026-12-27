@@ -18,9 +18,12 @@ export DNA_BY=Ada              # who is speaking
 
 | To | Command |
 | --- | --- |
-| Set up a view | `dna view new <name> --by <you>`. The view then includes what you recorded. To include what others recorded, give `--include <name>` for each one, yourself included |
+| Start a new store: make yourself and its first view, `main` | `dna init --by <you>`. Do it again to see how to go on. It changes nothing then |
+| Make another view | `dna view add <name> --by <you>`. It starts with whom the view in use includes, and reads as that one does. To start with others, give `--include <name>` for each one, yourself included |
 | List the views and who each includes | `dna view list` |
-| Include what more people or agents recorded | `dna view change <view> --include <name or person>`, with `--include` again for each one. All are included, or none. `DNA_VIEW` does not name the view here |
+| Show since when each is included, by whom, and how the view reads | `dna view show <view>`, and with `--history` also who was excluded |
+| Take a view away | `dna view remove <view>`. What was recorded stays, and the name stays taken. The answer offers the command that brings it back |
+| Include what more people or agents recorded | `dna view change <view> --include <name or person>`, with `--include` again for each one. `--exclude <person>` leaves out what one recorded, from now on. All of it happens, or none. `DNA_VIEW` does not name the view here |
 
 ### Datums
 
@@ -157,7 +160,7 @@ Where a command takes a datum, give its identity, a word that DNA starts with, s
 
 Where a command takes a person (`--by`, `--awaits`, `--only`, and `inbox`), an alias or a name is that of one that the view includes. When the view does not include the one it leads to, the refusal says so and offers `view change`. An identity is taken as typed. Where a command takes a field, an alias counts only when it leads to a field.
 
-A text that leads to nothing, or to several datums, is refused. Nothing is written then. To find a thing by what is said about it, [search](#search). Only `view new` and `view change` make a datum, from a name that nobody has, and the answer lists the new ones under `new`.
+A text that leads to nothing, or to several datums, is refused. Nothing is written then. To find a thing by what is said about it, [search](#search). Only `init`, `view add` and `view change` make a datum, from a name that nobody has, and the answer lists the new ones under `new`.
 
 ### Give an alias
 
@@ -391,9 +394,9 @@ A check cannot find content that was changed into other content that can be read
 | `--recorded-by` | `--recorded-by 2026-12-01`, or a point from an earlier answer |
 | `--scope` | `--scope <story>`, with the identity of the story. Give it again for another story, or `--scope none` for the facts that belong to none |
 | `--only` | `--only Ada`, to count just these in place of what the view includes. Give it again for another |
-| `--include-all` | `--include-all`, to count everyone. Not with `--only` |
+| `--all` | `--all`, to count everyone. It needs no view. Not with `--only` |
 
-A name, an alias or a field is read as the view has it. When it leads nowhere there, `--only` and `--include-all` read it as those people use it.
+A name, an alias or a field is read as the view has it. When it leads nowhere there, `--only` and `--all` read it as those people use it.
 
 A fact that holds only in a story is not among the facts of the ordinary world. `datum show` and `fact show` then name the story under `also_holds_in`, and a `help` line gives the command with `--scope`.
 
@@ -402,7 +405,7 @@ A fact that holds only in a story is not among the facts of the ordinary world. 
 | Variable | What it sets |
 | --- | --- |
 | `DNA_STORE` | The file of the store. Without it, your own store in `$XDG_DATA_HOME/dna/store.dna`, which is `~/.local/share/dna/store.dna` unless you changed it. See [How many stores](/dna/using/stores/) |
-| `DNA_VIEW` | The view, for each command that uses one. |
+| `DNA_VIEW` | The view, for each command that uses one. The only view of a store needs no name |
 | `DNA_BY` | Who is speaking, for every command that takes `--by`, and for `dna mcp`. `--by` wins over it |
 
 ## The service

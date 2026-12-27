@@ -28,17 +28,18 @@ export DNA_STORE=/tmp/practice.dna
 A **view** is a way of using DNA, such as a notebook. It says whose datums count.
 
 ```sh
-dna view new notebook --by Ada
+dna view add notebook --by Ada
 ```
 
 ```text
-view: hkg2qh3e/1
+view: notebook (hkg2qh3e/1)
 by: Ada (hkg2qh3e/3)
-point: hkg2qh3e/5
 includes[1]: Ada (hkg2qh3e/3)
 new[1]: Ada (hkg2qh3e/3)
-help[1]:
-  dna thread list --view notebook
+point: hkg2qh3e/5
+help[2]:
+  dna view show notebook
+  dna datum add <name> --by Ada --view notebook
 ```
 
 Everything in DNA has an identity, such as `hkg2qh3e/3` for Ada, who is a datum now. Yours will differ. The `help` lines offer commands that may come next. Make the notebook the view for the commands that follow, and say once who is speaking:

@@ -449,7 +449,7 @@ flowchart TD
   <!-- ail sdd.from: UC2, dna-spec; sdd.decided-by: decisions#D23 -->
 - **R14** (assumed) Setting up a view is refused when its schema includes nothing or the request names no author, naming what is missing. An author fixed for the way into DNA (R24) counts as named (E7).
   <!-- ail sdd.from: UC2; sdd.decided-by: decisions#D35 -->
-- **R15** (assumed) Setting up a view under a name the store already uses is refused, and the view that has the name keeps its schema (E8).
+- **R15** (assumed) Setting up a view under a name the store already uses is refused, and the view that has the name keeps its schema. When that view was removed, the refusal says so and gives its identity, because it can come back (ask#R1147) (E8).
   <!-- ail sdd.from: UC2 -->
 - **R16** (assumed) A question, an edit, or a drop that names no view is refused, except where the command line shows a datum as it was captured (reach#R1048), and so is any request that names a view the store does not hold, naming what is missing. A view fixed for the way into DNA (R24) counts as named. A question that names no view and counts what everyone recorded is answered all the same, and reads each field as a view that sets no rule for it does. In a store that has no view yet, the refusal says so, and names the command that makes the first one (E10).
   <!-- ail sdd.from: UC2; sdd.decided-by: decisions#D163 -->

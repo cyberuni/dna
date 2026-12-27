@@ -630,6 +630,8 @@ See UC2.2.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D163). After a second view, and with the name of a removed one, a person was sent to a list and not to the next command. Updated: text. Updated through the command: text.
+
 ## R16
 
 See UC2.3 and K15.

@@ -806,6 +806,10 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
+Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D163). After a second view, and with the name of a removed one, a person was sent to a list and not to the next command. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -1854,15 +1858,23 @@ Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163).
 
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
+Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D163). After a second view, and with the name of a removed one, a person was sent to a list and not to the next command. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
 ## R1178
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
 
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
+Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
 ## R1179
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
+
+Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D163). After a second view, and with the name of a removed one, a person was sent to a list and not to the next command. Updated: text. Updated through the command: text.
 
 ## R1180
 
@@ -1881,3 +1893,9 @@ Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163)
 ## R1182
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D163). The form is the agent's choice. Added.
+
+## R1183
+
+Tried by hand in the review of dna#100, 2026-12-26 (decisions#D163). Assumed: R1183, what a refusal says when several views are there and none is named.
+
+Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.

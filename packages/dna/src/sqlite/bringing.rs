@@ -13,7 +13,7 @@ use crate::{
     datum::{vocabulary as v, Content, Datum, Id, Link},
 };
 use rusqlite::{params, OptionalExtension};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// Since form 7. `source` is the entry that brings `datum` into `view`. With `history`, it does so only for a question that
 /// asks for history. `brought_other` is the way back from a thing to the views. An entry that
@@ -209,6 +209,21 @@ impl Sqlite {
                  and exists (select 1 from brought where view = ?1 and datum = thing.id and history <= ?3) limit ?4",
         )?;
         let asked = params![stored(view), stored(before), for_history, limit(most)];
+        let found = find.query_map(asked, |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    /// One question for all of them takes a third of the time of one for each.
+    pub(super) fn find_which_stand_alone(&self, ids: &BTreeSet<Id>) -> Result<HashSet<Id>, Refusal> {
+        let ids: Vec<String> = ids.iter().map(|id| stored(*id).to_string()).collect();
+        let mut find = self.file.prepare_cached(
+            "select value from json_each(?1) where exists (select 1 from datum where id = value and links = x'')
+                 and not exists (select 1 from attached where target = value and role = ?2)
+                 and not exists (select 1 from attached where target = value and role = ?3)
+                 and not exists (select 1 from attached where target = value and role = ?4)",
+        )?;
+        let roles = [v::REPLACES, v::DUPLICATE, v::OF].map(stored);
+        let asked = params![format!("[{}]", ids.join(",")), roles[0], roles[1], roles[2]];
         let found = find.query_map(asked, |row| number(row, 0))?;
         Ok(found.collect::<Result<_, _>>()?)
     }

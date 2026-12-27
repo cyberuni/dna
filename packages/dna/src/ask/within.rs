@@ -190,6 +190,9 @@ type Places = HashMap<Id, Vec<usize>>;
 /// To which leads the view still leads (K70), and whether to somebody on a list who was asked about.
 struct Hanging {
     leads: Vec<bool>,
+    /// Some view that it includes, or itself, includes the view that is asked about. Only then is anybody there by being on
+    /// that one as on a list.
+    comes_back: bool,
     member: bool,
 }
 
@@ -407,7 +410,7 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         }
         let to_members = starts[count];
         let words = (to_members + count).div_ceil(64);
-        let has = |links: &[u64], link: usize| links[link / 64] >> (link % 64) & 1 == 1;
+        let has = |links: &[u64], link: usize| links.get(link / 64).is_some_and(|word| word >> (link % 64) & 1 == 1);
         let over = member.map_or(&[][..], |(_, over)| over);
         let is_out = |id: Id, view: usize| self.out_of.get(&id).is_some_and(|views| views.contains(&view));
         // What each view takes out of all that leads on.
@@ -469,8 +472,15 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
             }
         }
         let first = &links[0];
+        // It counts also when the view takes out the one that includes it, because what is on it does not hang on that one.
+        let is_back = |view: usize| {
+            let mut to = self.leads[view].includes.iter().enumerate();
+            let comes = |link: usize| view == 0 || self.leads[0].inner.iter().any(|inner| has(&links[*inner], link));
+            to.any(|(nth, to)| *to == 0 && comes(starts[view] + nth))
+        };
         let mut hanging = Hanging {
             leads: vec![false; count],
+            comes_back: (0..count).any(is_back),
             member: !first.is_empty() && (0..count).any(|lead| has(first, to_members + lead)),
         };
         hanging.leads[0] = true;
@@ -513,11 +523,15 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         }
         let hanging = self.hanging(out_by, None);
         let is_open = |lead: usize| hanging.as_ref().is_none_or(|hanging| hanging.leads[lead]);
+        let is_included_open = |list: usize| match (&hanging, list) {
+            (Some(hanging), 0) => hanging.comes_back,
+            _ => is_open(list),
+        };
         for id in those {
             if self
                 .given
                 .get(id)
-                .is_some_and(|leads| leads.iter().any(|lead| is_open(*lead)))
+                .is_some_and(|leads| leads.iter().any(|lead| is_included_open(*lead)))
             {
                 return Ok(true);
             }
@@ -527,12 +541,12 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
             };
             if self.is_brought(*id, &is_view_open)?
                 || (also_by_itself && self.is_recorded_there(*id, &is_view_open)?)
-                || self.is_on_a_list(*id, &is_open)?
+                || self.is_on_a_list(*id, &is_included_open)?
             {
                 return Ok(true);
             }
         }
-        self.is_by_others(those, out_by, &is_open)
+        self.is_by_others(those, out_by, &is_included_open)
     }
 
     fn holds_for(&self, entry: Id) -> Result<bool, Refusal> {
@@ -626,34 +640,37 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
             return Ok(known);
         }
         let (mut on, dates) = (OnLists::default(), &self.whole.dates);
-        let mut one_with: HashMap<Id, Option<Rc<BTreeSet<Id>>>> = HashMap::new();
+        let mut put = vec![];
         for at in &self.lists {
             for list in &self.leads[*at].parts {
                 for (member, membership) in dates.network().ever_on(*list)? {
-                    if !dates.is_recorded(membership)? {
-                        continue;
+                    if dates.is_recorded(membership)? {
+                        put.push((member, *at, membership));
                     }
-                    if let std::collections::hash_map::Entry::Vacant(place) = one_with.entry(member) {
-                        let mut is_plain = self.whole.is_thing(member)?;
-                        for role in [v::REPLACES, v::DUPLICATE, v::OF] {
-                            is_plain = is_plain && !dates.has_role(member, role)?;
-                        }
-                        place.insert(match is_plain {
-                            true => None,
-                            false => Some(Rc::new(as_it_is_now(&self.whole, member)?)),
-                        });
-                    }
-                    let Some(parts) = &one_with[&member] else {
-                        on.ever.entry(member).or_default().push((*at, membership));
-                        continue;
-                    };
-                    if self.whole.puts(membership)? {
-                        add(&mut on.lists_of, key(parts), *at);
-                        let is_there = any(parts, |part| self.whole.stands(part))?;
-                        for thing in self.gives(parts, is_there)? {
-                            add(&mut on.by_others, thing, (*at, key(parts)));
-                        }
-                    }
+                }
+            }
+        }
+        let alone = dates
+            .network()
+            .which_stand_alone(&put.iter().map(|(member, ..)| *member).collect())?;
+        let mut one_with: HashMap<Id, BTreeSet<Id>> = HashMap::new();
+        for (member, at, membership) in put {
+            let is_known = alone.contains(&member) || one_with.contains_key(&member);
+            if !is_known {
+                one_with.insert(member, as_it_is_now(&self.whole, member)?);
+            }
+            let parts = match one_with.get(&member) {
+                Some(parts) if parts.len() > 1 || !self.whole.is_thing(member)? => parts,
+                _ => {
+                    on.ever.entry(member).or_default().push((at, membership));
+                    continue;
+                }
+            };
+            if self.whole.puts(membership)? {
+                add(&mut on.lists_of, key(parts), at);
+                let is_there = any(parts, |part| self.whole.stands(part))?;
+                for thing in self.gives(parts, is_there)? {
+                    add(&mut on.by_others, thing, (at, key(parts)));
                 }
             }
         }

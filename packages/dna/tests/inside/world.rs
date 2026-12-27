@@ -11,7 +11,7 @@ use dna::{
     store::Store,
 };
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{BTreeSet, HashMap},
 };
 
@@ -52,6 +52,8 @@ pub struct World {
     /// The view of each recording that names one.
     views: HashMap<Id, Id>,
     pub captures: usize,
+    /// How many answers of the fast functions were compared.
+    pub compared: Cell<usize>,
     /// The role in which a view takes something out.
     pub excludes: Id,
     pub ada: At,
@@ -67,6 +69,7 @@ impl World {
             places: HashMap::new(),
             views: HashMap::new(),
             captures: 0,
+            compared: Cell::default(),
             excludes: v::WITHDRAWS,
             ada: 0,
         };
@@ -359,6 +362,14 @@ impl World {
         }
     }
 
+    /// The fast functions against the model alone.
+    pub fn check_only_fast(&self, moment: Moment, views: &[At], context: &str) {
+        let answers = self.model.at(moment);
+        for view in views {
+            self.check_fast(moment, *view, &answers, &answers.seen(*view), context);
+        }
+    }
+
     /// Asks the functions that find it fast the same, from the thing and from the view.
     fn check_fast(&self, moment: Moment, view: At, answers: &Answers, seen: &[bool], context: &str) {
         let whether = format!("{view}, {moment:?}\n{context}");
@@ -371,6 +382,7 @@ impl World {
             let members: Vec<At> = members.iter().map(|id| self.places[id]).collect();
             assert_eq!(members, answers.members_shown(at, seen), "fast, K66: {at} in {whether}");
         }
+        self.compared.set(self.compared.get() + 4 * self.ids.len());
         self.check_newest(&inside, answers, view, &whether);
         if let Some(asked) = self.asked(view, moment) {
             // The other way round, because what was asked before is remembered.

@@ -5,7 +5,12 @@
 //! cargo bench --bench views -- load <folder>
 //! cargo bench --bench views -- ask <folder> [rounds]
 //! cargo bench --bench views -- capture <folder> [captures]
+//! cargo bench --bench views -- adopt <folder>
+//! cargo bench --bench views -- adopted <folder> [rounds]
 //! ```
+//!
+//! `adopt` takes a store of any DNA before the views and gives each of its recordings a view: half are in one view, and the
+//! others are spread over a hundred. It changes the store in that folder, so give it a copy. `adopted` asks of such a store.
 //!
 //! `main` has 93,000 things. A thousand channels have entries about 100 of them each. Other views include 5 channels through 4
 //! levels, 100 channels, all of them, and a list of 10,000 things. One status in thirty was corrected or removed. Beside these
@@ -13,14 +18,18 @@
 //! that share one list.
 
 use dna::{
-    ask::*,
+    ask::{
+        inside::{brought_by, replaced_in, rests, Keys, Looked, Said},
+        *,
+    },
     capture::*,
     datum::{vocabulary as v, *},
     sqlite::{read_ahead, Sqlite},
     store::Store,
 };
+use rusqlite::{params, Connection};
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
     time::Instant,
@@ -38,6 +47,8 @@ const LONG_LIST: usize = 10_000;
 /// Entries about one thing.
 const WORN: usize = 5000;
 const BATCH: usize = 200_000;
+/// The role in which a view takes something out here. DNA has no word for that yet, so it is one that no view uses.
+const TAKES_OUT: Id = v::PART;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).filter(|arg| arg != "--bench").collect();
@@ -47,7 +58,9 @@ fn main() {
         ["load", folder] => load(Path::new(folder)),
         ["ask", folder, ..] => ask(Path::new(folder), number(2, 200)),
         ["capture", folder, ..] => capture(Path::new(folder), number(2, 300)),
-        _ => eprintln!("load <folder> | ask <folder> [rounds] | capture <folder> [captures]"),
+        ["adopt", folder] => adopt(Path::new(folder)),
+        ["adopted", folder, ..] => adopted(Path::new(folder), number(2, 200)),
+        _ => eprintln!("load | ask | capture | adopt | adopted <folder> [rounds]"),
     }
 }
 
@@ -225,6 +238,13 @@ fn load(folder: &Path) {
     }
     let hundred = loader.view(main, &channels[100..200]);
     let thousand = loader.view(main, &channels);
+    // The same hundred, without one of them, and without some things that others of them have.
+    let less = loader.view(main, &[hundred]);
+    let out = [&[channels[100]], &things[..20]].concat();
+    let out = out
+        .iter()
+        .map(|what| NewDatum::default().link(v::VIEW, less).link(TAKES_OUT, *what));
+    loader.put(main, out.collect());
     let with_list = loader.view(main, &[long_list]);
     let sharing: Vec<Id> = (0..100).map(|_| loader.view(main, &[long_list])).collect();
     let shared = loader.view(main, &sharing);
@@ -319,6 +339,7 @@ fn load(folder: &Path) {
         ("lists", lists),
         ("deep", vec![deep]),
         ("hundred", vec![hundred]),
+        ("less", vec![less]),
         ("thousand", vec![thousand]),
         ("with_list", vec![with_list]),
         ("shared", vec![shared]),
@@ -335,7 +356,7 @@ fn load(folder: &Path) {
 }
 
 fn sizes(folder: &Path) {
-    let file = rusqlite::Connection::open(file(folder)).unwrap();
+    let file = Connection::open(file(folder)).unwrap();
     let sql = "select name, sum(pgsize) from dbstat group by name order by 2 desc";
     let mut find = file.prepare(sql).unwrap();
     let found = find.query_map([], |row| Ok((row.get::<_, String>(0)?, row.get::<_, i64>(1)?)));
@@ -343,17 +364,7 @@ fn sizes(folder: &Path) {
     let all: i64 = found.iter().map(|(_, size)| size).sum();
     println!("{:.1} MB in all", all as f64 / 1e6);
     for (name, size) in found {
-        if [
-            "brought",
-            "brought_other",
-            "taken_over",
-            "listed",
-            "saying_listed",
-            "attached",
-            "datum",
-        ]
-        .contains(&&*name)
-        {
+        if ["brought", "brought_other", "attached", "datum"].contains(&&*name) {
             println!("{name:>16} {:>7.1} MB", size as f64 / 1e6);
         }
     }
@@ -382,8 +393,6 @@ fn looked(view: Id) -> Looked {
     Looked {
         view,
         for_history: false,
-        // Any role that no view uses.
-        excludes: Some(v::PART),
     }
 }
 
@@ -440,6 +449,7 @@ fn ask(folder: &Path, rounds: usize) {
         ("a channel", channels.clone()),
         ("5 channels, 4 levels", names["deep"].clone()),
         ("100 channels", names["hundred"].clone()),
+        ("100 channels, 21 taken out", names["less"].clone()),
         ("1,000 channels", names["thousand"].clone()),
         ("a list of 10,000", names["with_list"].clone()),
         ("100 views with that list", names["shared"].clone()),
@@ -485,7 +495,13 @@ fn ask(folder: &Path, rounds: usize) {
     println!("\nhard cases, each a question of its own");
     let is_in = |store: &Sqlite, view: Id, thing: Id| {
         let reader = Reader::new(store, &settings(now)).unwrap();
-        usize::from(reader.inside(looked(view)).unwrap().is_in(thing).unwrap())
+        usize::from(
+            reader
+                .inside(looked(view), Some(TAKES_OUT))
+                .unwrap()
+                .is_in(thing)
+                .unwrap(),
+        )
     };
     let worn = &names["worn"];
     for (at, what) in [
@@ -509,12 +525,12 @@ fn ask(folder: &Path, rounds: usize) {
     }
     time(&store, "newest 30, past 20,000 that are gone", 10, |store, _| {
         let reader = Reader::new(store, &settings(now)).unwrap();
-        let inside = reader.inside(looked(one("emptied"))).unwrap();
+        let inside = reader.inside(looked(one("emptied")), Some(TAKES_OUT)).unwrap();
         inside.newest(None, 30, usize::MAX).unwrap().found.len()
     });
     time(&store, "the same, looking at 10,000", 10, |store, _| {
         let reader = Reader::new(store, &settings(now)).unwrap();
-        let inside = reader.inside(looked(one("emptied"))).unwrap();
+        let inside = reader.inside(looked(one("emptied")), Some(TAKES_OUT)).unwrap();
         inside.newest(None, 30, 10_000).unwrap().found.len()
     });
     println!("{last}, load after: {}", load_now());
@@ -529,19 +545,22 @@ fn questions(store: &Sqlite, name: &str, view: &dyn Fn(usize) -> Id, asked: Aske
     let within: Vec<Vec<Id>> = (0..rounds + 3)
         .map(|round| {
             let reader = Reader::new(store, &settings).unwrap();
-            let newest = reader.inside(looked(view(round))).unwrap().newest(None, 100, 10_000);
+            let newest = reader
+                .inside(looked(view(round)), Some(TAKES_OUT))
+                .unwrap()
+                .newest(None, 100, 10_000);
             newest.unwrap().found
         })
         .collect();
     time(store, "what the view reaches", rounds, |store, round| {
         let reader = Reader::new(store, &settings).unwrap();
-        reader.inside(looked(view(round))).unwrap();
+        reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
         1
     });
     time(store, "one thing, and its facts that hold", rounds, |store, round| {
         let thing = within[round][(round * 7) % within[round].len()];
         let reader = Reader::new(store, &settings).unwrap();
-        let inside = reader.inside(looked(view(round))).unwrap();
+        let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
         let mut seen = usize::from(inside.is_in(thing).unwrap());
         for (_, fact) in store.attached(thing, Some(v::SUBJECT)).unwrap().into_iter().take(100) {
             let holds = reader.stands(fact).unwrap() && reader.holds_in_time(fact, None).unwrap();
@@ -552,7 +571,7 @@ fn questions(store: &Sqlite, name: &str, view: &dyn Fn(usize) -> Id, asked: Aske
     let of_lists: Vec<Id> = (0..rounds + 3).map(|_| lists[dice.below(lists.len())]).collect();
     time(store, "60 members of a list", rounds, |store, round| {
         let reader = Reader::new(store, &settings).unwrap();
-        let inside = reader.inside(looked(view(round))).unwrap();
+        let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
         let places = store.placed(of_lists[round], None, Toward::End, MEMBERS).unwrap();
         let mut seen = 0;
         for place in places {
@@ -573,19 +592,19 @@ fn questions(store: &Sqlite, name: &str, view: &dyn Fn(usize) -> Id, asked: Aske
         .collect();
     time(store, "100 things, each asked if it is in", rounds, |store, round| {
         let reader = Reader::new(store, &settings).unwrap();
-        let inside = reader.inside(looked(view(round))).unwrap();
+        let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
         let is_in = |thing: &&Id| inside.is_in(**thing).unwrap();
         some[round].iter().filter(is_in).count()
     });
     time(store, "newest 30", rounds, |store, round| {
         let reader = Reader::new(store, &settings).unwrap();
-        let inside = reader.inside(looked(view(round))).unwrap();
+        let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
         inside.newest(None, 30, usize::MAX).unwrap().found.len()
     });
     for most in [2000, 10_000] {
         time(store, &format!("newest {most}"), rounds.min(20), |store, round| {
             let reader = Reader::new(store, &settings).unwrap();
-            let inside = reader.inside(looked(view(round))).unwrap();
+            let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
             inside.newest(None, most, usize::MAX).unwrap().found.len()
         });
     }
@@ -593,7 +612,7 @@ fn questions(store: &Sqlite, name: &str, view: &dyn Fn(usize) -> Id, asked: Aske
         let what = format!("status=open, looking at {looking_at} things");
         time(store, &what, rounds.min(20), |store, round| {
             let reader = Reader::new(store, &settings).unwrap();
-            let inside = reader.inside(looked(view(round))).unwrap();
+            let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
             let all = inside.newest(None, usize::MAX, looking_at).unwrap().found;
             let mut open = 0;
             for thing in all {
@@ -632,4 +651,220 @@ fn capture(folder: &Path, count: usize) {
         }
         tell(&format!("a thing with three facts, {what}"), times, count);
     }
+}
+
+/// Half of the recordings in one view, and the others spread over a hundred.
+const SPREAD: usize = 100;
+
+fn adopt(folder: &Path) {
+    let began = Instant::now();
+    let store = Sqlite::open(&file(folder)).unwrap();
+    println!("raised in {:.1} s", began.elapsed().as_secs_f64());
+    sizes(folder);
+    let last = store.last().unwrap().unwrap();
+    let mut loader = Loader {
+        next: last.id.later(1),
+        store,
+        waiting: vec![],
+        count: 0,
+        me: last.by,
+    };
+    let me = loader.me;
+    // The first one is recorded in itself.
+    let first = NewView {
+        name: "all that is said".into(),
+        by: Some(Who::Held(me)),
+        include: vec![Who::Held(me)],
+        ..Default::default()
+    };
+    let made = first.capture(&loader.store).unwrap();
+    let recording = loader.store.capture(&made, START).unwrap().recording;
+    loader.next = recording.id.later(1);
+    let main = recording.view.unwrap();
+    let channels: Vec<Id> = (0..SPREAD).map(|_| loader.view(main, &[])).collect();
+
+    let sql = Connection::open(file(folder)).unwrap();
+    let ranked = |role: Id, most: usize| -> Vec<Id> {
+        let mut find = sql
+            .prepare("select target from attached where role = ? group by target order by count(*) desc limit ?")
+            .unwrap();
+        let role = match role.kind() {
+            Kind::Word(word) => -i64::from(word.number()),
+            Kind::Minted(number) => number as i64,
+        };
+        let found = find
+            .query_map(params![role, most as i64], |row| row.get::<_, i64>(0))
+            .unwrap();
+        found
+            .filter_map(|id| Id::minted(id.unwrap().try_into().ok()?))
+            .collect()
+    };
+    let (lists, fields) = (ranked(v::SET, 50), ranked(v::FIELD, 5));
+    let things = ranked(v::SUBJECT, 20_000);
+    let hundred = loader.view(main, &channels);
+    let less = loader.view(main, &[hundred]);
+    let out = [&channels[..1], &things[1000..1020]].concat();
+    let out = out
+        .iter()
+        .map(|what| NewDatum::default().link(v::VIEW, less).link(TAKES_OUT, *what));
+    loader.put(main, out.collect());
+    let with_list = loader.view(main, &lists[..1]);
+    let with_lists = loader.view(main, &lists[1..]);
+    loader.flush();
+
+    let began = Instant::now();
+    sql.execute_batch("pragma synchronous = off; pragma journal_mode = wal; pragma cache_size = -400000; begin")
+        .unwrap();
+    let mut dice = Dice(3);
+    let upto = last.id.to_string().parse::<i64>().unwrap();
+    let runs: Vec<(i64, i64)> = {
+        let mut find = sql
+            .prepare("select first, id from recording where id <= ? order by id")
+            .unwrap();
+        let found = find.query_map([upto], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+        found.collect::<Result<_, _>>().unwrap()
+    };
+    let replaced: HashSet<i64> = {
+        let mut find = sql
+            .prepare("select distinct target from attached where role = ?")
+            .unwrap();
+        let role = -i64::from(30_u16);
+        let found = find.query_map([role], |row| row.get(0)).unwrap();
+        found.collect::<Result<_, _>>().unwrap()
+    };
+    let store = &loader.store;
+    let number = |id: Id| id.to_string().parse::<i64>().unwrap();
+    let mut said: HashMap<Id, Said> = HashMap::new();
+    let mut rows = 0;
+    {
+        let mut in_view = sql.prepare("update recording set view = ? where id = ?").unwrap();
+        let mut keep = sql.prepare("insert into brought values (?, ?, ?, ?)").unwrap();
+        let mut way_back = sql
+            .prepare("insert or ignore into brought_other values (?, ?)")
+            .unwrap();
+        for runs in runs.chunks(20_000) {
+            let mut known: HashMap<Id, Option<Keys>> = HashMap::new();
+            let mut keys_of = |id: Id| {
+                if id.is_vocabulary() {
+                    return Ok(Some(Keys::None));
+                }
+                if let Some(keys) = known.get(&id) {
+                    return Ok(keys.clone());
+                }
+                let keys = store.find(id)?.map(|datum| Keys::of(&datum));
+                known.insert(id, keys.clone());
+                Ok(keys)
+            };
+            let (mut views, mut entries) = (vec![], vec![]);
+            for (first, last) in runs {
+                let view = if dice.below(2) == 0 {
+                    main
+                } else {
+                    channels[dice.below(SPREAD)]
+                };
+                in_view.execute([number(view), *last]).unwrap();
+                for id in *first..*last {
+                    let id = Id::minted(id as u64).unwrap();
+                    let Some(datum) = store.find(id).unwrap() else { continue };
+                    if datum.one(v::REPLACES).is_none() && !replaced.contains(&number(id)) {
+                        views.push(view);
+                        entries.push((id, vec![Keys::of(&datum)]));
+                        continue;
+                    }
+                    let before: Vec<&Said> = replaced_in(&datum.links).filter_map(|old| said.get(&old)).collect();
+                    let does = &mut |id| rests(id, &mut keys_of);
+                    let says = Said::of(id, &datum.links, Some(view), &before, does).unwrap();
+                    for (view, keys) in says.keys() {
+                        views.push(view);
+                        entries.push((id, keys));
+                    }
+                    said.insert(id, says);
+                }
+            }
+            let brought = brought_by(&entries, &mut keys_of).unwrap();
+            for ((view, (entry, _)), things) in views.iter().zip(&entries).zip(brought) {
+                for (thing, only) in things.into_iter().filter(|(thing, _)| !thing.is_vocabulary()) {
+                    let row = [number(*view), number(thing), number(*entry), only.into()];
+                    rows += keep.execute(row).unwrap();
+                    way_back.execute([number(thing), number(*view)]).unwrap();
+                }
+            }
+        }
+    }
+    sql.execute_batch("commit").unwrap();
+    println!(
+        "{rows} rows of {} recordings, in {:.1} s",
+        runs.len(),
+        began.elapsed().as_secs_f64()
+    );
+    let names = [
+        ("main", vec![main]),
+        ("fields", fields),
+        ("things", things),
+        ("channels", channels),
+        ("lists", lists),
+        ("hundred", vec![hundred]),
+        ("less", vec![less]),
+        ("with_list", vec![with_list]),
+        ("with_lists", vec![with_lists]),
+    ];
+    keep(folder, &names);
+    sizes(folder);
+}
+
+fn adopted(folder: &Path, rounds: usize) {
+    let names = kept(folder);
+    read_ahead(&file(folder)).unwrap();
+    let store = Sqlite::open(&file(folder)).unwrap();
+    println!("load before: {}", load_now());
+    let now = Asked {
+        recorded_by: None,
+        world_time: None,
+        scope: None,
+    };
+    let settings = settings(now);
+    let mut dice = Dice(5);
+    for (what, name) in [
+        ("half of all", "main"),
+        ("a channel", "channels"),
+        ("100 channels", "hundred"),
+        ("100 channels, 21 taken out", "less"),
+        ("the longest list", "with_list"),
+        ("the 49 next lists", "with_lists"),
+    ] {
+        println!("\n{what}");
+        let view = |round: usize| names[name][(round * 37) % names[name].len()];
+        let some: Vec<Id> = (0..100 * (rounds + 3))
+            .map(|_| names["things"][dice.below(names["things"].len())])
+            .collect();
+        for count in [1, 100] {
+            time(&store, &format!("is it in, {count} things"), rounds, |store, round| {
+                let reader = Reader::new(store, &settings).unwrap();
+                let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+                let asked = &some[round * 100..][..count];
+                asked.iter().filter(|thing| inside.is_in(**thing).unwrap()).count()
+            });
+        }
+        time(&store, "is it in, the 5 most used fields", rounds, |store, round| {
+            let reader = Reader::new(store, &settings).unwrap();
+            let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+            names["fields"]
+                .iter()
+                .filter(|field| inside.is_in(**field).unwrap())
+                .count()
+        });
+        for most in [30, 2000] {
+            time(
+                &store,
+                &format!("what is in, newest {most}"),
+                rounds.min(40),
+                |store, round| {
+                    let reader = Reader::new(store, &settings).unwrap();
+                    let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+                    inside.newest(None, most, usize::MAX).unwrap().found.len()
+                },
+            );
+        }
+    }
+    println!("load after: {}", load_now());
 }

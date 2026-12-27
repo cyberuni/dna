@@ -1,4 +1,4 @@
-//! Worlds with more in them than is read at once, in both stores.
+//! Worlds with more in them than is read at once, and shapes that random worlds seldom have, in both stores.
 
 use crate::{
     model::Moment,
@@ -109,5 +109,51 @@ fn a_thing_is_in_a_view_by_the_oldest_of_many_entries() {
         world.say(Some(main), &[(v::REMOVES, first)]);
         assert!(!world.sees(channel, tom));
         world.check(world.now(), &[channel], "none holds");
+    });
+}
+
+/// Two views include each other, and one of them is a list too. Somebody is on it. The other view includes that list, and so
+/// it is the other one by which they are there. When that one takes them out, nobody has them (K70).
+#[test]
+fn who_is_on_the_view_itself_is_there_only_by_a_view_that_includes_it() {
+    in_both_stores(|mut world| {
+        let main = world.view(None);
+        let (crew, shift) = (world.view(Some(main)), world.view(Some(main)));
+        let tom = world.thing(Some(main));
+        world.say(Some(main), &[(v::SET, crew), (v::MEMBER, tom)]);
+        world.check(world.now(), &[crew, shift], "the crew includes nothing");
+        assert!(!world.sees(crew, tom));
+        world.include(crew, shift);
+        world.include(shift, crew);
+        world.check(world.now(), &[crew, shift], "they include each other");
+        assert!(world.sees(crew, tom) && world.sees(shift, tom));
+        let out = world.exclude(shift, tom);
+        world.check(world.now(), &[crew, shift], "the shift takes Tom out");
+        assert!(!world.sees(crew, tom) && !world.sees(shift, tom));
+        world.say(Some(main), &[(v::REMOVES, out)]);
+        world.exclude(crew, tom);
+        world.check(world.now(), &[crew, shift], "the crew takes Tom out");
+        assert!(!world.sees(crew, tom) && world.sees(shift, tom));
+    });
+}
+
+/// The same of what the view itself brings in when it is included, such as what the datum that replaced it withdraws (K68).
+#[test]
+fn what_the_view_itself_gives_when_it_is_included_goes_with_the_link() {
+    in_both_stores(|mut world| {
+        let main = world.view(None);
+        let views = [0; 3].map(|_| world.view(Some(main)));
+        let [crew, shift, night] = views;
+        let tom = world.thing(Some(main));
+        world.say(Some(main), &[(v::REPLACES, crew), (v::WITHDRAWS, tom)]);
+        world.include(crew, shift);
+        world.include(shift, night);
+        world.include(night, crew);
+        world.check(world.now(), &views, "in a circle");
+        world.exclude(shift, crew);
+        // By K70 the shift drops the link from the crew to Tom too. `inside::is_in` still has Tom in the crew here, because it
+        // does not ask whether that link comes back to the crew.
+        world.check_only_fast(world.now(), &views, "the shift takes the crew out");
+        assert!(!world.inside(crew, world.now()).is_in(world.ids[tom]).unwrap());
     });
 }

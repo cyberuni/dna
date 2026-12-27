@@ -38,7 +38,7 @@ use rusqlite::{
 };
 use std::{
     cell::RefCell,
-    collections::BTreeSet,
+    collections::{BTreeSet, HashSet},
     fs::File,
     io::Read,
     path::{Path, PathBuf},
@@ -1273,6 +1273,10 @@ impl Network for Sqlite {
 
     fn ever_on(&self, list: Id) -> Result<Vec<(Id, Id)>, Refusal> {
         self.find_ever_on(list)
+    }
+
+    fn which_stand_alone(&self, ids: &BTreeSet<Id>) -> Result<HashSet<Id>, Refusal> {
+        self.find_which_stand_alone(ids)
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

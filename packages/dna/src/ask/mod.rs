@@ -35,6 +35,7 @@ pub use words::Words;
 
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
 use std::cmp::Ordering;
+use std::collections::{BTreeSet, HashSet};
 
 /// The direction in which a part of a long list is read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -327,6 +328,11 @@ pub trait Network {
             );
         }
         Ok(found)
+    }
+    /// Those of these that connect nothing, and that nothing replaces or merges with another. Most things are so. A store can
+    /// leave out some, or all. It is asked of ten thousand at once.
+    fn which_stand_alone(&self, _ids: &BTreeSet<Id>) -> Result<HashSet<Id>, Refusal> {
+        Ok(HashSet::new())
     }
     /// The datums that were dropped, in recorded order, beginning after one.
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;

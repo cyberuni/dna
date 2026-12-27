@@ -520,6 +520,8 @@ type Fits<'f> = dyn Fn(&[BTreeSet<At>], &BTreeSet<At>) -> bool + 'f;
 /// What the worlds had in them, so that a test that agrees about nothing is noticed.
 #[derive(Default, Debug)]
 struct Met {
+    /// Answers of the fast functions that were compared.
+    compared: usize,
     seen: usize,
     hidden: usize,
     /// Things that a view has only because it includes another.
@@ -646,6 +648,7 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
     for moment in asked {
         maker.world.check(moment, &maker.views, &context);
     }
+    met.compared += maker.world.compared.get();
     let moment = maker.world.now();
     let answers = maker.world.model.at(moment);
     let past = maker.world.model.at(Moment {
@@ -675,10 +678,15 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
     }
 }
 
+/// The first seed, and how many. The environment can ask for others.
+fn seeds(most: u64) -> (u64, u64) {
+    let asked = |name: &str| std::env::var(name).ok().and_then(|number| number.parse().ok());
+    (asked("VIEW_FIRST").unwrap_or(1), asked("VIEW_WORLDS").unwrap_or(most))
+}
+
 #[test]
 fn the_functions_and_the_model_agree_on_random_worlds() {
-    let asked = |name: &str| std::env::var(name).ok().and_then(|number| number.parse::<u64>().ok());
-    let (first, most) = (asked("VIEW_FIRST").unwrap_or(1), asked("VIEW_WORLDS").unwrap_or(60));
+    let (first, most) = seeds(60);
     let mut met = Met::default();
     for seed in first..first + most {
         check_world(seed, Box::new(Memory::default()), &mut met);
@@ -715,9 +723,11 @@ fn the_functions_and_the_model_agree_on_random_worlds() {
 
 #[test]
 fn they_agree_on_a_store_in_a_file_too() {
-    for seed in 1..=5 {
+    let ((first, most), mut met) = (seeds(5), Met::default());
+    for seed in first..first + most {
         let folder = tempfile::tempdir().unwrap();
         let store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
-        check_world(seed, Box::new(store), &mut Met::default());
+        check_world(seed, Box::new(store), &mut met);
     }
+    println!("{most} worlds in files: {} answers", met.compared);
 }

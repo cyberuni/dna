@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 4 | J2, R1257: view change records in the view that it changes; J3, R1257: a removed view that is named; J8, R1258 with R1056: what datum show leaves out; J10, R1257: which view comes first, and as before | claude-sonnet-5-6 |  |  |  | 93dbc7a940d6 | 2026-12-27 | ebd975c5 |
+| README.md | 4, 2 | J11, R1257: which view is in use for view remove; J15, R1257: view change with a removed view in DNA_VIEW | claude-sonnet-5-6 |  |  |  | 535fe42160c9 | 2026-12-27 | a6b5a2c0 |

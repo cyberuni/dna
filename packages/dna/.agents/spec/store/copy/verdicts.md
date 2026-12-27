@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 1 | J9, R725: what each entry can bring in is not seen by a user | claude-sonnet-5-6 |  |  |  | 5f1dc2f896ba | 2026-12-27 | ebd975c5 |
+| README.md | 1, 0 |  | claude-sonnet-5-6 |  |  |  | b97c9118d694 | 2026-12-27 | a6b5a2c0 |

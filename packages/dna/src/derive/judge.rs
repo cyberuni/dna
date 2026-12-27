@@ -8,7 +8,7 @@ use super::{
     Cause, FreshRefusal, Reason, State, Why,
 };
 use crate::{
-    ask::{Moment, Network, Reader, Refusal},
+    ask::{Made, Moment, Network, Reader, Refusal},
     datum::{vocabulary as v, Datum, Id},
 };
 use std::{
@@ -198,9 +198,14 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
             _ => things_of(&self.now, &datum, is_reading)?,
         };
         for thing in things {
-            // Of a source that was erased, that is told.
-            let is_told = thing == source && datum.is_erased();
-            if !is_told && twice.now.is_away(thing)? && !twice.then.is_away(thing)? {
+            // Of a source that was erased, that is told, and of one that is a membership, what became of it is told below.
+            let is_place = is_membership(&*self.now.held(thing)?);
+            let is_told = thing == source && (is_place || datum.is_erased());
+            let is_away = |reader: &Reader<'_, N>| match is_place {
+                true => reader.is_taken_away(thing),
+                false => reader.is_away(thing),
+            };
+            if !is_told && is_away(&twice.now)? && !is_away(&twice.then)? {
                 note(Cause::Changed, vec![thing], vec![]);
             }
         }
@@ -254,6 +259,10 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
         }
         Ok(!read.is_named || !self.reader(read.moment, &[], None)?.is_corrected(source)?)
     }
+}
+
+fn is_membership(datum: &Datum) -> bool {
+    Made::of_datum(datum) == Made::Membership
 }
 
 /// The things that a source is or goes with, which can be removed (R1152).

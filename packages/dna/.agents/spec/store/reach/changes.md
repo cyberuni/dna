@@ -1128,6 +1128,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 Cold judge, 2026-12-26, fourth round on dna#100 (decisions#D162, decisions#D163). Two people could build it in two ways. Updated: text. Updated through the command: text.
 
+the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
+
 ## R896
 
 Agent's choice, 2026-12-24 (decisions#D123). An addition by someone who does not count has no effect (store#R18), and a second person with the name of a voice could not be told from the first.
@@ -1169,6 +1171,8 @@ The name was read in the new view, which may not include who gave it, so one tha
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
 
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
 
 ## R898
 
@@ -1672,6 +1676,8 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: 
 
 `--full` printed the raw answer, found by an independent review, 2026-12-25 (decisions#D148). Updated: text.
 
+the review of dna#147 found an offered command that was refused (F158) Updated through the command: text.
+
 ## R1050
 
 The owner approved that the old forms go, and that each is refused with the new one, 2026-12-25 (decisions#D148). Added.
@@ -1892,6 +1898,8 @@ Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D1
 
 Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
+the review of dna#147 found that an alias made a second person (F151), and that an empty name was taken (F158) Updated through the command: text.
+
 ## R1184
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -1933,3 +1941,9 @@ Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, dec
 The owner asked on 2026-12-26 what a refusal says in a store with 50 views (decisions#D163). It has to stay as short as with two. Updated: text. Updated through the command: text.
 
 Cold judge, 2026-12-26 (decisions#D163): two people could build it in two ways. Updated: text. Updated through the command: text.
+
+the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
+
+## R1185
+
+the review of dna#147 found that a removed view was called unknown (F155)

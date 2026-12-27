@@ -5,13 +5,16 @@ use super::{
     run::{Cli, Stop, Told},
     shown::Shown,
     steps::{self, called, written, IDENTITY, NAME, YOU},
-    views::{cause, name_the_new, views_of},
+    views::{cause, name_the_new},
 };
 use clap::Args;
 use serde_json::{json, Value};
 
 /// What the first view is called.
 const FIRST: &str = "main";
+
+/// How many views that seem to include a person are asked how they read the name.
+const MOST_READ: usize = 20;
 
 #[derive(Args)]
 pub struct Init {
@@ -32,7 +35,7 @@ fn included(names: &Names<'_>, text: &str) -> Result<Option<String>, Stop> {
 impl Init {
     /// Who makes the view. DNA does not take a name from the computer.
     pub fn understood(&self) -> Result<&str, Stop> {
-        self.by.as_deref().ok_or_else(|| {
+        self.by.as_deref().filter(|by| !by.trim().is_empty()).ok_or_else(|| {
             let message = "say who you are with --by, such as `dna init --by Ada`, or set DNA_BY. Any name will do, and others will see it";
             let refused = json!({ "cause": "not-understood", "message": message });
             Stop::misread(refused, Told::Commands(vec![command()], None))
@@ -42,8 +45,10 @@ impl Init {
     pub fn run(&self, cli: &Cli<'_>, store: &std::path::Path) -> Result<(), Stop> {
         let by = self.understood()?;
         let names = cli.names(None);
-        let mut views = views_of(&names)?;
-        if views.is_empty() {
+        // Only the views that can include this person are read, however many there are.
+        let ask = |request: Value| names.ask(&request);
+        let mut views = ask(json!({ "do": "views", "most": MOST_READ, "including": by }))?;
+        if views["count"] == 0 {
             let request = json!({
                 "do": "new-view", "name": FIRST, "by": by, "include": [by], "any_case": true,
             });
@@ -55,9 +60,10 @@ impl Init {
                 Err(stop) if cause(&stop) == "name-in-use" => {}
                 Err(stop) => return Err(stop),
             }
-            views = views_of(&names)?;
+            views = ask(json!({ "do": "views", "most": MOST_READ, "including": by }))?;
         }
-        let Some(first) = views.first() else {
+        let listed = views["views"].as_array().map(Vec::as_slice).unwrap_or_default();
+        let Some(first) = listed.first() else {
             let refused =
                 json!({ "cause": "name-in-use", "message": "the view main was removed, and its name stays taken" });
             let words = vec![
@@ -69,10 +75,11 @@ impl Init {
             ];
             return Err(Stop::offered(refused, Told::Commands(vec![words], None)));
         };
-        for view in &views {
+        let is_there = views["including"].is_string() || views["several"].is_array();
+        for view in listed.iter().filter(|_| is_there) {
             let its_own = cli.names(view["id"].as_str());
             if let Some(person) = included(&its_own, by)? {
-                return self.told(cli, store, &its_own, view, &person, views.len() > 1);
+                return self.told(cli, store, &its_own, view, &person, views["count"] != 1);
             }
         }
         let view = called(first).unwrap_or_default();

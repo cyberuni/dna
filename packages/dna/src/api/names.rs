@@ -8,7 +8,7 @@ use crate::{
     store::Store,
 };
 use serde_json::{Map, Value};
-use std::rc::Rc;
+use std::{cell::OnceCell, rc::Rc};
 
 /// The most of a text that is shown as the name of a datum.
 const LONGEST_NAME: usize = 80;
@@ -28,12 +28,30 @@ fn names_of<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Vec<Content>
     facts.filter_map(|one| one.fact.content().cloned()).collect()
 }
 
-/// The same for somebody whom the view includes and whom nobody that it counts named: what anybody called them
-/// (reach#R1102).
-fn names_by_anybody<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Result<Vec<Content>, Failure> {
-    match reader.schema().includes.contains(&id) {
-        true => Ok(names_of(&reader.of_everybody()?, id)),
-        false => Ok(vec![]),
+/// What everybody recorded, read only when somebody has no name in a view, and once for all of them.
+pub struct Everybody<'r, 'n, N: Network + ?Sized> {
+    reader: &'r Reader<'n, N>,
+    all: OnceCell<Reader<'n, N>>,
+}
+
+impl<'r, 'n, N: Network + ?Sized> Everybody<'r, 'n, N> {
+    pub fn beside(reader: &'r Reader<'n, N>) -> Self {
+        Everybody {
+            reader,
+            all: OnceCell::new(),
+        }
+    }
+
+    /// What anybody called this one, whom nobody named that the view counts (reach#R1102).
+    fn names_of(&self, id: Id) -> Result<Vec<Content>, Failure> {
+        let all = match self.all.get() {
+            Some(all) => all,
+            None => {
+                let all = self.reader.of_everybody()?;
+                self.all.get_or_init(|| all)
+            }
+        };
+        Ok(names_of(all, id))
     }
 }
 
@@ -154,13 +172,18 @@ impl<'s> Names<'s> {
     }
 
     /// Every text that is a name of somebody in a view (store#R31).
-    pub fn called<N: Network + ?Sized>(&self, reader: &Reader<'_, N>, id: Id) -> Result<Vec<String>, Failure> {
+    pub fn called<N: Network + ?Sized>(
+        &self,
+        reader: &Reader<'_, N>,
+        everybody: &Everybody<'_, '_, N>,
+        id: Id,
+    ) -> Result<Vec<String>, Failure> {
         let mut names = names_of(reader, id);
         if names.is_empty() {
             names.extend(reader.datum(id)?.and_then(|datum| datum.content().cloned()));
         }
         if names.is_empty() {
-            names = names_by_anybody(reader, id)?;
+            names = everybody.names_of(id)?;
         }
         let text = |name| match name {
             Content::Text(text) => Some(text),
@@ -188,6 +211,7 @@ impl<'s> Names<'s> {
         mentioned.sort_unstable();
         mentioned.dedup();
         let (mut names, mut removed) = (Map::new(), Map::new());
+        let everybody = reader.map(Everybody::beside);
         for id in mentioned {
             if let Some(reader) = reader {
                 let by = reader.thing_removed_by(id)?;
@@ -203,8 +227,10 @@ impl<'s> Names<'s> {
                 };
                 name = known.and_then(|datum| as_text(datum.content()?));
             }
-            if let (None, Some(reader)) = (&name, reader) {
-                name = joined(&names_by_anybody(reader, id)?);
+            if let (None, Some(everybody)) = (&name, &everybody) {
+                if everybody.reader.schema().includes.contains(&id) {
+                    name = joined(&everybody.names_of(id)?);
+                }
             }
             if let Some(name) = name {
                 names.insert(self.text(id), name.into());

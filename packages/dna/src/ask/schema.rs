@@ -1,7 +1,7 @@
 //! What a view says of itself. Each part is a datum attached to the view.
 
 use super::{reader::attached, Network, Refusal};
-use crate::datum::{vocabulary as v, Datum, Id};
+use crate::datum::{vocabulary as v, Datum, Id, Recording};
 use std::{
     cell::RefCell,
     collections::{btree_map::Entry, BTreeMap, BTreeSet, BinaryHeap, HashMap, HashSet},
@@ -111,6 +111,22 @@ pub struct Inclusion {
     /// The recording that included it, and the one that no longer did, when there is one.
     pub since: Id,
     pub until: Option<Id>,
+}
+
+/// Whom a view included when. What somebody recorded about the view itself while it included them counts for good, also
+/// once it excludes them (R1147).
+pub(super) struct Times {
+    set_up: Id,
+    of: HashMap<Id, Vec<(Id, Option<Id>)>>,
+}
+
+impl Times {
+    /// Whether the view included the author when this was recorded. What set the view up counts whoever made it.
+    pub fn counts(&self, recording: &Recording) -> bool {
+        let id = recording.id;
+        let was_in = |(since, until): &(Id, Option<Id>)| *since < id && until.is_none_or(|until| id <= until);
+        id == self.set_up || self.of.get(&recording.by).is_some_and(|times| times.iter().any(was_in))
+    }
 }
 
 /// Every time that a view included somebody, in the order in which each began.
@@ -290,6 +306,17 @@ impl Parts {
             }
         });
         found
+    }
+
+    pub(super) fn times(&self) -> Times {
+        let mut of: HashMap<Id, Vec<(Id, Option<Id>)>> = HashMap::new();
+        for one in self.inclusions() {
+            of.entry(one.datum).or_default().push((one.since, one.until));
+        }
+        Times {
+            set_up: self.set_up,
+            of,
+        }
     }
 
     fn to_exclude(&self, who: Id) -> (Vec<Id>, Vec<Id>) {

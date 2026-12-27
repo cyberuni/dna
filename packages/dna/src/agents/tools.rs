@@ -208,13 +208,13 @@ pub fn all() -> Vec<Value> {
         tool(
             "dna_new_view",
             "Set up a view",
-            "Set up a new view. A store needs one before anything can be asked. A name that a view of the store has for \
-             somebody means that one, and any other name makes a new person.",
+            "Set up a new view. A store needs one before anything can be asked. A name or an alias that a view of the \
+             store has for somebody means that one, and any other name makes a new person.",
             &["name"],
             json!({
                 "name": text("What to call it"),
-                "by": text("Who sets it up: an identity, or a name for a new person"),
-                "include": texts("Whose records the view includes: identities, or names for new people. What each recorded comes in, not the datum itself"),
+                "by": text("Who sets it up: an identity, a name or an alias, or a name for a new person"),
+                "include": texts("Whose records the view includes: identities, names or aliases, or names for new people. What each recorded comes in, not the datum itself"),
                 "may_erase": texts("Who else may erase"),
                 "reads": { "type": "object", "description": "Field to reading rule: current, every, or sum" },
                 "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded wrongly" },
@@ -231,8 +231,8 @@ pub fn all() -> Vec<Value> {
             json!({
                 "view": text("The view to change, by name or identity"),
                 "by": text("Who changes it, whom the view must include"),
-                "include": texts("Whose records are to come in: identities, or names, which make new persons when nobody has them"),
-                "exclude": texts("Whose records are to count no longer: identities or names of those that the view includes"),
+                "include": texts("Whose records are to come in: identities, names or aliases. A name that nobody has makes a new person"),
+                "exclude": texts("Whose records are to count no longer: identities, names or aliases of those that the view includes"),
                 "any_case": any_case()
             }),
             adds(),

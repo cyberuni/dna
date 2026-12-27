@@ -224,7 +224,7 @@ fn a_view_is_removed_and_brought_back() {
     assert!(!place.run(&["view", "list"]).done().contains("side"));
     let gone = place.run(&["datum", "--view", "side"]);
     refused(&gone, "removed-view");
-    let shown = place.follow(&gone.help()[0], "Ada");
+    let shown = place.follow(&gone.help()[1], "Ada");
     assert!(shown.out.contains("became: removed"), "{}", shown.out);
     // The name stays taken.
     refused(
@@ -591,4 +591,328 @@ fn the_time_of_a_view_is_recorded_at() {
     assert!(shown["recording"]["recorded_at"].is_string(), "{shown}");
     let told = ada.json(&["view", "change", "chat", "--include", "Cy"]);
     assert!(told["recorded_at"].is_string() && told["at"].is_null(), "{told}");
+}
+
+/// ask#R1147, capture#R1136: whether a view is there does not change with whom it includes.
+#[test]
+fn excluding_who_brought_a_view_back_does_not_take_it_away() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    let ada = text(&asked(&place, &json!({ "do": "views", "including": "Ada" }))["including"]);
+    place
+        .run(&["view", "change", "main", "--include", "Bob", "--by", "Ada"])
+        .done();
+    place
+        .run(&[
+            "view",
+            "add",
+            "work",
+            "--by",
+            "Ada",
+            "--include",
+            "Ada",
+            "--include",
+            "Bob",
+        ])
+        .done();
+    let there = || {
+        let listed = asked(&place, &json!({ "do": "views" }));
+        let views = listed["views"].as_array().unwrap().clone();
+        views.iter().map(|one| text(&one["name"])).collect::<Vec<_>>()
+    };
+    for (goes, other) in [("work", "main"), ("main", "work")] {
+        let gone = place.json(&["view", "remove", goes, "--by", "Bob", "--view", other]);
+        assert_eq!(there(), [other], "{gone}");
+        let removal = text(&gone["removal"]);
+        place
+            .run(&["datum", "remove", &removal, "--by", &ada, "--view", other])
+            .done();
+        place
+            .run(&["view", "change", goes, "--exclude", "Ada", "--by", "Bob"])
+            .done();
+        assert_eq!(there(), ["main", "work"]);
+    }
+    place.run(&["init", "--by", "Bob"]).done();
+}
+
+/// ask#R1147: neither does excluding who removed it, and what somebody did to it who came in later says nothing.
+#[test]
+fn excluding_who_removed_a_view_does_not_bring_it_back() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    place
+        .run(&["view", "change", "main", "--include", "Bob", "--by", "Ada"])
+        .done();
+    let work = place.json(&[
+        "view",
+        "add",
+        "work",
+        "--by",
+        "Ada",
+        "--include",
+        "Ada",
+        "--include",
+        "Bob",
+    ]);
+    let work = text(&work["view"]);
+    place
+        .run(&["view", "remove", "work", "--by", "Bob", "--view", "main"])
+        .done();
+    let change = json!({ "do": "change-view", "view": work, "by": "Ada", "exclude": ["Bob"] });
+    asked(&place, &change);
+    let is_there = || place.run(&["view", "list"]).done().contains("work");
+    assert!(!is_there());
+
+    let side = text(
+        &place.json(&[
+            "view",
+            "add",
+            "side",
+            "--by",
+            "Ada",
+            "--include",
+            "Ada",
+            "--view",
+            "main",
+        ])["view"],
+    );
+    let bob = asked(&place, &json!({ "do": "views", "including": "Bob" }));
+    let raw = json!({ "do": "capture", "by": bob["including"], "datums": [{ "connects": { "removes": side } }] });
+    asked(&place, &raw);
+    place
+        .run(&["view", "change", "side", "--include", "Bob", "--by", "Ada"])
+        .done();
+    assert!(place.run(&["view", "list"]).done().contains("side"));
+}
+
+/// capture#R1136, R1137: the view itself says who can remove it and bring it back, whatever view is in use.
+#[test]
+fn the_view_itself_says_who_removes_it_and_brings_it_back() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    place
+        .run(&["view", "change", "main", "--include", "Cy", "--by", "Ada"])
+        .done();
+    place
+        .run(&[
+            "view",
+            "add",
+            "work",
+            "--by",
+            "Ada",
+            "--include",
+            "Ada",
+            "--include",
+            "Bob",
+            "--view",
+            "main",
+        ])
+        .done();
+    place
+        .run(&[
+            "view",
+            "add",
+            "bobs",
+            "--by",
+            "Bob",
+            "--include",
+            "Bob",
+            "--view",
+            "work",
+        ])
+        .done();
+    let remove = |view: &str| place.run(&["view", "remove", "work", "--by", "Ada", "--view", view]);
+    let gone = place.json(&["view", "remove", "work", "--by", "Ada", "--view", "main"]);
+    let removal = text(&gone["removal"]);
+
+    let last = || asked(&place, &json!({ "do": "changes", "most": 100 }));
+    let before = last();
+    let cy = place.run(&["datum", "remove", &removal, "--by", "Cy", "--view", "main"]);
+    refused(&cy, "not-allowed");
+    assert_eq!(last(), before, "nothing was recorded");
+
+    let back = place.run(&["datum", "remove", &removal, "--by", "Bob", "--view", "bobs"]);
+    assert!(back.out.contains("brought_back: work"), "{}", back.out);
+    assert!(place.run(&["view", "list"]).done().contains("work"));
+    remove("main").done();
+    assert!(!place.run(&["view", "list"]).done().contains("work"));
+}
+
+/// store#R25, R30, R31, reach#R897: an alias stands for the same person as their name, with no view in use too.
+#[test]
+fn an_alias_makes_no_second_person() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    place.run(&["alias", "add", "Ada", "boss", "--by", "Ada"]).done();
+    place.run(&["view", "add", "b", "--by", "Ada"]).done();
+    let ada = text(&asked(&place, &json!({ "do": "views", "including": "Ada" }))["including"]);
+    for (typed, name) in [("boss", "c"), ("Boss", "d")] {
+        let made = place.json(&["view", "add", name, "--by", "Ada", "--include", typed]);
+        assert_eq!(made["includes"], json!([ada]), "{made}");
+    }
+    let by = place.json(&["view", "add", "e", "--by", "boss", "--include", "boss"]);
+    assert_eq!((&by["by"], &by["includes"]), (&json!(ada), &json!([ada])), "{by}");
+    let request = json!({ "do": "new-view", "name": "f", "by": "boss", "include": ["boss"] });
+    assert_eq!(asked(&place, &request)["by"], ada);
+    let having = asked(&place, &json!({ "do": "views", "including": "boss" }));
+    assert_eq!(having["including"], ada, "{having}");
+
+    // An alias of one and the name of another is not clear.
+    place
+        .run(&["view", "add", "g", "--by", "Zed", "--include", "Zed"])
+        .done();
+    let zed = json!({ "do": "views", "including": "Zed" });
+    let zed = text(&asked(&place, &zed)["including"]);
+    place
+        .run(&["alias", "add", &zed, "boss", "--by", "Zed", "--view", "g"])
+        .done();
+    let told = place.run(&["view", "add", "h", "--by", "Ada", "--include", "boss"]);
+    refused(&told, "several-named");
+    assert!(told.out.contains(&ada) && told.out.contains(&zed), "{}", told.out);
+    let request = json!({ "do": "new-view", "name": "h", "by": "boss", "include": ["boss"] });
+    let told = place.run(&["do", &request.to_string()]);
+    refused(&told, "several-named");
+    assert!(told.out.contains(&ada) && told.out.contains(&zed), "{}", told.out);
+}
+
+/// A store that is made in this process, since that is much quicker for many views or people.
+fn made(place: &Place, requests: impl Iterator<Item = Value>) {
+    let mut store = dna::sqlite::Sqlite::open(&place.store()).unwrap();
+    for (request, at) in requests.zip(1..) {
+        let read: dna::api::Request = serde_json::from_value(request).unwrap();
+        dna::api::run(&mut store, &read, 1_800_000_000_000_000 + at).unwrap();
+    }
+}
+
+/// reach#R1177, R1183: a name is found with one question, however many views or people there are.
+#[test]
+fn many_views_and_many_people_are_read_at_once() {
+    let place = Place::new();
+    let view = |at: usize| json!({ "do": "new-view", "name": format!("v{at}"), "by": format!("P{at}"), "include": [format!("P{at}")] });
+    made(&place, (1..=300).map(view));
+    let since = std::time::Instant::now();
+    let told = place.run(&["init", "--by", "P299"]).done();
+    assert!(told.contains("view: v299 ("), "{told}");
+    assert!(since.elapsed().as_secs() < 5, "{:?}", since.elapsed());
+
+    let place = Place::new();
+    let people: Vec<String> = (1..=1000).map(|at| format!("P{at}")).collect();
+    made(
+        &place,
+        [json!({ "do": "new-view", "name": "big", "by": "P1", "include": people })].into_iter(),
+    );
+    let since = std::time::Instant::now();
+    place.run(&["datum", "add", "Tea", "--by", "P500"]).done();
+    let excluded: Vec<&str> = people[100..110].iter().flat_map(|one| ["--exclude", one]).collect();
+    place
+        .run(&[&["view", "change", "big", "--by", "P1"][..], &excluded].concat())
+        .done();
+    assert!(since.elapsed().as_secs() < 10, "{:?}", since.elapsed());
+}
+
+/// reach#R1185: a removed view is said to be removed wherever it is named, with what brings it back.
+#[test]
+fn a_removed_view_is_said_to_be_removed() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    let work = text(&place.json(&["view", "add", "work", "--by", "Ada"])["view"]);
+    place
+        .run(&["view", "remove", "work", "--by", "Ada", "--view", "main"])
+        .done();
+    for view in ["work", work.as_str()] {
+        for typed in [
+            &["view", "change", view, "--include", "Bo", "--by", "Ada"][..],
+            &["datum", "add", "Tea", "--by", "Ada", "--view", view],
+            &["alias", "add", "Ada", "boss", "--by", "Ada", "--view", view],
+        ] {
+            let told = place.run(typed);
+            refused(&told, "removed-view");
+            assert!(told.out.contains("was removed"), "{typed:?} {}", told.out);
+            let first = &told.help()[0];
+            assert!(
+                first.contains(" datum remove ") && first.contains("--by Ada"),
+                "{typed:?} {}",
+                told.out
+            );
+        }
+    }
+    let told = place.run(&["datum", "search", "x", "--view", "work"]);
+    refused(&told, "removed-view");
+    let first = &told.help()[0];
+    assert!(first.contains("<your-identity>"), "{}", told.out);
+    place.follow(first, "Ada").done();
+    assert!(place.run(&["view", "list"]).done().contains("work"));
+}
+
+/// store#R31, reach#R895: a name of several offers a change of a view for each of them.
+#[test]
+fn a_change_with_a_name_of_several_offers_each() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    let two = json!({ "do": "new-view", "name": "two", "by": "Zed", "include": ["Zed"] });
+    asked(&place, &two);
+    let zed = text(&asked(&place, &json!({ "do": "views", "including": "Zed" }))["including"]);
+    let other = asked(
+        &place,
+        &json!({ "do": "capture", "by": zed, "datums": [{ "content": "Ada" }] }),
+    );
+    let other = text(&other["ids"][0]);
+    place
+        .run(&["view", "change", "two", "--include", &other, "--by", "Zed"])
+        .done();
+    asked(
+        &place,
+        &json!({ "do": "new-view", "name": "three", "by": zed, "include": [zed] }),
+    );
+    let told = place.run(&["view", "change", "three", "--include", "Ada", "--by", "Zed"]);
+    refused(&told, "several-named");
+    let offers = told.help();
+    let changes: Vec<&String> = offers
+        .iter()
+        .filter(|one| one.contains("view change three --include"))
+        .collect();
+    assert_eq!(changes.len(), 2, "{}", told.out);
+    assert!(changes.iter().any(|one| one.contains(&other)), "{}", told.out);
+    place.follow(changes[1], &zed).done();
+}
+
+/// store#R25, reach#R1177: an empty text names no view and nobody.
+#[test]
+fn an_empty_name_is_refused() {
+    let place = Place::new();
+    for by in ["", "  "] {
+        let told = place.run(&["init", "--by", by]);
+        assert_eq!(told.status, 2, "{}", told.out);
+        assert_eq!(help(&told), ["dna init --by <you>"], "{}", told.out);
+        assert!(!place.store().exists(), "nothing was made");
+    }
+    place.run(&["init", "--by", "Ada"]).done();
+    for name in ["", "  "] {
+        refused(&place.run(&["view", "add", name, "--by", "Ada"]), "not-a-name");
+        let request = json!({ "do": "new-view", "name": name, "by": "Ada", "include": ["Ada"] });
+        refused(&place.run(&["do", &request.to_string()]), "not-a-name");
+    }
+    assert_eq!(
+        asked(&place, &json!({ "do": "views" }))["views"]
+            .as_array()
+            .unwrap()
+            .len(),
+        1
+    );
+}
+
+/// reach#R1049: with several views, `dna datum` offers nothing that would be refused for want of a view.
+#[test]
+fn the_datums_of_several_views_offer_a_view() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    place.run(&["view", "add", "work", "--by", "Ada"]).done();
+    let told = place.run(&["datum"]);
+    let offers = told.help();
+    let adds: Vec<&String> = offers.iter().filter(|one| one.contains("datum add")).collect();
+    assert!(adds.len() == 1 && adds[0].contains("--view <view>"), "{offers:?}");
+    for one in &offers {
+        let told = place.follow(one, "Ada");
+        assert_eq!(told.status, 0, "{one}: {}", told.out);
+    }
 }

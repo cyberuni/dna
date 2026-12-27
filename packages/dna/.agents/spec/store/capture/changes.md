@@ -464,9 +464,13 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
+the review of dna#147 found that an exclusion could take a view away (F150, F152) Updated through the command: text.
+
 ## R1137
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+the review of dna#147 found that an exclusion could take a view away (F150, F152) Updated through the command: text.
 
 ## R1138
 

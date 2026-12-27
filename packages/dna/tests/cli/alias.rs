@@ -183,7 +183,7 @@ fn an_answer_tells_which_datums_a_name_made() {
     let bo = ada.add(&["Bo", "--alias", "who/bo"]);
     let added = ada.json(&["view", "change", "chat", "--include", "who/bo", "--include", "Cy"]);
     assert_eq!(added["new"].as_array().unwrap().len(), 1, "{added}");
-    assert_eq!(added["there_before"], json!([bo]));
+    assert_eq!(added["existing"], json!([bo]));
     let out = ada.done(&["view", "change", "chat", "--include", "Di"]);
     assert!(out.contains("new[1]: Di ("), "{out}");
     let out = ada.done(&["view", "change", "chat", "--include", &ada.add(&["Ed"])]);
@@ -298,7 +298,7 @@ fn including_a_name_that_a_datum_has_makes_no_second_one() {
     let ada = Ada::new();
     let mia = ada.add(&["Mia"]);
     let added = ada.json(&["view", "change", "chat", "--include", "Mia"]);
-    assert_eq!(added["there_before"], json!([mia]));
+    assert_eq!(added["existing"], json!([mia]));
     assert!(added["new"].is_null(), "{added}");
     assert_eq!(ada.json(&["datum", "show", "Mia"])["datum"], *mia);
     ada.refused(&["view", "change", "chat", "--include", "Mia"], "already-there");
@@ -726,10 +726,10 @@ fn a_view_change_tells_which_were_there_and_which_are_new() {
     let ada = Ada::new();
     let paris = ada.add(&["Paris"]);
     let out = ada.done(&["view", "change", "chat", "--include", "Paris", "--include", "Di"]);
-    assert!(out.contains(&format!("there_before[1]: Paris ({paris})")), "{out}");
+    assert!(out.contains(&format!("existing[1]: Paris ({paris})")), "{out}");
     assert!(out.contains("new[1]: Di ("), "{out}");
     let added = ada.json(&["view", "change", "chat", "--include", "Ed"]);
-    assert!(added["there_before"].is_null(), "{added}");
+    assert!(added["existing"].is_null(), "{added}");
 }
 
 /// R990: a name that `handle` had is refused, with the new one.

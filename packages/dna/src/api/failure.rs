@@ -278,9 +278,14 @@ impl From<RemoveRefusal> for Failure {
                 "{} is the view in use. Name another view to remove it from",
                 &[id],
             ),
+            RemoveRefusal::LastView(id) => Failure::about(
+                "view-in-use",
+                "{} is the last view of the store. Make another one first",
+                &[id],
+            ),
             RemoveRefusal::ViewOfOthers(id) => Failure::about(
                 "not-allowed",
-                "only somebody whom the view {} includes can remove it",
+                "only somebody whom the view {} includes can remove it or bring it back",
                 &[id],
             ),
             RemoveRefusal::NoEnd(id) => Failure::about(

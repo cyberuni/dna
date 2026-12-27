@@ -100,10 +100,15 @@ impl Place {
         }
         let typed = offered.strip_prefix("dna ").unwrap();
         let file = self.folder.path().join(format!("copy-{}.dna", typed.len()));
+        // Any view that is there stands for the placeholder.
+        let view = match typed.contains("<view>") {
+            true => self.json(&["view", "list"])["views"][0]["id"].as_str().map(Into::into),
+            false => None,
+        };
         let typed = typed
             .replace("<your-identity>", me)
             .replace("<you>", "Somebody")
-            .replace("<view>", "main")
+            .replace("<view>", &view.unwrap_or("main".to_owned()))
             .replace("<text>", "more")
             .replace("<name>", "other")
             .replace("<alias>", "other-alias")

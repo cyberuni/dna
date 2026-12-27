@@ -121,6 +121,9 @@ pub enum Request {
         /// Letter case is not regarded.
         #[serde(default)]
         any_case: bool,
+        /// Looks only among these, who then also have the names that they are shown with when the view counts none: their
+        /// content, or else what anybody called them.
+        among: Option<Among>,
         #[serde(default)]
         asked: Asked,
     },
@@ -371,6 +374,21 @@ pub struct AskedView {
     pub any_case: bool,
 }
 
+/// Those among whom a name is looked for.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum Among {
+    Included(AskedIncluded),
+    These(Vec<String>),
+}
+
+/// Whom the view includes.
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum AskedIncluded {
+    Included,
+}
+
 /// Which views to list. Without any of these, all of them, the one that was set up first first.
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -380,7 +398,8 @@ pub struct AskedViews {
     #[serde(default)]
     pub newest_first: bool,
     /// Gives only the views that include the one of this identity or name. Names are read in any letter case when nobody
-    /// has it exactly. When it is not one person that some view includes, it gives the views as if this was not asked.
+    /// has it exactly. When it is nobody that some view includes, it gives the views as if this was not asked. When it is
+    /// several, it gives the views that include any of them.
     pub including: Option<String>,
 }
 

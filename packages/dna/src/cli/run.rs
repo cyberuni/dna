@@ -2,12 +2,11 @@
 
 use super::{
     browser, encode, examples, facts, init,
-    links::MOST_OFFERED,
     names::{is_identity, Names},
     old_answer,
     shown::{self, who, How, Shown},
     steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE, VIEW},
-    teach, ChangeDo, Control, DatumDo, Format, StoreDo, ThreadDo, Typed, ViewDo, What,
+    teach, views, ChangeDo, Control, DatumDo, Format, StoreDo, ThreadDo, Typed, ViewDo, What,
 };
 use crate::{
     agents, install,
@@ -752,7 +751,14 @@ fn which_view(client: &Client, words: &[String], by: Option<&str>, stop: Stop) -
     if let Some(by) = by {
         request["including"] = by.into();
     }
-    let Ok(newest) = ask(request) else { return stop };
+    let Ok(mut newest) = ask(request) else { return stop };
+    // Which of several is meant is not known.
+    if newest["several"].is_array() {
+        let Ok(all) = ask(json!({ "do": "views", "most": NAMED, "newest_first": true })) else {
+            return stop;
+        };
+        newest = all;
+    }
     let count = newest["count"].as_u64().unwrap_or_default();
     let is_theirs = newest["including"].is_string();
     let each = |answer: &Value| -> Vec<String> {
@@ -788,6 +794,21 @@ fn which_view(client: &Client, words: &[String], by: Option<&str>, stop: Stop) -
         refused["yours"] = listed.into();
     }
     Stop::offered(refused, Told::InView(words.to_vec(), None))
+}
+
+/// A view that was removed, with what brings it back, and what shows it (reach#R1185).
+fn removed_view(client: &Client, by: Option<&str>, stop: Stop) -> Stop {
+    let refused = match &stop {
+        Stop::Refused(refused) if refused["cause"] == "removed-view" => refused.clone(),
+        _ => return stop,
+    };
+    let Some(id) = refused["found"][0].as_str() else {
+        return stop;
+    };
+    let mut commands = views::bring_back(&Names::new(client, None), id, by);
+    commands.push(vec!["view".into(), "show".into(), id.to_owned().into()]);
+    commands.push(vec!["view".into(), "list".into()]);
+    Stop::offered(refused, Told::Commands(commands, None))
 }
 
 /// Whether a store has no view yet. It makes no file, and says no when it cannot tell.
@@ -1120,11 +1141,17 @@ fn newest_datums(cli: &Cli<'_>, view: Option<&str>, before: Option<&str>) -> Res
     let mut shown = Shown::new(cli.out.steps());
     show_newest(cli.client, cli.out, &request, &answer, &mut shown);
     let first = answer["datums"][0]["id"].as_str();
+    let mut has_views = true;
     if view.is_none() {
-        let views = names.ask(&json!({ "do": "views", "most": MOST_OFFERED }))?;
-        let all = views["views"].as_array().into_iter().flatten().filter_map(called);
-        for one in all.take(MOST_OFFERED) {
-            shown.steps.offer(&["datum"], Some(one));
+        let views = names.ask(&json!({ "do": "views", "most": NAMED }))?;
+        has_views = views["count"] != 0;
+        match shown::is_cut(&views) {
+            true => shown.steps.offer(&["datum"], Some(VIEW)),
+            false => {
+                for one in views["views"].as_array().into_iter().flatten().filter_map(called) {
+                    shown.steps.offer(&["datum"], Some(one));
+                }
+            }
         }
     }
     if let (true, Some(last)) = (answer["more"] == true, answer["next"].as_str()) {
@@ -1132,7 +1159,12 @@ fn newest_datums(cli: &Cli<'_>, view: Option<&str>, before: Option<&str>) -> Res
     }
     if let Some(first) = first {
         shown.steps.offer(&["datum", "show", first], view);
-        shown.steps.offer(&["datum", "add", NAME, "--by", IDENTITY], view);
+        match has_views {
+            true => shown
+                .steps
+                .offer(&["datum", "add", NAME, "--by", IDENTITY], view.or(Some(VIEW))),
+            false => shown.steps.command(&init::command(), None),
+        }
     } else if view.is_some() {
         shown.steps.offer(&["datum", "add", NAME, "--by", IDENTITY], view);
     } else if shown.steps.is_empty() {
@@ -1584,7 +1616,7 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
             Some(None) => which_view(&client, out.typed.words, by, stop),
             _ => stop,
         };
-        without_a_view(&client, view.flatten().as_deref(), stop)
+        without_a_view(&client, view.flatten().as_deref(), removed_view(&client, by, stop))
     })
 }
 

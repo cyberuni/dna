@@ -27,6 +27,8 @@ pub struct Names<'a> {
     whose: RefCell<Option<Value>>,
     /// Whether names are read by these at the moment.
     is_wider: Cell<bool>,
+    /// The view in use, once it was asked for: a command reads many names in it.
+    entry: RefCell<Option<Value>>,
 }
 
 /// An identity is a mark, a slash, and the number that a store gave. Anything else is not taken for one.
@@ -54,6 +56,7 @@ impl<'a> Names<'a> {
             folded: RefCell::default(),
             whose: RefCell::default(),
             is_wider: Cell::default(),
+            entry: RefCell::default(),
         }
     }
 
@@ -515,14 +518,24 @@ impl<'a> Names<'a> {
         texts.iter().map(|text| self.field(text)).collect()
     }
 
-    /// The view in use, as the list of views shows it.
+    /// The view in use, as the list of views shows it. One that was removed is refused as such, also by its identity.
     pub fn view_entry(&self) -> Result<Value, Stop> {
+        if let Some(entry) = &*self.entry.borrow() {
+            return Ok(entry.clone());
+        }
         let named = self.view()?;
-        let answer = self.ask(&json!({ "do": "views" }))?;
-        let mut all = answer["views"].as_array().into_iter().flatten();
-        all.find(|one| one["id"] == named || one["name"] == named)
-            .cloned()
-            .ok_or_else(|| Stop::refused("not-a-view", format!("the store has no view {named:?}")))
+        let view = self.ask(&json!({ "do": "view", "view": named }))?;
+        if !view["removed_by"][0].is_null() {
+            let refused = json!({
+                "cause": "removed-view", "message": format!("the view {named:?} was removed"), "found": [view["view"]],
+            });
+            return Err(refused.into());
+        }
+        let rows = view["includes"].as_array().into_iter().flatten();
+        let includes: Vec<&Value> = rows.map(|row| &row["datum"]).collect();
+        let entry = json!({ "id": view["view"], "name": view["name"], "includes": includes });
+        *self.entry.borrow_mut() = Some(entry.clone());
+        Ok(entry)
     }
 
     pub fn included(&self) -> Result<Vec<String>, Stop> {
@@ -561,34 +574,26 @@ impl<'a> Names<'a> {
     /// Those that the view in use includes and that have this name: what the field `name` holds, or, for one with no
     /// such fact, its content.
     pub fn included_named(&self, name: &str, any_case: bool) -> Result<Vec<String>, Stop> {
-        self.named_among(&self.included()?, name, any_case)
+        // Without a view, nobody is included.
+        if self.is_of_all {
+            return Ok(vec![]);
+        }
+        // Nobody is named in a view that was removed.
+        self.view_entry()?;
+        self.named_in(json!("included"), name, any_case)
     }
 
     /// Those of these datums that have this name.
     pub fn named_among(&self, all: &[String], name: &str, any_case: bool) -> Result<Vec<String>, Stop> {
-        let asked = caseless(name);
-        let is = |content: &Value| match any_case {
-            true => content.as_str().is_some_and(|content| caseless(content) == asked),
-            false => content == name,
-        };
-        let mut named = vec![];
-        for one in all {
-            let question = json!({ "do": "state", "thing": one, "field": "name", "asked": self.now()? });
-            let answer = self.ask(&question)?;
-            let states = answer["state"].as_array().into_iter().flatten();
-            let mut facts = states.flat_map(|state| state["facts"].as_array().into_iter().flatten());
-            let is_named = match facts.next() {
-                Some(first) => is(&first["content"]) || facts.any(|fact| is(&fact["content"])),
-                None => match self.own_names(one)?.as_slice() {
-                    [] => false,
-                    all => all.iter().any(is),
-                },
-            };
-            if is_named {
-                named.push(one.clone());
-            }
-        }
-        Ok(named)
+        self.named_in(all.into(), name, any_case)
+    }
+
+    fn named_in(&self, among: Value, name: &str, any_case: bool) -> Result<Vec<String>, Stop> {
+        let request =
+            json!({ "do": "named", "name": name, "any_case": any_case, "among": among, "asked": self.now()? });
+        let answer = self.ask(&request)?;
+        let found = answer["datums"].as_array().into_iter().flatten();
+        Ok(found.filter_map(Value::as_str).map(Into::into).collect())
     }
 
     /// What one that the view includes is called when nobody that counts named them: their content, or else what anybody

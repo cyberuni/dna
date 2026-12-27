@@ -768,6 +768,8 @@ Cold judge, 2026-12-26, third round on dna#100 (decisions#D162, decisions#D163).
 
 Cold judge, 2026-12-26, fourth round on dna#100 (decisions#D162, decisions#D163). Two people could build it in two ways. Updated: text. Updated through the command: text.
 
+the review of dna#147 found that an alias made a second person (F151), and that a view could have an empty name (F157) Updated through the command: text.
+
 ## K33
 
 Added on 2026-12-22, from the text of R258, because R261 and R264 rest on it too.
@@ -1062,9 +1064,13 @@ Cold judge, 2026-12-26, third round on dna#100 (decisions#D162, decisions#D163).
 
 Cold judge, 2026-12-26, fourth round on dna#100 (decisions#D162, decisions#D163). Two people could build it in two ways. Updated: text. Updated through the command: text.
 
+the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
+
 ## R31
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
+
+the review of dna#147 found that an alias made a second person (F151) Updated through the command: text.
 
 ## R32
 

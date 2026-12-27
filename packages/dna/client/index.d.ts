@@ -79,10 +79,16 @@ export interface Requests {
 	about: Record<never, never>
 	/** Whether the store is whole. It reads everything, which takes a while in a large store. */
 	check: Record<never, never>
-	views: Record<never, never>
+	/**
+	 * The views in the order in which they were set up. `most` gives the first ones, and `newest_first` turns the order
+	 * around. `including` gives only those that include the one whom this text names: an identity, a name or an alias. When it
+	 * names nobody, all are given.
+	 */
+	views: { most?: number; newest_first?: boolean; including?: string }
 	/** All about one view, by name or identity. */
 	view: { view: string }
-	/** Each text is an identity, or a name. A name that a view has for somebody means that one, and else a new person. */
+	/** Each text is an identity, a name or an alias. A name or an alias that some view has for one whom it includes means that one,
+	 * and else a new person. */
 	'new-view': {
 		name: string
 		by?: string
@@ -152,7 +158,11 @@ export interface Requests {
 	threads: { most?: number; asked?: Asked }
 	/** With `any_case`, letter case is not regarded. */
 	alias: { alias: string; any_case?: boolean; asked?: Asked }
-	named: { name: string; any_case?: boolean; asked?: Asked }
+	/**
+	 * With `among`, only those that the view includes, or only these datums. One that the view knows no name for then has
+	 * the name it is shown with: its content, or else what anybody called it.
+	 */
+	named: { name: string; any_case?: boolean; among?: 'included' | Id[]; asked?: Asked }
 	/** The aliases that lead somewhere: all, those with one text, or those of one datum. */
 	aliases: { alias?: string; any_case?: boolean; of?: Id; without_fields?: boolean; part?: Part; asked?: Asked }
 	/**
@@ -484,6 +494,14 @@ export interface Answers {
 			names?: Record<Id, string>
 			removed?: Record<Id, Id[]>
 		}[]
+		/** With `most`: how many views the store has. */
+		count?: number
+		/** With `including`: the one whom the text names. */
+		including?: Id
+		/** With `including`, in place of that: those whom the text names, when it names more than one. */
+		several?: Id[]
+		/** With either: how many views include them. */
+		including_count?: number
 	} & Named
 	view: {
 		view: Id

@@ -20,8 +20,8 @@ use crate::{
         MOST_SCOPES, TAKEN_OVER,
     },
     capture::{
-        is_removed_view, views, views_there, Capture, Edit, Edited, Meaning, NewDatum, Question, Ref, RemoveRefusal,
-        Removing, Start, Unless, Written,
+        views, views_there, Capture, Edit, Edited, Meaning, NewDatum, Question, Ref, RemoveRefusal, Removing, Start,
+        Unless, Written,
     },
     copy::{self, elsewhere},
     datum::{vocabulary as v, Content, Id, Link, Recording},
@@ -33,8 +33,8 @@ use crate::{
 use names::Names;
 use part::{After, Part};
 use request::{
-    Asked, AskedCopy, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat, AskedWithout,
-    OneOrMany,
+    Among, Asked, AskedCopy, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat,
+    AskedWithout, OneOrMany,
 };
 use serde_json::{json, Map, Value};
 use std::{cell::RefCell, num::NonZeroUsize, rc::Rc};
@@ -255,11 +255,7 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
     let removal = written.ids()[0];
     let (mut gone, mut back, mut still, mut leads) = (vec![], vec![], Map::new(), vec![]);
     for one in &removing.about {
-        // A view decides itself whether it is there.
-        let is_gone = match views(&*store)?.contains(one) {
-            true => is_removed_view(&*store, *one)?,
-            false => reader.is_taken_away(*one)?,
-        };
+        let is_gone = reader.is_taken_away(*one)?;
         if is_gone {
             gone.push(*one);
             let mut by = reader.removals(*one)?;
@@ -897,9 +893,23 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             }
             told
         }
-        Request::Named { name, any_case, asked } => {
+        Request::Named {
+            name,
+            any_case,
+            among,
+            asked,
+        } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
-            let told = json!({ "datums": names.texts(&reader.by_name_as(name, *any_case)?) });
+            let text = (name.as_str(), *any_case);
+            let found = match among {
+                None => reader.by_name_as(name, *any_case)?,
+                Some(Among::Included(_)) => people::named_among(&names, store, &reader, None, text)?,
+                Some(Among::These(these)) => {
+                    let these: Vec<Id> = these.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?;
+                    people::named_among(&names, store, &reader, Some(&these), text)?
+                }
+            };
+            let told = json!({ "datums": names.texts(&found) });
             used = Some(reader);
             told
         }

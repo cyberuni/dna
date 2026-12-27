@@ -4,7 +4,7 @@ use super::{
     line::{Beside, Lines},
     moment,
     replaced::Taken,
-    schema::Parts,
+    schema::{Parts, Times},
     state::{FieldState, Left, Other},
     Network, Only, RecordedBy, Refusal, Schema, Settings, Whose, WorldTime,
 };
@@ -39,6 +39,8 @@ pub struct Reader<'n, N: Network + ?Sized> {
     also: Vec<Id>,
     pub(super) only: Only,
     counts: Option<HashSet<Id>>,
+    /// The view that is asked about itself, and whom it included when, which then says who counts.
+    itself: Option<(Id, Rc<Times>)>,
     world_time: Option<WorldTime>,
     present: i64,
     /// These are the same at every moment of one question, so readers of other moments share them.
@@ -59,7 +61,7 @@ pub struct Reader<'n, N: Network + ?Sized> {
     pub(super) came_from: Rc<Seen<(Id, Id), bool>>,
     pub(super) last_corrected: Seen<Id, Option<Id>>,
     /// The removals of what somebody removed.
-    removed: Seen<Placed, Rc<Vec<Id>>>,
+    pub(super) removed: Seen<Placed, Rc<Vec<Id>>>,
     /// All that were merged with each other, given for each of them, and the one that each was merged into in the end.
     merged: Seen<Id, Rc<Vec<Id>>>,
     leads_to: Seen<Id, Id>,
@@ -140,6 +142,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             also: vec![],
             only: Only::default(),
             counts,
+            itself: None,
             world_time: settings.world_time,
             present,
             datums: Rc::default(),
@@ -207,6 +210,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             also: also.to_vec(),
             only: Only::default(),
             counts,
+            itself: self.itself.clone(),
             world_time: world_time.map(WorldTime::Point),
             present: moment.present,
             datums: self.datums.clone(),
@@ -235,6 +239,33 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             states: Seen::default(),
             others: Seen::default(),
         })
+    }
+
+    /// A question to a view about itself: whether it is removed. What somebody recorded counts when the view included them
+    /// at that point, so whether the view is there does not change with whom it includes (R1147).
+    pub fn of_view_itself(network: &'n N, view: Id, now: i64) -> Result<Self, Refusal> {
+        let mut reader = Reader::new(network, &Settings::of(view, now))?;
+        let times = reader.parts.as_ref().map(|parts| parts.times());
+        reader.itself = times.map(|times| (view, Rc::new(times)));
+        Ok(reader)
+    }
+
+    /// The reader that says whether a datum is removed when that is not this one: for a view, the view itself.
+    pub(super) fn judge_of(&self, id: Id) -> Result<Option<Self>, Refusal> {
+        if self.itself.as_ref().is_some_and(|(view, _)| *view == id) || !self.has_role(id, v::TYPED)? {
+            return Ok(None);
+        }
+        for said in self.attached(id, v::TYPED)? {
+            if self.held(said)?.one(v::TYPE) == Some(v::VIEW) {
+                let judge = Reader::of_view_itself(self.network, id, self.settings.now)?;
+                let moment = Moment {
+                    cut: self.cut,
+                    present: self.present,
+                };
+                return Ok(Some(judge.at_moment(moment, &self.also, None)?));
+            }
+        }
+        Ok(None)
     }
 
     /// The same question, when what everybody recorded counts.
@@ -276,6 +307,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
 
     /// Whether its author counts, whenever it was recorded.
     pub fn heeds(&self, id: Id) -> Result<bool, Refusal> {
+        if let Some((_, times)) = self.itself.as_ref().filter(|_| !id.is_vocabulary()) {
+            return Ok(self.recording(id)?.is_some_and(|recording| times.counts(&recording)));
+        }
         let Some(counts) = self.counts.as_ref().filter(|_| !id.is_vocabulary()) else {
             return Ok(true);
         };
@@ -332,7 +366,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// The same, where who recorded it is at hand.
     pub(super) fn counted_by(&self, id: Id, by: Option<Id>) -> Result<bool, Refusal> {
         match by {
-            Some(by) if !id.is_vocabulary() => {
+            Some(by) if !id.is_vocabulary() && self.itself.is_none() => {
                 Ok(self.is_recorded(id)? && self.counts.as_ref().is_none_or(|counts| counts.contains(&by)))
             }
             _ => self.counted(id),
@@ -426,6 +460,13 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     pub(crate) fn removed_by(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Vec<Id>, Refusal> {
         if let Some(known) = self.removed.borrow().get(&(id, scope, at)) {
             return Ok(known.to_vec());
+        }
+        if self.has_role(id, v::REMOVES)? {
+            if let Some(judge) = self.judge_of(id)? {
+                let by = judge.removed_by(id, scope, at)?;
+                self.removed.borrow_mut().insert((id, scope, at), Rc::new(by.clone()));
+                return Ok(by);
+            }
         }
         let removals = self.removals_of(id, scope, at)?;
         if removals.is_empty() {

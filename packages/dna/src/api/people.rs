@@ -2,106 +2,312 @@
 
 use super::{
     held_or_named,
-    names::Names,
+    names::{Everybody, Names},
     request::{AskedChange, AskedView, AskedViews},
     shape, to_meaning, Answer, Failure,
 };
 use crate::{
-    ask::{inclusions, moment, words::caseless, Reader, Schema, Settings},
+    ask::{inclusions, moment, words::caseless, Reader, Settings},
     capture::{is_removed_view, views, views_there, Capture, CaptureRefusal, ChangeView, NewView, Who, Written},
-    datum::{vocabulary as v, Content, Id},
+    datum::{vocabulary as v, Content, Datum, Id},
     store::Store,
 };
 use serde_json::{json, Map, Value};
-use std::collections::{BTreeMap, HashSet};
+use std::{
+    cell::RefCell,
+    collections::{HashMap, HashSet},
+    rc::Rc,
+};
 
-fn in_order(all: &HashSet<Id>) -> Vec<Id> {
-    let mut all: Vec<Id> = all.iter().copied().collect();
+fn in_order(all: impl IntoIterator<Item = Id>) -> Vec<Id> {
+    let mut all: Vec<Id> = all.into_iter().collect();
     all.sort_unstable();
+    all.dedup();
     all
 }
 
-/// What names are looked for in.
+/// What a view says of whom it includes, as far as it can be told without reading all that was ever said of it.
+struct Includes {
+    view: Id,
+    /// Each one that some part of the view includes, and whether some such part surely has effect: it was captured with
+    /// the view itself, and nothing corrects it.
+    ones: HashMap<Id, bool>,
+}
+
+impl Includes {
+    fn of(store: &dyn Store, view: Id) -> Result<Self, Failure> {
+        let mut ones = HashMap::new();
+        let set_up = store.recording(view)?.map(|by| by.id);
+        for (_, part) in store.attached(view, Some(v::VIEW))? {
+            let Some(datum) = store.find(part)? else { continue };
+            let included: Vec<Id> = datum.all(v::INCLUDES).collect();
+            if included.is_empty() {
+                continue;
+            }
+            let is_first = store.recording(part)?.map(|by| by.id) == set_up;
+            let roles = store.roles(part)?;
+            let is_sure = is_first && !roles.contains(&v::WITHDRAWS) && !roles.contains(&v::REPLACES);
+            for one in included {
+                *ones.entry(one).or_default() |= is_sure;
+            }
+        }
+        Ok(Includes { view, ones })
+    }
+}
+
+/// Those whom a view includes and whom a text could name, found without reading how each one is called: whoever was ever
+/// called so, or ever had it as an alias, and whoever says it as their content. Which of them it names, a view says.
+fn could_be(store: &dyn Store, among: &HashSet<Id>, text: &str) -> Result<Vec<Id>, Failure> {
+    let folded = caseless(text);
+    let mut open = vec![];
+    for fact in store.saying_in_any_case(v::NAME, text)? {
+        open.extend(store.find(fact)?.iter().flat_map(|fact| fact.all(v::SUBJECT)));
+    }
+    for alias in store.aliases_in_any_case(text)? {
+        for (_, given) in store.attached(alias, Some(v::ALIAS))? {
+            open.extend(store.find(given)?.iter().flat_map(|given| given.all(v::OF)));
+        }
+    }
+    // Of those that were merged, a view can include any.
+    let mut seen: HashSet<Id> = open.iter().copied().collect();
+    while let Some(one) = open.pop() {
+        for (role, other) in [(v::DUPLICATE, v::OF), (v::OF, v::DUPLICATE)] {
+            for (_, merge) in store.attached(one, Some(role))? {
+                let merge = store.find(merge)?.filter(|merge| merge.one(v::DUPLICATE).is_some());
+                open.extend(
+                    merge
+                        .iter()
+                        .flat_map(|merge| merge.all(other))
+                        .filter(|one| seen.insert(*one)),
+                );
+            }
+        }
+    }
+    let mut found: Vec<Id> = seen.into_iter().filter(|one| among.contains(one)).collect();
+    for one in among {
+        let says = |datum: Datum| matches!(datum.content(), Some(Content::Text(said)) if caseless(said) == folded);
+        if store.find(*one)?.is_some_and(says) {
+            found.push(*one);
+        }
+    }
+    Ok(in_order(found))
+}
+
+/// Those of some datums whom a text names in a view, by their names there (store#R31).
+pub fn named_among(
+    names: &Names<'_>,
+    store: &dyn Store,
+    reader: &Reader<'_, dyn Store + '_>,
+    among: Option<&[Id]>,
+    (text, any_case): (&str, bool),
+) -> Result<Vec<Id>, Failure> {
+    let among: HashSet<Id> = match among {
+        Some(among) => among.iter().copied().collect(),
+        None => reader.schema().includes.clone(),
+    };
+    let everybody = Everybody::beside(reader);
+    let folded = caseless(text);
+    let mut found = vec![];
+    for one in could_be(store, &among, text)? {
+        let is_it = |name: &String| name == text || any_case && caseless(name) == folded;
+        if names.called(reader, &everybody, one)?.iter().any(is_it) {
+            found.push(one);
+        }
+    }
+    Ok(found)
+}
+
+/// How well a text names somebody.
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Fit {
+    InAnyCase,
+    Exactly,
+}
+
+/// Somebody whom a text names, and the views that read it so.
+struct Named {
+    id: Id,
+    fit: Fit,
+    views: Vec<Id>,
+    /// The same one as the views include them: one that was merged can stand for several.
+    ones: Vec<Id>,
+}
+
+/// What names and aliases are looked for in.
 struct People<'a> {
     store: &'a dyn Store,
     names: Names<'a>,
-    /// A name that nobody has exactly is looked for again without regard to letter case.
+    /// A text that nobody has exactly is looked for again without regard to letter case.
     any_case: bool,
     now: i64,
+    includes: Vec<Includes>,
+    readers: RefCell<HashMap<Id, Rc<Reader<'a, dyn Store + 'a>>>>,
 }
 
-impl People<'_> {
-    /// The datums of a name among those whom one of these views includes, each with the views that it was found in.
-    fn having(&self, views: &[Id], name: &str, any_case: bool) -> Result<BTreeMap<Id, Vec<Id>>, Failure> {
-        let folded = caseless(name);
-        let mut found: BTreeMap<Id, Vec<Id>> = BTreeMap::new();
-        for view in views {
-            let reader = Reader::new(self.store, &Settings::of(*view, self.now))?;
-            for one in in_order(&reader.schema().includes) {
-                let called = self.names.called(&reader, one)?;
-                let has_it = |text: &String| text == name || any_case && caseless(text) == folded;
-                if called.iter().any(has_it) && !reader.is_away(one)? {
-                    let seen_in = found.entry(reader.merged_into(one)?).or_default();
-                    if seen_in.last() != Some(view) {
-                        seen_in.push(*view);
-                    }
+impl<'a> People<'a> {
+    fn of(store: &'a dyn Store, views: &[Id], any_case: bool, now: i64) -> Result<Self, Failure> {
+        Ok(People {
+            store,
+            names: Names::of(store)?,
+            any_case,
+            now,
+            includes: views
+                .iter()
+                .map(|view| Includes::of(store, *view))
+                .collect::<Result<_, _>>()?,
+            readers: RefCell::default(),
+        })
+    }
+
+    fn reader(&self, view: Id) -> Result<Rc<Reader<'a, dyn Store + 'a>>, Failure> {
+        if let Some(reader) = self.readers.borrow().get(&view) {
+            return Ok(reader.clone());
+        }
+        let reader = Rc::new(Reader::new(self.store, &Settings::of(view, self.now))?);
+        self.readers.borrow_mut().insert(view, reader.clone());
+        Ok(reader)
+    }
+
+    fn has(&self, view: &Includes, one: Id) -> Result<bool, Failure> {
+        Ok(match view.ones.get(&one) {
+            None => false,
+            Some(true) => true,
+            Some(false) => self.reader(view.view)?.schema().includes.contains(&one),
+        })
+    }
+
+    /// How a view reads a text for one whom it includes, by their names and their aliases there.
+    fn fit(&self, view: Id, one: Id, text: &str) -> Result<Option<Fit>, Failure> {
+        let reader = self.reader(view)?;
+        if reader.is_away(one)? {
+            return Ok(None);
+        }
+        let folded = caseless(text);
+        let called = self.names.called(&reader, &Everybody::beside(&reader), one)?;
+        let mut fit = called
+            .iter()
+            .any(|name| caseless(name) == folded)
+            .then_some(Fit::InAnyCase);
+        if called.iter().any(|name| name == text) {
+            fit = Some(Fit::Exactly);
+        }
+        let into = reader.merged_into(one)?;
+        for (any_case, as_alias) in [(false, Fit::Exactly), (true, Fit::InAnyCase)] {
+            for of in reader.by_alias_as(text, any_case)? {
+                if reader.merged_into(of)? == into {
+                    fit = fit.max(Some(as_alias));
                 }
             }
         }
+        Ok(fit)
+    }
+
+    /// Everybody whom a text names in these views, the best fits only. With `all` it tells each view that reads it so, and
+    /// else it is content with one.
+    fn named(&self, views: Option<Id>, text: &str, all: bool) -> Result<Vec<Named>, Failure> {
+        let within = || {
+            self.includes
+                .iter()
+                .filter(|one| views.is_none_or(|view| view == one.view))
+        };
+        let among: HashSet<Id> = within().flat_map(|view| view.ones.keys().copied()).collect();
+        let mut found: Vec<Named> = vec![];
+        for one in could_be(self.store, &among, text)? {
+            for view in within() {
+                if !self.has(view, one)? {
+                    continue;
+                }
+                let Some(fit) = self.fit(view.view, one, text)? else {
+                    continue;
+                };
+                let id = self.reader(view.view)?.merged_into(one)?;
+                match found.iter_mut().find(|named| named.id == id && named.fit == fit) {
+                    Some(named) => {
+                        if !named.views.contains(&view.view) {
+                            named.views.push(view.view);
+                        }
+                        if !named.ones.contains(&one) {
+                            named.ones.push(one);
+                        }
+                    }
+                    None => found.push(Named {
+                        id,
+                        fit,
+                        views: vec![view.view],
+                        ones: vec![one],
+                    }),
+                }
+                if !all && fit == Fit::Exactly {
+                    break;
+                }
+            }
+        }
+        let best = found.iter().map(|named| named.fit).max();
+        found.retain(|named| Some(named.fit) == best);
+        found.sort_by_key(|named| named.id);
         Ok(found)
     }
 
-    /// The one that a text names among those whom these views include, or `None` when nobody there has the name. An
-    /// identity stands for itself.
-    fn find(&self, views: &[Id], text: &str) -> Result<Option<Id>, Failure> {
+    /// The one that a text names among those whom these views include, or one view, or `None` when nobody there has it as
+    /// a name or an alias. An identity stands for itself.
+    fn find(&self, view: Option<Id>, text: &str) -> Result<Option<Id>, Failure> {
         if let Some(id) = held_or_named(&self.names, text)? {
             return Ok(Some(id));
         }
-        let mut found = self.having(views, text, false)?;
-        if found.is_empty() && self.any_case {
-            found = self.having(views, text, true)?;
-        }
+        let mut found = self.named(view, text, true)?;
+        found.retain(|named| named.fit == Fit::Exactly || self.any_case);
         if found.len() < 2 {
-            return Ok(found.into_keys().next());
+            return Ok(found.first().map(|named| named.id));
         }
         let mut each = vec![];
-        for (one, seen_in) in &found {
+        for named in &found {
             let mut called = vec![];
-            for view in seen_in {
+            for view in named.views.iter().take(MOST_TOLD) {
                 called.push(self.names.said(*view)?.unwrap_or_else(|| self.names.text(*view)));
+            }
+            if named.views.len() > MOST_TOLD {
+                called.push(format!("{} others", named.views.len() - MOST_TOLD));
             }
             each.push(format!(
                 "{} in the view {}",
-                self.names.text(*one),
+                self.names.text(named.id),
                 called.join(" and ")
             ));
         }
+        if each.len() > MOST_TOLD {
+            let others = each.len() - MOST_TOLD;
+            each.truncate(MOST_TOLD);
+            each.push(format!("{others} others"));
+        }
         let message = format!(
-            "{text:?} is the name of {} persons: {}. Give the identity of the one you mean",
+            "{text:?} stands for {} persons: {}. Give the identity of the one you mean",
             found.len(),
             each.join(", and ")
         );
-        let found: Vec<Id> = found.into_keys().collect();
+        let found: Vec<Id> = found.iter().map(|named| named.id).collect();
         Err(Failure::found("several-named", message, self.names.texts(&found)))
     }
 
-    fn who(&self, views: &[Id], text: &str) -> Result<Who, Failure> {
-        let found = self.find(views, text)?;
+    fn who(&self, text: &str) -> Result<Who, Failure> {
+        let found = self.find(None, text)?;
         Ok(found.map_or_else(|| Who::Named(text.into()), Who::Held))
     }
 }
 
+/// How many persons, and views of each, a refusal tells of.
+const MOST_TOLD: usize = 5;
+
 /// A new view, with each person that a name stands for.
 pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<NewView, Failure> {
-    let people = People {
-        store,
-        names: Names::of(store)?,
-        any_case: asked.any_case,
-        now,
-    };
+    if asked.name.trim().is_empty() {
+        return Err(Failure::new(
+            "not-a-name",
+            "a view needs a name, and an empty text is none",
+        ));
+    }
+    let people = People::of(store, &views(store)?, asked.any_case, now)?;
     let names = &people.names;
-    let all = views(store)?;
-    let who = |text: &String| people.who(&all, text);
+    let who = |text: &String| people.who(text);
     let each = |all: &[String]| all.iter().map(who).collect::<Result<Vec<_>, _>>();
     let mut new = NewView {
         name: asked.name.clone(),
@@ -150,24 +356,18 @@ pub fn new_ones(written: &Written, capture: &Capture) -> Vec<Id> {
 pub fn change_view(store: &mut dyn Store, asked: &AskedChange, now: i64) -> Answer {
     let (view, exclude, changing) = {
         let store = &*store;
-        let people = People {
-            store,
-            names: Names::of(store)?,
-            any_case: asked.any_case,
-            now,
-        };
+        let people = People::of(store, &views(store)?, asked.any_case, now)?;
         let view = people
             .names
             .view(Some(&asked.view))?
             .ok_or(crate::ask::Refusal::NoView)?;
         let here = |text: &String| {
-            people.find(&[view], text)?.ok_or_else(|| {
+            people.find(Some(view), text)?.ok_or_else(|| {
                 let message = format!("the view {} includes nobody with the name {text:?}", asked.view);
                 Failure::new("no-such-included", message)
             })
         };
-        let all = views(store)?;
-        let include = asked.include.iter().map(|text| people.who(&all, text));
+        let include = asked.include.iter().map(|text| people.who(text));
         let change = ChangeView {
             view,
             by: here(asked.by.as_ref().ok_or_else(Failure::no_author)?)?,
@@ -191,106 +391,38 @@ pub fn change_view(store: &mut dyn Store, asked: &AskedChange, now: i64) -> Answ
         "included": names.texts(&[changing.held, new.clone()].concat()),
         "new": names.texts(&new),
         "excluded": names.texts(&excluded),
-        "includes": names.texts(&in_order(&reader.schema().includes)),
+        "includes": names.texts(&in_order(reader.schema().includes.iter().copied())),
         "point": names.text(written.recording.id),
         "at": moment::format(written.recording.at),
     });
     names.with_names(told, Some(&reader), false)
 }
 
-/// What a view says of whom it includes, as far as it can be told without reading all that was ever said of it.
-struct Includes {
-    view: Id,
-    /// Each one that some part of the view includes, and whether that part surely has effect: it was captured with the
-    /// view itself, and nothing corrects it.
-    ones: Vec<(Id, bool)>,
-}
-
-impl Includes {
-    fn of(store: &dyn Store, view: Id) -> Result<Self, Failure> {
-        let mut ones = vec![];
-        let set_up = store.recording(view)?.map(|by| by.id);
-        for (_, part) in store.attached(view, Some(v::VIEW))? {
-            let Some(datum) = store.find(part)? else { continue };
-            let included: Vec<Id> = datum.all(v::INCLUDES).collect();
-            if included.is_empty() {
-                continue;
-            }
-            let is_first = store.recording(part)?.map(|by| by.id) == set_up;
-            let roles = store.roles(part)?;
-            let is_sure = is_first && !roles.contains(&v::WITHDRAWS) && !roles.contains(&v::REPLACES);
-            ones.extend(included.into_iter().map(|one| (one, is_sure)));
-        }
-        Ok(Includes { view, ones })
-    }
-
-    fn has(&self, store: &dyn Store, one: Id) -> Result<bool, Failure> {
-        let mut said = self.ones.iter().filter(|(who, _)| *who == one).peekable();
-        if said.peek().is_none() {
-            return Ok(false);
-        }
-        if said.any(|(_, is_sure)| *is_sure) {
-            return Ok(true);
-        }
-        let cut = store.last()?.map_or(self.view, |last| last.id);
-        Ok(Schema::read(store, self.view, cut)?.includes.contains(&one))
-    }
-}
-
-/// The views of these that include whoever a text names, with who that is. `None` when no view includes such a one, or
-/// when it names several.
-fn those_including(
-    store: &dyn Store,
-    names: &Names<'_>,
-    views: &[Id],
-    text: &str,
-    now: i64,
-) -> Result<Option<(Id, Vec<Id>)>, Failure> {
-    let all = views.iter().map(|view| Includes::of(store, *view));
-    let all = all.collect::<Result<Vec<_>, _>>()?;
-    let having = |one: Id| -> Result<Vec<Id>, Failure> {
-        let mut found = vec![];
-        for view in &all {
-            if view.has(store, one)? {
-                found.push(view.view);
-            }
-        }
-        Ok(found)
+/// The views of these that include whoever a text names, with who that is: one, or several who share the name.
+fn those_including(store: &dyn Store, views: &[Id], text: &str, now: i64) -> Result<(Vec<Id>, Vec<Id>), Failure> {
+    let people = People::of(store, views, true, now)?;
+    let named = match held_or_named(&people.names, text)? {
+        Some(id) => vec![(id, vec![id])],
+        None => people
+            .named(None, text, false)?
+            .into_iter()
+            .map(|named| (named.id, named.ones))
+            .collect(),
     };
-    let ones: HashSet<Id> = all.iter().flat_map(|view| view.ones.iter().map(|one| one.0)).collect();
-    if let Some(id) = held_or_named(names, text)? {
-        let found = having(id)?;
-        return Ok((!found.is_empty()).then_some((id, found)));
-    }
-    let folded = caseless(text);
-    // Whoever was ever called so, of whom only few are read in a view.
-    let mut called: HashSet<Id> = HashSet::new();
-    for fact in store.saying_in_any_case(v::NAME, text)? {
-        if let Some(fact) = store.find(fact)? {
-            called.extend(fact.all(v::SUBJECT));
+    let mut found = vec![];
+    for view in &people.includes {
+        for one in named.iter().flat_map(|(_, ones)| ones) {
+            if people.has(view, *one)? {
+                found.push(view.view);
+                break;
+            }
         }
     }
-    let (mut exactly, mut in_any_case) = (vec![], vec![]);
-    for one in in_order(&ones) {
-        let is_so = |datum: crate::datum::Datum| matches!(datum.content(), Some(Content::Text(said)) if caseless(said) == folded);
-        if !called.contains(&one) && !store.find(one)?.is_some_and(is_so) {
-            continue;
-        }
-        let found = having(one)?;
-        let Some(newest) = found.iter().max() else { continue };
-        let reader = Reader::new(store, &Settings::of(*newest, now))?;
-        let said = names.called(&reader, one)?;
-        if reader.is_away(one)? {
-            continue;
-        }
-        if said.iter().any(|said| said == text) {
-            exactly.push((one, found));
-        } else if said.iter().any(|said| caseless(said) == folded) {
-            in_any_case.push((one, found));
-        }
-    }
-    let mut found = if exactly.is_empty() { in_any_case } else { exactly };
-    Ok(found.pop().filter(|_| found.is_empty()))
+    let who = match found.is_empty() {
+        true => vec![],
+        false => in_order(named.into_iter().map(|(id, _)| id)),
+    };
+    Ok((who, found))
 }
 
 /// The views that were not removed, each with whom it includes, by the names that it gives them. Only those that it
@@ -301,8 +433,13 @@ pub fn all_views(store: &dyn Store, names: &Names<'_>, asked: &AskedViews, now: 
     let count = there.len();
     let mut told = json!({});
     if let Some(text) = &asked.including {
-        if let Some((who, having)) = those_including(store, names, &there, text, now)? {
-            told["including"] = names.text(who).into();
+        let (who, having) = those_including(store, &there, text, now)?;
+        match who.as_slice() {
+            [] => {}
+            [one] => told["including"] = names.text(*one).into(),
+            several => told["several"] = names.texts(several).into(),
+        }
+        if !who.is_empty() {
             told["including_count"] = having.len().into();
             there = having;
         }
@@ -316,7 +453,7 @@ pub fn all_views(store: &dyn Store, names: &Names<'_>, asked: &AskedViews, now: 
     }
     for id in there {
         let reader = Reader::new(store, &Settings::of(id, now))?;
-        let includes = names.texts(&in_order(&reader.schema().includes));
+        let includes = names.texts(&in_order(reader.schema().includes.iter().copied()));
         let named = names.with_names(json!({ "includes": includes }), Some(&reader), false)?;
         let mut view = json!({ "id": names.text(id), "name": names.said(id)?, "includes": includes });
         // Views can differ about who is removed and how somebody is called, so each says it for itself.
@@ -368,8 +505,8 @@ pub fn one_view(store: &dyn Store, names: &Names<'_>, view: &str, now: i64) -> A
         "excluded": excluded,
         "reads": by_field(schema.rules()),
         "edits": by_field(schema.edits()),
-        "may_drop": names.texts(&in_order(&schema.may_drop)),
-        "may_erase": names.texts(&in_order(&schema.may_erase)),
+        "may_drop": names.texts(&in_order(schema.may_drop.iter().copied())),
+        "may_erase": names.texts(&in_order(schema.may_erase.iter().copied())),
         "removed_by": names.texts(&reader.thing_removed_by(id)?),
     });
     names.with_names(told, Some(&reader), false)

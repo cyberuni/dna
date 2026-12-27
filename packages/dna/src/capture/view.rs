@@ -2,7 +2,7 @@
 
 use super::{Capture, CaptureRefusal, Meaning, NewDatum, Ref};
 use crate::{
-    ask::{person, to_exclude, Network, Reader, Refusal, Schema, Settings},
+    ask::{person, to_exclude, Network, Reader, Refusal, Schema},
     datum::{vocabulary as v, Content, Id},
 };
 
@@ -203,13 +203,13 @@ pub fn views<N: Network + ?Sized>(network: &N) -> Result<Vec<Id>, Refusal> {
     Ok(found)
 }
 
-/// Whether a view was removed by somebody that it includes itself (R1147).
+/// Whether a view was removed, by somebody whom it included itself at that point (R1147).
 pub fn is_removed_view<N: Network + ?Sized>(network: &N, view: Id) -> Result<bool, Refusal> {
     if !network.roles(view)?.contains(&v::REMOVES) {
         return Ok(false);
     }
     let now = network.last()?.map_or(0, |last| last.at);
-    Reader::new(network, &Settings::of(view, now))?.is_away(view)
+    Reader::of_view_itself(network, view, now)?.is_away(view)
 }
 
 /// The views that were not removed.

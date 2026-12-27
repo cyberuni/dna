@@ -131,6 +131,61 @@ pub fn views_of(names: &Names<'_>) -> Result<Vec<Value>, Stop> {
     Ok(answer["views"].as_array().cloned().unwrap_or_default())
 }
 
+/// The commands that bring a removed view back, one for each removal. They name whoever asks when that view includes them,
+/// as they typed it where the other view knows them so, and else a placeholder.
+pub fn bring_back(names: &Names<'_>, id: &str, by: Option<&str>) -> Vec<Vec<Word>> {
+    let ask = |request: Value| names.ask(&request).unwrap_or_default();
+    let mut others = json!({ "do": "views", "most": 1 });
+    if let Some(by) = by {
+        others["including"] = by.into();
+    }
+    let others = ask(others);
+    let Some(other) = others["views"].as_array().and_then(|all| all.first()).and_then(called) else {
+        return vec![];
+    };
+    let entry = ask(json!({ "do": "view", "view": id }));
+    let rows = entry["includes"].as_array().into_iter().flatten();
+    let included: Vec<&str> = rows.filter_map(|row| row["datum"].as_str()).collect();
+    let its_own = || -> Option<Word> {
+        let by = by?;
+        if let Some(known) = others["including"].as_str() {
+            return included.contains(&known).then(|| by.to_owned().into());
+        }
+        let asked = json!({ "view": id });
+        let found = ask(json!({ "do": "named", "name": by, "any_case": true, "among": "included", "asked": asked }));
+        match strings(&found["datums"]).as_slice() {
+            [one] => Some(one.clone().into()),
+            _ => None,
+        }
+    };
+    let who = its_own().unwrap_or(IDENTITY.into());
+    let removals = strings(&entry["removed_by"]);
+    let each = removals.iter().take(MOST_OFFERED);
+    each.map(|removal| {
+        let words = command(&["datum", "remove", removal, "--by"]);
+        [words, vec![who.clone()], command(&["--view", other])].concat()
+    })
+    .collect()
+}
+
+/// A text that stands for several, with the same command for each of them.
+fn each_named(stop: Stop, typed: impl Fn(&dyn Fn(&String) -> String) -> Vec<Word>, view: Option<&str>) -> Stop {
+    let refused = match &stop {
+        Stop::Refused(refused) | Stop::Offered(refused, _) if cause(&stop) == "several-named" => refused,
+        _ => return stop,
+    };
+    let is_it = |text: &String| message(&stop).starts_with(&format!("{text:?} "));
+    let found = strings(&refused["found"]);
+    let commands = found.iter().take(MOST_OFFERED).map(|id| {
+        typed(&|text: &String| match is_it(text) {
+            true => id.clone(),
+            false => text.clone(),
+        })
+    });
+    let commands = commands.collect();
+    offering(stop, commands, view)
+}
+
 fn is_view(view: &Value, text: &str) -> bool {
     view["id"] == text || view["name"] == text
 }
@@ -193,7 +248,7 @@ impl Add {
         };
         let mut answer = names
             .ask(&request)
-            .map_err(|stop| self.taken(self.each_named(stop), &names, &views))?;
+            .map_err(|stop| self.taken(self.each_named(stop), &names))?;
         name_the_new(cli, &answer)?;
         let id = answer["view"].as_str().unwrap_or_default().to_owned();
         let by = answer["by"].as_str().unwrap_or_default().to_owned();
@@ -347,52 +402,31 @@ impl Add {
     }
 
     /// A name that a removed view keeps, with the command that brings that view back.
-    fn taken(&self, stop: Stop, names: &Names<'_>, views: &[Value]) -> Stop {
+    fn taken(&self, stop: Stop, names: &Names<'_>) -> Stop {
         let removed = match &stop {
             Stop::Refused(refused) if cause(&stop) == "name-in-use" => refused["found"][0].as_str(),
             _ => None,
         };
         let Some(id) = removed else { return stop };
-        let entry = names.ask(&json!({ "do": "view", "view": id })).unwrap_or_default();
-        let used = names.view_if_any().or_else(|| views.first().and_then(called));
-        let rows = entry["includes"].as_array().into_iter().flatten();
-        let included: Vec<&str> = rows.filter_map(|row| row["datum"].as_str()).collect();
-        // Only somebody whom the removed view includes brings it back.
-        let by = match names.person(&self.by) {
-            Ok(by) if included.contains(&by.as_str()) => Word::from(self.by.clone()),
-            _ => IDENTITY.into(),
-        };
-        let removals = strings(&entry["removed_by"]);
-        let back = removals.iter().take(MOST_OFFERED);
-        let commands = back
-            .map(|removal| [command(&["datum", "remove", removal, "--by"]), vec![by.clone()]].concat())
-            .collect();
+        let commands = bring_back(names, id, Some(&self.by));
         let message = format!(
             "the view {:?} was removed, and its name stays taken. Bring that view back, or take another name",
             self.name
         );
         let refused = json!({ "cause": "name-in-use", "message": message, "found": [id] });
-        Stop::offered(refused, Told::Commands(commands, used.map(Into::into)))
+        Stop::offered(refused, Told::Commands(commands, None))
     }
 
-    /// A name of several, with this command for each of them.
+    /// A text that stands for several, with this command for each of them.
     fn each_named(&self, stop: Stop) -> Stop {
-        let refused = match &stop {
-            Stop::Refused(refused) | Stop::Offered(refused, _) if cause(&stop) == "several-named" => refused,
-            _ => return stop,
-        };
-        let is_it = |text: &String| message(&stop).starts_with(&format!("{text:?} "));
-        let typed = |id: &str| {
-            let put = |text: &String| if is_it(text) { id.to_owned() } else { text.clone() };
+        let typed = |put: &dyn Fn(&String) -> String| {
             let mut words = vec!["view".into(), "add".into(), written(&self.name)];
             for one in &self.include {
                 words.extend(command(&["--include", &put(one)]));
             }
             with_by(words, &put(&self.by))
         };
-        let found = strings(&refused["found"]);
-        let commands = found.iter().take(MOST_OFFERED).map(|id| typed(id)).collect();
-        offering(stop, commands, self.view.as_deref().filter(|view| *view != self.name))
+        each_named(stop, typed, self.view.as_deref().filter(|view| *view != self.name))
     }
 }
 
@@ -431,6 +465,14 @@ impl Change {
     }
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        let typed = |put: &dyn Fn(&String) -> String| {
+            let each = |all: &[String]| all.iter().map(put).collect::<Vec<_>>();
+            with_by(self.typed(&each(&self.include), &each(&self.exclude)), &put(&self.by))
+        };
+        self.change(cli).map_err(|stop| each_named(stop, typed, None))
+    }
+
+    fn change(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(Some(&self.view));
         let entry = names.view_entry()?;
         let included = names.included()?;
@@ -474,7 +516,7 @@ impl Change {
             .filter(|one| !made.contains(one))
             .map(Value::from)
             .collect();
-        for (part, all) in [("there_before", Value::from(there)), ("new", answer["new"].clone())] {
+        for (part, all) in [("existing", Value::from(there)), ("new", answer["new"].clone())] {
             if let Some(answer) = answer.as_object_mut() {
                 answer.shift_remove(part);
                 if all.as_array().is_some_and(|all| !all.is_empty()) {
@@ -489,7 +531,7 @@ impl Change {
         let mut told = Shown::new(cli.out.steps());
         let view = called(&entry).unwrap_or_default();
         told.put("view", who(&answer, &entry["id"]));
-        for part in ["included", "there_before", "new", "excluded", "includes"] {
+        for part in ["included", "existing", "new", "excluded", "includes"] {
             let all = answer[part].as_array().into_iter().flatten();
             let all: Vec<Value> = all.map(|one| who(&answer, one)).collect();
             if !all.is_empty() {

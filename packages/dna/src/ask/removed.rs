@@ -3,6 +3,7 @@
 use super::{Made, Network, Reader, Refusal};
 use crate::datum::{vocabulary as v, Datum, Id};
 use std::collections::HashSet;
+use std::rc::Rc;
 
 /// How many removals are read at first. A store may have to sort all of them for each part, so each part is larger.
 const AT_ONCE: usize = 256;
@@ -40,10 +41,24 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         }
     }
 
+    /// Whether a datum would be away if another one, such as a removal of its removal, was removed too.
+    pub fn is_away_without(self, other: Id, id: Id) -> Result<bool, Refusal> {
+        let at = self.at_date()?;
+        self.away.borrow_mut().clear();
+        let mut removed = self.removed.borrow_mut();
+        removed.clear();
+        removed.insert((other, None, at), Rc::new(vec![other]));
+        drop(removed);
+        self.is_away(id)
+    }
+
     /// Whether it is removed, and all that it was merged with too.
     pub fn is_away(&self, id: Id) -> Result<bool, Refusal> {
         if self.thing_removed_by(id)?.is_empty() {
             return Ok(false);
+        }
+        if let Some(judge) = self.judge_of(id)? {
+            return judge.is_away(id);
         }
         let merged = self.all_merged(id)?;
         if let Some(known) = self.away.borrow().get(&merged[0]) {

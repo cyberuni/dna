@@ -767,7 +767,9 @@ impl Show {
             next.push(self.typed(into, false));
         }
         if let Some(removal) = all.head.get("removal").and_then(Value::as_str) {
-            next.push(command(&["datum", "remove", removal, "--by", IDENTITY]));
+            if names.stays(removal).is_none() {
+                next.push(command(&["datum", "remove", removal, "--by", IDENTITY]));
+            }
         }
         if all.is_fact {
             let words = [command(&["fact", "show"]), written(&[&typed]), command(&["--history"])].concat();

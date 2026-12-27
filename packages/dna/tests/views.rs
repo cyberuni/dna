@@ -75,6 +75,8 @@ impl View {
 struct World {
     store: Box<dyn Store>,
     now: i64,
+    /// The newest recording.
+    last: String,
     views: Vec<View>,
     /// Each person with their name.
     people: Vec<(String, String)>,
@@ -93,7 +95,11 @@ impl World {
     fn change(&mut self, request: &Value) -> Result<Value, api::Failure> {
         self.now += 1_000_000;
         let read: api::Request = serde_json::from_value(request.clone()).expect("a request");
-        api::run(&mut *self.store, &read, self.now)
+        let told = api::run(&mut *self.store, &read, self.now);
+        if let Some(point) = told.as_ref().ok().and_then(|told| told["point"].as_str()) {
+            self.last = point.into();
+        }
+        told
     }
 
     fn done(&mut self, request: &Value) -> Value {
@@ -132,6 +138,7 @@ impl World {
         let mut world = World {
             store,
             now: START,
+            last: String::new(),
             views: vec![],
             people: vec![],
             aliases: vec![],
@@ -160,6 +167,28 @@ impl World {
             world.put_view(name, &made);
         }
         world
+    }
+
+    /// What says whom a view includes, and what corrects that, however far.
+    fn parts(&self, view: &str) -> Vec<String> {
+        let (mark, last) = self.last.split_once('/').unwrap();
+        let ids: Vec<String> = (1..=last.parse().unwrap())
+            .map(|at: u64| format!("{mark}/{at}"))
+            .collect();
+        let all = self.told(&json!({ "do": "get", "ids": ids }));
+        let mut found: Vec<String> = vec![];
+        for one in all["datums"].as_array().unwrap() {
+            let connects = &one["connects"];
+            let corrects = ["withdraws", "replaces"]
+                .into_iter()
+                .flat_map(|role| texts(&connects[role]));
+            if !connects["includes"].is_null() && texts(&connects["view"]).contains(&view.to_owned())
+                || corrects.into_iter().any(|one| found.contains(&one))
+            {
+                found.push(text(&one["id"]));
+            }
+        }
+        found
     }
 
     fn included(&self, made: &Value) -> Vec<String> {
@@ -230,7 +259,7 @@ impl World {
         let by = self.people[by].0.clone();
         let view = self.views[at].id.clone();
         let is_in = self.views[at].includes.contains(&by);
-        match dice.roll(11) {
+        match dice.roll(12) {
             // Through the request that removes, which refuses.
             0..=3 => {
                 let mut of = vec![view.clone()];
@@ -317,6 +346,35 @@ impl World {
                     }
                 }
                 format!("{ask}: {told:?}")
+            }
+            // A program corrects by itself what says whom the view includes. Nobody may be left out so that none remains.
+            6 if dice.roll(2) == 0 => {
+                let mut parts = self.parts(&view);
+                parts.retain(|_| dice.roll(3) > 0);
+                let role = dice.one(&["withdraws", "replaces", "removes"]);
+                let mut datums = vec![json!({ "connects": { role: parts } })];
+                if dice.roll(4) == 0 {
+                    datums.push(json!({ "connects": { "view": view, "includes": by } }));
+                }
+                if parts.is_empty() {
+                    return String::new();
+                }
+                let ask = json!({ "do": "capture", "by": by, "datums": datums });
+                let told = self.change(&ask);
+                let context = format!("{ask}: {told:?}");
+                let now: BTreeSet<String> = self.included(&json!({ "view": view })).into_iter().collect();
+                assert!(!now.is_empty(), "R1142: {context}");
+                match told {
+                    Ok(_) if !is_in || role == "removes" && datums.len() == 1 => {
+                        assert_eq!(now, self.views[at].includes, "{context}");
+                    }
+                    Ok(_) => self.views[at].includes = now,
+                    Err(why) => {
+                        assert_eq!(why.cause, "nothing-included", "{context}");
+                        assert!(is_in && role != "removes" && datums.len() == 1, "{context}");
+                    }
+                }
+                context
             }
             5 | 6 => {
                 let who = dice.roll(self.people.len());
@@ -539,4 +597,55 @@ fn a_first_view_that_is_back_stays() {
     check_a_view_that_is_back(Box::new(Memory::default()));
     let folder = tempfile::tempdir().unwrap();
     check_a_view_that_is_back(Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()));
+}
+
+/// capture#R1142: no capture leaves a view that includes nobody, or nothing could be said in it any more.
+fn check_somebody_stays_included(store: Box<dyn Store>) {
+    let mut world = World::new(store, false);
+    let (ada, bob) = (world.people[0].0.clone(), world.people[1].0.clone());
+    for view in [world.views[0].id.clone(), world.views[1].id.clone()] {
+        let parts = world.parts(&view);
+        let each: Vec<Value> = parts
+            .iter()
+            .map(|one| json!({ "connects": { "withdraws": one } }))
+            .collect();
+        let raw = |datums: Value| json!({ "do": "capture", "by": ada, "datums": datums });
+        for ask in [
+            raw(json!([{ "connects": { "withdraws": parts } }])),
+            raw(json!([{ "connects": { "replaces": parts } }])),
+            raw(json!([{ "content": "a note", "connects": { "withdraws": parts } }])),
+            raw(json!(each)),
+        ] {
+            let why = world.change(&ask).expect_err("R1142: refused");
+            assert_eq!(why.cause, "nothing-included", "{ask}: {why:?}");
+        }
+        // One that includes somebody and is a fact too is corrected like any other.
+        let mut both = json!({ "subject": ada, "field": "name", "view": view, "includes": ada, "replaces": parts });
+        let first = text(&world.done(&raw(json!([{ "content": "Ada", "connects": both }])))["ids"][0]);
+        let connects = both.as_object_mut().unwrap();
+        for role in ["view", "includes"] {
+            connects.remove(role);
+        }
+        connects.insert("replaces".into(), json!(first));
+        let ask = raw(json!([{ "content": "Ada", "connects": both }]));
+        let why = world.change(&ask).expect_err("R1142: refused");
+        assert_eq!(why.cause, "nothing-included", "{ask}: {why:?}");
+        let parts = world.parts(&view);
+        // What does nothing to the view is recorded, and so is what leaves somebody.
+        world.done(&raw(json!([{ "connects": { "removes": parts } }])));
+        world.done(&raw(json!([
+            { "connects": { "withdraws": parts } }, { "connects": { "view": view, "includes": bob } },
+        ])));
+        assert_eq!(world.included(&json!({ "view": view })), std::slice::from_ref(&bob));
+        world.done(&raw(json!([{ "connects": { "withdraws": world.parts(&view) } }])));
+        assert_eq!(world.included(&json!({ "view": view })), std::slice::from_ref(&bob));
+        world.done(&json!({ "do": "change-view", "view": view, "by": bob, "include": [ada] }));
+    }
+}
+
+#[test]
+fn somebody_stays_included() {
+    check_somebody_stays_included(Box::new(Memory::default()));
+    let folder = tempfile::tempdir().unwrap();
+    check_somebody_stays_included(Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()));
 }

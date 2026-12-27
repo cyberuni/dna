@@ -1,6 +1,6 @@
 //! What a view says of itself. Each part is a datum attached to the view.
 
-use super::{reader::attached, Network, Refusal};
+use super::{reader::attached, Made, Network, Refusal};
 use crate::datum::{vocabulary as v, Datum, Id, Recording};
 use std::{
     cell::RefCell,
@@ -139,6 +139,49 @@ pub fn to_exclude<N: Network + ?Sized>(network: &N, view: Id, who: Id) -> Result
     Ok(Parts::read(network, view)?.to_exclude(who))
 }
 
+/// A view that includes somebody, and would include nobody after a capture: who makes it, its recording, and its datums.
+pub fn left_empty<N: Network + ?Sized>(
+    network: &N,
+    (by, recording, datums): (Id, Id, &[Datum]),
+) -> Result<Option<Id>, Refusal> {
+    for view in views_corrected(network, datums)? {
+        let is_empty = |parts: Parts| {
+            let effect = parts.effect(parts.captures.len(), |_, _| {});
+            !effect.includes.values().any(|count| *count > 0)
+        };
+        if is_empty(Parts::read_with(network, view, Some((by, recording, datums)))?)
+            && !is_empty(Parts::read(network, view)?)
+        {
+            return Ok(Some(view));
+        }
+    }
+    Ok(None)
+}
+
+/// The views of which some datums correct a part, or a correction of one, however far.
+fn views_corrected<N: Network + ?Sized>(network: &N, datums: &[Datum]) -> Result<BTreeSet<Id>, Refusal> {
+    let (mut found, mut seen, mut open) = (BTreeSet::new(), HashSet::new(), vec![]);
+    let corrected = |datum: &Datum, open: &mut Vec<(Id, Option<Made>)>| {
+        // A fact that is edited, and a place in a set that changes, can have many versions, and what each corrects beside
+        // the one before it goes on. So the ones before are not looked at.
+        let made = Some(Made::of_datum(datum)).filter(|made| [Made::Fact, Made::Membership].contains(made));
+        open.extend(datum.all(v::WITHDRAWS).map(|of| (of, None)));
+        open.extend(datum.all(v::REPLACES).map(|of| (of, made)));
+    };
+    datums.iter().for_each(|datum| corrected(datum, &mut open));
+    while let Some((id, made)) = open.pop() {
+        let Some(datum) = network.find(id)?.filter(|_| seen.insert(id)) else {
+            continue;
+        };
+        found.extend(datum.all(v::VIEW));
+        if made.is_some_and(|made| made == Made::of_datum(&datum)) {
+            continue;
+        }
+        corrected(&datum, &mut open);
+    }
+    Ok(found)
+}
+
 /// What has effect of the parts of a view, while one capture after the other is added.
 struct Effect {
     is_in: Vec<bool>,
@@ -156,6 +199,15 @@ struct Effect {
 
 impl Parts {
     pub(super) fn read<N: Network + ?Sized>(network: &N, view: Id) -> Result<Parts, Refusal> {
+        Parts::read_with(network, view, None)
+    }
+
+    /// The same, as it would be after one more capture: who makes it, its recording, and its datums.
+    fn read_with<N: Network + ?Sized>(
+        network: &N,
+        view: Id,
+        more: Option<(Id, Id, &[Datum])>,
+    ) -> Result<Parts, Refusal> {
         let set_up = network.recording(view)?.ok_or(Refusal::NotAView(view))?.id;
         let mut found: BTreeMap<Id, Datum> = BTreeMap::new();
         for (_, id) in network.attached(view, Some(v::VIEW))? {
@@ -177,16 +229,28 @@ impl Parts {
                 }
             }
         }
+        for datum in more.iter().flat_map(|(.., datums)| *datums) {
+            // It corrects nothing of its own capture, so it is enough to look at each once.
+            let is_own = datum.all(v::VIEW).any(|one| one == view);
+            let before = corrections.len();
+            for role in [v::WITHDRAWS, v::REPLACES] {
+                let of_these = datum.all(role).filter(|of| found.contains_key(of));
+                corrections.extend(of_these.map(|of| (datum.id, role, of)));
+            }
+            if is_own || corrections.len() > before {
+                found.insert(datum.id, datum.clone());
+            }
+        }
         let place: HashMap<Id, usize> = found.keys().enumerate().map(|(at, id)| (*id, at)).collect();
         let mut captures: BTreeMap<Id, (Id, Vec<usize>)> = BTreeMap::new();
         let mut parts = vec![];
         for (at, (id, datum)) in found.into_iter().enumerate() {
-            if let Some(recording) = network.recording(id)? {
-                captures
-                    .entry(recording.id)
-                    .or_insert((recording.by, vec![]))
-                    .1
-                    .push(at);
+            let recorded = match more {
+                Some((by, recording, datums)) if datums.iter().any(|one| one.id == id) => Some((recording, by)),
+                _ => network.recording(id)?.map(|recording| (recording.id, recording.by)),
+            };
+            if let Some((recording, by)) = recorded {
+                captures.entry(recording).or_insert((by, vec![])).1.push(at);
             }
             let is_own = datum.one(v::VIEW) == Some(view);
             parts.push(Part {

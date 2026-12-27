@@ -114,6 +114,13 @@ impl Failure {
         Failure::about("not-held", "the store does not hold {}", &[id])
     }
 
+    fn nobody_left() -> Self {
+        Failure::new(
+            "nothing-included",
+            "nobody would be left in the view, and then it would include nothing that is recorded",
+        )
+    }
+
     /// The view that nobody can remove or erase (capture#R1141).
     fn stays(Lasting { view, is_first }: Lasting) -> Self {
         let message = match is_first {
@@ -244,6 +251,7 @@ impl From<CaptureRefusal> for Failure {
             CaptureRefusal::NothingIncluded => {
                 Failure::new("nothing-included", "a view needs to include at least one datum")
             }
+            CaptureRefusal::NobodyLeft => Failure::nobody_left(),
             CaptureRefusal::NameInUse(_) => Failure::new("name-in-use", "another view has this name"),
             CaptureRefusal::Stays(view) => Failure::stays(view),
             CaptureRefusal::AlreadyThere { question, found } => Failure {
@@ -333,10 +341,7 @@ impl From<ChangeRefusal> for Failure {
             ChangeRefusal::Both(id) => {
                 Failure::about("not-understood", "{} is named both to include and to exclude", &[id])
             }
-            ChangeRefusal::Empty => Failure::new(
-                "nothing-included",
-                "nobody would be left in the view, and then it would include nothing that is recorded",
-            ),
+            ChangeRefusal::Empty => Failure::nobody_left(),
             ChangeRefusal::Capturing(refusal) => refusal.into(),
         }
     }

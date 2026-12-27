@@ -532,6 +532,15 @@ impl<'a> Names<'a> {
         Ok(entry)
     }
 
+    /// The refusal of a removal that would take away the view that always stays, when this one would. It is asked as what
+    /// an erasure would do, which changes nothing.
+    pub fn stays(&self, id: &str) -> Option<Stop> {
+        let request = json!({ "do": "erase", "datums": [id], "what": "whole", "only_tell": true, "by": id });
+        let refused = self.ask(&request).err()?;
+        matches!(&refused, Stop::Refused(why) | Stop::Offered(why, _) if why["cause"] == "view-stays")
+            .then_some(refused)
+    }
+
     /// Whether one of the datums that removed something is the record of an erasure, which nothing takes back.
     pub fn is_erased(&self, removed_by: &Value) -> Result<bool, Stop> {
         let removals = self.ask(&json!({ "do": "get", "ids": removed_by }))?;

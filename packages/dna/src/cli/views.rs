@@ -592,8 +592,9 @@ impl Change {
         words.extend(["--include".into(), NAME.into()]);
         let mut commands = vec![with_by(words, &self.by)];
         let views = views_of(names).unwrap_or_default();
-        let other = views.iter().find(|view| !is_view(view, &self.view)).and_then(called);
-        if let Some(other) = other {
+        // The one that was set up first always stays.
+        let first = views.first().filter(|view| !is_view(view, &self.view)).and_then(called);
+        if let Some(other) = first {
             let words = vec!["view".into(), "remove".into(), written(&self.view)];
             commands.push([with_by(words, &self.by), command(&["--view", other])].concat());
         }
@@ -612,14 +613,6 @@ fn acting(names: &Names<'_>, included: &[String], view: &str, text: &str) -> Res
             Err(Stop::offered(refused, Told::Include(vec![by], view.into())))
         }
     }
-}
-
-/// The refusal of a view that always stays, which nobody can remove, also when they are included. It is asked as what an
-/// erasure would do, which changes nothing.
-fn stays(names: &Names<'_>, view: &str, included: &[String]) -> Option<Stop> {
-    let by = included.first()?;
-    let request = json!({ "do": "erase", "datums": [view], "what": "whole", "only_tell": true, "by": by });
-    names.ask(&request).err().filter(|stop| cause(stop) == "view-stays")
 }
 
 /// The one of a view that a text names, to exclude it.
@@ -793,7 +786,7 @@ impl Remove {
             .map(Into::into)
             .collect();
         let by = acting(&cli.names(Some(&id)), &included, &self.name, &self.by)
-            .map_err(|stop| stays(&its_own, &id, &included).unwrap_or(stop))?;
+            .map_err(|stop| its_own.stays(&id).unwrap_or(stop))?;
         let views = views_of(&its_own)?;
         let others: Vec<&Value> = views.iter().filter(|view| view["id"] != id.as_str()).collect();
         // A view that includes who does this can also bring the other one back by the same name.

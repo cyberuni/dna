@@ -14,7 +14,7 @@ pub use view::{
 };
 
 use crate::{
-    ask::{moment, person, Network, Refusal},
+    ask::{left_empty, moment, person, Network, Refusal},
     datum::{vocabulary as v, Body, Content, Datum, Id, Link, Recording},
 };
 use std::collections::BTreeSet;
@@ -129,6 +129,8 @@ pub enum CaptureRefusal {
         now: Vec<Id>,
     },
     NothingIncluded,
+    /// A view would include nobody any more (capture#R1142).
+    NobodyLeft,
     NameInUse(Id),
     /// This view always stays (capture#R1141).
     Stays(Lasting),
@@ -235,6 +237,9 @@ pub fn prepare<N: Network + ?Sized>(
         from: capture.from.map(|from| named(v::FROM, from)).transpose()?,
         why: capture.why.map(|why| named(v::WHY, why)).transpose()?,
     };
+    if left_empty(network, (recording.by, recording.id, &datums))?.is_some() {
+        return Err(CaptureRefusal::NobodyLeft);
+    }
     unless::check(network, &capture.unless, now)?;
     datums.push(as_datum(&recording, datums.iter().map(|datum| datum.id)));
     Ok(Written { datums, recording })

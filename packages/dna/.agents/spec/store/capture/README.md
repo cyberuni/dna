@@ -40,6 +40,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.decided-by: decisions#D86 -->
   - **UC3.7** (assumed) A question that must find nothing cannot be answered, or its answer cannot tell: refused (E113).
     <!-- ail sdd.decided-by: decisions#D86 -->
+  - **UC3.8** (assumed) The capture would remove the view that always stays, or leave a view that includes nobody: refused (E925).
+    <!-- ail sdd.decided-by: decisions#D162 -->
 
 ### **UC4** (induced) — Correct what was recorded wrongly (A1.1, A6.1, A10.1)
 <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D19, D37}; sdd.serves: store#{A1.1, A6.1, A10.1} -->
@@ -103,6 +105,7 @@ flowchart TD
   C -->|E105: the store cannot take it| full[Refused, and none of it held]
   C -->|E106: DNA or the machine stops before confirming| cut[Kept whole or not at all]
   C -->|E112: a question that must find nothing finds something| there[Refused, naming what was found]
+  C -->|E925: it would remove the view that always stays, or leave a view with nobody| lasting[Refused, saying why]
   C -->|E113: such a question cannot be answered, or cannot tell| unsure[Refused, saying why]
   X([An edit of a fact])
   X -->|E107: something happened| follows[A new fact follows the named one]
@@ -179,6 +182,8 @@ flowchart TD
   <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D117 -->
 - **R139** (assumed) DNA adds no mention (K49 of the parent) that a request does not give as a fact of its own: none for a post, and none for a text that names a participant (E100).
   <!-- ail sdd.from: UC3, store#K49; sdd.decided-by: decisions#D119 -->
+- **R1142** (assumed) A capture after which a view that includes somebody would include nobody is refused, and nothing is recorded, because nothing that anybody records would then have effect in the view, not even what includes somebody again. It is so for every view, also one that was removed, and in whatever way the capture corrects what says whom the view includes, or a correction of that: by withdrawing it or by replacing it. A capture that also includes somebody else in the view is kept. So is one that has no effect on the view, such as one of somebody whom the view does not include (store#R18), or a removal of what includes somebody, because only a correction changes a view. The cause is the one that store#R32 has for a change of a view (E925).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D162 -->
 
 ### UC4
 
@@ -254,7 +259,7 @@ flowchart TD
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1140** (approved) The view `main`, which began the store, is never removed or erased (forget#R1166). Whatever would do so is refused, whoever asks and in whatever way, and nothing is recorded (E913).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D162 -->
-- **R1141** (assumed) What R1140 keeps is the view itself, known by its identity: the one that was set up first in the store, whatever it is called. In a store whose first view an earlier DNA let somebody remove, it is the one that was set up first of those that are not removed (ask#R1147), so it is the same for everybody. A request to remove is refused, and so is any capture, also of one whom that view does not include, when it names that view as removed, or when it removes, withdraws, or corrects a removal without which that view would be removed, whatever the correction says. The refusal has a cause of its own. It names the view and says that it is the first view of the store, or the oldest that is left, and that it always stays (E913).
+- **R1141** (assumed) What R1140 keeps is the view itself, known by its identity: the one that was set up first in the store, whatever it is called. In a store whose first view an earlier DNA let somebody remove, it is the one that was set up first of those that are not removed (ask#R1147), so it is the same for everybody. A request to remove is refused, and so is any capture, also of one whom that view does not include, when it names that view as removed, or when it removes, withdraws, or corrects a removal without which that view would be removed, whatever the correction says. The refusal has a cause of its own. It names the view and says that it is the first view of the store, or the oldest that is left, and that it always stays (E913, E925).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D162 -->
 
 ## Open questions

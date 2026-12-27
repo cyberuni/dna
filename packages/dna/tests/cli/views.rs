@@ -1194,3 +1194,49 @@ fn init_tells_what_a_name_stands_for_that_no_view_includes() {
     place.follow(&told.help()[1], "Bob").done();
     place.run(&["init", "--by", "Cy"]).done();
 }
+
+/// reach#R896, R1173: no command that is offered would remove the view that always stays.
+#[test]
+fn nothing_offers_to_remove_the_first_view() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    let work = text(&place.json(&["view", "add", "work", "--by", "Ada"])["view"]);
+    let told = place.run(&["view", "change", "main", "--exclude", "Ada", "--by", "Ada"]);
+    refused(&told, "nothing-included");
+    assert_eq!(told.help().len(), 1, "{}", told.out);
+    place.follow(&told.help()[0], "Ada").done();
+    let told = place.run(&["view", "change", "work", "--exclude", "Ada", "--by", "Ada"]);
+    refused(&told, "nothing-included");
+    assert_eq!(help(&told)[1], "dna view remove work --by Ada --view main");
+    place.follow(&told.help()[1], "Ada").done();
+    refused(&place.run(&["view", "show", "work"]), "removed-view");
+    assert!(place.run(&["view", "show", &work]).out.contains("became: removed"));
+
+    // An older store, whose first view was removed. DNA records that now only before the datum is said to be a view.
+    let place = Place::new();
+    let capture = |by: &str, datums: Value| {
+        let ask = json!({ "do": "capture", "by": by, "datums": datums }).to_string();
+        text(&place.json(&["do", &ask])["ids"][0])
+    };
+    let ada = capture("#ada", json!([{ "key": "ada", "content": "Ada" }]));
+    let old = capture(
+        &ada,
+        json!([{ "key": "view", "content": "old" }, { "connects": { "view": "#view", "includes": ada } }]),
+    );
+    let removal = capture(&ada, json!([{ "connects": { "removes": old } }]));
+    capture(&ada, json!([{ "connects": { "typed": old, "type": "view" } }]));
+    place
+        .run(&["view", "add", "main", "--by", &ada, "--include", &ada])
+        .done();
+    let back = text(&place.json(&["datum", "remove", &removal, "--by", &ada, "--view", "main"])["removal"]);
+    for told in [
+        place.run(&["datum", "show", &removal, "--view", "main"]),
+        place.run(&["datum", "remove", &removal, "--by", &ada, "--view", "main"]),
+    ] {
+        assert!(told.out.contains(&back), "{}", told.out);
+        assert!(!told.out.contains("dna datum remove"), "{}", told.out);
+        for one in told.help() {
+            place.follow(&one, &ada).done();
+        }
+    }
+}

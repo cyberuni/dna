@@ -1152,6 +1152,8 @@ Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163).
 
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
+F200 of the third review of dna#147 Updated through the command: text.
+
 ## R897
 
 Agent's choice, 2026-12-24 (decisions#D123). Set-up is where the first people of an instance are made.
@@ -1861,6 +1863,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 ## R1173
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+F200 of the third review of dna#147 Updated through the command: text.
 
 ## R1174
 

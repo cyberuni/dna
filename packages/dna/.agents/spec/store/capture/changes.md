@@ -497,3 +497,13 @@ the owner answered Q103 on 2026-12-26: the view `main` can never be removed or e
 the coordinator of dna#147 added this to the owner's rule on 2026-12-26 (decisions#D162). The words are the agent's.
 
 the judge of the specs, in the round after the second review of dna#147 (J19) Updated through the command: text.
+
+F201 of the third review of dna#147 gave a capture an edge of its own for this Updated through the command: text.
+
+## UC3.8
+
+F201 of the third review of dna#147, 2026-12-27 (decisions#D162). The words are the agent's. Added.
+
+## R1142
+
+F201 of the third review of dna#147: a raw capture could leave a view that includes nobody, with no way back. The words are the agent's.

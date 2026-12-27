@@ -29,9 +29,18 @@ export const readingOrder: (Entry | Group)[] = [
 		],
 	},
 	{
+		label: 'Commands',
+		items: [
+			{ label: 'Overview', link: '/using/command-line/' },
+			{ label: 'dna datum', link: '/commands/datum/' },
+			{ label: 'dna fact', link: '/commands/fact/' },
+			{ label: 'dna alias', link: '/commands/alias/' },
+			{ label: 'The others', link: '/commands/others/' },
+		],
+	},
+	{
 		label: 'Using DNA',
 		items: [
-			{ label: 'Command line', link: '/using/command-line/' },
 			{ label: 'Dashboard', link: '/using/dashboard/' },
 			{ label: 'Agents', link: '/using/agents/' },
 			{ label: 'Programs', link: '/using/programs/' },

@@ -1,0 +1,159 @@
+---
+title: dna alias
+description: Give a thing a short text that finds it again, change or remove that text, and see which ones there are.
+---
+
+An alias is a text that leads to a thing wherever a command takes one, such as `ann-lee` or `acme/shop#12`. Use one when a name is long, when two things have the same name, or when the thing has a number somewhere else.
+
+| You want to | Command |
+| --- | --- |
+| Give a thing an alias | [`dna alias add`](#add), or `--alias` when you [add the thing](/dna/commands/datum/#add) |
+| Give it another one in the place of the old one | [`dna alias change`](#change) |
+| Make an alias lead nowhere | [`dna alias remove`](#remove) |
+| See the aliases of one thing | [`dna alias show`](#show) |
+| See all aliases | [`dna alias list`](#list) |
+| Change the name of a thing | [`dna fact change`](/dna/commands/fact/#change-or-correct), with `name=` |
+
+| | Name | Alias |
+| --- | --- | --- |
+| It is for | People to read | Finding the one thing |
+| Two things can have the same | Yes, and then a command refuses the name | Hardly ever. `add` refuses an alias that is taken |
+| How many a thing has | Mostly one | Any number |
+
+[Identity](/dna/concepts/identity/) says more on names, aliases and identities. The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-who-counts), and that Ann is there:
+
+```sh
+dna datum add Ann job=nurse --alias ann-lee
+```
+
+## Add
+
+```sh
+dna alias add Ann ann-work
+```
+
+```text
+datum: jby9tzxx/8
+alias: ann-work
+ids[2]: jby9tzxx/17,jby9tzxx/18
+point: jby9tzxx/19
+recorded_at: "2026-12-27T05:44:02.937639Z"
+help[1]:
+  dna datum show ann-work --view notebook
+```
+
+Both aliases now lead to Ann.
+
+{/* options of dna alias add */}
+
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+
+{/* end of options */}
+
+## Show
+
+```sh
+dna alias show ann-work
+```
+
+```text
+datum: jby9tzxx/8
+name: Ann
+count: 2
+aliases[2]{alias,by,recorded_at}:
+  ann-lee,Ada (jby9tzxx/3),"2026-12-27T05:44:02.881221Z"
+  ann-work,Ada (jby9tzxx/3),"2026-12-27T05:44:02.937639Z"
+help[1]:
+  dna datum show jby9tzxx/8 --view notebook
+```
+
+{/* options of dna alias show */}
+
+It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+
+{/* end of options */}
+
+## Change
+
+```sh
+dna alias change ann-lee ann-park
+```
+
+```text
+datum: jby9tzxx/8
+alias: ann-park
+removed: ann-lee
+ids[3]: jby9tzxx/20,jby9tzxx/21,jby9tzxx/22
+point: jby9tzxx/23
+recorded_at: "2026-12-27T05:44:03.012871Z"
+help[1]:
+  dna datum show ann-park --view notebook
+```
+
+`ann-lee` leads nowhere now. To keep the old one too, use `add`.
+
+{/* options of dna alias change */}
+
+| Option | What it does |
+| --- | --- |
+| `--of <datum>` | The datum, when the alias leads to several |
+
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+
+{/* end of options */}
+
+## Remove
+
+```sh
+dna alias remove ann-work
+```
+
+```text
+datum: jby9tzxx/8
+removed: ann-work
+ids[1]: jby9tzxx/24
+point: jby9tzxx/25
+recorded_at: "2026-12-27T05:44:03.108175Z"
+help[1]:
+  dna datum show jby9tzxx/8 --view notebook
+```
+
+Ann stays, with her other aliases. The text `ann-work` is free, and can be given to another thing.
+
+{/* options of dna alias remove */}
+
+| Option | What it does |
+| --- | --- |
+| `--of <datum>` | The datum, when the alias leads to several |
+
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+
+{/* end of options */}
+
+## List
+
+```sh
+dna alias list
+```
+
+```text
+count: 1
+not_shown: 1 alias that DNA made for a field
+aliases[1]{alias,datum,name}:
+  ann-park,jby9tzxx/8,Ann
+help[1]:
+  dna datum show jby9tzxx/8 --view notebook
+```
+
+`dna alias` alone does the same.
+
+{/* options of dna alias list */}
+
+| Option | What it does |
+| --- | --- |
+| `--part <from>` | Show a part of the list: from the `first`, from the `last` back, or on from the `next` of an earlier part |
+| `--most <most>` | Show at most this many |
+
+It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+
+{/* end of options */}

@@ -14,6 +14,7 @@ mod schema;
 pub mod search;
 mod sets;
 mod state;
+pub mod within;
 pub mod words;
 
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
@@ -29,6 +30,7 @@ pub use sets::Aliased;
 pub use sets::{Member, Members, MembersPart, Thread};
 pub use state::{FieldState, Other, Others, Reading, Standing};
 pub(crate) use state::{Starts, TakenOver, Taking};
+pub use within::{Inside, Looked, Newest};
 pub use words::Words;
 
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
@@ -124,6 +126,15 @@ pub struct Telling {
     /// (`Linking::is_plain`) about a datum that connects nothing, or it connects nothing itself, and nothing connects it as
     /// an alias or as a part of something.
     pub plain: Option<(Id, bool)>,
+}
+
+/// What has things in it by the entries of a store.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Holder {
+    /// By each entry that can bring a thing into it (K64).
+    View(Id),
+    /// By each membership that puts a member on it.
+    List(Id),
 }
 
 /// What asking needs from a store. A store only finds datums. It never decides whether one counts.
@@ -280,6 +291,25 @@ pub trait Network {
     /// The datums that are for themselves by their own words (`newest::is_for_itself`), the newest first, beginning before
     /// one. Gives none only when there are no more.
     fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// The entries by which a datum can be in a holder, the newest first, before one. One that only withdraws or removes on the
+    /// way to the datum has it there only `for_history` (R1202), so it is given only then. Gives fewer than `most` only when
+    /// there are no more. A word is in every view, so nothing is told of one.
+    fn sources(
+        &self,
+        holder: Holder,
+        datum: Id,
+        for_history: bool,
+        before: Id,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal>;
+    /// The views that some entry can bring a thing into, in any order. Gives fewer than `most` only when there are no more.
+    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// The things that can be in a holder by its entries, each once, the newest thing first, before one. A saying on a list is
+    /// not among them, nor what is there only for history, unless that is asked for. Gives fewer than `most` only when there are
+    /// no more.
+    fn newest_in(&self, holder: Holder, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// The memberships that put a saying on a list, in recorded order. Mostly there are none.
+    fn sayings_on(&self, list: Id) -> Result<Vec<Id>, Refusal>;
     /// The datums that were dropped, in recorded order, beginning after one.
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
 }

@@ -2,7 +2,7 @@
 //! kept beside the datums to find them agrees with the datums.
 
 use super::{
-    bringing::row as row_of,
+    bringing::{listed, row as row_of},
     number, number_if_any, packed, place_key,
     stored::{restored, stored},
     words::terms,
@@ -23,7 +23,7 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-const TABLES_IN_WORDS: [(&str, &str); 16] = [
+const TABLES_IN_WORDS: [(&str, &str); 17] = [
     ("datum", "the table of the datums"),
     ("recording", "the table of the recordings"),
     ("attached", "the table of what connects each datum"),
@@ -32,6 +32,7 @@ const TABLES_IN_WORDS: [(&str, &str); 16] = [
     ("brought", "the table of what is brought into each view"),
     ("brought_other", "the table of the views of each datum"),
     ("taken_over", "the table of the views that a replacement takes over"),
+    ("listed", "the table of the members of each list"),
     ("handle", "the table of the aliases"),
     ("erasing", "the table of what is being erased"),
     ("copying", "the table of the copies that are being made"),
@@ -145,6 +146,8 @@ struct Expected {
     sayings: Marked,
     /// What takes the place of an entry.
     replacing: Marked,
+    /// Each list with a member and the membership.
+    listed: Rows,
     /// The datums up to this number are not in the index of the words yet.
     upto: i64,
     words: Rows,
@@ -406,6 +409,10 @@ impl Sqlite {
                     _ => None,
                 };
                 expected.place(id, position, &links);
+                // Whether a member is a saying is known once all are read.
+                listed(id, &links, &mut |_| Ok(None), |[list, member, membership, _]| {
+                    expected.listed.add(&[list, member, membership]);
+                })?;
             }
         }
         self.check_found_by(checked, &expected, &attached, aliases.shared(&texts))?;
@@ -569,6 +576,24 @@ impl Sqlite {
         }
         if !agrees || newest != expected.newest.values().filter(|(_, is_said)| *is_said).count() {
             checked.note("the table of the newest members does not agree with the datums", &[]);
+        }
+
+        let (mut listed, mut agrees) = (Rows::default(), true);
+        let mut find = self
+            .file
+            .prepare("select list, member, membership, saying from listed")?;
+        let mut rows = find.query([])?;
+        while let Some(row) = rows.next()? {
+            let member: i64 = row.get(1)?;
+            listed.add(&[row.get(0)?, member, row.get(2)?]);
+            let is_saying = restored(member).is_some_and(|member| expected.sayings.has(member));
+            agrees &= row.get::<_, i64>(3)? == i64::from(is_saying);
+        }
+        if !agrees || listed != expected.listed {
+            checked.note(
+                "the table of the members of each list does not agree with the datums",
+                &[],
+            );
         }
 
         self.check_words(checked, expected)?;

@@ -1,4 +1,5 @@
-//! What each entry can bring into a view, kept so that a question finds it from the thing or from the view (D181).
+//! What each entry can bring into a view, and what is on each list, kept so that a question finds it from the thing or from
+//! the view (D181, D190).
 //!
 //! What it is about, and which views it is in, is for `ask::inside` to say. A row is written with the entry and never
 //! changed after it. It says where to look, and not what holds.
@@ -6,14 +7,14 @@
 use super::{number, packed, stored::stored, Sqlite};
 use crate::{
     ask::{
-        inside::{brought_by, brought_over, taking_the_place_of, views_of, Brings, Keys},
-        Network, Refusal,
+        inside::{brought_by, brought_over, taking_the_place_of, views_of, Brings, Keys, KeysOf},
+        Holder, Network, Refusal,
     },
     capture::Written,
-    datum::Id,
+    datum::{vocabulary as v, Datum, Id, Link},
 };
-use rusqlite::OptionalExtension;
-use std::collections::HashMap;
+use rusqlite::{params_from_iter, OptionalExtension};
+use std::collections::{BTreeSet, HashMap};
 
 /// Since form 7. `source` is the entry that brings `datum` into `view`. With `history`, it does so only for a question that
 /// asks for history. `brought_other` is the way back from a thing to the views. `taken_over` has the views that an entry is
@@ -22,6 +23,14 @@ pub(super) const TABLES: &str = "
 create table brought (view integer, datum integer, source integer, history integer not null, primary key (view, datum, source)) without rowid;
 create table brought_other (datum integer, view integer, primary key (datum, view)) without rowid;
 create table taken_over (datum integer, view integer, primary key (datum, view)) without rowid;
+";
+
+/// Each member of a list, with the membership that puts it there. The entries of a list lie by their memberships in `attached`,
+/// so without this the newest members of a long list would be found only by reading all of it. With `saying`, the member is
+/// itself about something, which a view that includes the list then has. No row is for a word.
+const LISTED: &str = "
+create table listed (list integer, member integer, membership integer, saying integer not null, primary key (list, member, membership)) without rowid;
+create index saying_listed on listed (list, membership) where saying;
 ";
 
 /// The recordings of an earlier form name no view, so nothing is worked out for them.
@@ -99,22 +108,26 @@ impl Sqlite {
                 entries.push(datum.id);
             }
         }
-        if entries.is_empty() {
-            return Ok(());
-        }
         // Facts of one capture are mostly about the same few things.
         let mut known: HashMap<Id, Option<Keys>> = HashMap::new();
         for datum in &written.datums {
             known.insert(datum.id, Some(Keys::of(datum)));
         }
-        let brought = brought_by(&entries, &mut |id| {
+        let mut keys_of = |id: Id| {
             if let Some(keys) = known.get(&id) {
                 return Ok(keys.clone());
             }
             let keys = self.keys(id)?;
             known.insert(id, keys.clone());
             Ok(keys)
-        })?;
+        };
+        for datum in &written.datums {
+            self.list(datum, &mut keys_of)?;
+        }
+        if entries.is_empty() {
+            return Ok(());
+        }
+        let brought = brought_by(&entries, &mut keys_of)?;
         let mut keep = self.file.prepare_cached("insert into brought values (?, ?, ?, ?)")?;
         let mut way_back = self
             .file
@@ -140,6 +153,154 @@ impl Sqlite {
         }
         Ok(())
     }
+
+    /// Notes what a membership puts on its lists.
+    fn list(&self, membership: &Datum, keys_of: &mut KeysOf<'_>) -> Result<(), Refusal> {
+        let mut rows = vec![];
+        listed(membership.id, &membership.links, keys_of, |row| rows.push(row))?;
+        if !rows.is_empty() {
+            let mut keep = self
+                .file
+                .prepare_cached("insert or ignore into listed values (?, ?, ?, ?)")?;
+            for row in rows {
+                keep.execute(row)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// A store that was made without the table of the lists gets it, with all that is on them.
+    pub(super) fn set_up_lists(&self) -> Result<(), Refusal> {
+        let is_there = "select exists (select 1 from sqlite_schema where type = 'table' and name = 'listed')";
+        if self.file.query_row(is_there, [], |row| row.get(0))? {
+            return Ok(());
+        }
+        self.file.execute_batch(LISTED)?;
+        let mut find = self.file.prepare("select distinct datum from place")?;
+        for membership in find.query_map([], |row| number(row, 0))? {
+            if let Some(membership) = self.find(membership?)? {
+                self.list(&membership, &mut |id| self.keys(id))?;
+            }
+        }
+        Ok(())
+    }
+
+    pub(super) fn find_sources(
+        &self,
+        holder: Holder,
+        datum: Id,
+        for_history: bool,
+        before: Id,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        let (of, sql) = match holder {
+            Holder::View(view) => (
+                view,
+                "select source from brought where view = ?1 and datum = ?2 and source < ?3 and history <= ?5
+                 order by source desc limit ?4",
+            ),
+            Holder::List(list) => (
+                list,
+                "select membership from listed where list = ?1 and member = ?2 and membership < ?3
+                 order by membership desc limit ?4",
+            ),
+        };
+        let mut asked = vec![stored(of), stored(datum), stored(before), limit(most)];
+        if let Holder::View(_) = holder {
+            asked.push(for_history.into());
+        }
+        let mut find = self.file.prepare_cached(sql)?;
+        let found = find.query_map(params_from_iter(asked), |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    pub(super) fn find_views_of(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select view from brought_other where datum = ? limit ?")?;
+        let found = find.query_map([stored(thing), limit(most)], |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    /// Goes from one thing to the next, so one that a hundred thousand entries bring in takes no longer than another.
+    pub(super) fn find_newest_in(
+        &self,
+        holder: Holder,
+        for_history: bool,
+        before: Id,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        let (of, sql) = match holder {
+            Holder::View(view) => (
+                view,
+                "with recursive thing (id) as (
+                     select (select max(datum) from brought where view = ?1 and datum < ?2)
+                     union all
+                     select (select max(datum) from brought where view = ?1 and datum < thing.id) from thing where thing.id is not null
+                 )
+                 select id from thing where id is not null
+                     and exists (select 1 from brought where view = ?1 and datum = thing.id and history <= ?4) limit ?3",
+            ),
+            Holder::List(list) => (
+                list,
+                "with recursive thing (id) as (
+                     select (select max(member) from listed where list = ?1 and member < ?2)
+                     union all
+                     select (select max(member) from listed where list = ?1 and member < thing.id) from thing where thing.id is not null
+                 )
+                 select id from thing where id is not null
+                     and exists (select 1 from listed where list = ?1 and member = thing.id and not saying) limit ?3",
+            ),
+        };
+        let mut find = self.file.prepare_cached(sql)?;
+        let mut asked = vec![stored(of), stored(before), limit(most)];
+        if let Holder::View(_) = holder {
+            asked.push(for_history.into());
+        }
+        let found = find.query_map(params_from_iter(asked), |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    pub(super) fn find_sayings_on(&self, list: Id) -> Result<Vec<Id>, Refusal> {
+        let mut find = self.file.prepare_cached(
+            "select distinct membership from listed indexed by saying_listed where list = ? and saying order by membership",
+        )?;
+        let found = find.query_map([stored(list)], |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+}
+
+fn limit(most: usize) -> i64 {
+    i64::try_from(most).unwrap_or(i64::MAX)
+}
+
+/// The rows of `listed` that a datum gives, each once.
+pub(super) fn listed(
+    id: Id,
+    links: &[Link],
+    keys_of: &mut KeysOf<'_>,
+    mut add: impl FnMut([i64; 4]),
+) -> Result<(), Refusal> {
+    let named = |role: Id| -> Vec<Id> {
+        let named: BTreeSet<Id> = links
+            .iter()
+            .filter(|link| link.role == role)
+            .map(|link| link.to)
+            .collect();
+        named.into_iter().collect()
+    };
+    // Most are no membership.
+    if !links.iter().any(|link| link.role == v::SET) {
+        return Ok(());
+    }
+    let lists = named(v::SET);
+    for member in named(v::MEMBER).into_iter().filter(|member| !member.is_vocabulary()) {
+        let is_saying = keys_of(member)?.is_some_and(|keys| keys.is_saying());
+        for list in &lists {
+            add([stored(*list), stored(member), stored(id), is_saying.into()]);
+        }
+    }
+    Ok(())
 }
 
 /// A row of `brought`.

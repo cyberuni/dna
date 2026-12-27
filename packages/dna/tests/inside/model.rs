@@ -671,6 +671,11 @@ impl Answers<'_> {
             && !self.recorded().any(is_about)
     }
 
+    /// All that are one with it, itself included.
+    pub fn merged_with(&self, at: At) -> BTreeSet<At> {
+        (0..self.one.len()).filter(|one| self.are_one(*one, at)).collect()
+    }
+
     /// K66. The members of a membership that are shown.
     pub fn members_shown(&self, membership: At, seen: &[bool]) -> Vec<At> {
         let members = self.world.named(membership, Role::Member).into_iter();

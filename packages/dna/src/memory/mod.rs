@@ -1,8 +1,10 @@
 //! A store in memory: the plainest thing that satisfies the ports. The SQLite store must agree with it.
 
+mod bringing;
+
 use crate::ask::{newest::is_for_itself, search::is_equal, words::caseless, Made};
 use crate::{
-    ask::{Network, Proposed, Refusal, Toward, Words},
+    ask::{Holder, Network, Proposed, Refusal, Toward, Words},
     capture::{prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -10,12 +12,17 @@ use crate::{
     forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request, TOLD_BY_LINK},
     store::Store,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, BTreeSet},
+};
 
 #[derive(Debug)]
 pub struct Memory {
     datums: BTreeMap<Id, Datum>,
     recordings: BTreeMap<Id, Recording>,
+    /// What each holder can have, worked out from all datums when it is asked for, until the next one is written.
+    held: RefCell<Option<bringing::Held>>,
 }
 
 impl Default for Memory {
@@ -33,6 +40,7 @@ impl Default for Memory {
         Memory {
             datums: v::ALL.iter().map(datum).collect(),
             recordings: BTreeMap::new(),
+            held: RefCell::default(),
         }
     }
 }
@@ -45,6 +53,7 @@ impl Memory {
     }
 
     fn write(&mut self, written: &Written) {
+        self.held.take();
         self.datums
             .extend(written.datums.iter().map(|datum| (datum.id, datum.clone())));
         self.recordings.insert(written.recording.id, written.recording.clone());
@@ -331,6 +340,29 @@ impl Network for Memory {
             }
         }
         Ok(found)
+    }
+
+    fn sources(
+        &self,
+        holder: Holder,
+        datum: Id,
+        for_history: bool,
+        before: Id,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        self.held(|held| held.sources(holder, datum, for_history, before, most))
+    }
+
+    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.held(|held| held.brought_into(thing, most))
+    }
+
+    fn newest_in(&self, holder: Holder, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.held(|held| held.newest_in(holder, for_history, before, most))
+    }
+
+    fn sayings_on(&self, list: Id) -> Result<Vec<Id>, Refusal> {
+        self.held(|held| held.sayings_on(list))
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

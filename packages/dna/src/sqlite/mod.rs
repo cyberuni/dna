@@ -21,7 +21,7 @@ use self::{
     stored::{restored, stored},
 };
 use crate::{
-    ask::{words::caseless, Is, Linking, Network, Place, Proposed, Refusal, Telling, Toward, Which, Words},
+    ask::{words::caseless, Holder, Is, Linking, Network, Place, Proposed, Refusal, Telling, Toward, Which, Words},
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -383,6 +383,9 @@ impl Sqlite {
             few: 1000,
             bearing: RefCell::default(),
         };
+        if newest >= VIEWS_FORM {
+            store.set_up_lists()?;
+        }
         if form < newest {
             store.file.pragma_update(None, "user_version", newest)?;
         }
@@ -1228,6 +1231,29 @@ impl Network for Sqlite {
 
     fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
         self.find_newest(before, most)
+    }
+
+    fn sources(
+        &self,
+        holder: Holder,
+        datum: Id,
+        for_history: bool,
+        before: Id,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        self.find_sources(holder, datum, for_history, before, most)
+    }
+
+    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_views_of(thing, most)
+    }
+
+    fn newest_in(&self, holder: Holder, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_newest_in(holder, for_history, before, most)
+    }
+
+    fn sayings_on(&self, list: Id) -> Result<Vec<Id>, Refusal> {
+        self.find_sayings_on(list)
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

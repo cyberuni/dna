@@ -16,7 +16,7 @@ pub struct Removal {
 
 impl<N: Network + ?Sized> Reader<'_, N> {
     /// The time by which a thing is there or not. A time of a story says nothing of the dates, so it is the end.
-    fn at_date(&self) -> Result<i64, Refusal> {
+    pub(super) fn at_date(&self) -> Result<i64, Refusal> {
         match self.at(None) {
             Err(Refusal::NotOnTimeline { .. }) => Ok(i64::MAX),
             at => at,

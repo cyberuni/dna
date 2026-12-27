@@ -6,7 +6,7 @@ use crate::{
 };
 use dna::{
     ask::{
-        inside::{about, can_take_out, is_in, members_seen, view_of_capture, Keys},
+        inside::{view_of_capture, Keys},
         Refusal,
     },
     datum::{vocabulary as v, Id},
@@ -367,7 +367,10 @@ fn a_word_of_dna_is_in_every_view() {
     world.say(Some(main), &[(v::DUPLICATE, title), (v::OF, name)]);
     world.exclude(mission, title);
     assert!(world.sees(mission, titled));
-    assert!(!can_take_out(&world.told(world.now()), world.ids[mission], world.ids[title]).unwrap());
+    assert!(!world
+        .inside(mission, world.now())
+        .can_take_out(world.ids[title])
+        .unwrap());
 }
 
 /// R1199 (G7): one saying cannot be taken out by itself.
@@ -376,8 +379,7 @@ fn a_saying_goes_with_what_it_is_about() {
     let (mut world, main, mission) = two_views();
     let (tom, job) = (world.thing(Some(main)), world.thing(Some(main)));
     let fact = world.fact(Some(main), tom, job);
-    let can =
-        |world: &World, at: usize| can_take_out(&world.told(world.now()), world.ids[mission], world.ids[at]).unwrap();
+    let can = |world: &World, at: usize| world.inside(mission, world.now()).can_take_out(world.ids[at]).unwrap();
     assert!(can(&world, tom) && !can(&world, fact) && !can(&world, world.word(v::NAME)));
     // A saying that is included brings in what it is about, and that can be undone.
     let inclusion = world.include(mission, fact);
@@ -393,7 +395,7 @@ fn a_saying_goes_with_what_it_is_about() {
         capture: world.model.all[inclusion].capture - 2,
         ..world.now()
     };
-    let refused = can_take_out(&world.told(before), world.ids[mission], world.ids[fact]);
+    let refused = world.inside(mission, before).can_take_out(world.ids[fact]);
     assert_eq!(refused, Err(Refusal::NotHeld(world.ids[fact])));
 }
 
@@ -429,7 +431,7 @@ fn sayings_in_a_circle_are_not_seen_and_bring_nothing_in() {
     for (nth, at) in made[..4].iter().enumerate() {
         assert!(!world.sees(mission, *at), "{nth}");
         assert_eq!(
-            about(&world.told(world.now()), world.ids[*at]),
+            world.inside(mission, world.now()).about(world.ids[*at]),
             Ok(BTreeSet::new()),
             "{nth}"
         );
@@ -558,11 +560,7 @@ fn a_question_about_the_past_is_told_what_was_in_the_view_then() {
         ..before
     };
     assert!(world.sees_at(on_then, mission, list) && !world.sees(mission, list));
-    let told = world.told(world.now());
-    assert_eq!(
-        is_in(&told, world.look(mission, world.now()), world.ids[list]),
-        Ok(false)
-    );
+    assert_eq!(world.inside(mission, world.now()).is_in(world.ids[list]), Ok(false));
 }
 
 /// K61, K65: Tom joins the crew at the third chapter of a story, and the view includes the crew.
@@ -628,7 +626,7 @@ fn a_view_is_in_itself() {
     // It does not take itself out.
     world.exclude(mission, mission);
     assert!(world.sees(mission, fact));
-    let can = |of: usize| can_take_out(&world.told(world.now()), world.ids[of], world.ids[mission]).unwrap();
+    let can = |of: usize| world.inside(of, world.now()).can_take_out(world.ids[mission]).unwrap();
     assert!(!can(mission) && can(main));
 }
 
@@ -639,8 +637,8 @@ fn a_membership_is_seen_with_the_members_that_are() {
     let [crew, mara, ben] = [(); 3].map(|()| world.thing(Some(main)));
     let both = world.say(Some(mission), &[(v::SET, crew), (v::MEMBER, mara), (v::MEMBER, ben)]);
     let shown = |world: &World| {
-        let told = world.told(world.now());
-        members_seen(&told, world.look(mission, world.now()), world.ids[both]).unwrap()
+        let inside = world.inside(mission, world.now());
+        inside.members_seen(world.ids[both]).unwrap()
     };
     assert_eq!(shown(&world), [world.ids[mara], world.ids[ben]]);
     world.exclude(mission, ben);
@@ -677,8 +675,7 @@ fn a_saying_can_be_taken_out_of_a_view_that_is_merged_with_the_one_that_includes
     let [tom, job] = [(); 2].map(|()| world.thing(Some(main)));
     let fact = world.fact(Some(main), tom, job);
     world.include(other, fact);
-    let can =
-        |world: &World, at: usize| can_take_out(&world.told(world.now()), world.ids[mission], world.ids[at]).unwrap();
+    let can = |world: &World, at: usize| world.inside(mission, world.now()).can_take_out(world.ids[at]).unwrap();
     assert!(!can(&world, fact) && can(&world, other));
     world.say(Some(main), &[(v::DUPLICATE, other), (v::OF, mission)]);
     assert!(can(&world, fact) && !can(&world, other), "the two are one view now");

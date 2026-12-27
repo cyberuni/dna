@@ -10,6 +10,10 @@ use dna::{
     sqlite::Sqlite,
     store::Store,
 };
+use std::sync::{
+    atomic::{AtomicU64, Ordering::Relaxed},
+    Mutex,
+};
 
 const DAY: i64 = 86_400_000_000;
 
@@ -374,6 +378,34 @@ struct Met {
     removals_in_circles: usize,
 }
 
+impl Met {
+    fn each(&self) -> [usize; 9] {
+        [
+            self.seen,
+            self.hidden,
+            self.through,
+            self.out,
+            self.circles,
+            self.only_in_history,
+            self.only_in_story,
+            self.ended_by_followers,
+            self.removals_in_circles,
+        ]
+    }
+
+    fn add(&mut self, other: &Met) {
+        self.seen += other.seen;
+        self.hidden += other.hidden;
+        self.through += other.through;
+        self.out += other.out;
+        self.circles += other.circles;
+        self.only_in_history += other.only_in_history;
+        self.only_in_story += other.only_in_story;
+        self.ended_by_followers += other.ended_by_followers;
+        self.removals_in_circles += other.removals_in_circles;
+    }
+}
+
 fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
     let mut maker = Maker::new(seed, store);
     for _ in 0..22 {
@@ -436,34 +468,51 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
     }
 }
 
-#[test]
-fn the_functions_and_the_model_agree_on_random_worlds() {
-    let asked = |name: &str| std::env::var(name).ok().and_then(|number| number.parse::<u64>().ok());
-    let (first, most) = (asked("VIEW_FIRST").unwrap_or(1), asked("VIEW_WORLDS").unwrap_or(120));
-    let mut met = Met::default();
-    for seed in first..first + most {
-        check_world(seed, Box::new(Memory::default()), &mut met);
-    }
+fn asked(name: &str) -> Option<u64> {
+    std::env::var(name).ok().and_then(|number| number.parse().ok())
+}
+
+/// Tries the worlds of some seeds, several at a time.
+fn check_worlds(most: u64, check: impl Fn(u64, &mut Met) + Sync) {
+    let next = AtomicU64::new(asked("VIEW_FIRST").unwrap_or(1));
+    let end = next.load(Relaxed) + most;
+    let met = Mutex::new(Met::default());
+    let at_once = std::thread::available_parallelism()
+        .map_or(1, |all| all.get() / 4)
+        .clamp(1, 8);
+    std::thread::scope(|scope| {
+        for _ in 0..at_once {
+            scope.spawn(|| {
+                let mut own = Met::default();
+                loop {
+                    let seed = next.fetch_add(1, Relaxed);
+                    if seed >= end {
+                        break;
+                    }
+                    check(seed, &mut own);
+                }
+                met.lock().unwrap().add(&own);
+            });
+        }
+    });
+    let met = met.into_inner().unwrap();
     println!("{most} worlds: {met:?}");
-    let each = [
-        met.seen,
-        met.hidden,
-        met.through,
-        met.out,
-        met.circles,
-        met.only_in_history,
-        met.only_in_story,
-        met.ended_by_followers,
-        met.removals_in_circles,
-    ];
+    let each = met.each();
     assert!(each.iter().all(|count| *count as u64 > most / 4), "{met:?}");
 }
 
 #[test]
+fn the_functions_and_the_model_agree_on_random_worlds() {
+    check_worlds(asked("VIEW_WORLDS").unwrap_or(120), |seed, met| {
+        check_world(seed, Box::new(Memory::default()), met);
+    });
+}
+
+#[test]
 fn they_agree_on_a_store_in_a_file_too() {
-    for seed in 1..=5 {
+    check_worlds(asked("VIEW_WORLDS").unwrap_or(40), |seed, met| {
         let folder = tempfile::tempdir().unwrap();
         let store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
-        check_world(seed, Box::new(store), &mut Met::default());
-    }
+        check_world(seed, Box::new(store), met);
+    });
 }

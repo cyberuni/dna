@@ -6,7 +6,10 @@ use super::{
     run::{Cli, Stop},
 };
 use serde_json::{json, Map, Value};
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    rc::Rc,
+};
 
 /// How many reasons are told without `--full`.
 const TOLD: usize = 3;
@@ -150,6 +153,14 @@ pub fn told(names: &Names<'_>, asked: &Value, reports: Vec<Report>) -> Result<Ve
         .collect()
 }
 
+fn content(value: &Value) -> String {
+    match value {
+        Value::Null => "nothing".to_owned(),
+        Value::String(text) => text.clone(),
+        other => other.to_string(),
+    }
+}
+
 fn strings(all: &Value) -> impl Iterator<Item = &str> {
     all.as_array().into_iter().flatten().filter_map(Value::as_str)
 }
@@ -158,8 +169,8 @@ fn each(all: &Value) -> impl Iterator<Item = &Value> {
     all.as_array().into_iter().flatten()
 }
 
-/// A field of a thing in a scope, of which the values are told together.
-type Field = (String, String, String);
+/// A field of a thing in some scopes, of which the values are told together. Without a scope it is what belongs to none.
+type Field = (String, String, Vec<String>);
 
 /// The datums that the reports name, with their names.
 struct Known<'n, 'a> {
@@ -167,8 +178,54 @@ struct Known<'n, 'a> {
     asked: &'n Value,
     datums: HashMap<String, Value>,
     called: Value,
-    /// What holds now in a field, asked once.
-    holding: HashMap<Field, Vec<Value>>,
+    /// What held in a field at a point, or holds now, asked once.
+    held: HashMap<(Field, Option<Point>), Option<Rc<Held>>>,
+    /// What holds now in a field, apart by whether it was said at a point already, worked out once.
+    apart: HashMap<(Field, Point), Option<Rc<Apart>>>,
+}
+
+/// When something was read: the last recording that was read, or a time, and the time then.
+type Point = (String, String);
+
+/// What holds in a field, in words.
+struct Held {
+    /// Each fact with its value.
+    facts: Vec<(String, String)>,
+    /// What a field that is read as a sum gives in the place of its facts.
+    total: Option<String>,
+}
+
+impl Held {
+    fn has(&self, fact: &str) -> bool {
+        self.facts.iter().any(|(id, _)| id == fact)
+    }
+
+    /// Each value once, without the facts that are left out.
+    fn without(&self, left_out: &[&str]) -> Vec<String> {
+        let left_out: HashSet<&str> = left_out.iter().copied().collect();
+        let facts = self.facts.iter().filter(|(id, _)| !left_out.contains(id.as_str()));
+        each_once(facts.map(|(_, value)| value))
+    }
+
+    fn told(&self) -> Vec<String> {
+        self.total
+            .clone()
+            .map_or_else(|| self.without(&[]), |total| vec![total])
+    }
+}
+
+/// The values that hold now in a field, each once, apart by whether one said the same at a point.
+struct Apart {
+    before: Vec<String>,
+    is_before: HashSet<String>,
+    new: Vec<String>,
+    /// The values of the facts that did not hold at that point.
+    said_since: HashSet<String>,
+}
+
+fn each_once<'v>(values: impl Iterator<Item = &'v String>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    values.filter(|value| seen.insert(*value)).cloned().collect()
 }
 
 /// One reason in words: the thing that it is about, and the words, short and whole.
@@ -204,18 +261,36 @@ impl<'n, 'a> Known<'n, 'a> {
             asked,
             datums: HashMap::new(),
             called: json!({ "names": {} }),
-            holding: HashMap::new(),
+            held: HashMap::new(),
+            apart: HashMap::new(),
         };
         if !ids.is_empty() {
-            let got = names.ask(&json!({ "do": "get", "ids": ids, "view": asked["view"] }))?;
-            for one in each(&got["datums"]) {
-                known
-                    .datums
-                    .insert(one["id"].as_str().unwrap_or_default().to_owned(), one.clone());
-            }
-            known.called = got;
+            known.look_up(&ids)?;
         }
         Ok(known)
+    }
+
+    fn look_up(&mut self, ids: &[&str]) -> Result<(), Stop> {
+        let mut request = json!({ "do": "get", "ids": ids, "view": self.asked["view"] });
+        if !self.asked["view"].is_null() {
+            request["takes_over"] = json!(["claimed in"]);
+        }
+        let mut got = self.names.ask(&request)?;
+        for one in got["datums"].as_array_mut().into_iter().flatten() {
+            let id = one["id"].as_str().unwrap_or_default().to_owned();
+            self.datums.insert(id, one.take());
+        }
+        self.learn(&got);
+        Ok(())
+    }
+
+    /// Keeps the names that an answer gives.
+    fn learn(&mut self, answer: &Value) {
+        if let (Some(names), Some(named)) = (self.called["names"].as_object_mut(), answer["names"].as_object()) {
+            for (id, name) in named {
+                names.entry(id).or_insert_with(|| name.clone());
+            }
+        }
     }
 
     /// What a datum is called: by its name or what it says, or else by its identity.
@@ -229,11 +304,16 @@ impl<'n, 'a> Known<'n, 'a> {
 
     /// The field that a fact is in.
     fn field_of(&self, id: &str) -> Option<Field> {
-        let scope = self.connects(id, "claimed in").unwrap_or_default();
+        let one = self.datums.get(id)?;
+        // A fact that replaced another can have the scope of that one.
+        let own = strings(&one["connects"]["claimed in"]).chain(strings(&one["takes_over"]["claimed in"]));
+        let mut scopes: Vec<String> = own.map(str::to_owned).collect();
+        scopes.sort_unstable();
+        scopes.dedup();
         Some((
             self.connects(id, "subject")?.to_owned(),
             self.connects(id, "field")?.to_owned(),
-            scope.to_owned(),
+            scopes,
         ))
     }
 
@@ -256,41 +336,139 @@ impl<'n, 'a> Known<'n, 'a> {
     }
 
     fn values(&self, facts: &[&str]) -> Vec<String> {
-        let mut all: Vec<String> = vec![];
-        for fact in facts {
-            let value = self.datums.get(*fact).map(|one| self.value(one)).unwrap_or_default();
-            if !all.contains(&value) {
-                all.push(value);
-            }
-        }
-        all
+        let value = |fact: &&str| self.datums.get(*fact).map(|one| self.value(one)).unwrap_or_default();
+        let all: Vec<String> = facts.iter().map(value).collect();
+        each_once(all.iter())
     }
 
-    /// The facts of a field that held when the sources of a text were read.
-    fn held_then(&self, text: &str, field: &Field) -> Result<HashSet<String>, Stop> {
-        let Some((recorded_by, at)) = self.read_at(text)? else {
-            return Ok(HashSet::new());
-        };
+    /// Asks for a field at a point, or for now. `None` when it cannot be asked: it only adds to what is told.
+    fn state(&mut self, field: &Field, point: Option<&Point>, planned_too: bool) -> Option<Value> {
         let mut asked = self.asked.clone();
-        asked["scopes"] = json!([(!field.2.is_empty()).then_some(&field.2)]);
-        asked["recorded_by"] = json!(recorded_by);
+        asked["scopes"] = match field.2.is_empty() {
+            true => json!([null]),
+            false => json!(field.2),
+        };
         let mut request = json!({ "do": "state", "thing": field.0, "field": field.1, "asked": asked });
-        request["asked"]["at"] = json!(at);
-        // A scope with its own timeline has no place for a date. Without one, its last point counts.
-        let answer = self.names.ask(&request).or_else(|_| {
+        if planned_too {
+            request["planned_too"] = true.into();
+        }
+        if let Some((recorded_by, at)) = point {
+            request["asked"]["recorded_by"] = json!(recorded_by);
+            request["asked"]["at"] = json!(at);
+        }
+        let mut answer = self.names.ask(&request);
+        if answer.is_err() && point.is_some() {
+            // A scope with its own timeline has no place for a date. Without one, its last point counts.
             request["asked"]["at"] = Value::Null;
-            self.names.ask(&request)
+            answer = self.names.ask(&request);
+        }
+        let answer = answer.ok()?;
+        self.learn(&answer);
+        Some(answer)
+    }
+
+    fn held_at(&mut self, field: &Field, point: Option<&Point>) -> Option<Rc<Held>> {
+        let key = (field.clone(), point.cloned());
+        if let Some(known) = self.held.get(&key) {
+            return known.clone();
+        }
+        let held = self.state(field, point, false).map(|answer| {
+            let facts = each(&answer["state"]).flat_map(|one| each(&one["facts"]));
+            let facts = facts.map(|one| (one["id"].as_str().unwrap_or_default().to_owned(), self.value(one)));
+            // A sum of what is no number has no total.
+            let is_sum = |one: &&Value| one.get("total").or(one.get("no_total_because_of")).is_some();
+            let totals = each(&answer["state"]).filter(is_sum);
+            let totals: Vec<String> = totals.map(|one| content(&one["total"])).collect();
+            Rc::new(Held {
+                facts: facts.collect(),
+                total: (!totals.is_empty()).then(|| totals.join(" / ")),
+            })
         });
-        // It only tells old values from new ones, so what cannot be asked is left out.
-        let answer = answer.unwrap_or_default();
-        let ids = each(&answer["state"][0]["facts"]).filter_map(|one| one["id"].as_str());
-        Ok(ids.map(str::to_owned).collect())
+        self.held.insert(key, held.clone());
+        held
+    }
+
+    /// The values that hold now in a field, apart by whether some fact said the same at a point. `now` are the facts that
+    /// hold, which are the same for each text that rests on a fact of this field.
+    fn apart(&mut self, field: &Field, point: &Point, now: &[&str]) -> Option<Rc<Apart>> {
+        let key = (field.clone(), point.clone());
+        if let Some(known) = self.apart.get(&key) {
+            return known.clone();
+        }
+        let apart = self.held_at(field, Some(point)).map(|then| {
+            let is_before: HashSet<String> = then.facts.iter().map(|(_, value)| value.clone()).collect();
+            let held: HashSet<&str> = then.facts.iter().map(|(id, _)| id.as_str()).collect();
+            let since: Vec<&str> = now.iter().copied().filter(|id| !held.contains(id)).collect();
+            let (before, new) = self
+                .values(now)
+                .into_iter()
+                .partition(|value| is_before.contains(value));
+            Rc::new(Apart {
+                before,
+                is_before,
+                new,
+                said_since: self.values(&since).into_iter().collect(),
+            })
+        });
+        self.apart.insert(key, apart.clone());
+        apart
+    }
+
+    /// The words for a fact that did not hold yet when it was read, or nothing when it did.
+    fn plan(&mut self, source: &str, field: &Field, point: &Point) -> Result<Option<Line>, Stop> {
+        let then = self.held_at(field, Some(point));
+        if then.is_none_or(|then| then.has(source)) {
+            return Ok(None);
+        }
+        let answer = self.state(field, Some(point), true).unwrap_or_default();
+        let mut planned = each(&answer["state"]).flat_map(|one| each(&one["others"]));
+        if !planned.any(|one| one["id"] == *source) {
+            return Ok(None);
+        }
+        let asked = json!({ "do": "holding", "datums": [source], "asked": self.asked });
+        let place = self.names.ask(&asked)?;
+        let place: Vec<&str> = strings(&place["holding"][0]["now"])
+            .filter(|id| *id != source)
+            .collect();
+        self.look_up(&place)?;
+        let (plan, mut now) = (self.values(&[source]), self.values(&place));
+        let is_said_again = plan == now;
+        if place.is_empty() {
+            now = self.held_at(field, None).map(|held| held.told()).unwrap_or_default();
+        }
+        let name = self.name(&field.1);
+        let words = |cut: bool| match is_said_again {
+            true => format!("{name} was to be {}, and was said again", joined(&plan, cut)),
+            false => format!("{name} was to be {}, now {}", joined(&plan, cut), joined(&now, cut)),
+        };
+        Ok(Some(Line {
+            thing: field.0.clone(),
+            is_named: false,
+            leaves_out: now.len() > TOLD,
+            short: words(true),
+            whole: words(false),
+        }))
+    }
+
+    /// The words for a fact of a field that is read as a sum: a sum gives its total and not its facts (ask#R218).
+    fn summed(&mut self, field: &Field, point: &Point) -> Option<Line> {
+        let was = self.held_at(field, Some(point))?.total.clone()?;
+        let now = self.held_at(field, None)?;
+        let now = joined(&now.told(), false);
+        let words = match was == now {
+            true => format!("is {now} still, and a fact about it is gone"),
+            false => format!("was {was}, now {now}"),
+        };
+        Some(self.line(&field.0, &field.1, |_| words.clone(), ""))
     }
 
     /// When the sources of a text were read: the last recording that was read, and the time. A text that took the place of
     /// another without sources of its own has those of the other, as of then (R815).
-    fn read_at(&self, text: &str) -> Result<Option<(String, String)>, Stop> {
+    fn read_at(&self, text: &str) -> Result<Option<Point>, Stop> {
         let got = |id: &str| -> Result<Value, Stop> {
+            if let Some(known) = self.datums.get(id) {
+                return Ok(known.clone());
+            }
             let mut got = self
                 .names
                 .ask(&json!({ "do": "get", "ids": [id], "view": self.asked["view"] }))?;
@@ -309,7 +487,9 @@ impl<'n, 'a> Known<'n, 'a> {
             }
             let time = |one: &Value| one["recording"]["at"].as_str().map(str::to_owned);
             let Some(named) = connects("seen at") else {
-                return Ok(time(&one).map(|time| (at, time)));
+                // All that was recorded together has one recording, so what is asked at it is asked once.
+                let recording = one["recording"]["id"].as_str().unwrap_or(&at).to_owned();
+                return Ok(time(&one).map(|time| (recording, time)));
             };
             // What is named is a recording, or a time in words.
             let point = got(&named)?;
@@ -320,37 +500,6 @@ impl<'n, 'a> Known<'n, 'a> {
             });
         }
         Ok(None)
-    }
-
-    /// The values that hold now in a field and that are not among `new`: they held before as well.
-    fn beside(&mut self, field: &Field, new: &[&str]) -> Result<Vec<String>, Stop> {
-        if !self.holding.contains_key(field) {
-            let mut asked = self.asked.clone();
-            asked["scopes"] = match field.2.as_str() {
-                "" => json!([null]),
-                scope => json!([scope]),
-            };
-            let request = json!({ "do": "state", "thing": field.0, "field": field.1, "asked": asked });
-            // It only adds to what is told, so what cannot be asked is left out.
-            let answer = self.names.ask(&request).unwrap_or_default();
-            let named = answer["names"].as_object().cloned().unwrap_or_default();
-            if let Some(names) = self.called["names"].as_object_mut() {
-                for (id, name) in named {
-                    names.entry(id).or_insert(name);
-                }
-            }
-            let facts = each(&answer["state"][0]["facts"]).cloned().collect();
-            self.holding.insert(field.clone(), facts);
-        }
-        let held = self.holding[field].iter();
-        let held = held.filter(|one| !one["id"].as_str().is_some_and(|id| new.contains(&id)));
-        let mut all: Vec<String> = vec![];
-        for value in held.map(|one| self.value(one)) {
-            if !all.contains(&value) {
-                all.push(value);
-            }
-        }
-        Ok(all)
     }
 
     /// The reasons in words, each once.
@@ -499,24 +648,23 @@ impl<'n, 'a> Known<'n, 'a> {
     ) -> Result<Vec<Line>, Stop> {
         let mut lines = vec![];
         let mut summed = HashSet::new();
-        let content = |value: &Value| match value {
-            Value::Null => "nothing".to_owned(),
-            Value::String(text) => text.clone(),
-            other => other.to_string(),
-        };
         for total in each(totals) {
             let of = |part: &str| total[part].as_str().unwrap_or_default().to_owned();
-            let field = (of("thing"), of("field"), of("scope"));
+            let field = (of("thing"), of("field"));
             let words = format!("was {}, now {}", content(&total["was"]), content(&total["now"]));
             lines.push(self.line(&field.0, &field.1, |_| words.clone(), ""));
-            summed.insert((field.0, field.1));
+            summed.insert(field);
         }
         // The facts of one field are told together, in the order of the fields.
         let mut fields: BTreeMap<Field, (Vec<&str>, Vec<&str>)> = BTreeMap::new();
         let (mut gone, mut new) = (vec![], vec![]);
+        // Then `now` has all that holds in the field of the source, also what is said of a thing that it was merged with.
+        let gave_way = self.field_of(source).filter(|_| was.contains(&source));
         for (all, is_now) in [(was, false), (now, true)] {
             for one in all {
-                match (self.field_of(one), is_now) {
+                let field = self.field_of(one);
+                let field = field.map(|field| gave_way.clone().unwrap_or(field));
+                match (field, is_now) {
                     (Some(field), false) => fields.entry(field).or_default().0.push(one),
                     (Some(field), true) => fields.entry(field).or_default().1.push(one),
                     (None, false) => gone.push(*one),
@@ -524,57 +672,63 @@ impl<'n, 'a> Known<'n, 'a> {
                 }
             }
         }
+        let point = match gave_way {
+            Some(_) => self.read_at(text)?,
+            None => None,
+        };
         for (field, (was, now)) in fields {
             if summed.contains(&(field.0.clone(), field.1.clone())) {
                 continue;
             }
-            // What held then and holds now is in neither list, but where the source is a fact that gave way, `now` can have it.
-            // A plan that was given up lists only what took its place.
-            let beside = self.beside(&field, &now)?;
-            let (beside, now) = match was.contains(&source) {
-                true => {
-                    let holding = self.holding[&field].clone();
-                    let mut all: Vec<&str> = holding.iter().filter_map(|one| one["id"].as_str()).collect();
-                    all.extend(now.iter().filter(|one| !all.contains(*one)).collect::<Vec<_>>());
-                    for one in &holding {
-                        let id = one["id"].as_str().unwrap_or_default();
-                        self.datums.entry(id.to_owned()).or_insert_with(|| one.clone());
-                    }
-                    let held = self.held_then(text, &field)?;
-                    let (before, now): (Vec<&str>, Vec<&str>) = all.into_iter().partition(|one| held.contains(*one));
-                    (self.values(&before), self.values(&now))
+            if let Some(point) = &point {
+                if let Some(line) = self.plan(source, &field, point)? {
+                    lines.push(line);
+                    continue;
                 }
-                false => (beside, self.values(&now)),
+                if let Some(line) = self.summed(&field, point) {
+                    lines.push(line);
+                    continue;
+                }
+                // It was over already when it was read, or its author did not count.
+                let held = self.held_at(&field, Some(point));
+                if is_corrected && held.is_some_and(|held| !held.has(source)) {
+                    lines.push(self.other(source, about, source, Turn::Corrected));
+                    continue;
+                }
+            }
+            let gone = self.values(&was);
+            let name = self.name(&field.1);
+            let apart = point.as_ref().and_then(|point| self.apart(&field, point, &now));
+            let (sides, is_said_again) = match apart {
+                Some(apart) => {
+                    let is_said_again = gone.iter().any(|value| apart.said_since.contains(value));
+                    (Sides::beside(&apart, gone), is_said_again)
+                }
+                None => {
+                    // What held then and holds now is in neither list.
+                    let held = self.held_at(&field, None);
+                    let beside = held.map(|held| held.without(&now)).unwrap_or_default();
+                    (Sides::of(beside, gone, self.values(&now)), !now.is_empty())
+                }
             };
-            let (gone, is_said_again) = (was.len(), !now.is_empty());
-            let with = |values: Vec<String>| {
-                let mut all = beside.clone();
-                all.extend(values.into_iter().filter(|value| !beside.contains(value)));
-                all
-            };
-            let (was, now) = (with(self.values(&was)), with(now));
-            let is_same = was.len() == now.len() && was.iter().all(|value| now.contains(value));
-            if is_same {
-                let why = match (is_said_again, gone) {
+            if sides.gone.is_empty() && sides.new.is_empty() {
+                let why = match (is_said_again, was.len()) {
                     (true, _) => "was said again".to_owned(),
                     (false, 1) => "a fact that said so is gone".to_owned(),
                     (false, gone) => format!("{gone} facts that said so are gone"),
                 };
-                let words = format!("is {} still, and {why}", joined(&was, true));
-                let whole = format!("is {} still, and {why}", joined(&was, false));
-                let name = self.name(&field.1);
+                let words = |cut: bool| format!("{name} is {} still, and {why}", joined(&sides.still, cut));
                 lines.push(Line {
                     thing: field.0,
                     is_named: false,
-                    leaves_out: was.len() > TOLD,
-                    short: format!("{name} {words}"),
-                    whole: format!("{name} {whole}"),
+                    leaves_out: sides.still.len() > TOLD,
+                    short: words(true),
+                    whole: words(false),
                 });
                 continue;
             }
-            let name = self.name(&field.1);
-            let (short, leaves_out) = turned(&was, &now, true);
-            let (whole, _) = turned(&was, &now, false);
+            let (short, leaves_out) = sides.told(true);
+            let (whole, _) = sides.told(false);
             lines.push(Line {
                 thing: field.0,
                 is_named: false,
@@ -665,25 +819,65 @@ enum Turn {
     Other,
 }
 
-/// What a field held and holds, and whether some values are left out. Of one that holds many values, what is new and what
-/// is gone is counted.
-fn turned(was: &[String], now: &[String], cut: bool) -> (String, bool) {
-    let is_new_list = was.is_empty() && now.len() > 1;
-    if !is_new_list && was.len().max(now.len()) <= TOLD {
-        return (format!(" was {}, now {}", joined(was, cut), joined(now, cut)), false);
+/// The values of a field at two moments, each in one of the three.
+struct Sides {
+    still: Vec<String>,
+    gone: Vec<String>,
+    new: Vec<String>,
+}
+
+impl Sides {
+    /// A value can be gone from one fact, and hold beside it or be said by a new one.
+    fn of(beside: Vec<String>, gone: Vec<String>, new: Vec<String>) -> Self {
+        let held: HashSet<&String> = beside.iter().collect();
+        let is_new: HashSet<&String> = new.iter().collect();
+        let (again, gone): (Vec<String>, Vec<String>) = gone
+            .into_iter()
+            .filter(|value| !held.contains(value))
+            .partition(|value| is_new.contains(value));
+        let new = new
+            .iter()
+            .filter(|value| !held.contains(value) && !again.contains(value));
+        let new = new.cloned().collect();
+        Sides {
+            still: [beside, again].concat(),
+            gone,
+            new,
+        }
     }
-    let mut leaves_out = false;
-    let mut differ = |all: &[String], other: &[String], what: &str| {
-        let other: HashSet<&String> = other.iter().collect();
-        let all: Vec<String> = all.iter().filter(|one| !other.contains(one)).cloned().collect();
-        let first = &all[..if cut { all.len().min(TOLD) } else { all.len() }];
-        leaves_out |= first.len() < all.len();
-        let such_as = if first.len() < all.len() { "such as " } else { "" };
-        (!all.is_empty()).then(|| format!("{} {what}, {such_as}{}", all.len(), joined(first, cut)))
-    };
-    let both = [differ(now, was, "new"), differ(was, now, "gone")];
-    let both: Vec<String> = both.into_iter().flatten().collect();
-    (format!(": {}", both.join(", ")), leaves_out)
+
+    /// The same for the facts of a field that gave way: what holds now was put apart already.
+    fn beside(apart: &Apart, gone: Vec<String>) -> Self {
+        let is_still = |value: &String| apart.is_before.contains(value) && apart.before.contains(value);
+        Sides {
+            gone: gone.into_iter().filter(|value| !is_still(value)).collect(),
+            still: apart.before.clone(),
+            new: apart.new.clone(),
+        }
+    }
+
+    /// What the field held and holds, and whether some values are left out. Of one that holds many values, what is new and
+    /// what is gone is counted.
+    fn told(&self, cut: bool) -> (String, bool) {
+        let still = self.still.len();
+        let (was, now) = (still + self.gone.len(), still + self.new.len());
+        let is_new_list = was == 0 && now > 1;
+        if !is_new_list && was.max(now) <= TOLD {
+            let all = |more: &[String]| joined(&[&self.still, more].concat(), cut);
+            return (format!(" was {}, now {}", all(&self.gone), all(&self.new)), false);
+        }
+        let mut leaves_out = false;
+        let mut told = vec![];
+        for (all, what) in [(&self.new, "new"), (&self.gone, "gone")] {
+            let first = &all[..if cut { all.len().min(TOLD) } else { all.len() }];
+            leaves_out |= first.len() < all.len();
+            let such_as = if first.len() < all.len() { "such as " } else { "" };
+            if !all.is_empty() {
+                told.push(format!("{} {what}, {such_as}{}", all.len(), joined(first, cut)));
+            }
+        }
+        (format!(": {}", told.join(", ")), leaves_out)
+    }
 }
 
 /// Values beside each other. Told short, of many only the first ones, and how many there are.

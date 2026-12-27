@@ -2,7 +2,9 @@
 
 use super::captured;
 use super::names::Ada;
+use proptest::prelude::*;
 use serde_json::{json, Value};
+use std::collections::{BTreeMap, BTreeSet};
 
 /// What the column `stale` says of a field of a thing.
 fn stale(ada: &Ada, thing: &str, field: &str) -> Value {
@@ -640,7 +642,7 @@ fn a_plan_that_was_given_up_leaves_what_holds() {
     ada.done(&["fact", "remove", plan]);
     assert_eq!(
         stale(&ada, &text, "name"),
-        "Trip: hotel was Hilton / Ritz, now Hilton",
+        "Trip: hotel was to be Ritz, now Hilton",
         "R1081"
     );
 }
@@ -680,4 +682,351 @@ fn what_came_after_the_sources_were_read_is_new() {
         let shown = ada.json(&["datum", "show", &text]);
         assert_eq!(shown["stale"], "Trip: note was z / a, now z / b", "R1081: {shown}");
     }
+}
+
+/// The identity of the fact that says this value now, in the field `note`.
+fn note_of(ada: &Ada, thing: &str, value: &str) -> String {
+    let shown = ada.json(&["fact", "show", thing, "note"]);
+    let facts = shown["facts"].as_array().unwrap();
+    let one = facts.iter().find(|one| one["value"] == value);
+    one.unwrap_or_else(|| panic!("{shown}"))["fact"]
+        .as_str()
+        .unwrap()
+        .to_owned()
+}
+
+/// R1081: a value that another fact says now is no new value.
+#[test]
+fn a_value_beside_the_source_that_was_said_again_is_not_new() {
+    let ada = Ada::new();
+    ada.add(&["Eel"]);
+    for at in 1..6 {
+        ada.done(&["fact", "add", "Eel", &format!("note=v{at}")]);
+    }
+    let second = note_of(&ada, "Eel", "v2");
+    let text = ada.add(&["t6", "--derived-from", &second]);
+    ada.done(&["fact", "remove", &note_of(&ada, "Eel", "v1")]);
+    ada.done(&["fact", "add", "Eel", "note=v1"]);
+    ada.done(&["fact", "correct", &second, "w2"]);
+    assert_eq!(stale(&ada, &text, "name"), "Eel: note: 1 new, w2, 1 gone, v2", "R1081");
+}
+
+/// R1081: a plan is told as a plan, and what took its place as what is there now.
+#[test]
+fn a_plan_that_was_changed_is_not_told_as_if_it_had_held() {
+    let ada = Ada::new();
+    ada.add(&["Trip", "hotel=Hilton"]);
+    ada.done(&["fact", "add", "Trip", "hotel=Ritz", "--since", "2999-01-01"]);
+    let shown = ada.json(&["fact", "show", "Trip", "hotel", "--history"]);
+    let facts = shown["facts"].as_array().unwrap();
+    let plan = facts.iter().find(|one| one["value"] == "Ritz").unwrap()["fact"]
+        .as_str()
+        .unwrap();
+    let text = ada.add(&["A plan", "--derived-from", plan]);
+    ada.done(&["fact", "change", plan, "Astoria", "--since", "2998-01-01"]);
+    assert_eq!(
+        stale(&ada, &text, "name"),
+        "Trip: hotel was to be Ritz, now Astoria",
+        "R1081"
+    );
+    // The same for another day is no other value.
+    let shown = ada.json(&["fact", "show", "Trip", "hotel", "--history"]);
+    let facts = shown["facts"].as_array().unwrap();
+    let is_plan = |one: &&Value| one["value"] == "Astoria" && one["became"] == "not-yet";
+    let plan = facts.iter().find(is_plan).unwrap_or_else(|| panic!("{shown}"));
+    let plan = plan["fact"].as_str().unwrap();
+    let text = ada.add(&["Another plan", "--derived-from", plan]);
+    ada.done(&["fact", "change", plan, "Astoria", "--since", "2997-01-01"]);
+    let told = stale(&ada, &text, "name");
+    assert_eq!(told, "Trip: hotel was to be Astoria, and was said again", "R1081");
+}
+
+/// What somebody does to the field `note` of one thing.
+#[derive(Clone, Debug)]
+enum Does {
+    Add {
+        value: usize,
+        by: usize,
+    },
+    Remove(usize),
+    Correct(usize, usize),
+    Change(usize, usize),
+    /// Works out a text, from the thing or from one fact.
+    Text(Option<usize>),
+}
+
+fn does() -> impl Strategy<Value = Does> {
+    prop_oneof![
+        4 => (0..6usize, 0..2usize).prop_map(|(value, by)| Does::Add { value, by }),
+        2 => any::<usize>().prop_map(Does::Remove),
+        1 => (any::<usize>(), 0..6usize).prop_map(|(at, value)| Does::Correct(at, value)),
+        1 => (any::<usize>(), 0..6usize).prop_map(|(at, value)| Does::Change(at, value)),
+        3 => proptest::option::weighted(0.7, any::<usize>()).prop_map(Does::Text),
+    ]
+}
+
+/// The values that a reason names or counts: those that it had, that it has, and how it ends when nothing differs.
+#[derive(Debug, Default, PartialEq)]
+struct Counted {
+    gone: BTreeSet<String>,
+    new: BTreeSet<String>,
+    /// Only named when they are few.
+    still: Option<BTreeSet<String>>,
+    why: String,
+}
+
+fn counted(words: &str) -> Counted {
+    let set = |words: &str| -> BTreeSet<String> {
+        let all = words.split(" / ").filter(|one| *one != "nothing").map(str::to_owned);
+        all.collect()
+    };
+    let words = words.strip_prefix("Eel: note").unwrap_or_else(|| panic!("{words}"));
+    if let Some((was, now)) = words.strip_prefix(" was ").and_then(|words| words.split_once(", now ")) {
+        let (was, now) = (set(was), set(now));
+        return Counted {
+            gone: &was - &now,
+            new: &now - &was,
+            still: Some(&was & &now),
+            why: String::new(),
+        };
+    }
+    if let Some((still, why)) = words
+        .strip_prefix(" is ")
+        .and_then(|words| words.split_once(" still, and "))
+    {
+        return Counted {
+            still: Some(set(still)),
+            why: why.to_owned(),
+            ..Default::default()
+        };
+    }
+    let mut counted = Counted::default();
+    let words: Vec<&str> = words
+        .strip_prefix(": ")
+        .unwrap_or_else(|| panic!("{words}"))
+        .split(", ")
+        .collect();
+    for part in words.chunks(2) {
+        let (count, what) = part[0].split_once(' ').unwrap();
+        let named = set(part[1]);
+        assert_eq!(named.len().to_string(), count, "{words:?}");
+        match what {
+            "new" => counted.new = named,
+            _ => counted.gone = named,
+        }
+    }
+    counted
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: std::env::var("HISTORIES").ok().and_then(|all| all.parse().ok()).unwrap_or(6),
+        failure_persistence: None,
+        max_shrink_iters: 200,
+        ..Default::default()
+    })]
+
+    /// R1081: each value that a reason counts is counted here once more, from what was done.
+    #[test]
+    fn a_reason_counts_what_became_of_each_value(steps in proptest::collection::vec(does(), 4..24)) {
+        let ada = Ada::new();
+        ada.done(&["view", "change", "chat", "--include", "Bot"]);
+        ada.add(&["Eel"]);
+        // What holds, by the identity of the fact, and each text with its source and what held then.
+        let mut holds: BTreeMap<String, String> = BTreeMap::new();
+        let mut texts: Vec<(String, Option<String>, BTreeMap<String, String>)> = vec![];
+        for step in &steps {
+            let pick = |at: usize| holds.keys().nth(at % holds.len().max(1)).cloned();
+            match step {
+                Does::Add { value, by } => {
+                    let by = if *by == 0 { &ada.me } else { "Bot" };
+                    ada.done(&["fact", "add", "Eel", &format!("note=v{value}"), "--by", by]);
+                }
+                Does::Remove(at) => {
+                    let Some(fact) = pick(*at) else { continue };
+                    ada.done(&["fact", "remove", &fact]);
+                }
+                Does::Correct(at, value) | Does::Change(at, value) => {
+                    let Some(fact) = pick(*at) else { continue };
+                    // What already says so is refused.
+                    if holds[&fact] == format!("v{value}") {
+                        continue;
+                    }
+                    let how = if matches!(step, Does::Correct(..)) { "correct" } else { "change" };
+                    ada.done(&["fact", how, &fact, &format!("v{value}")]);
+                }
+                Does::Text(from) => {
+                    let source = match from {
+                        Some(at) => match pick(*at) {
+                            None => continue,
+                            fact => fact,
+                        },
+                        None => None,
+                    };
+                    let text = ada.add(&["A text", "--derived-from", source.as_deref().unwrap_or("Eel")]);
+                    texts.push((text, source, holds.clone()));
+                    continue;
+                }
+            }
+            let shown = ada.json(&["fact", "show", "Eel", "note", "--full"]);
+            let word = |one: &Value, part: &str| one[part].as_str().unwrap().to_owned();
+            let facts = shown["facts"].as_array().unwrap().iter();
+            holds = facts.map(|one| (word(one, "fact"), word(one, "value"))).collect();
+        }
+        let values = |facts: &BTreeMap<String, String>| facts.values().cloned().collect::<BTreeSet<String>>();
+        let now = values(&holds);
+        for (text, source, held) in &texts {
+            let told = stale(&ada, text, "name");
+            let went: Vec<&String> = held.keys().filter(|fact| !holds.contains_key(*fact)).collect();
+            let came: Vec<&String> = holds.keys().filter(|fact| !held.contains_key(*fact)).collect();
+            let then = values(held);
+            let (gone, went, is_said_again) = match source {
+                Some(fact) if holds.contains_key(fact) => {
+                    prop_assert_eq!(&told, &Value::Null, "{:?}", steps);
+                    continue;
+                }
+                Some(fact) => {
+                    let value = BTreeSet::from([held[fact].clone()]);
+                    (&value - &now, 1, came.iter().any(|fact| value.contains(&holds[*fact])))
+                }
+                None if went.is_empty() && came.is_empty() => {
+                    prop_assert_eq!(&told, &Value::Null, "{:?}", steps);
+                    continue;
+                }
+                None => (&then - &now, went.len(), !came.is_empty()),
+            };
+            let told = counted(told.as_str().unwrap_or_else(|| panic!("{text} is not stale: {steps:?}")));
+            let new = &now - &then;
+            let why = match (gone.is_empty() && new.is_empty(), is_said_again, went) {
+                (false, ..) => String::new(),
+                (true, true, _) => "was said again".into(),
+                (true, false, 1) => "a fact that said so is gone".into(),
+                (true, false, went) => format!("{went} facts that said so are gone"),
+            };
+            let still = told.still.is_some().then(|| &now & &then);
+            prop_assert_eq!(&told, &Counted { gone, new, still, why }, "{:?}", steps);
+        }
+    }
+}
+
+/// The plan of a field, by its value.
+fn plan_of(ada: &Ada, thing: &str, field: &str, value: &str) -> String {
+    let shown = ada.json(&["fact", "show", thing, field, "--history"]);
+    let facts = shown["facts"].as_array().unwrap();
+    let is_plan = |one: &&Value| one["value"] == value && one["became"] == "not-yet";
+    let plan = facts.iter().find(is_plan).unwrap_or_else(|| panic!("{shown}"));
+    plan["fact"].as_str().unwrap().to_owned()
+}
+
+/// R1081: what took the place of a plan is told, and else what holds, by the first three.
+#[test]
+fn what_is_there_in_place_of_a_plan_is_told() {
+    let ada = Ada::new();
+    ada.add(&["Trip", "hotel=Hilton"]);
+    let planned = |thing: &str, fact: &str| {
+        ada.done(&["fact", "add", thing, fact, "--since", "2999-01-01"]);
+        let (field, value) = fact.split_once('=').unwrap();
+        let plan = plan_of(&ada, thing, field, value);
+        (ada.add(&["A plan", "--derived-from", &plan]), plan)
+    };
+    let (text, plan) = planned("Trip", "hotel=Ritz");
+    ada.done(&["fact", "correct", &plan, "Astoria"]);
+    assert_eq!(
+        stale(&ada, &text, "name"),
+        "Trip: hotel was to be Ritz, now Astoria",
+        "R1081"
+    );
+    // The same holds already, and nobody said it again.
+    let (text, plan) = planned("Trip", "hotel=Hilton");
+    ada.done(&["fact", "remove", &plan]);
+    assert_eq!(
+        stale(&ada, &text, "name"),
+        "Trip: hotel was to be Hilton, now Hilton",
+        "R1081"
+    );
+    for at in 1..6 {
+        ada.done(&["fact", "add", "Trip", &format!("note=n{at}")]);
+    }
+    let (text, plan) = planned("Trip", "note=later");
+    ada.done(&["fact", "remove", &plan]);
+    let all = "Trip: note was to be later, now n1 / n2 / n3 / n4 / n5";
+    assert_eq!(stale(&ada, &text, "name"), all, "R1081");
+    let shown = ada.done(&["datum", "show", &text]);
+    let first = "Trip: note was to be later, now n1 / n2 / n3 and 2 more; --full shows all";
+    assert!(shown.contains(first), "R1081: {shown}");
+    let shown = ada.done(&["datum", "show", &text, "--full"]);
+    assert!(shown.contains(all), "R1081: {shown}");
+}
+
+fn add_word(ada: &Ada, thing: &str, field: &str) -> String {
+    let connects = json!({ "subject": [thing], "field": [field] });
+    let fact = json!({ "by": ada.me, "datums": [{ "content": "large", "connects": connects }] });
+    let made = ada.json(&["do", &captured(&fact.to_string())]);
+    made["ids"][0].as_str().unwrap().to_owned()
+}
+
+/// R1081: a field that is read as a sum gives its total, also when the text rests on one of its facts.
+#[test]
+fn a_fact_of_a_sum_that_is_gone_is_told_by_the_total() {
+    let ada = Ada::new();
+    let size = ada.content("size");
+    let view = json!({ "do": "views" });
+    let view = ada.json(&["do", &view.to_string()])["views"][0]["id"].clone();
+    let sum = json!({ "by": ada.me, "datums": [{ "connects": { "view": view, "reads": size, "by rule": "sum" } }] });
+    ada.done(&["do", &captured(&sum.to_string())]);
+    let eel = ada.add(&["Eel"]);
+    let add = |value: i64| {
+        let fact = json!({ "by": ada.me, "datums": [
+            { "content": value, "connects": { "subject": [eel], "field": [size] } }
+        ] });
+        let made = ada.json(&["do", &captured(&fact.to_string())]);
+        made["ids"][0].as_str().unwrap().to_owned()
+    };
+    let (five, seven) = (add(5), add(7));
+    let texts = [&five, &seven].map(|fact| ada.add(&["A text", "--derived-from", fact]));
+    ada.done(&["fact", "remove", &five]);
+    assert_eq!(stale(&ada, &texts[0], "name"), "Eel: size was 12, now 7", "R1081");
+    ada.done(&["fact", "correct", &seven, "12"]);
+    let told = stale(&ada, &texts[1], "name");
+    assert_eq!(told, "Eel: size is 12 still, and a fact about it is gone", "R1081");
+    // What is no number leaves a sum without a total.
+    let word = add_word(&ada, &eel, &size);
+    let text = ada.add(&["A text", "--derived-from", &word]);
+    ada.done(&["fact", "remove", &word]);
+    assert_eq!(stale(&ada, &text, "name"), "Eel: size was nothing, now 12", "R1081");
+}
+
+/// R1081: a fact that was over when it was read was no plan.
+#[test]
+fn a_fact_that_had_ended_is_not_told_as_a_plan() {
+    let ada = Ada::new();
+    ada.add(&["Trip", "hotel=Hilton"]);
+    let shown = ada.json(&["fact", "show", "Trip", "hotel"]);
+    let old = shown["facts"][0]["fact"].as_str().unwrap();
+    ada.done(&["fact", "change", old, "Ritz"]);
+    let text = json!({ "by": ada.me, "datums": [{ "content": "a text", "connects": { "derived from": [old] } }] });
+    let made = ada.json(&["do", &captured(&text.to_string())]);
+    let mut connects = ada.got(old)["connects"].clone();
+    connects["replaces"] = json!([old]);
+    let request = json!({ "by": ada.me, "datums": [{ "content": "Hotel", "connects": connects }] });
+    ada.done(&["do", &captured(&request.to_string())]);
+    let shown = ada.json(&["datum", "show", made["ids"][0].as_str().unwrap()]);
+    assert_eq!(shown["stale"], "Trip: hotel Hilton was corrected", "R1081: {shown}");
+}
+
+/// R1081: what is said of a thing and of one that it was merged with is told as one field.
+#[test]
+fn a_fact_of_a_merged_thing_is_beside_the_source() {
+    let ada = Ada::new();
+    let one = ada.add(&["Eel", "note=a"]);
+    let two = ada.add(&["Aal", "note=b"]);
+    let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": [two], "of": [one] } }] });
+    ada.done(&["do", &captured(&merge.to_string())]);
+    let source = note_of(&ada, &one, "a");
+    let text = ada.add(&["A text", "--derived-from", &source]);
+    ada.done(&["fact", "correct", &source, "c"]);
+    let told = stale(&ada, &text, "name");
+    let told = told.as_str().unwrap();
+    let words = told.split_once(": ").unwrap().1;
+    assert_eq!(words, "note was b / a, now b / c", "R1081");
 }

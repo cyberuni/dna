@@ -862,6 +862,7 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
                     fields: vec![],
                     by: world.people[0],
                     why: None,
+                    what: Default::default(),
                     view: None,
                 };
                 prop_assert_eq!(file.erase(&request, NOW), memory.erase(&request, NOW));

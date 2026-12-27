@@ -36,8 +36,7 @@ export interface NewDatum {
 	 * in that field. To say one more value, so that the others go on, connect the field as `'added beside'` too. To give
 	 * a value another one, use the request `edit`.
 	 *
-	 * To say that a fact, or anything else that connects, holds no longer, with nothing in its place, capture
-	 * `{ connects: { removes: id, 'starts at': '#recording' } }`. What is captured as `withdraws` never held.
+	 * To say that a fact holds no longer, with nothing in its place, use the request `remove`. What is captured as `withdraws` never held.
 	 */
 	connects?: Record<string, Id | Id[]>
 }
@@ -210,12 +209,23 @@ export interface Requests {
 		most?: number
 		asked?: Omit<Asked, 'at'>
 	}
+	/** What is removed, the one removed last first, 100 at a time by default. */
+	removed: { before?: Id; most?: number; asked?: Asked }
 	recent: { before?: Id | 'beginning'; most?: number; within?: number; view?: string }
 	changes: { after?: Id | 'beginning' | 'now'; most?: number; within?: number; view?: string }
+	/** Takes a datum away from now on, or, given a removal, brings back what that took away. */
+	remove: { datum: Id; by: Id; why?: Id; view?: string }
 	erase: {
 		datums: Id[]
 		/** The facts about the datums in these fields go too, in every version. `text` for the words of a message. */
 		fields?: Id[]
+		/**
+		 * `whole` erases all about each datum: its content, its facts, also old ones, and its aliases. `only-fields` erases
+		 * only the facts in `fields`. Without it, the content of each datum goes, and the facts in `fields`.
+		 */
+		what?: 'whole' | 'only-fields'
+		/** Erase nothing, and answer what would be erased. */
+		only_tell?: boolean
 		by: Id
 		why?: Id
 		view?: string
@@ -571,6 +581,32 @@ export interface Answers {
 	} & Named
 	recent: { changes: Change[]; point: Id | null; more: boolean } & Named
 	changes: { changes: Change[]; point: Id | 'beginning' } & Named
+	/** `next` goes into `before` for what was removed earlier. */
+	removed: {
+		removals: { removal: Id; removes: Id[]; recording: Recording | null }[]
+		more: boolean
+		next: Id | null
+	} & Named
+	remove: {
+		/** Give this to `remove` to take it back. */
+		removal: Id
+		/** What the removal names: the datum with those that it was merged with, or a removal. */
+		removes: Id[]
+		/** What is not there now, of all that the request is about. */
+		taken_away: Id[]
+		brought_back: Id[]
+		/** By datum, what else removes it. */
+		still_removed_by: Record<Id, Id[]>
+		/** Aliases of what was brought back that lead to another datum too by now. */
+		also_leads_to: { alias: string; of: Id; also: Id }[]
+		/** How many facts link to it. */
+		linked_by_count: number
+		linked_by_counted_all: boolean
+		/** False when the view does not count who removed it, so that nothing changed there. */
+		counts_here: boolean
+		point: Id
+		at: string
+	} & Named
 	erase: {
 		erased: Id[]
 		already_erased: Id[]
@@ -578,13 +614,17 @@ export interface Answers {
 		record: Id | null
 		pending: boolean
 		/** What is attached and still holds content, at most 100. */
-		left: { id: Id; role: string | null; field: string | null }[]
+		left: { id: Id; role: string | null; field: string | null; by: Id | null }[]
 		/** There may be more than `left` names. */
 		more_left: boolean
 		/** Copies of the store that may still hold the content. */
 		copies: { record: Id; place: string; at: string }[]
 		/** This store is a copy, and the one it was made from may still hold the content. */
 		copied_from_another: boolean
+		/** What the datums under `erased` were. */
+		parts: { names: number; aliases: number; facts: number; old_facts: number }
+		/** Nothing was erased, because the request asked for `only_tell`. */
+		only_told: boolean
 	}
 	drop: { dropped: Id[]; record: Id | null }
 	copy: { copy: string; record: Id; point: Id; at: string }
@@ -599,16 +639,20 @@ export type Action = keyof Requests
 export type Cause =
 	| 'about-the-past'
 	| 'after-and-last'
+	| 'already-removed'
 	| 'already-there'
 	| 'another-question'
 	| 'another-store'
 	| 'bad-location'
 	| 'cannot-tell'
 	| 'copy-not-finished'
+	| 'corrected'
 	| 'corrects-its-own-capture'
 	| 'damaged'
 	| 'dna-too-old'
 	| 'dropped'
+	| 'erased'
+	| 'field-in-use'
 	| 'full'
 	| 'key-used-twice'
 	| 'later-than-now'
@@ -621,11 +665,13 @@ export type Cause =
 	| 'no-datum'
 	| 'no-dna'
 	| 'no-view'
+	| 'no-end'
 	| 'no-key'
 	| 'no-location'
 	| 'no-such-key'
 	| 'no-text'
 	| 'nothing-included'
+	| 'nothing-to-remove'
 	| 'no-world-time'
 	| 'not-a-fact'
 	| 'not-a-store'
@@ -642,16 +688,19 @@ export type Cause =
 	| 'not-reached'
 	| 'not-understood'
 	| 'nothing-may-drop'
+	| 'of-dna'
 	| 'only-dna-writes'
 	| 'place-taken'
 	| 'program-too-old'
 	| 'removed'
+	| 'removed-view'
 	| 'replaces-another-fact'
 	| 'result-not-known'
 	| 'store-gone'
 	| 'too-large'
 	| 'too-early-store'
 	| 'trouble'
+	| 'view-in-use'
 	| 'when'
 	| 'which-meaning'
 

@@ -78,8 +78,8 @@ pub enum Told {
     History([String; 2], String),
     /// The topics that are near the one that no page has.
     Pages(Vec<&'static str>),
-    /// The words that name nothing, and the view.
-    Search(String, String),
+    /// The words that name nothing, the view, and whether something that is removed had this name.
+    Search(String, String, bool),
 }
 
 impl Stop {
@@ -432,7 +432,12 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
                 steps.offer(&words, view.as_deref());
             }
         }
-        Told::Search(words, view) => steps.search(&words, &view),
+        Told::Search(words, view, is_removed) => {
+            if is_removed {
+                steps.search(&words, &view, true);
+            }
+            steps.search(&words, &view, false);
+        }
         Told::History([thing, field], view) => {
             steps.offer(&["fact", "show", &thing, &field, "--history"], Some(&view));
         }
@@ -760,6 +765,17 @@ impl<'a> Cli<'a> {
         self.out.shown(shown);
     }
 
+    /// Puts the names of some datums into an answer that a program reads, and what removed those that are removed.
+    pub fn name_all(&self, names: &Names<'_>, answer: &mut Value, ids: &[Value]) -> Result<(), Stop> {
+        let known = self.people_of(names, ids.iter())?;
+        for part in ["names", "removed"] {
+            if !known[part].is_null() {
+                answer[part] = known[part].clone();
+            }
+        }
+        Ok(())
+    }
+
     /// The names of some people, as an answer of DNA carries them.
     pub fn people_of<'v>(&self, names: &Names<'_>, people: impl Iterator<Item = &'v Value>) -> Result<Value, Stop> {
         let each = people.flat_map(|one| match one.as_array() {
@@ -911,14 +927,8 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo) -> Result<(), Stop> {
         DatumDo::Connections(old) => Err(old.told()),
         DatumDo::Capture(old) => Err(old.told()),
         DatumDo::Search(search) => search.run(cli),
-        DatumDo::Erase { ids, fields, by, view } => {
-            let names = cli.names(view.as_deref());
-            let by = names.person(by)?;
-            let ids = names.datums(ids)?;
-            let fields = names.fields(fields)?;
-            let request = json!({ "do": "erase", "datums": ids, "fields": fields, "by": by, "view": view });
-            cli.answer(request, &names, false)
-        }
+        DatumDo::Remove(remove) => remove.run(cli),
+        DatumDo::Erase(erase) => erase.run(cli),
     }
 }
 
@@ -1049,7 +1059,7 @@ fn facts_in(client: &Client, request: &Value, id: &str, field: &str) -> Vec<Valu
             let facts = state["facts"].as_array().into_iter().flatten();
             facts.map(|fact| {
                 let mut fact = fact.clone();
-                fact["who"] = answer["names"][fact["recording"]["by"].as_str().unwrap_or_default()].clone();
+                fact["who"] = shown::name_of(&answer, &fact["recording"]["by"]);
                 fact["disagree"] = (state["rule_set"] == true && state["disagree"] == true).into();
                 fact
             })

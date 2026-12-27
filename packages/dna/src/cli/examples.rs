@@ -44,8 +44,18 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         ],
     ),
     (
+        "datum remove",
+        &[
+            "dna datum remove <datum> --by <you> --view <view>",
+            "dna datum remove <removal> --by <you> --view <view>",
+        ],
+    ),
+    (
         "datum erase",
-        &["dna datum erase <datum> --field text --by <you> --view <view>"],
+        &[
+            "dna datum erase <datum> --by <you> --view <view>",
+            "dna datum erase <datum> --field notes --yes --by <you> --view <view>",
+        ],
     ),
     ("alias", &["dna alias list --view <view>"]),
     (
@@ -214,6 +224,7 @@ mod tests {
                     .replace("<file>", "copy.dna")
                     .replace("<fact>", "abc/2")
                     .replace("<datum>", "abc/3")
+                    .replace("<removal>", "abc/9")
                     .replace("<thing>", "abc/4")
                     .replace("<set>", "abc/5")
                     .replace("<thread>", "abc/6")

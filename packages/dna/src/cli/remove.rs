@@ -1,0 +1,334 @@
+//! `datum remove`, which takes a datum away and brings it back, and `datum erase` (reach#R1170 to R1175).
+
+use super::{
+    facts::{self, command, with_by, written},
+    links::MOST_OFFERED,
+    names::Names,
+    run::{Cli, Stop, Told, SHOWN},
+    shown::{self, Shown},
+};
+use clap::Args;
+use serde_json::{json, Value};
+
+#[derive(Args)]
+pub struct Remove {
+    /// The thing, note, fact, list or view. To bring one back, the removal that took it away
+    datum: String,
+    /// Who says it
+    #[arg(long, env = "DNA_BY")]
+    by: String,
+    /// The view in use, by name or identity
+    #[arg(long, env = "DNA_VIEW")]
+    view: Option<String>,
+}
+
+#[derive(Args)]
+pub struct Erase {
+    #[arg(required = true, value_name = "DATUM")]
+    ids: Vec<String>,
+    /// Erase only the facts about the datums in this field, in every version, such as `--field text` for the words of a
+    /// message
+    #[arg(long = "field")]
+    fields: Vec<String>,
+    /// Erase it. Without this, the command only says what would be erased
+    #[arg(long)]
+    yes: bool,
+    /// Who erases
+    #[arg(long, env = "DNA_BY")]
+    by: String,
+    /// The view in use, by name or identity
+    #[arg(long, env = "DNA_VIEW")]
+    view: Option<String>,
+}
+
+fn strings(all: &Value) -> impl Iterator<Item = &str> {
+    all.as_array().into_iter().flatten().filter_map(Value::as_str)
+}
+
+fn is_none(all: &Value) -> bool {
+    strings(all).next().is_none()
+}
+
+/// The datum that a text leads to. A view is known by its name too.
+fn datum_or_view(names: &Names<'_>, typed: &str) -> Result<String, Stop> {
+    let found = names.datum(typed);
+    if !matches!(&found, Err(Stop::Offered(refused, _)) if refused["cause"] == "not-named") {
+        return found;
+    }
+    let views = names.ask(&json!({ "do": "views" }))?;
+    let mut views = views["views"].as_array().into_iter().flatten();
+    match views
+        .find(|view| view["name"] == typed)
+        .and_then(|view| view["id"].as_str())
+    {
+        Some(id) => Ok(id.to_owned()),
+        None => found,
+    }
+}
+
+impl Remove {
+    pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        let names = cli.names(self.view.as_deref());
+        let by = names.person(&self.by)?;
+        let view = names.view()?.to_owned();
+        let id = datum_or_view(&names, &self.datum)?;
+        if facts::fact(&names, &id)?.is_some() {
+            return facts::Remove::one(&self.datum, &self.by, self.view.clone()).run(cli);
+        }
+        let request = json!({ "do": "remove", "datum": id, "by": by, "view": view });
+        let answer = names.ask(&request).map_err(|stop| self.refused(stop, &view))?;
+        if cli.out.is_json() {
+            cli.out.json(&answer);
+            return Ok(());
+        }
+        // The lines say themselves what became of each.
+        let mut plain = answer.clone();
+        if let Some(plain) = plain.as_object_mut() {
+            plain.shift_remove("removed");
+        }
+        let named = |all: &Value| shown::who(&plain, all);
+        let mut told = Shown::new(cli.out.steps());
+        let removal = answer["removal"].as_str().unwrap_or_default();
+        let still = answer["still_removed_by"].as_object().cloned().unwrap_or_default();
+        let is_undo = strings(&answer["removes"]).any(|one| is(&names, one, "removes"));
+        let gone: Vec<Value> = strings(&answer["taken_away"])
+            .filter(|one| !(is_undo && still.contains_key(*one)))
+            .map(Value::from)
+            .collect();
+        let counts = answer["counts_here"] == true;
+        match (counts, gone.is_empty()) {
+            // It is recorded all the same, so it is said what it names.
+            (false, _) => told.put("removes", named(&answer["removes"])),
+            (true, false) => told.put("removed", named(&gone.into())),
+            (true, true) => {}
+        }
+        if !is_none(&answer["brought_back"]) {
+            told.put("brought_back", named(&answer["brought_back"]));
+        }
+        let mut steps = vec![];
+        if counts && !still.is_empty() {
+            let mut rows = vec![];
+            for (datum, by) in &still {
+                for by in strings(by) {
+                    rows.push(json!({ "datum": named(&datum.as_str().into()), "removal": by }));
+                    // What was erased cannot come back.
+                    if !is(&names, by, "erased") {
+                        steps.push(self.typed(by));
+                    }
+                }
+            }
+            told.put("still_removed_by", rows);
+        }
+        told.put("removal", removal);
+        told.put(
+            "linked_by_count",
+            match answer["linked_by_counted_all"] == true {
+                true => answer["linked_by_count"].clone(),
+                false => format!("at least {}", answer["linked_by_count"]).into(),
+            },
+        );
+        let leads = answer["also_leads_to"].as_array().cloned().unwrap_or_default();
+        if !leads.is_empty() {
+            let row = |one: &Value| json!({ "alias": one["alias"], "datum": named(&one["also"]) });
+            told.put("also_leads_to", leads.iter().map(row).collect::<Vec<_>>());
+            for one in &leads {
+                let alias = one["alias"].as_str().unwrap_or_default();
+                let of = one["of"].as_str().unwrap_or_default();
+                let mut words = command(&["alias", "remove"]);
+                words.extend(written(&[alias]));
+                words.extend(command(&["--of", of]));
+                steps.push(with_by(words, &self.by));
+            }
+        }
+        for part in ["point", "at"] {
+            told.put(part, answer[part].clone());
+        }
+        if !counts {
+            told.put("note", "the view does not count who said this, so nothing changed here");
+        }
+        steps.truncate(MOST_OFFERED);
+        if counts && !is_undo {
+            steps.push(self.typed(removal));
+        }
+        for words in steps {
+            told.steps.command(&words, Some(&view));
+        }
+        let about = strings(&answer["brought_back"])
+            .chain(strings(&answer["taken_away"]))
+            .next();
+        if let Some(one) = about.or_else(|| strings(&answer["removes"]).next()) {
+            told.steps.offer(&["datum", "show", one], Some(&view));
+        }
+        cli.out.shown(told);
+        Ok(())
+    }
+
+    /// The command that takes away what a removal says, or brings it back.
+    fn typed(&self, id: &str) -> Vec<super::steps::Word> {
+        with_by(command(&["datum", "remove", id]), &self.by)
+    }
+
+    /// A refusal with the command that helps: to bring back what is removed, or to show what is in its way.
+    fn refused(&self, stop: Stop, view: &str) -> Stop {
+        stop.map_refused(|refused| {
+            let found = || strings(&refused["found"]).take(MOST_OFFERED);
+            let offered = match refused["cause"].as_str() {
+                Some("already-removed") => found().map(|by| self.typed(by)).collect(),
+                Some("corrected") => found().map(|id| command(&["datum", "show", id])).collect(),
+                Some("field-in-use" | "erased" | "no-end") => {
+                    vec![[command(&["datum", "show"]), written(&[&self.datum])].concat()]
+                }
+                Some("view-in-use" | "not-allowed") => {
+                    return Stop::offered(refused, Told::Commands(vec![command(&["view", "list"])], None));
+                }
+                _ => return refused.into(),
+            };
+            Stop::offered(refused, Told::Commands(offered, Some(view.into())))
+        })
+    }
+}
+
+/// Whether a datum connects others in a role, by which a removal or an erasure is known.
+fn is(names: &Names<'_>, id: &str, role: &str) -> bool {
+    let got = names.ask(&json!({ "do": "get", "ids": [id] })).unwrap_or_default();
+    !got["datums"][0]["connects"][role].is_null()
+}
+
+impl Erase {
+    pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        let names = cli.names(self.view.as_deref());
+        let by = names.person(&self.by)?;
+        let ids = names.datums(&self.ids)?;
+        let fields = names.fields(&self.fields)?;
+        let what = if fields.is_empty() { "whole" } else { "only-fields" };
+        // Afterwards nothing knows how they were called.
+        let ids_of = |ids: &[String]| -> Vec<Value> { ids.iter().map(|id| id.as_str().into()).collect() };
+        let all_named = cli.named(&names, &ids_of(&ids))?;
+        let mut named = all_named.clone();
+        if !fields.is_empty() {
+            let of = self.fields.join(" and ");
+            named = named
+                .iter()
+                .map(|one| format!("{of} of {}", one.as_str().unwrap_or_default()).into())
+                .collect();
+        }
+        let request = json!({
+            "do": "erase", "datums": ids, "fields": fields, "what": what, "only_tell": !self.yes, "by": by,
+            "view": self.view,
+        });
+        let mut answer = names.ask(&request)?;
+        let left = answer["left"].as_array().cloned().unwrap_or_default();
+        let parts = [
+            ("names", "names"),
+            ("aliases", "aliases"),
+            ("current facts", "facts"),
+            ("old facts", "old_facts"),
+        ];
+        let parts: Vec<Value> = parts
+            .iter()
+            .map(|(what, part)| json!({ "what": what, "count": answer["parts"][part] }))
+            .collect();
+        let heading = if self.yes { "erased" } else { "would_erase" };
+        let note = match answer["copied_from_another"] == true {
+            true => "this store was copied from another one, which can still hold it. DNA cannot tell whether other texts say the same",
+            false => "DNA cannot tell whether other texts say the same",
+        };
+        let known = cli.people_of(&names, left.iter().flat_map(|one| [&one["id"], &one["by"]]))?;
+        let row = |one: &Value, is_shown: bool| {
+            let who = |id: &Value| if is_shown { shown::who(&known, id) } else { id.clone() };
+            json!({ "datum": who(&one["id"]), "role": one["role"], "field": one["field"], "by": who(&one["by"]) })
+        };
+        if cli.out.is_json() {
+            let rows: Vec<Value> = left.iter().map(|one| row(one, false)).collect();
+            answer["left"] = rows.into();
+            answer["parts"] = parts.into();
+            answer["note"] = note.into();
+            answer["names"] = known["names"].clone();
+            answer["removed"] = known["removed"].clone();
+            if let Some(answer) = answer.as_object_mut() {
+                answer.shift_remove("only_told");
+                let all = answer.shift_remove("erased").unwrap_or_default();
+                answer.insert(heading.into(), all);
+                answer.retain(|name, value| name != "removed" || !value.is_null());
+            }
+            cli.out.json(&answer);
+            return Ok(());
+        }
+        let mut told = Shown::new(cli.out.steps());
+        let nothing = is_none(&answer["erased"]);
+        // Each datum of the request is told once: as erased now, or as gone before.
+        let gone = ["already_erased", "already_dropped"];
+        let was = |part: &str, id: &String| strings(&answer[part]).any(|one| one == id);
+        let is_new: Vec<bool> = ids.iter().map(|id| !gone.iter().any(|part| was(part, id))).collect();
+        match nothing {
+            true if is_none(&answer["already_erased"]) => told.put(heading, "nothing"),
+            true => told.put(heading, "nothing, it is erased already"),
+            false => {
+                if is_new.contains(&true) && fields.is_empty() {
+                    let mut new = is_new.iter();
+                    named.retain(|_| *new.next().unwrap_or(&true));
+                }
+                told.put(heading, named);
+            }
+        }
+        for part in gone {
+            let rows = ids.iter().zip(&all_named).filter(|(id, _)| was(part, id));
+            let rows: Vec<Value> = rows.map(|(_, named)| named.clone()).collect();
+            if !rows.is_empty() {
+                told.put(part, rows);
+            }
+        }
+        told.put("parts", parts);
+        let most = if cli.out.full {
+            left.len()
+        } else {
+            left.len().min(SHOWN)
+        };
+        if most < left.len() || answer["more_left"] == true {
+            let count = left.len();
+            told.put(
+                "left_count",
+                match answer["more_left"] == true {
+                    true => Value::from(format!("at least {count}")),
+                    false => count.into(),
+                },
+            );
+        }
+        let rows = left[..most]
+            .iter()
+            .filter_map(|one| row(one, true).as_object().cloned());
+        told.list(
+            "left",
+            shown::filled(rows.collect(), &["field"]),
+            "0 datums that link to it stay",
+        );
+        let copies = answer["copies"].as_array().cloned().unwrap_or_default();
+        told.list("copies", copies, "0 copies are known");
+        if self.yes {
+            told.put("pending", answer["pending"].clone());
+        }
+        told.put("note", note);
+        let view = names.view_if_any();
+        if most < left.len() {
+            told.put("more", true);
+        }
+        match self.yes {
+            true => {
+                told.steps.offer(&["datum", "show", &ids[0]], view);
+            }
+            false if !nothing => {
+                let mut words = command(&["datum", "erase"]);
+                words.extend(ids.iter().map(|id| id.clone().into()));
+                for field in &self.fields {
+                    words.extend(command(&["--field"]));
+                    words.extend(written(&[field]));
+                }
+                words.extend(command(&["--yes"]));
+                told.steps.command(&with_by(words, &self.by), view);
+            }
+            false => told.steps.offer(&["datum", "show", &ids[0]], view),
+        }
+        cli.out.shown(told);
+        Ok(())
+    }
+}

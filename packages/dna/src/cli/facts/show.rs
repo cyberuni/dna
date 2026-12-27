@@ -204,6 +204,21 @@ pub struct Table {
     pub stale: HashMap<String, stale::Told>,
 }
 
+impl Table {
+    /// Leaves out what was erased along with the thing, which says nothing any more (reach#R1176).
+    pub fn without_erased(&mut self) {
+        let is_erased = |row: &Value| match &row["marks"] {
+            Value::Array(all) => all.iter().any(|mark| mark == "erased"),
+            Value::String(all) => all.split("; ").any(|mark| mark == "erased"),
+            _ => false,
+        };
+        let before = self.detail.len();
+        self.detail.retain(|row| !is_erased(row));
+        self.shown.retain(|row| !is_erased(row));
+        self.count = self.count.saturating_sub(before - self.detail.len());
+    }
+}
+
 /// The facts about a thing, at one moment, or with all that no longer holds.
 pub fn table(
     cli: &Cli<'_>,
@@ -1207,7 +1222,7 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: &str, account: Account<'_>) -> R
         }
         answer["also_holds_in"] = also_in.into();
         let ids = identities(&answer);
-        answer["names"] = cli.people_of(names, ids.iter())?["names"].clone();
+        cli.name_all(names, &mut answer, &ids)?;
         cli.out.json(&answer);
         return Ok(());
     }

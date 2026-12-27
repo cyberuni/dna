@@ -174,7 +174,7 @@ fn a_history_reads_truthfully() {
     // An erased value stays, marked.
     ada.done(&["fact", "add", &thing, "nick=al"]);
     let nick = holding(&ada, &thing, "nick");
-    ada.done(&["datum", "erase", &nick]);
+    ada.done(&["datum", "erase", &nick, "--yes"]);
     let out = ada.done(&["fact", "show", &thing, "nick", "--history"]);
     assert!(out.contains("null,holds,") && out.contains("erased"), "R1026: {out}");
 

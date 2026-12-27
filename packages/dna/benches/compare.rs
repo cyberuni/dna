@@ -7,6 +7,7 @@
 //! ```
 //!
 //! Each `part` is one that answers have now and the other build does not give, such as `takes_over`. It is left out.
+//! With `removed` among them, no thing and no note is removed, since the other build does not know what that means.
 //! Half of the stores are made mostly of edits that meet: plans, corrections and texts that rest on them, some by
 //! somebody whom the view does not count. To see that a rule is covered at all, break it here and run this again.
 
@@ -264,6 +265,10 @@ struct Cast {
     fields: Vec<String>,
     days: Vec<String>,
     all: Vec<String>,
+    /// Those of `all` that only say something of others.
+    telling: Vec<String>,
+    /// Whether no thing and no note is removed, because the other build does not know that.
+    spares_things: bool,
     facts: Vec<String>,
     removals: Vec<String>,
     answers: Vec<String>,
@@ -273,7 +278,10 @@ struct Cast {
 
 impl Cast {
     fn of(both: &mut Both<'_>, me: &str) -> Self {
-        let mut cast = Cast::default();
+        let mut cast = Cast {
+            spares_things: both.left_out.iter().any(|part| part == "removed"),
+            ..Cast::default()
+        };
         let mut say = |by: &str, texts: &[&str]| {
             let datums: Vec<Value> = texts.iter().map(|text| json!({ "content": text })).collect();
             both.ask(json!({ "do": "capture", "by": by, "datums": datums }))
@@ -291,6 +299,13 @@ impl Cast {
         cast.view = view["view"].as_str().unwrap().into();
         cast.all.extend(cast.things.clone());
         cast
+    }
+
+    fn removable(&self) -> &[String] {
+        match self.spares_things && !self.telling.is_empty() {
+            true => &self.telling,
+            false => &self.all,
+        }
     }
 
     fn capture(&mut self, both: &mut Both<'_>, by: usize, datums: &[Value]) {
@@ -321,6 +336,18 @@ impl Cast {
             }
             if connects.get("derived from").is_some() || any("replaces", &self.answers) {
                 self.answers.push(id.clone());
+            }
+            let telling = [
+                "field",
+                "set",
+                "removes",
+                "withdraws",
+                "duplicate",
+                "includes",
+                "timeline",
+            ];
+            if telling.iter().any(|role| connects.get(role).is_some()) || self.removals.last() == Some(&id) {
+                self.telling.push(id.clone());
             }
             self.all.push(id);
         }
@@ -395,7 +422,7 @@ impl Cast {
                 let mut datum = match what {
                     0 | 1 if has_facts => self.after(dice, "replaces"),
                     2 | 3 if has_facts => self.after(dice, "follows"),
-                    4 => json!({ "connects": { "removes": dice.late(&self.all) } }),
+                    4 => json!({ "connects": { "removes": dice.late(self.removable()) } }),
                     5 if has_removals => {
                         let mut removal =
                             json!({ "content": "why", "connects": { "replaces": [dice.late(&self.removals)] } });
@@ -404,7 +431,7 @@ impl Cast {
                                 json!([dice.late(&self.removals), dice.pick(&self.removals)]);
                         }
                         if dice.one_in(2) {
-                            removal["connects"]["removes"] = dice.late(&self.all).into();
+                            removal["connects"]["removes"] = dice.late(self.removable()).into();
                         }
                         removal
                     }

@@ -230,7 +230,7 @@ impl States {
         ada.done(&["fact", "change", "trip", "a=@cy"]);
         ada.done(&["fact", "correct", "trip", "b=@cy"]);
         ada.done(&["fact", "remove", "trip", "c"]);
-        ada.done(&["datum", "erase", &fact(3)]);
+        ada.done(&["datum", "erase", &fact(3), "--yes"]);
         let planned = ada.json(&["fact", "add", "trip", "f=@ben", "--since", "2999-01-01"]);
         let facts = vec![
             ("changed", fact(0)),
@@ -272,6 +272,10 @@ fn what_links_follows_each_change_correction_removal_plan_and_erasure() {
             assert!(out.contains(&says), "R1046: {state}: {out}");
             assert!(*state != "holds" || !out.contains("\nbecame:"), "R1046: {out}");
             ada.follow_all(&told);
+            // The first step brought it back.
+            if *state == "removed" {
+                ada.done(&["fact", "remove", fact]);
+            }
         }
     }
     let linking = |to: &str, more: &[&str]| -> Vec<String> {
@@ -285,10 +289,10 @@ fn what_links_follows_each_change_correction_removal_plan_and_erasure() {
         fields.sort();
         fields
     };
-    // What is erased still links: an erasure takes the content, and a link is none. A plan does not hold yet.
+    // What is erased links no more: the link is what the fact said (R1160). A plan does not hold yet.
     let now = linking("ben", &[]);
     assert!(
-        now.contains(&"e".to_owned()) && !now.iter().any(|one| "abc".contains(one)),
+        now.contains(&"e".to_owned()) && !now.iter().any(|one| "abcd".contains(one)),
         "R1046: {now:?}"
     );
     assert_eq!(linking("cy", &[]), ["a", "b"], "R1046: {cy}");
@@ -299,8 +303,8 @@ fn what_links_follows_each_change_correction_removal_plan_and_erasure() {
     let before = &states.facts[4].1;
     assert_eq!(
         linking("ben", &["--recorded-by", before]),
-        ["a", "b", "c", "d", "e"],
-        "R1047"
+        ["a", "b", "c", "e"],
+        "R1047, R1160"
     );
 
     let shown = ada.done(&["datum", "show", "trip"]);
@@ -371,7 +375,7 @@ fn the_only_view_needs_no_name_and_with_several_a_datum_is_shown_as_captured() {
     follow(&told);
     let marks = || place.json(&["datum", "show", &ann])["marks"].clone();
     assert_eq!(marks(), json!([]), "R1048");
-    place.run(&["datum", "erase", &ann, "--by", &me]).done();
+    place.run(&["datum", "erase", &ann, "--yes", "--by", &me]).done();
     assert_eq!(marks(), json!(["erased"]), "R1048");
     let told = place.run(&["datum", "show", &ann]).done();
     assert!(told.contains("\nmarks: erased\n"), "R1048: {told}");

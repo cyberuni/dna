@@ -770,19 +770,23 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 }
                 ends.extend(others);
                 let mut listed = None;
-                let mut other = None;
+                let (mut was_listed, mut other) = (None, None);
                 for one in ends {
                     if one.is_vocabulary() || !self.can_be_given(one, work.history)? {
                         continue;
                     }
                     // When none would be listed, it is the one that was recorded first.
                     other = Some(other.map_or(one, |other: Id| other.min(one)));
-                    if self.is_listed(one)? {
+                    if self.is_listed(one, false)? {
                         listed = Some(one);
                         break;
                     }
+                    // With the history, one that is removed is given as it was before.
+                    if work.history && was_listed.is_none() && self.is_listed(one, true)? {
+                        was_listed = Some(one);
+                    }
                 }
-                listed.or(other)
+                listed.or(was_listed).or(other)
             }
         };
         for one in all {
@@ -792,11 +796,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     /// Whether the newest things and notes would have it, but for others that it was merged with.
-    fn is_listed(&self, id: Id) -> Result<bool, Refusal> {
+    fn is_listed(&self, id: Id, history: bool) -> Result<bool, Refusal> {
         let datum = self.held(id)?;
         Ok(self.counted(id)?
             && !datum.is_gone()
-            && self.can_be_given(id, false)?
+            && !self.is_corrected(id)?
+            && self.can_be_given(id, history)?
             && is_for_itself(&datum)
             && !is_a_part(self.network, id)?)
     }
@@ -812,11 +817,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         if history {
             return Ok(true);
         }
-        let at = match self.at(None) {
-            Err(Refusal::NotOnTimeline { .. }) => i64::MAX,
-            at => at?,
-        };
-        Ok(!self.is_corrected(id)? && !self.is_removed(id, None, at)?)
+        Ok(!self.is_corrected(id)? && self.removals_by_date(id)?.is_empty())
     }
 
     /// Every datum that may tell of a thing, or `None` when there are more than so many.
@@ -908,6 +909,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let corrected_by = self.corrected_by(id)?;
         // What was corrected is told only that.
         let removed_by = match corrected_by.is_empty() {
+            true if Made::of_datum(&datum) == Made::Other => self.thing_removed_by(id)?,
             true => match self.what_removed(id, scope) {
                 Err(Refusal::NotOnTimeline { .. }) => vec![],
                 removed_by => removed_by?,

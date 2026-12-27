@@ -31,7 +31,9 @@ export DNA_BY=Ada              # who is speaking
 | See all about a datum: its names, its facts, who added it, and what links to it | `dna datum show <datum>`, with `--history` for what no longer holds |
 | See the newest things and notes | `dna datum` |
 | Find things and notes by words, by facts, or by what they were derived from, as [below](#search) | `dna datum search [<words>] [<field>=<value>...]` |
-| Erase content for good ([a message has two parts](#erase-a-message)) | `dna datum erase <datum>...` |
+| Take a datum away, or a list or a view, as [below](#remove-and-bring-back) | `dna datum remove <datum>` |
+| Bring it back | `dna datum remove <removal>` |
+| Erase all about a datum for good, as [below](#erase-for-good) | `dna datum erase <datum>...`, which says what would go, and then with `--yes` |
 
 ### Aliases
 
@@ -103,7 +105,7 @@ The new value comes after the fact, without a field. Write `=` before a value th
 
 A time that is not known is left empty. One fact that is shown by itself can also be `not-counted` by the view, or `unplaced` on its timeline.
 
-`fact remove` keeps the old fact in the history. `dna datum erase` deletes for good. What gave way to the removed value does not come back. A value that is planned for later is shown by `fact show`, and `fact remove <fact>` cancels it: what holds before it then goes on. When you remove what holds now, a planned value still starts. The answer lists it under `planned`, with the command that cancels it. To take a mistaken change back, say the earlier value again: `fact correct` when the change never happened, or `fact change` when the world has changed back.
+`fact remove` keeps the old fact in the history. `dna datum erase` deletes for good. What gave way to the removed value does not come back. The answer has the command that takes the removal back. A value that is planned for later is shown by `fact show`, and `fact remove <fact>` cancels it: what holds before it then goes on. When you remove what holds now, a planned value still starts. The answer lists it under `planned`, with the command that cancels it. To take a mistaken change back, say the earlier value again: `fact correct` when the change never happened, or `fact change` when the world has changed back.
 
 ### Threads and the inbox
 
@@ -289,17 +291,36 @@ One request can record several datums together. Give it to `dna do`, as an argum
 
 All the datums of a capture are written, or none is.
 
-## Erase a message
-
-The words of a message are a fact attached to it. Name the field, and they go too, with every earlier version of them:
+## Remove and bring back
 
 ```sh
-dna datum erase <message> --field text
+dna datum remove ben
 ```
 
-Erasing removes nothing else that is attached. The answer names it under `left`: each datum that is attached and can still be read, up to 100, such as a note about the message. An answer to the message is one more message, and may quote it, so look at that too.
+From then on Ben is in no search and no list, and the name and the aliases lead nowhere, so another datum can have them. Nothing is deleted. The identity still shows Ben, with who removed it and when. A fact of another datum that links to Ben stays, and shows `Ben (removed)`. A text that was [worked out](/dna/concepts/kept-answers/) from Ben is stale.
 
-What someone else wrote about your message stays, unless you may erase it. It is named there as well.
+The answer gives the identity of the removal, and the command that brings Ben back:
+
+```sh
+dna datum remove <removal>
+```
+
+Ben is then as before, with the aliases. When another datum took one of them meanwhile, the answer lists it under `also_leads_to`, with the command that takes it from one of the two. To find what was removed, search with `--history`.
+
+A list goes without its members, and a view without the facts that it shows. A word of DNA, a field that some fact uses, and the view in use cannot be removed.
+
+## Erase for good
+
+```sh
+dna datum erase ben
+dna datum erase ben --yes
+```
+
+The first only says what would go: the name, the aliases, and the facts, also old ones. With `--yes` they are erased, and only the identity is left. That cannot be undone. `--field notes` erases only the facts in that field, and the identity of one fact only that fact.
+
+The answer names what stays under `left`: each datum that is attached and can still be read, up to 100, such as a note about a message. An answer to a message is one more message, and may quote it, so look at that too. DNA cannot tell whether other texts say the same.
+
+What someone else recorded about it stays, unless you may erase it. It is named there as well.
 
 ## Ask somebody
 

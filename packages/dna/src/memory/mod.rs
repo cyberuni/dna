@@ -7,7 +7,7 @@ use crate::{
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
     follow::{Change, BEGINNING},
-    forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request},
+    forget::{plan_drop, plan_erasure, DropRefusal, Dropped, EraseRefusal, Erased, Erasure, Request, TOLD_BY_LINKS},
     store::Store,
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -114,7 +114,12 @@ impl Store for Memory {
 
     fn erase(&mut self, request: &Request, now: i64) -> Result<Erased, EraseRefusal> {
         let (erased, written) = plan_erasure(self, self.next(), now, request)?;
-        self.empty(&erased.erased, Body::Erased);
+        self.empty(&erased.to_empty(), Body::Erased);
+        for id in erased.to_empty() {
+            if let Some(datum) = self.datums.get_mut(&id) {
+                datum.links.retain(|link| !TOLD_BY_LINKS.contains(&link.role));
+            }
+        }
         written.iter().for_each(|written| self.write(written));
         Ok(erased)
     }
@@ -186,6 +191,11 @@ impl Network for Memory {
             .values()
             .filter(|datum| datum.one(v::DERIVED_FROM).is_some());
         way.part(derived.map(|datum| datum.id).collect(), after, most, Id::cmp)
+    }
+
+    fn removals(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+        let removals = self.datums.values().filter(|datum| datum.is_removal());
+        Toward::Start.part(removals.map(|datum| datum.id).collect(), before, most, Id::cmp)
     }
 
     /// A recording comes right after the datums it records.

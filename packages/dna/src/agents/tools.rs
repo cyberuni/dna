@@ -24,6 +24,8 @@ const ACTIONS: &[&str] = &[
     "post",
     "threads",
     "edit",
+    "remove",
+    "removed",
     "get",
     "state",
     "members",
@@ -44,14 +46,17 @@ const ACTIONS: &[&str] = &[
 ];
 
 pub fn has_author(action: &str) -> bool {
-    matches!(action, "capture" | "post" | "edit" | "erase" | "new-view" | "drop")
+    matches!(
+        action,
+        "capture" | "post" | "edit" | "remove" | "erase" | "new-view" | "drop"
+    )
 }
 
 pub fn place_of_view(action: &str) -> Place {
     match action {
         "state" | "members" | "threads" | "alias" | "named" | "aliases" | "words" | "search" | "connecting"
-        | "steps" | "fresh" | "derived" | "newest" => Place::Settings,
-        "edit" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
+        | "steps" | "fresh" | "derived" | "newest" | "removed" => Place::Settings,
+        "edit" | "remove" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
         _ => Place::None,
     }
 }
@@ -502,13 +507,43 @@ pub fn all() -> Vec<Value> {
             reads(),
         ),
         tool(
+            "dna_removed",
+            "What is removed",
+            "Give what is removed, the one removed last first: each removal with what it removes. To bring something back, \
+             give its `removal` to dna_remove.",
+            &[],
+            json!({
+                "before": text("Go on before this removal: the `next` of the part before"),
+                "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" },
+                "asked": asked_now()
+            }),
+            reads(),
+        ),
+        tool(
+            "dna_remove",
+            "Remove, or bring back",
+            "Take a thing, a note, a fact, a list or a view away from now on. Nothing is deleted: it is in no search and no \
+             list any more, no alias or name leads to it, and its identity still shows it. What links to it stays. The \
+             answer has the identity of the removal under `removal`. Give that as `datum` to bring back what it took away.",
+            &["datum"],
+            json!({
+                "datum": text("The identity of what to remove, or of the removal to take back"),
+                "by": by(),
+                "why": text("Why: an identity"),
+                "view": text("The view in use")
+            }),
+            adds(),
+        ),
+        tool(
             "dna_erase",
             "Erase for good",
-            "Erase the content of datums for good. It cannot be undone. Use it only when a person asks for it; to correct something, use dna_edit. What is attached stays, and the answer names under `left` what can still be read. The words of a message are attached to it: give `fields` as [\"text\"] to erase them too. When the answer names `copies`, or says `copied_from_another`, tell the person: those stores may still hold the content.",
+            "Erase the content of datums for good. It cannot be undone. Use it only when a person asks for it; to correct something, use dna_edit, and to take something away, dna_remove. With `what` as `whole`, all about each datum goes: its name, its aliases, and its facts, also old ones. Give `only_tell` first, and tell the person what would go. Without `what`, what is attached stays, and the answer names under `left` what can still be read. The words of a message are attached to it: give `fields` as [\"text\"] to erase them too. When the answer names `copies`, or says `copied_from_another`, tell the person: those stores may still hold the content.",
             &["datums"],
             json!({
                 "datums": texts("Identities to erase"),
                 "fields": texts("Erase the facts about the datums in these fields too, in every version, such as `text`"),
+                "what": { "type": "string", "enum": ["whole", "only-fields"], "description": "`whole`: all about each datum. `only-fields`: only the facts in `fields`" },
+                "only_tell": { "type": "boolean", "description": "Erase nothing, and answer what would be erased" },
                 "by": by(),
                 "why": text("Why: an identity"),
                 "view": text("The view that allows you to erase what others captured")

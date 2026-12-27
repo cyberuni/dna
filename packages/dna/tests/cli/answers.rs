@@ -290,7 +290,7 @@ fn members_corrections_and_erasure_are_told_apart() {
     ada.add(&["Secret", "code=1234"]);
     ada.done(&["datum", "add", "Of the secret", "says=x", "--derived-from", "Secret"]);
     let code = ada.json(&["fact", "show", "Secret", "code"])["facts"][0]["fact"].clone();
-    ada.done(&["datum", "erase", code.as_str().unwrap()]);
+    ada.done(&["datum", "erase", code.as_str().unwrap(), "--yes"]);
     assert_eq!(stale(&ada, "Of the secret", "says"), "Secret: code was erased", "R1081");
 
     // What DNA is unsure of.

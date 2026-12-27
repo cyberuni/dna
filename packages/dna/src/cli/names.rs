@@ -497,6 +497,8 @@ impl<'a> Names<'a> {
     /// Asks for the view that has exactly this name, as `view show` reads it.
     fn view_called(&self, text: &str) -> Result<Called, Stop> {
         let stop = match self.ask(&json!({ "do": "view", "view": text })) {
+            // It is also asked for by identity, which is no name of it.
+            Ok(view) if view["name"] != text => return Ok(Called::None),
             Ok(view) => return Ok(Called::View(view["view"].as_str().unwrap_or_default().into())),
             Err(stop) => stop,
         };
@@ -541,9 +543,17 @@ impl<'a> Names<'a> {
 
     /// The name of a datum that is a view, as the command `view show` takes it: its identity once it was removed.
     pub fn view_shown_as(&self, id: &str) -> Result<Option<String>, Stop> {
+        // A word of DNA is no view.
+        if !is_identity(id) {
+            return Ok(None);
+        }
+        // What is asked for as a view also matches by name, so the view that comes back has to be this datum.
         let view = match self.ask(&json!({ "do": "view", "view": id })) {
-            Ok(view) => view,
-            Err(Stop::Refused(refused)) if refused["cause"] == "not-a-view" => return Ok(None),
+            Ok(view) if view["view"] == id => view,
+            Ok(_) => return Ok(None),
+            Err(Stop::Refused(refused)) if matches!(refused["cause"].as_str(), Some("not-a-view" | "removed-view")) => {
+                return Ok(None)
+            }
             Err(stop) => return Err(stop),
         };
         let is_removed = !view["removed_by"][0].is_null();

@@ -281,3 +281,117 @@ fn a_name_that_no_longer_leads_to_a_thing_leads_to_the_view_of_that_name() {
         chat.as_str()
     );
 }
+
+/// A view `mission` that was removed, beside one that differs by case.
+fn a_removed_view_beside_one_that_differs_by_case() -> Ada {
+    let ada = Ada::new();
+    second(&ada, "mission");
+    second(&ada, "Mission");
+    ada.done(&["view", "remove", "mission", "--by", "Ada"]);
+    ada
+}
+
+/// What only adds a hint to an answer never makes the command fail, and a write is never told as failed.
+#[test]
+fn a_word_that_is_the_name_of_a_removed_view_is_only_kept() {
+    let ada = a_removed_view_beside_one_that_differs_by_case();
+    let ben = ada.add(&["Ben"]);
+    let told = ada.done(&["fact", "add", &ben, "place=mission"]);
+    assert!(!told.contains("could_link"), "{told}");
+    ada.done(&["datum", "add", "Cy", "place=mission"]);
+    ada.done(&["fact", "change", &ben, "place=mission"]);
+    ada.done(&["datum", "search", "place=nowhere"]);
+    ada.done(&["datum", "search", "place=mission"]);
+    ada.done(&["set", "add", &ben, "--name", "mission"]);
+}
+
+#[test]
+fn a_search_that_finds_nothing_for_the_name_of_a_removed_view_is_not_refused() {
+    let ada = a_removed_view_beside_one_that_differs_by_case();
+    ada.add(&["Ben", "place=home"]);
+    ada.done(&["datum", "search", "place=mission"]);
+}
+
+#[test]
+fn datum_show_of_what_is_no_view_is_not_refused_for_a_view_of_a_like_name() {
+    let ada = Ada::new();
+    // A word of DNA, and the identity of a person, can each be the name of another view.
+    let me = ada.me.clone();
+    for name in ["text", &me] {
+        second(&ada, name);
+        ada.done(&["view", "remove", name, "--by", "Ada"]);
+    }
+    for typed in ["text", "Ada", &me] {
+        let help = ada.run(&["datum", "show", typed]);
+        assert_eq!(help.status, 0, "{typed} {} {}", help.out, help.err);
+    }
+    second(&ada, "name");
+    let help = ada.run(&["datum", "show", "name"]).help();
+    assert!(!help.iter().any(|one| one.contains("view show")), "{help:?}");
+}
+
+#[test]
+fn a_name_in_the_form_of_an_identity_is_no_name_of_the_view_with_that_identity() {
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    let added = ada.json(&["datum", "add", &chat]);
+    assert!(added["name_is_also_of"].is_null(), "{added}");
+}
+
+#[test]
+fn what_is_offered_with_no_view_in_use_names_no_view() {
+    let ada = Ada::new();
+    second(&ada, "team");
+    ada.add(&["team"]);
+    ada.add(&["pair"]);
+    ada.add(&["pair"]);
+    for name in ["team", "pair"] {
+        let mut command = ada.command(&["datum", "show", name, "--all"]);
+        command.env_remove("DNA_VIEW");
+        let told = super::Place::told(command);
+        let printed = format!("{}{}", told.out, told.err);
+        let offered: Vec<&str> = printed
+            .lines()
+            .filter(|line| line.trim_start().starts_with("dna "))
+            .collect();
+        assert!(!offered.is_empty(), "{printed}");
+        for line in offered {
+            assert!(!line.contains("--view") && !line.contains("alias add"), "{line}");
+            let words: Vec<&str> = line.split_whitespace().collect();
+            let at = words.iter().position(|word| *word == "datum").unwrap();
+            let mut next = ada.command(&words[at..]);
+            next.env_remove("DNA_VIEW");
+            super::Place::told(next).done();
+        }
+    }
+}
+
+#[test]
+fn the_facts_of_the_view_that_always_stays_can_still_be_erased() {
+    let ada = Ada::new();
+    ada.done(&["fact", "add", "chat", "current_date=0893-06-01"]);
+    ada.done(&["datum", "erase", "chat", "--field", "current_date", "--yes"]);
+    assert!(!held(&ada, "chat").contains("0893-06-01"));
+}
+
+#[test]
+fn a_thing_found_only_with_all_counts_beside_the_view() {
+    let ada = Ada::new();
+    // Named by one whom the view does not include.
+    let ben = ada.content("Ben");
+    let thing = ada.content(1);
+    let datums = json!([{ "connects": { "subject": thing, "field": "name" }, "content": "chat" }]);
+    let capture = json!({ "do": "capture", "by": ben, "datums": datums });
+    ada.done(&["do", &capture.to_string()]);
+    assert_eq!(several(&ada, &["datum", "show", "chat", "--all"]).len(), 2);
+}
+
+#[test]
+fn a_removed_view_is_named_only_by_its_exact_name() {
+    let ada = Ada::new();
+    second(&ada, "Work");
+    ada.done(&["view", "remove", "Work", "--by", "Ada"]);
+    assert_eq!(cause(&ada, &["datum", "show", "work"]), "not-named");
+    let added = ada.json(&["datum", "add", "Work"]);
+    assert!(added["name_is_also_of"].is_null(), "{added}");
+}

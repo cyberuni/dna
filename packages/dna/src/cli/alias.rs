@@ -300,7 +300,7 @@ fn told(
     find_it(&mut steps, alias, &view);
     let mut lead = vec![("datum", datum.into()), ("alias", alias.into())];
     lead.extend(more);
-    if let Some(note) = tell_also_name_of(cli, names, &[alias.to_owned()], datum, &mut lead, &mut answer)? {
+    if let Some(note) = tell_also_name_of(cli, names, &[alias.to_owned()], datum, &mut lead, &mut answer) {
         lead.push(("note", note.clone().into()));
         answer["note"] = note.into();
     }
@@ -308,7 +308,8 @@ fn told(
     Ok(())
 }
 
-/// Tells what the aliases that a datum was given are also the name of, and gives a note when that is one who can act.
+/// Says which other datums have a name that is an alias that was given. It is only a hint, told after the write, so what
+/// cannot be asked is left out and never makes the command fail (reach#R1246).
 pub fn tell_also_name_of(
     cli: &Cli<'_>,
     names: &Names<'_>,
@@ -316,7 +317,20 @@ pub fn tell_also_name_of(
     datum: &str,
     lead: &mut Vec<(&str, Value)>,
     answer: &mut Value,
-) -> Result<Option<String>, Stop> {
+) -> Option<String> {
+    let (all, shown, note) = also_named(cli, names, aliases, datum).ok()?;
+    if !all.is_empty() {
+        lead.push(("also_name_of", shown.into()));
+        answer["also_name_of"] = all.into();
+    }
+    note
+}
+
+/// Those that are named too, as identities and as they are shown, and a note.
+type Also = (Vec<Value>, Vec<Value>, Option<String>);
+
+/// The others that have the name, as they are and as they are shown, and what that means for `--by`.
+fn also_named(cli: &Cli<'_>, names: &Names<'_>, aliases: &[String], datum: &str) -> Result<Also, Stop> {
     let mut all: Vec<Value> = vec![];
     let mut notes = vec![];
     for alias in aliases {
@@ -342,11 +356,11 @@ pub fn tell_also_name_of(
             }
         }
     }
-    if !all.is_empty() {
-        lead.push(("also_name_of", cli.named(names, &all)?.into()));
-        answer["also_name_of"] = all.into();
-    }
-    Ok((!notes.is_empty()).then(|| notes.join(". ")))
+    let shown = match all.is_empty() {
+        true => vec![],
+        false => cli.named(names, &all)?,
+    };
+    Ok((all, shown, (!notes.is_empty()).then(|| notes.join(". "))))
 }
 
 impl AliasDo {
@@ -418,7 +432,7 @@ fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) ->
     // After a change of case only, the old text leads where the new one does.
     let other = match caseless(new) == caseless(alias) {
         true => None,
-        false => still_leads(cli, &names, alias)?,
+        false => still_leads(cli, &names, alias).unwrap_or_default(),
     };
     if let Some((found, shown)) = other {
         more.push(("still_leads_to", shown));
@@ -450,7 +464,7 @@ fn remove(cli: &Cli<'_>, alias: &str, of: Option<&str>, who: &Who) -> Result<(),
     steps.offer(&["datum", "show", &datum], Some(&view));
     let mut answer = answer;
     let mut lead = vec![("datum", datum.as_str().into()), ("removed", alias.into())];
-    if let Some((found, shown)) = still_leads(cli, &names, alias)? {
+    if let Some((found, shown)) = still_leads(cli, &names, alias).unwrap_or_default() {
         lead.push(("still_leads_to", shown));
         answer["still_leads_to"] = found;
     }

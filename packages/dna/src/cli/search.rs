@@ -482,7 +482,7 @@ impl Search {
             if value.starts_with('@') || matches!(field_id.as_deref(), None | Some("name" | "text" | "alias")) {
                 continue;
             }
-            let could_be = names.could_be(value)?;
+            let could_be = names.could_be(value).unwrap_or_default();
             for one in could_be.iter().take(MOST_OFFERED) {
                 let to = if could_be.len() == 1 { value } else { one };
                 let mut with = parts.to_vec();

@@ -1086,3 +1086,8 @@ Two datums of one name are refused with the list of both. The same holds when on
 A name is looked up at the moment it is used. Once it no longer leads to the thing, such as after the thing was removed, it leads to the view, as it would lead to another thing of that name today. A rule for views alone would be a special rule. The judge of the specs called this wrong behavior. The coordinating agent counted it as following the rule for names, and the owner has not seen it (reach Q149).
 Alternatives: the thing is read without a word, so a person who types the name of the view changes the wrong datum; the view is read, so a script that named a thing changes meaning.
 What would change it: a way to say in a command that a view is meant, or a rule that no thing may be named like a view.
+
+**D172. A hint never makes a command fail.** Agent, on 2026-12-27. Assumed.
+A review found that `fact add` recorded a fact and then said that it was refused, so a retry recorded it twice. A word that could link is looked up after the fact is recorded, and that lookup was refused for the name of a removed view. What only adds a hint is now left out when it cannot be worked out, whatever the cause.
+Alternatives: each lookup is done before the write, which refuses a write for the sake of a hint; only the refusal for a removed view is caught, which leaves the next one.
+What would change it: a hint that a person cannot do without, which then belongs in the answer that the write gives.

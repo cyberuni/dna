@@ -116,6 +116,8 @@ impl<'a> Steps<'a> {
     }
 
     fn line(store: Option<&str>, words: &[&str], view: Option<&str>) -> String {
+        // No view is in use, so none is named.
+        let view = view.filter(|view| !view.is_empty());
         let mut line = vec!["dna".to_owned()];
         if let Some(store) = store {
             line.extend(["--store".into(), quoted(store)]);

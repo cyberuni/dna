@@ -178,6 +178,25 @@ pub fn name_is_alias_of(names: &Names<'_>, name: Option<&str>) -> Vec<Value> {
     found.unwrap_or_default().into_iter().map(Value::from).collect()
 }
 
+/// Tells a hint that names some datums. It is told after the write, so one that cannot be told is left out and never
+/// makes the command fail (reach#R1246).
+pub fn hinted<'a>(
+    cli: &Cli<'_>,
+    names: &Names<'_>,
+    part: &'a str,
+    ids: Vec<Value>,
+    lead: &mut Vec<(&'a str, Value)>,
+    answer: &mut Value,
+) {
+    if ids.is_empty() {
+        return;
+    }
+    if let Ok(shown) = cli.named(names, &ids) {
+        lead.push((part, shown.into()));
+        answer[part] = ids.into();
+    }
+}
+
 #[derive(clap::Args)]
 pub struct Add {
     /// What the datum is called, kept as a text exactly as typed. One with spaces needs quotes
@@ -426,20 +445,17 @@ impl Add {
             } else {
                 also.len().min(SHOWN)
             };
-            if most < also.len() {
-                lead.push(("name_is_also_of_count", also.len().into()));
+            // Only a hint, told after the write, so what cannot be named is left out (reach#R1246).
+            if let Ok(shown) = cli.named(&names, &also[..most]) {
+                if most < also.len() {
+                    lead.push(("name_is_also_of_count", also.len().into()));
+                }
+                lead.push(("name_is_also_of", shown.into()));
+                answer["name_is_also_of"] = also.into();
             }
-            lead.push(("name_is_also_of", cli.named(&names, &also[..most])?.into()));
-            answer["name_is_also_of"] = also.into();
         }
-        if !taken.is_empty() {
-            lead.push(("name_is_alias_of", cli.named(&names, &taken)?.into()));
-            answer["name_is_alias_of"] = taken.into();
-        }
-        if !like.is_empty() {
-            lead.push(("name_differs_by_case_from", cli.named(&names, &like)?.into()));
-            answer["name_differs_by_case_from"] = like.into();
-        }
+        hinted(cli, &names, "name_is_alias_of", taken, &mut lead, &mut answer);
+        hinted(cli, &names, "name_differs_by_case_from", like, &mut lead, &mut answer);
         notes.extend(tell_also_name_of(
             cli,
             &names,
@@ -447,9 +463,9 @@ impl Add {
             &id,
             &mut lead,
             &mut answer,
-        )?);
+        ));
         if !kept.is_empty() {
-            let counts = names.included()?.contains(&by);
+            let counts = names.included().unwrap_or_default().contains(&by);
             links::tell_could(
                 cli,
                 &names,

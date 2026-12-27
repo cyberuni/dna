@@ -984,6 +984,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 Agent's choice, 2026-12-27 (decisions#D170). The sentence that a view is no datum in this sense was about what an argument asks for. It read as if the name of a view named no datum. Updated through the command: text; added sdd.decided-by decisions#D170.
 
+Cold judge, 2026-12-27, a new judge, first round (F6): the last sentence lost what it points to. Updated through the command: text.
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.
@@ -1443,6 +1445,8 @@ The agent's choice (decisions#D145): the alias would not count, and no command w
 So that two of one name can be told apart without another option (decisions#D145). Added. Offers `alias add` (decisions#D145).
 
 `datum get` went, 2026-12-25 (decisions#D148). Updated: text.
+
+An independent review, 2026-12-27: with no view in use, the commands that were offered named an empty view, and were refused. Updated through the command: text.
 
 ## R989
 
@@ -2218,6 +2222,8 @@ Renumbered through the command from R1186 to R1240.
 
 Cold judge, 2026-12-27, first round (F3): two people could build `--include` in two ways. It takes people as before. Updated through the command: text.
 
+Cold judge, 2026-12-27, a new judge, first round (F7): --include read as if R882 were its rule. Updated through the command: text.
+
 ## R1241
 
 Agent's choice, 2026-12-27 (decisions#D171). Two datums of one name are refused with both, and a script that names a thing must not begin to mean the view.
@@ -2226,11 +2232,17 @@ Cold judge, 2026-12-27, first round (F1, F2, F6): the last sentence claimed more
 
 A name is looked up at the moment it is used (reach Q149, 2026-12-27). Once the text leads to no other datum it leads to the view, as between two datums of one name. A rule for views alone would be a special rule. The judge called this wrong behavior. The coordinating agent, not the owner, counted it as following the rule, and the owner has not seen it.
 
+Cold judge, 2026-12-27, a new judge, first round (F2): the second reading of R1085 was not named. Updated through the command: text.
+
+Cold judge, 2026-12-27, a new judge, second round (F8): the sentence read as a rule for every text. Updated through the command: text.
+
 ## R1242
 
 Agent's choice, 2026-12-27 (decisions#D171). A removed datum is found by no name.
 
 Cold judge, 2026-12-27, second round (G2): no rule said whether a view that differs only by case is taken for a removed one. Updated through the command: text.
+
+Cold judge, 2026-12-27, a new judge, first round (F3): no rule decided a removed view that differs by case. Updated through the command: text.
 
 ## R1243
 
@@ -2242,6 +2254,8 @@ Agent's choice, 2026-12-27 (decisions#D170). The refusal of forget#R1166 and cap
 
 Cold judge, 2026-12-27, first round (F5): a name can lead to another datum too. Updated through the command: text.
 
+Cold judge, 2026-12-27, a new judge, first round (F1): the statement refused what forget#R1166 allows. Updated through the command: text.
+
 ## R1245
 
 Agent's choice, 2026-12-27 (decisions#D170). A new thing or alias can change what the name of a view means, so the answer says it.
@@ -2249,3 +2263,13 @@ Agent's choice, 2026-12-27 (decisions#D170). A new thing or alias can change wha
 Cold judge, 2026-12-27, first round (F4): two commands that say the same were not named. Updated through the command: text.
 
 Cold judge, 2026-12-27, second round (G3): `set add --name` was not named. Updated through the command: text.
+
+Cold judge, 2026-12-27, a new judge, first round (F4). Updated through the command: text.
+
+## R1246
+
+Agent's choice, 2026-12-27 (decisions#D172). An independent review of 8dacf042 found a write that was recorded and told as failed.
+
+Cold judge, 2026-12-27, a new judge, first round (F5): two hints of datum add were left out. Updated through the command: text.
+
+Cold judge, 2026-12-27, a new judge, second round (F9): the hint of R999 was cited and not named. Updated through the command: text.

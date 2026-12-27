@@ -3,7 +3,7 @@
 use super::{
     alias::tell_also_name_of,
     names::Names,
-    new_datum::{differing_by_case, name_is_alias_of, New},
+    new_datum::{differing_by_case, hinted, name_is_alias_of, New},
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     Asked, Only, Part,
@@ -204,18 +204,12 @@ impl Add {
             ("membership", answer["keys"]["place"].clone()),
         ];
         let id = lead[0].1.as_str().unwrap_or_default().to_owned();
-        if let Some(note) = tell_also_name_of(cli, &names, &self.aliases, &id, &mut lead, &mut answer)? {
+        if let Some(note) = tell_also_name_of(cli, &names, &self.aliases, &id, &mut lead, &mut answer) {
             lead.push(("note", note.clone().into()));
             answer["note"] = note.into();
         }
-        if !taken.is_empty() {
-            lead.push(("name_is_alias_of", cli.named(&names, &taken)?.into()));
-            answer["name_is_alias_of"] = taken.into();
-        }
-        if !like.is_empty() {
-            lead.push(("name_differs_by_case_from", cli.named(&names, &like)?.into()));
-            answer["name_differs_by_case_from"] = like.into();
-        }
+        hinted(cli, &names, "name_is_alias_of", taken, &mut lead, &mut answer);
+        hinted(cli, &names, "name_differs_by_case_from", like, &mut lead, &mut answer);
         cli.captured(&answer, &lead, steps);
         Ok(())
     }

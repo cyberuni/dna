@@ -41,7 +41,7 @@ These pages describe DNA 0.1.0. An installed `dna` can be another version: `dna 
 - [Agents](https://cyberuni.github.io/dna/pr-preview/pr-147/using/agents/): Give an agent a DNA store over MCP, so it can record what it learns, ask what holds, and take part in threads.
 - [Programs](https://cyberuni.github.io/dna/pr-preview/pr-147/using/programs/): Use DNA from TypeScript or JavaScript. The client starts DNA when needed, follows changes, and has a type for every request.
 - [How many stores](https://cyberuni.github.io/dna/pr-preview/pr-147/using/stores/): Keep one DNA store for each person on each computer, and know the few reasons to make another.
-- [Copies](https://cyberuni.github.io/dna/pr-preview/pr-147/using/copies/): Keep a DNA store safe with a copy, go back to one, and know what a copy does to erasing.
+- [Copies](https://cyberuni.github.io/dna/pr-preview/pr-147/using/copies/): Keep a DNA store safe with a copy, go back to one, move a store, and know what a copy does to erasing.
 - [Speed and limits](https://cyberuni.github.io/dna/pr-preview/pr-147/using/speed/): How fast a DNA store answers with 10 million datums, how it was measured, and what is known to be slow.
 
 ## Concepts

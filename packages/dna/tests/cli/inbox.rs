@@ -22,7 +22,10 @@ fn the_inbox_lists_what_waits_the_longest_first() {
     post("for me", "Ada");
     let before = ada.last();
     let out = ada.done(&["inbox", "--by", "Ben"]);
-    assert!(out.starts_with("messages[2]{id,threads,by,text,at}:\n"), "R892: {out}");
+    assert!(
+        out.starts_with("messages[2]{id,threads,by,text,recorded_at}:\n"),
+        "R892: {out}"
+    );
     assert!(
         out.find("first?").unwrap() < out.find("second?").unwrap(),
         "R892: {out}"

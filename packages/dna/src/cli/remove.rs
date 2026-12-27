@@ -7,6 +7,7 @@ use super::{
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
 };
+use crate::service::for_a_reader;
 use clap::Args;
 use serde_json::{json, Value};
 
@@ -140,9 +141,8 @@ impl Remove {
                 steps.push(with_by(words, &self.by));
             }
         }
-        for part in ["point", "at"] {
-            told.put(part, answer[part].clone());
-        }
+        told.put("point", answer["point"].clone());
+        told.put("recorded_at", answer["at"].clone());
         if !counts {
             told.put("note", "the view does not count who said this, so nothing changed here");
         }
@@ -192,6 +192,20 @@ impl Remove {
 fn is(names: &Names<'_>, id: &str, role: &str) -> bool {
     let got = names.ask(&json!({ "do": "get", "ids": [id] })).unwrap_or_default();
     !got["datums"][0]["connects"][role].is_null()
+}
+
+/// What something that stays is to what goes, as a person reads it.
+fn what_it_is(left: &Value) -> String {
+    let role = left["role"].as_str().unwrap_or_default();
+    match left["what"].as_str().unwrap_or_default() {
+        "fact" => "a fact about it".into(),
+        "value" => "a fact that links to it".into(),
+        "alias" => "an alias of it".into(),
+        "alias-text" => "the word of an alias of it".into(),
+        "merged" => "merged with it".into(),
+        "reason" => "a reason for it".into(),
+        _ => format!("links to it as {role}"),
+    }
 }
 
 impl Erase {
@@ -247,10 +261,21 @@ impl Erase {
                 true => Value::Null,
                 false => who(&one["also_about"]),
             };
-            json!({
-                "datum": who(&one["id"]), "role": one["role"], "field": one["field"], "by": who(&one["by"]),
-                "also_about": also,
-            })
+            let mut row = json!({
+                "datum": who(&one["id"]), "what": one["what"], "role": one["role"], "field": one["field"],
+                "by": who(&one["by"]), "also_about": also, "alias": one["alias"],
+            });
+            if let Some(row) = row.as_object_mut().filter(|_| is_shown) {
+                row["what"] = what_it_is(one).into();
+                // What connects an alias is known by its word, and the words of `what` say the role.
+                if let Some(alias) = one["alias"].as_str() {
+                    let id = one["id"].as_str().unwrap_or_default();
+                    row["datum"] = format!("{} ({id})", shown::cut(alias.into()).as_str().unwrap_or(alias)).into();
+                }
+                row.shift_remove("role");
+                row.shift_remove("alias");
+            }
+            row
         };
         if cli.out.is_json() {
             let rows: Vec<Value> = left.iter().map(|one| row(one, false)).collect();
@@ -330,7 +355,8 @@ impl Erase {
                 false => "0 datums that link to it stay",
             },
         );
-        let copies = answer["copies"].as_array().cloned().unwrap_or_default();
+        let copies = for_a_reader(answer["copies"].clone());
+        let copies = copies.as_array().cloned().unwrap_or_default();
         told.list("copies", copies, "0 copies are known");
         if self.yes {
             told.put("pending", answer["pending"].clone());

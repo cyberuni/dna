@@ -408,7 +408,7 @@ fn datum_alone_shows_the_newest_things_and_notes() {
     let told = ada.run(&["datum"]);
     let rows = table(&told.out, "datums");
     assert!(
-        told.out.starts_with("datums[3]{datum,name,says,by,at}:"),
+        told.out.starts_with("datums[3]{datum,name,says,by,recorded_at}:"),
         "R1049: {}",
         told.out
     );
@@ -1135,4 +1135,28 @@ fn a_thing_that_very_many_were_merged_into_names_the_first_of_them() {
             .contains(&format!("merged_into: Ann ({ann})")),
         "R1046"
     );
+}
+
+/// ask#R1064: a name is no alias, also when a program connects the fact that gives it in the role `alias`.
+#[test]
+fn a_search_by_alias_finds_no_thing_by_its_name() {
+    let ada = Ada::new();
+    let datums = serde_json::json!([
+        { "key": "it" },
+        { "key": "name", "content": "Bert", "connects": { "subject": "#it", "field": "name" } },
+        { "connects": { "alias": "#name" } },
+        { "key": "other" },
+        { "key": "led", "content": "Carl", "connects": { "subject": "#other", "field": "text" } },
+        { "connects": { "alias": "#led", "of": "#it" } },
+    ]);
+    let capture = serde_json::json!({ "do": "capture", "by": ada.me, "datums": datums });
+    ada.done(&["do", &capture.to_string()]);
+    let search = |alias: &str| {
+        let facts = serde_json::json!([{ "field": "alias", "content": alias }]);
+        let asked = serde_json::json!({ "do": "search", "facts": facts, "asked": { "view": "chat" } });
+        ada.json(&["do", &asked.to_string()])["answers"][0].clone()
+    };
+    for text in ["Bert", "Carl"] {
+        assert_eq!(search(text)["count"], 0, "R1064: {text}");
+    }
 }

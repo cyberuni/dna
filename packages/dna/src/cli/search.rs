@@ -368,7 +368,7 @@ impl Search {
                     }
                     if cli.out.full {
                         row.insert("by".into(), shown::who(&found.answer, &fit["recording"]["by"]));
-                        row.insert("at".into(), fit["recording"]["at"].clone());
+                        row.insert("recorded_at".into(), fit["recording"]["at"].clone());
                         row.insert("fact".into(), fit["id"].clone());
                     }
                     if at == 0 {
@@ -408,7 +408,7 @@ impl Search {
                 "why",
                 "scope",
                 "by",
-                "at",
+                "recorded_at",
                 "fact",
                 "more_fits",
                 "marks",

@@ -496,9 +496,8 @@ impl Change {
                 told.put(part, all);
             }
         }
-        for part in ["point", "at"] {
-            told.put(part, answer[part].clone());
-        }
+        told.put("point", answer["point"].clone());
+        told.put("recorded_at", answer["at"].clone());
         let gone = strings(&answer["excluded"]);
         if !gone.is_empty() {
             told.put(
@@ -620,7 +619,7 @@ impl Show {
         }
         told.put("view", who(&plain, &answer["view"]));
         told.put("by", who(&answer, &answer["recording"]["by"]));
-        told.put("at", answer["recording"]["at"].clone());
+        told.put("recorded_at", answer["recording"]["at"].clone());
         if let Some(first) = removals.first() {
             let recording = &removal["datums"][0]["recording"];
             told.put("became", "removed");
@@ -735,9 +734,10 @@ impl Remove {
             "removed",
             who(&json!({ "names": { &id: entry["name"] } }), &id.as_str().into()),
         );
-        for part in ["removal", "point", "at"] {
+        for part in ["removal", "point"] {
             told.put(part, answer[part].clone());
         }
+        told.put("recorded_at", answer["at"].clone());
         told.put("note", "what was recorded stays, and no other view can take the name");
         let removal = answer["removal"].as_str().unwrap_or_default();
         let who = as_typed(cli, used, &self.by, &by);

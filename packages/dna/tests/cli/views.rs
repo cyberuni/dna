@@ -266,7 +266,7 @@ fn init_makes_the_first_view_and_says_how_to_go_on() {
     place.run(&["init", "--by", "Zoe"]).done();
 }
 
-/// R1178: in a store without a view, each command that needs one leads to `init`, and so do those that show nothing yet.
+/// R1184: in a store without a view, each command that needs one leads to `init`, and so do those that show nothing yet.
 #[test]
 fn a_store_without_a_view_leads_to_init() {
     let place = Place::new();
@@ -571,4 +571,24 @@ fn a_name_of_a_removed_view_offers_that_view_again() {
     assert!(place.run(&["view", "list"]).done().contains("work"));
     let taken = place.run(&["view", "add", "work", "--by", "Ada", "--view", "main"]);
     assert!(taken.out.contains("another view has this name"), "{}", taken.out);
+}
+
+/// R1178: the answers of the commands of a view call the time of a recording `recorded_at`, also as JSON.
+#[test]
+fn the_time_of_a_view_is_recorded_at() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "side"]);
+    for typed in [
+        &["view", "change", "chat", "--include", "Bo"][..],
+        &["view", "show", "chat"],
+        &["view", "remove", "side"],
+    ] {
+        let told = ada.done(typed);
+        assert_eq!(told.matches("\nrecorded_at: ").count(), 1, "{told}");
+        assert!(!told.contains("\nat: "), "{told}");
+    }
+    let shown = ada.json(&["view", "show", "chat"]);
+    assert!(shown["recording"]["recorded_at"].is_string(), "{shown}");
+    let told = ada.json(&["view", "change", "chat", "--include", "Cy"]);
+    assert!(told["recorded_at"].is_string() && told["at"].is_null(), "{told}");
 }

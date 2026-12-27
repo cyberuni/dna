@@ -85,7 +85,7 @@ fn words_and_facts_find_a_thing_once_and_say_what_fitted() {
     assert!(out.contains(&format!("Ben ({ben})")), "R1076: {out}");
     let out = ada.done(&["datum", "search", "ben", "--full"]);
     assert!(
-        out.starts_with("found[1]{datum,name,field,value,by,at,fact}:") && out.contains(",alias,ben,"),
+        out.starts_with("found[1]{datum,name,field,value,by,recorded_at,fact}:") && out.contains(",alias,ben,"),
         "R1076: {out}"
     );
 }

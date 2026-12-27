@@ -11,7 +11,7 @@ use super::{
 };
 use crate::{
     agents, install,
-    service::{place, renamed, serve, usual_place, Client, Failure, Program, NO_VIEW_YET},
+    service::{for_a_reader, place, renamed, serve, usual_place, Client, Failure, Program, NO_VIEW_YET},
 };
 use clap::{
     error::{ContextKind, ContextValue, ErrorKind},
@@ -132,7 +132,7 @@ impl Out<'_> {
     }
 
     pub fn json(&self, value: &Value) {
-        say(&pretty(value));
+        say(&pretty(&for_a_reader(value.clone())));
     }
 
     pub fn steps(&self) -> Steps<'_> {
@@ -709,7 +709,7 @@ fn used_in(view: &str) -> Result<Typed, clap::Error> {
     Typed::from_arg_matches(&matches)
 }
 
-/// In a store without a view, a refusal for want of one says how to make the first (reach#R1178).
+/// In a store without a view, a refusal for want of one says how to make the first (reach#R1184).
 fn without_a_view(client: &Client, named: Option<&str>, stop: Stop) -> Stop {
     let refused = match &stop {
         Stop::Refused(refused) | Stop::Offered(refused, _) => refused.clone(),
@@ -880,7 +880,7 @@ impl<'a> Cli<'a> {
             return self.out.json(answer);
         }
         let mut shown = Shown::new(steps);
-        for (name, value) in answer.as_object().into_iter().flatten() {
+        for (name, value) in for_a_reader(answer.clone()).as_object().into_iter().flatten() {
             shown.put(name, value.clone());
         }
         self.out.shown(shown);
@@ -902,13 +902,13 @@ impl<'a> Cli<'a> {
 
     /// Shows what a capture made: first what each part of it is, and then every identity and the point.
     pub fn captured(&self, answer: &Value, parts: &[(&str, Value)], steps: Steps<'_>) {
-        self.capture(answer, parts, &["ids", "point", "at"], steps);
+        self.capture(answer, parts, &["ids", "point", "recorded_at"], steps);
     }
 
     /// The same where the parts already name each datum that a person can ask about. The identities of the others, such
     /// as of an alias, are only in JSON.
     pub fn told_apart(&self, answer: &Value, parts: &[(&str, Value)], steps: Steps<'_>) {
-        self.capture(answer, parts, &["point", "at"], steps);
+        self.capture(answer, parts, &["point", "recorded_at"], steps);
     }
 
     fn capture(&self, answer: &Value, parts: &[(&str, Value)], rest: &[&str], steps: Steps<'_>) {
@@ -919,6 +919,7 @@ impl<'a> Cli<'a> {
         for (name, value) in parts {
             shown.put(name, value.clone());
         }
+        let answer = for_a_reader(answer.clone());
         for name in rest {
             shown.put(name, answer[*name].clone());
         }
@@ -1153,7 +1154,7 @@ fn show_newest(client: &Client, out: &Out<'_>, request: &Value, answer: &Value, 
         typed: &typed,
         thread: false,
     };
-    shown::show("newest", answer, &how, shown);
+    shown::show("newest", answer.clone(), &how, shown);
 }
 
 /// Asks for no more than is shown, when the command says nothing of how many.
@@ -1264,7 +1265,12 @@ fn answer(
         answer["aliases"] = aliases.clone();
     }
     if !shows {
-        say(&pretty(&answer));
+        // Whoever sends a request of their own is a program, and gets what the service answers.
+        if as_written {
+            say(&pretty(&answer));
+        } else {
+            out.json(&answer);
+        }
         return Ok(());
     }
     and_more(client, &request, &mut answer)?;
@@ -1287,7 +1293,7 @@ fn answer(
     if let Some(aliases) = &aliases {
         shown.put("aliases", aliases.clone());
     }
-    shown::show(&action, &answer, &how, &mut shown);
+    shown::show(&action, answer, &how, &mut shown);
     if let (true, Some(view)) = (aliases.is_some(), request["asked"]["view"].as_str()) {
         let thing = request["thing"].as_str().unwrap_or_default();
         shown.steps.offer(&["alias", "show", thing], Some(view));
@@ -1342,7 +1348,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
     }
     let answer = ask(&request)?;
     if out.format == Format::Json {
-        say(&pretty(&answer));
+        out.json(&answer);
         return Ok(());
     }
     let action = request["do"].as_str().unwrap_or_default();
@@ -1356,7 +1362,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
         thread: false,
     };
     let mut shown = Shown::new(out.steps());
-    shown::show(action, &answer, &how, &mut shown);
+    shown::show(action, answer.clone(), &how, &mut shown);
     let mut steps = out.steps();
     match what {
         What::Store { .. } => {
@@ -1453,7 +1459,7 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     let recent_request = json!({ "do": "recent", "most": NEWEST });
     let recent = ask(recent_request.clone())?;
     if out.format == Format::Json {
-        say(&pretty(&json!({ "store": about, "views": views, "changes": recent })));
+        out.json(&json!({ "store": about, "views": views, "changes": recent }));
         return Ok(());
     }
     let said = |id: &str| text_of(client, &recent_request, id);
@@ -1473,10 +1479,10 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     );
     shown.put("file", store.display().to_string());
     let mut told = Shown::new(out.steps());
-    shown::show("about", &about, &how, &mut told);
+    shown::show("about", about.clone(), &how, &mut told);
     shown.put("last", told.value().0["last"].clone());
-    shown::show("views", &views, &how, &mut shown);
-    shown::show("recent", &recent, &how, &mut shown);
+    shown::show("views", views.clone(), &how, &mut shown);
+    shown::show("recent", recent.clone(), &how, &mut shown);
     let mut steps = out.steps();
     let first = &views["views"][0];
     match called(first) {

@@ -666,6 +666,8 @@ Updated through the command: text.
 
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
 
+The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
+
 ## R576
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). A script keeps what it reads today.
@@ -691,6 +693,8 @@ A judge of the text found that the JSON of some commands holds more than DNA ans
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
+The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
 
 ## R577
 
@@ -1406,6 +1410,8 @@ Letter case (decisions#D146). Updated: text.
 
 Added (decisions#D145). Merged datums, and who gave what was connected again (decisions#D145).
 
+The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
+
 ## R1002
 
 The owner approved that the commands read a text exactly first and then without regard to case, 2026-12-25 (decisions#D146). Added.
@@ -1624,6 +1630,8 @@ Revised on 2026-12-25 after a last cold judge and the test over random stores (d
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
+The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
+
 ## R1047
 
 The brief of the work asked that a long list stops at 30 with the total, 2026-12-25 (decisions#D148). The limits of the count and of JSON are the agent's choice. Added.
@@ -1653,6 +1661,8 @@ The brief of the work moved the search and the kept answers to other commands, 2
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D163.
 
 Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
 
 ## R1049
 
@@ -1720,6 +1730,8 @@ Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: 
 
 Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
 
+The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
+
 ## R1077
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1765,6 +1777,10 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D150). Updated: 
 Revised on 2026-12-26 after an independent review of the work (decisions#D150). Updated: text.
 
 Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
+The fault report [dna#132](https://github.com/cyberuni/dna/issues/132), 2026-12-26, decided by the coordinating agent. The wording is the agent's choice. Updated: text.
+
+The review of [dna#143](https://github.com/cyberuni/dna/pull/143), 2026-12-27, decided by the coordinating agent. The wording is the agent's choice. Updated: text.
 
 ## R1082
 
@@ -1842,17 +1858,27 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, decided by the coordinating agent (decisions#D151). Updated: text.
 
+The fault report [dna#137](https://github.com/cyberuni/dna/issues/137), 2026-12-26, decided by the coordinating agent (decisions#D151). The wording is the agent's choice. Updated: text.
+
 ## R1175
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
 The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, decided by the coordinating agent (decisions#D151). Updated: text.
 
+The fault report [dna#137](https://github.com/cyberuni/dna/issues/137), 2026-12-26, decided by the coordinating agent (decisions#D151). The wording is the agent's choice. Updated: text.
+
 ## R1176
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
 The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, decided by the coordinating agent (decisions#D151). Updated: text.
+
+## R1178
+
+The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). What programs get keeps its word by the choice of the agent. Added.
+
+The review of [dna#144](https://github.com/cyberuni/dna/pull/144), 2026-12-27, decided by the coordinating agent. Only the reason changed. Updated: text.
 
 ## R1177
 
@@ -1866,7 +1892,7 @@ Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D1
 
 Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
-## R1178
+## R1184
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
 

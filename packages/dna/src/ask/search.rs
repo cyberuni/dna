@@ -478,13 +478,18 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         work: &mut Work,
     ) -> Result<HashMap<Id, Vec<Evidence>>, Refusal> {
         let mut telling: HashMap<Id, Vec<Evidence>> = HashMap::new();
+        // An alias leads by what connects it, so there is no short way. A fact with the same text is none (R1064).
+        let may_be_plain = !matches!(part, Part::Alias(_));
         for (one, told) in proposed.iter().zip(self.network.telling(proposed)?) {
             let by = told.by.or(one.by);
             // Nothing bears on it, so it counts when its author does, and it holds.
             if !self.counted_by(one.datum, by)? {
                 continue;
             }
-            if let Some((thing, is_name)) = told.plain.filter(|(_, is_name)| work.scope.is_none() || *is_name) {
+            if let Some((thing, is_name)) = told
+                .plain
+                .filter(|(_, is_name)| may_be_plain && (work.scope.is_none() || *is_name))
+            {
                 let mut fits = self.is_recorded(thing)?;
                 if let (Part::Kept(kept), true) = (part, fits) {
                     fits = self.is_kept_and_fits(kept, one.datum, work)?;

@@ -14,6 +14,7 @@ use super::{
     steps::{self, Word, FIELD, IDENTITY, VALUE},
     Asked,
 };
+use crate::service::for_a_reader;
 use clap::Args;
 use serde_json::{json, Map, Value};
 
@@ -636,10 +637,11 @@ impl Show {
         let recorded: &[&str] = if reading.is_erased {
             &[]
         } else {
-            &["by", "at", "from", "why"]
+            &["by", "recorded_at", "from", "why"]
         };
+        let recording = for_a_reader(datum["recording"].clone());
         for part in recorded.iter().copied() {
-            put(part, datum["recording"][part].clone());
+            put(part, recording[part].clone());
         }
         if !marks.is_empty() {
             put("marks", marks.into());
@@ -819,7 +821,7 @@ impl Show {
             ("datum", datum["id"].clone()),
             ("content", datum["content"].clone()),
             ("by", datum["recording"]["by"].clone()),
-            ("at", datum["recording"]["at"].clone()),
+            ("recorded_at", datum["recording"]["at"].clone()),
         ] {
             if !value.is_null() {
                 head.insert(name.into(), value);

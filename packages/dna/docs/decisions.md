@@ -1032,3 +1032,10 @@ What would change it: people who stay on an older version and need its pages on 
 **T3. (Settled.) An owner's earlier answer differed from the specification.** On 2026-12-14 the owner said that a relation whose home
 channel is deleted reads as removed (plan Q9). On 2026-12-22 the owner agreed that the specification wins: erasing removes
 nothing attached.
+
+**D160. When something was recorded is called `recorded_at` where a person or an agent reads it.** Owner, on 2026-12-26, on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021): "Yes, let's go ahead". The owner had asked whether there should be `created_at` and `updated_at`.
+A datum never changes, so it has one time. The commands called it `at`, which does not say of what. `created_at` would sound like the time when Ann came to be. `recorded_at` says what it is, and goes with `removed_at`.
+The list of the aliases of a datum called the same time `since`. Of a fact, `since` says when it began to hold in the world, so an alias has `recorded_at` too. Chosen by the agent.
+What programs get over the service keeps `at`, and so does `do` as JSON. So a program does not have to change how it reads times when it takes a newer DNA. The client of 0.1.0 itself is refused, whatever the word is. Chosen by the coordinating agent.
+Alternatives: `created_at`; both words beside each other for programs, which says one thing twice in each answer.
+What would change it: a new form of the requests, which could use the same word for programs.

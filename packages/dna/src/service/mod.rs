@@ -13,7 +13,7 @@ mod server;
 mod visits;
 
 /// Whether there is a word in a text, as a question for words reads it.
-pub use crate::api::renamed;
+pub use crate::api::{for_a_reader, renamed};
 pub use crate::ask::words::{caseless, has_word};
 
 pub use client::{Client, Refused};

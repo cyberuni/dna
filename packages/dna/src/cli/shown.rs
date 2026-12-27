@@ -1,7 +1,7 @@
 //! What an answer shows as TOON and as text: the few parts of each item, or all of them with `--full`.
 
 use super::steps::{called, Steps, IDENTITY, NAME, TEXT, YOU};
-use crate::service::has_word;
+use crate::service::{for_a_reader, has_word};
 use serde_json::{json, Map, Value};
 
 /// The most of a content that is shown without `--full`.
@@ -53,7 +53,8 @@ impl<'s> Shown<'s> {
 }
 
 /// Fills the shown of the answer of an action.
-pub fn show(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
+pub fn show(action: &str, answer: Value, how: &How<'_>, shown: &mut Shown<'_>) {
+    let answer = &for_a_reader(answer);
     match action {
         "about" => about(answer, shown),
         "views" => views(answer, how, shown),
@@ -322,7 +323,7 @@ fn about(answer: &Value, shown: &mut Shown<'_>) {
         true => shown.put("last", "nothing is recorded yet"),
         false => shown.put(
             "last",
-            json!({ "point": last["id"], "at": last["at"], "by": who(answer, &last["by"]) }),
+            json!({ "point": last["id"], "recorded_at": last["recorded_at"], "by": who(answer, &last["by"]) }),
         ),
     }
     shown.put("runner", who(answer, &answer["runner"]));
@@ -363,7 +364,7 @@ fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
                     ("id", one["id"].clone()),
                     ("name", name_of(answer, &one["id"])),
                     ("by", who(answer, &one["recording"]["by"])),
-                    ("at", one["recording"]["at"].clone()),
+                    ("recorded_at", one["recording"]["recorded_at"].clone()),
                 ]),
             };
             if !scope["scope"].is_null() {
@@ -604,7 +605,7 @@ fn said(answer: &Value, one: &Value, full: bool) -> Vec<(Map<String, Value>, Val
                 ("field", if is_fact { who(answer, of("field")) } else { Value::Null }),
                 ("text", cut(one["content"].clone())),
                 ("by", who(answer, &one["recording"]["by"])),
-                ("at", one["recording"]["at"].clone()),
+                ("recorded_at", one["recording"]["recorded_at"].clone()),
                 ("marks", marks(one).join("; ").into()),
             ]),
         };
@@ -648,7 +649,7 @@ fn said(answer: &Value, one: &Value, full: bool) -> Vec<(Map<String, Value>, Val
                 ("field", Value::Null),
                 ("text", Value::Null),
                 ("by", who(answer, &one["recording"]["by"])),
-                ("at", one["recording"]["at"].clone()),
+                ("recorded_at", one["recording"]["recorded_at"].clone()),
                 ("marks", Value::Null),
                 ("alias", aliases_of(lead)),
             ]);
@@ -916,7 +917,7 @@ fn newest(answer: &Value, shown: &mut Shown<'_>, how: &How<'_>) {
                     },
                 ),
                 ("by", who(answer, &one["recording"]["by"])),
-                ("at", one["recording"]["at"].clone()),
+                ("recorded_at", one["recording"]["recorded_at"].clone()),
                 ("marks", all.join("; ").into()),
             ])
         })

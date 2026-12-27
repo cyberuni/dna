@@ -85,12 +85,8 @@ fn a_service_puts_everything_into_a_store_that_was_moved() {
     place.holds("b/x.dna", &said);
 }
 
-/// A copy takes a while, and is not cut short by the move.
-///
-/// reach#R1105
-#[test]
-fn a_store_that_is_moved_while_a_copy_is_made_finishes_the_copy() {
-    let (place, mut said) = Place::new();
+/// Does something while the service of `a/x.dna` makes a copy to `b/copy.dna`, which has to be finished all the same.
+fn during_a_copy(place: &Place, happens: impl FnOnce()) -> Result<Value, Value> {
     let found = place.dna("a/x.dna", &["view", "list"]).unwrap();
     let by = found["views"][0]["includes"][0].as_str().unwrap().to_owned();
     let long = "x".repeat(2000);
@@ -104,10 +100,9 @@ fn a_store_that_is_moved_while_a_copy_is_made_finishes_the_copy() {
     fill.stdin(fs::File::open(place.at("request")).unwrap())
         .stdout(Stdio::null());
     assert!(fill.status().unwrap().success());
-    let service = place.process("a/x.dna");
-    let (to, place_of) = (place.text("b/copy.dna"), &place);
-    thread::scope(|scope| {
-        let copy = scope.spawn(move || place_of.dna("a/x.dna", &["store", "copy", &to, "--by", &by]));
+    let to = place.text("b/copy.dna");
+    let told = thread::scope(|scope| {
+        let copy = scope.spawn(move || place.dna("a/x.dna", &["store", "copy", &to, "--by", &by]));
         let is_begun = || {
             let mut all = fs::read_dir(place.at("b")).unwrap().flatten();
             let is_written = |one: &fs::DirEntry| one.metadata().is_ok_and(|file| file.len() > 0);
@@ -116,20 +111,61 @@ fn a_store_that_is_moved_while_a_copy_is_made_finishes_the_copy() {
         while !is_begun() {
             assert!(!copy.is_finished(), "no copy was seen");
         }
+        happens();
+        copy.join().unwrap()
+    });
+    assert_eq!(place.dna("b/copy.dna", &["store", "check"]).unwrap()["whole"], true);
+    told
+}
+
+fn is_copied(place: &Place) -> bool {
+    place.at("b/copy.dna").exists()
+}
+
+/// A copy takes a while, and is not cut short by the move.
+///
+/// reach#R1105
+#[test]
+fn a_store_that_is_moved_while_a_copy_is_made_finishes_the_copy() {
+    let (place, mut said) = Place::new();
+    let service = place.process("a/x.dna");
+    during_a_copy(&place, || {
         place.moves("a/x.dna", "b/x.dna", FILE);
         assert!(
-            !place.at("b/copy.dna").exists(),
+            !is_copied(&place),
             "the copy was done before the move, so this showed nothing"
         );
         // The service still runs at the old place. It goes on, and the store is not gone.
         let refused = place.dna("a/x.dna", &["service", "restart"]).unwrap_err();
         assert_eq!(refused["cause"], "store-moved", "{refused}");
-        copy.join().unwrap().unwrap();
-        ends(service);
-    });
+    })
+    .unwrap();
+    ends(service);
     said.extend(place.say("b/x.dna", "after", 3).unwrap());
     place.holds("b/x.dna", &said);
-    assert_eq!(place.dna("b/copy.dna", &["store", "check"]).unwrap()["whole"], true);
+}
+
+/// Whoever asks through another name of the file ends the service of the first one, but not before its copy is made.
+///
+/// reach#R507
+#[test]
+fn a_request_through_another_name_does_not_cut_a_copy_short() {
+    for asks in [&["change", "recent"][..], &["service", "restart", "--now"]] {
+        let (place, said) = Place::new();
+        fs::hard_link(place.at("a/x.dna"), place.at("b/x.dna")).unwrap();
+        let service = place.process("a/x.dna");
+        during_a_copy(&place, || {
+            assert!(!is_copied(&place), "the copy was done before, so this showed nothing");
+            match place.dna("b/x.dna", asks) {
+                Ok(_) => assert!(is_copied(&place), "{asks:?}"),
+                Err(refused) => assert_eq!(refused["cause"], "in-use", "{asks:?}: {refused}"),
+            }
+        })
+        .unwrap();
+        place.dna("b/x.dna", asks).unwrap();
+        ends(service);
+        place.holds("b/x.dna", &said);
+    }
 }
 
 /// The old service runs for a moment still, and only that one knows whether its file was moved or deleted.

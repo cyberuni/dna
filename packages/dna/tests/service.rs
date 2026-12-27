@@ -2692,18 +2692,20 @@ fn a_service_that_does_not_do_as_it_is_told_is_reported_in_time() {
                 "no way",
             ),
         ] {
-            scope.spawn(move || {
-                let (home, place) = (Home::new(), Place::new());
-                let tells = "speaks) echo '{\"version\":\"9.0.0\",\"speaks\":2,\"form\":4}' ;;";
-                script(&home.at("2"), &format!("{tells}\n*serve) {serves} ;;"));
-                home.lead_to("2");
-                let (refused, _) = in_time(home.command("1", &place, &["service", "restart"]), "R564");
-                let why = message(&refused);
-                assert!(
-                    why.contains("the new service did not start") && why.contains(named),
-                    "R564: {why}"
-                );
-            });
+            for asks in ["restart", "start"] {
+                scope.spawn(move || {
+                    let (home, place) = (Home::new(), Place::new());
+                    let tells = "speaks) echo '{\"version\":\"9.0.0\",\"speaks\":2,\"form\":4}' ;;";
+                    script(&home.at("2"), &format!("{tells}\n*serve) {serves} ;;"));
+                    home.lead_to("2");
+                    let (refused, _) = in_time(home.command("1", &place, &["service", asks]), "R564");
+                    let why = message(&refused);
+                    assert!(
+                        why.contains("the new service did not start") && why.contains(named),
+                        "R564: {asks}: {why}"
+                    );
+                });
+            }
         }
     });
 }

@@ -21,11 +21,13 @@ export const moved: Record<string, Record<string, string>> = {
 	'commands/others': { views: '../view/' },
 }
 
-export const script = (page: string) =>
-	`{const go=()=>{const to=new Map(${JSON.stringify(Object.entries(moved[page]))}).get(location.hash.slice(1));if(to)location.replace(to)};go();addEventListener('hashchange',go)}`
+/** Always the same. The addresses are in an attribute of its element, so no code is built from them. */
+export const script = `{const moved=JSON.parse(document.currentScript.dataset.moved);const go=()=>{const to=new Map(moved).get(location.hash.slice(1));if(to)location.replace(to)};go();addEventListener('hashchange',go)}`
+
+export const addresses = (page: string) => JSON.stringify(Object.entries(moved[page]))
 
 /** Starlight runs this for each page. */
 export const onRequest = defineRouteMiddleware(({ locals }) => {
 	const { id, head } = locals.starlightRoute
-	if (Object.hasOwn(moved, id)) head.unshift({ tag: 'script', attrs: {}, content: script(id) })
+	if (Object.hasOwn(moved, id)) head.unshift({ tag: 'script', attrs: { 'data-moved': addresses(id) }, content: script })
 })

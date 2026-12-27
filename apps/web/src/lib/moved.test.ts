@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@astrojs/starlight/route-data', () => ({ defineRouteMiddleware: (middleware: unknown) => middleware }))
-const { moved, script } = await import('./moved.ts')
+const { addresses, moved, script } = await import('./moved.ts')
 
 const docs = join(import.meta.dirname, '../content/docs')
 const headings = (page: string) =>
@@ -64,7 +64,8 @@ describe.each(Object.entries(before))('the parts of %s', (page, parts) => {
 describe('the script', () => {
 	const opened = (page: string, hash: string) => {
 		const replace = vi.fn()
-		new Function('location', 'addEventListener', script(page))({ hash, replace }, () => {})
+		const document = { currentScript: { dataset: { moved: addresses(page) } } }
+		new Function('location', 'addEventListener', 'document', script)({ hash, replace }, () => {}, document)
 		return replace.mock.calls.flat()
 	}
 	it('leads there also from a preview, and others lead nowhere', () => {

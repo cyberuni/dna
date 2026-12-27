@@ -528,23 +528,31 @@ impl<'n, 'a> Known<'n, 'a> {
             if summed.contains(&(field.0.clone(), field.1.clone())) {
                 continue;
             }
-            // What held then and holds now is in neither list. Only where the source is a fact that gave way, all that holds
-            // now is listed, so what held already is no news.
+            // What held then and holds now is in neither list, but where the source is a fact that gave way, `now` can have it.
+            // A plan that was given up lists only what took its place.
+            let beside = self.beside(&field, &now)?;
             let (beside, now) = match was.contains(&source) {
                 true => {
+                    let holding = self.holding[&field].clone();
+                    let mut all: Vec<&str> = holding.iter().filter_map(|one| one["id"].as_str()).collect();
+                    all.extend(now.iter().filter(|one| !all.contains(*one)).collect::<Vec<_>>());
+                    for one in &holding {
+                        let id = one["id"].as_str().unwrap_or_default();
+                        self.datums.entry(id.to_owned()).or_insert_with(|| one.clone());
+                    }
                     let held = self.held_then(text, &field)?;
-                    let (before, now): (Vec<&str>, Vec<&str>) = now.into_iter().partition(|one| held.contains(*one));
-                    (self.values(&before), now)
+                    let (before, now): (Vec<&str>, Vec<&str>) = all.into_iter().partition(|one| held.contains(*one));
+                    (self.values(&before), self.values(&now))
                 }
-                false => (self.beside(&field, &now)?, now),
+                false => (beside, self.values(&now)),
             };
             let (gone, is_said_again) = (was.len(), !now.is_empty());
-            let with = |facts: &[&str]| {
+            let with = |values: Vec<String>| {
                 let mut all = beside.clone();
-                all.extend(self.values(facts).into_iter().filter(|value| !beside.contains(value)));
+                all.extend(values.into_iter().filter(|value| !beside.contains(value)));
                 all
             };
-            let (was, now) = (with(&was), with(&now));
+            let (was, now) = (with(self.values(&was)), with(now));
             let is_same = was.len() == now.len() && was.iter().all(|value| now.contains(value));
             if is_same {
                 let why = match (is_said_again, gone) {

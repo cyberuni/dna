@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 2 | R1081: recorded before the text is not the same as held when its sources were read; R1081: 'corrected or changed' does not say whether a removed or ended fact is meant | claude-sonnet-5-6 |  |  |  | 8b7947c4551a | 2026-12-26 | 4193158 |
+| README.md | 2, 1 | R1081: a planned fact that is given up lists only what took its place, so what holds was told as nothing | claude-sonnet-5-6 |  |  |  | 192089161926 | 2026-12-26 | d236577 |

@@ -625,3 +625,59 @@ fn a_value_that_two_of_three_took_back_counts_them() {
         "R1081"
     );
 }
+
+/// R1081: beside a plan that was given up, what holds in the field is told.
+#[test]
+fn a_plan_that_was_given_up_leaves_what_holds() {
+    let ada = Ada::new();
+    ada.add(&["Trip", "hotel=Hilton"]);
+    ada.done(&["fact", "add", "Trip", "hotel=Ritz", "--since", "2999-01-01"]);
+    let shown = ada.json(&["fact", "show", "Trip", "hotel", "--history"]);
+    let facts = shown["facts"].as_array().unwrap();
+    let plan = facts.iter().find(|one| one["value"] == "Ritz");
+    let plan = plan.unwrap_or_else(|| panic!("{shown}"))["fact"].as_str().unwrap();
+    let text = ada.add(&["A plan", "--derived-from", plan]);
+    ada.done(&["fact", "remove", plan]);
+    assert_eq!(
+        stale(&ada, &text, "name"),
+        "Trip: hotel was Hilton / Ritz, now Hilton",
+        "R1081"
+    );
+}
+
+/// R1081: a text can say when its sources were read, by a recording or by a time.
+#[test]
+fn what_came_after_the_sources_were_read_is_new() {
+    let ada = Ada::new();
+    ada.add(&["Trip", "note=a"]);
+    ada.done(&["fact", "add", "Trip", "note=z"]);
+    let shown = ada.json(&["fact", "show", "Trip", "note"]);
+    let facts = shown["facts"].as_array().unwrap();
+    let id = |value: &str| {
+        facts.iter().find(|one| one["value"] == value).unwrap()["fact"]
+            .as_str()
+            .unwrap()
+    };
+    let (one, last) = (id("a"), ada.got(id("z"))["recording"].clone());
+    ada.done(&["fact", "add", "Trip", "note=b"]);
+    let texts: Vec<String> = ["id", "at"]
+        .map(|named| {
+            let mut datums =
+                vec![json!({ "content": "a text", "connects": { "derived from": [one], "seen at": ["#t"] } })];
+            match named {
+                "id" => datums[0]["connects"]["seen at"] = json!([last["id"]]),
+                _ => datums.push(json!({ "key": "t", "content": last["at"] })),
+            }
+            let request = json!({ "by": ada.me, "datums": datums }).to_string();
+            ada.json(&["do", &captured(&request)])["ids"][0]
+                .as_str()
+                .unwrap()
+                .to_owned()
+        })
+        .into();
+    ada.done(&["fact", "remove", one]);
+    for text in texts {
+        let shown = ada.json(&["datum", "show", &text]);
+        assert_eq!(shown["stale"], "Trip: note was z / a, now z / b", "R1081: {shown}");
+    }
+}

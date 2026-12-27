@@ -526,19 +526,19 @@ impl Answers<'_> {
 
     /// K64. What it is about while it stands, and what those that took its place are about while they do. `said` is the last
     /// one on the way that has keys of the first kind.
-    fn brings_in(&self, entry: At, said: At) -> BTreeSet<At> {
+    fn brings_in(&self, entry: At, said: At, leads_to: &[BTreeSet<At>]) -> BTreeSet<At> {
         let mut things = BTreeSet::new();
         if self.moment.for_history {
             things.extend(&self.about[said]);
         } else if self.stands(entry) {
-            things.extend(&self.upheld[said]);
+            things.extend(&leads_to[said]);
         }
         for by in self
             .recorded()
             .filter(|by| self.world.named(*by, Role::Replaces).contains(&entry))
         {
             let is_own = self.world.keys(by).1;
-            things.extend(self.brings_in(by, if is_own { by } else { said }));
+            things.extend(self.brings_in(by, if is_own { by } else { said }, leads_to));
         }
         things
     }
@@ -597,7 +597,8 @@ impl Answers<'_> {
     fn gives(&self, at: At) -> BTreeSet<At> {
         match self.world.is_thing(at) {
             true => BTreeSet::from([at]),
-            false => self.brings_in(at, at),
+            // K65. An included removal is there for what it removed.
+            false => self.brings_in(at, at, &self.about),
         }
     }
 
@@ -613,7 +614,7 @@ impl Answers<'_> {
                     let datum = &world.all[*entry];
                     let is_here = datum.view.is_some_and(|named| self.are_one(named, *view));
                     if is_here && datum.kind != Kind::Recording {
-                        more.extend(self.brings_in(*entry, *entry));
+                        more.extend(self.brings_in(*entry, *entry, &self.upheld));
                     }
                     if self.says(*view, *entry) != Some(Role::Includes) {
                         continue;

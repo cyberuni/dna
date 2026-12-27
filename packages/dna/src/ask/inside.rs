@@ -236,7 +236,7 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
         }
         for view in &views {
             for entry in whole.recorded_in(*view)? {
-                if !brings_in(whole, entry, at.for_history)?.is_disjoint(&one) {
+                if !brings_in(whole, entry, at.for_history, false)?.is_disjoint(&one) {
                     return Ok(true);
                 }
             }
@@ -288,23 +288,24 @@ pub fn members_seen(whole: &impl Whole, at: Looked, membership: Id) -> Result<Ve
 }
 
 /// What a view has from something that it includes, or that is on a list that it includes (K65): that itself, or for a saying
-/// what it would bring in as an entry of the view.
+/// what it would bring in as an entry of the view, and also what it withdraws or removes. A clean-up of the view should keep
+/// nothing in it, but somebody who includes a removal wants to see it.
 fn gives(whole: &impl Whole, id: Id, for_history: bool) -> Result<BTreeSet<Id>, Refusal> {
     match whole.find(id)?.is_some_and(|datum| Keys::of(&datum).is_saying()) {
-        true => brings_in(whole, id, for_history),
+        true => brings_in(whole, id, for_history, true),
         false => Ok(BTreeSet::from([id])),
     }
 }
 
 /// The things that an entry brings into the view that it was recorded in (K64): those that it is about while it stands, or
 /// those that a datum which took its place is about while that one does. A question for history leaves out nothing.
-fn brings_in(whole: &impl Whole, entry: Id, for_history: bool) -> Result<BTreeSet<Id>, Refusal> {
+fn brings_in(whole: &impl Whole, entry: Id, for_history: bool, also_taken_back: bool) -> Result<BTreeSet<Id>, Refusal> {
     // A replacement with keys of the first kind says itself what it is about. Any other one says it of what was said before.
     let mut open = vec![(entry, entry)];
     let (mut seen, mut things) = (HashSet::from([(entry, entry)]), BTreeSet::new());
     while let Some((one, said)) = open.pop() {
         if for_history || whole.stands(one)? {
-            things.extend(led_to(whole, said, for_history)?);
+            things.extend(led_to(whole, said, for_history || also_taken_back)?);
         }
         for by in whole.replaced_by(one)? {
             let is_own = whole

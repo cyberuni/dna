@@ -886,3 +886,91 @@ fn each_way_from_an_entry_to_what_stands_in_its_place_counts() {
         assert!(world.sees(mission, tom) && world.sees(mission, ben));
     }
 }
+
+/// K65: a view includes the record that removed a message, and it is there for that.
+#[test]
+fn an_included_removal_brings_in_what_it_removed() {
+    for role in [v::REMOVES, v::WITHDRAWS] {
+        let (mut world, main, mission) = two_views();
+        let [message, list, other] = [(); 3].map(|()| world.thing(Some(main)));
+        let gone = world.say(Some(main), &[(role, message)]);
+        world.include(mission, gone);
+        assert!(world.sees(mission, gone) && world.sees(mission, message));
+        // The same for one that is on an included list.
+        let listed = world.say(Some(main), &[(role, other)]);
+        world.include(mission, list);
+        world.say(Some(main), &[(v::SET, list), (v::MEMBER, listed)]);
+        assert!(world.sees(mission, listed) && world.sees(mission, other));
+        // Once it is withdrawn itself, it brings in nothing.
+        world.say(Some(main), &[(v::WITHDRAWS, gone)]);
+        assert!(!world.sees(mission, gone) && !world.sees(mission, message));
+    }
+}
+
+/// K64: what was recorded to clean up a view keeps nothing there, nor in a view that includes that one.
+#[test]
+fn a_clean_up_keeps_nothing_in_a_view_that_includes_the_cleaned_one() {
+    for role in [v::REMOVES, v::WITHDRAWS] {
+        let (mut world, main, mission) = two_views();
+        let over = world.view(Some(main));
+        world.include(over, mission);
+        let [tom, job] = [(); 2].map(|()| world.thing(Some(main)));
+        let fact = world.fact(Some(mission), tom, job);
+        assert!(world.sees(mission, tom) && world.sees(over, tom));
+        let gone = world.say(Some(mission), &[(role, fact)]);
+        for view in [mission, over] {
+            assert!(!world.sees(view, tom) && !world.sees(view, gone));
+        }
+        // Only the view that includes the record itself has it.
+        world.include(over, gone);
+        assert!(world.sees(over, tom) && world.sees(over, gone) && !world.sees(mission, tom));
+    }
+}
+
+/// R1208: a view is one with those that it is merged with, so a correction can name any of them.
+#[test]
+fn a_correction_under_the_name_of_a_merged_view_keeps_its_place() {
+    let (mut world, main, mission) = two_views();
+    let (other, tom) = (world.view(Some(main)), world.thing(Some(main)));
+    world.say(Some(main), &[(v::DUPLICATE, other), (v::OF, mission)]);
+    let inclusion = world.include(mission, tom);
+    world.exclude(mission, tom);
+    let again = [(v::VIEW, other), (v::INCLUDES, tom), (v::REPLACES, inclusion)];
+    world.say(Some(main), &again);
+    assert!(!world.sees(mission, tom) && !world.sees(other, tom));
+}
+
+/// R1208: merged things are one, also for what a correction corrects.
+#[test]
+fn a_correction_that_names_a_merged_thing_keeps_its_place() {
+    let (mut world, main, mission) = two_views();
+    let [tom, thomas] = [(); 2].map(|()| world.thing(Some(main)));
+    let inclusion = world.include(mission, tom);
+    world.exclude(mission, thomas);
+    let again = [(v::VIEW, mission), (v::INCLUDES, thomas), (v::REPLACES, inclusion)];
+    world.say(Some(mission), &again);
+    assert!(world.sees(mission, thomas), "they are two, so it is new");
+    world.say(Some(main), &[(v::DUPLICATE, thomas), (v::OF, tom)]);
+    assert!(!world.sees(mission, tom) && !world.sees(mission, thomas));
+}
+
+/// R1208: a correction of several has the last place of them, in whichever order it names them.
+#[test]
+fn a_correction_of_several_has_the_last_place_of_them() {
+    for is_turned in [true, false] {
+        let (mut world, main, mission) = two_views();
+        let ben = world.thing(Some(main));
+        let first = world.include(mission, ben);
+        world.exclude(mission, ben);
+        let second = world.include(mission, ben);
+        let (one, other) = if is_turned { (second, first) } else { (first, second) };
+        let both = [
+            (v::VIEW, mission),
+            (v::INCLUDES, ben),
+            (v::REPLACES, one),
+            (v::REPLACES, other),
+        ];
+        world.say(Some(mission), &both);
+        assert!(world.sees(mission, ben), "{is_turned}");
+    }
+}

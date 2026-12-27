@@ -1090,7 +1090,7 @@ A removal is a saying about what it names, and a saying brings in what it is abo
 Nine more cases that the design does not name:
 
 - A recording brings in nothing itself. Else a withdrawn fact would stay through its recording.
-- A saying that is included, or is on an included list, brings in what it would bring in as an entry of the view (R1209). Else including it would show nothing. When it is corrected, the view has what the correction is about, and when it is removed, nothing. Else the view would keep somebody with nothing in it that tells why.
+- A saying that is included, or is on an included list, brings in what it would bring in as an entry of the view (R1209). Else including it would show nothing. When it is corrected, the view has what the correction is about, and when it is removed, nothing. Else the view would keep somebody with nothing in it that tells why. An included removal does bring in what it removed. The rule above is for cleaning up a view, and whoever includes a removal wants to see it.
 - Only including the thing itself undoes taking it out. A list, a view or a fact that is included later does not.
 - A correction of what the view said keeps the place of what it corrects (R1208). Somebody who only mends the start of an old inclusion does not decide again about the thing, so a later taking out goes on. A thing that is new in the correction is a new word of the view.
 - A word of DNA cannot be taken out. Without `name`, nothing in the view would have one.

@@ -168,6 +168,21 @@ impl Maker {
             links.extend(again(self, Role::Field, v::FIELD));
             return links;
         }
+        let views = self.has(old, Role::View);
+        if !views.is_empty() && !self.dice.chance(4) {
+            // Mostly it says the same again, of the same things and of a new one, or the other way round.
+            links.push((v::VIEW, To::There(views[0])));
+            let (included, out) = match self.dice.chance(4) {
+                true => (self.world.excludes, v::INCLUDES),
+                false => (v::INCLUDES, self.world.excludes),
+            };
+            links.extend(again(self, Role::Includes, included));
+            links.extend(again(self, Role::Excludes, out));
+            if self.dice.chance(3) {
+                links.push((v::INCLUDES, self.some_thing()));
+            }
+            return links;
+        }
         match self.dice.roll(4) {
             0 => {}
             // Moved to another list.

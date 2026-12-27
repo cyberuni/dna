@@ -120,48 +120,88 @@ impl World {
 
     /// K62. The keys, and whether they are of the first kind.
     fn keys(&self, at: At) -> (Vec<At>, bool) {
-        let mut keys = vec![];
-        for (role, to) in &self.all[at].links {
-            if *role == Role::Member || self.is_other_key(at, *role) {
-                keys.push(*to);
-            }
-        }
+        let (keys, is_first) = Self::keys_among(&self.all[at].links);
+        (keys.into_iter().map(|(_, to)| to).collect(), is_first)
+    }
+
+    fn keys_among(links: &[(Role, At)]) -> (Vec<(Role, At)>, bool) {
+        let is_first = |(role, _): &&(Role, At)| *role == Role::Member || Self::is_other_key(links, *role);
+        let keys: Vec<_> = links.iter().filter(is_first).copied().collect();
         if !keys.is_empty() {
             return (keys, true);
         }
-        for role in [
+        let second = [
             Role::Replaces,
             Role::Withdraws,
             Role::Confirms,
             Role::Removes,
             Role::Recorded,
-        ] {
-            keys.extend(self.named(at, role));
-        }
-        (keys, false)
+        ];
+        let keys = links.iter().filter(|(role, _)| second.contains(role));
+        (keys.copied().collect(), false)
     }
 
     /// Whether a saying has enough of its keys among these: each one, but for the members of a membership and for what a
     /// correction, a removal, a confirmation or a recording names, of which one is enough.
     fn has_enough(&self, at: At, those: &[bool]) -> bool {
-        let (keys, is_first) = self.keys(at);
+        Self::are_enough(&self.all[at].links, those)
+    }
+
+    fn are_enough(links: &[(Role, At)], those: &[bool]) -> bool {
+        let (keys, is_first) = Self::keys_among(links);
         if !is_first {
-            return keys.iter().any(|key| those[*key]);
+            return keys.iter().any(|(_, key)| those[*key]);
         }
-        let links = &self.all[at].links;
-        let mut members = links.iter().filter(|(role, _)| *role == Role::Member).peekable();
-        let has_member = members.peek().is_none() || members.any(|(_, to)| those[*to]);
-        let mut others = links.iter().filter(|(role, _)| self.is_other_key(at, *role));
-        has_member && others.all(|(_, to)| those[*to])
+        let (members, others): (Vec<_>, Vec<_>) = keys.iter().partition(|(role, _)| *role == Role::Member);
+        (members.is_empty() || members.iter().any(|(_, to)| those[*to])) && others.iter().all(|(_, to)| those[*to])
     }
 
     /// A role of the first kind, but for `member`.
-    fn is_other_key(&self, at: At, role: Role) -> bool {
+    fn is_other_key(links: &[(Role, At)], role: Role) -> bool {
         match role {
             Role::Subject | Role::Field | Role::Set | Role::Typed | Role::View => true,
-            Role::Of => self.has(at, Role::Alias) || self.has(at, Role::Duplicate),
+            Role::Of => links
+                .iter()
+                .any(|(one, _)| [Role::Alias, Role::Duplicate].contains(one)),
             _ => false,
         }
+    }
+
+    /// K64. What a datum says, for each way back to something that replaced nothing: what the one before it said, but in
+    /// each role that it names something in itself, that. In the role `replaces` it is only the thing at the beginning.
+    fn says(&self, at: At) -> Vec<Vec<(Role, At)>> {
+        let before = self.named(at, Role::Replaces);
+        if before.is_empty() {
+            let mut said = self.all[at].links.clone();
+            said.extend(self.is_thing(at).then_some((Role::Replaces, at)));
+            return vec![said];
+        }
+        self.says_after(at, before.into_iter().flat_map(|one| self.says(one)))
+    }
+
+    /// The same, only for the ways that lead through this entry.
+    fn says_for(&self, at: At, entry: At) -> Vec<Vec<(Role, At)>> {
+        match at {
+            _ if at < entry => vec![],
+            _ if at == entry => self.says(at),
+            _ => {
+                let before = self.named(at, Role::Replaces).into_iter();
+                self.says_after(at, before.flat_map(|one| self.says_for(one, entry)))
+            }
+        }
+    }
+
+    fn says_after(&self, at: At, before: impl Iterator<Item = Vec<(Role, At)>>) -> Vec<Vec<(Role, At)>> {
+        let mut own = self.all[at].links.clone();
+        own.retain(|(role, _)| *role != Role::Replaces);
+        let is_named = |role: Role| own.iter().any(|(one, _)| *one == role);
+        before
+            .map(|mut said| {
+                said.retain(|(role, _)| !is_named(*role));
+                said.extend(&own);
+                said
+            })
+            .collect()
     }
 
     pub fn is_thing(&self, at: At) -> bool {
@@ -256,9 +296,6 @@ impl World {
         answers
     }
 }
-
-/// The keys of the second kind but `replaces`.
-const FOUR: [Role; 4] = [Role::Withdraws, Role::Confirms, Role::Removes, Role::Recorded];
 
 impl Answers<'_> {
     pub fn is_recorded(&self, at: At) -> bool {
@@ -527,66 +564,27 @@ impl Answers<'_> {
         }
     }
 
-    /// K64. What each brings in that stands on a way from the entry: `kept`, and what is said in the four roles, which the
-    /// next one that says something in these takes the place of. `also_gone` is for what was removed or withdrawn on the way.
-    fn brings_in(&self, at: At, kept: &BTreeSet<At>, in_four: &BTreeSet<At>, also_gone: bool) -> BTreeSet<At> {
-        let mut all = BTreeSet::new();
-        if self.moment.for_history || self.stands(at) {
-            all.extend(kept | in_four);
-        }
-        let nothing = BTreeSet::new();
-        for by in self
+    /// K64. What an entry and each datum that took its place says, while that one stands, or for a question for history also
+    /// after that. `also_gone` is for what is only withdrawn or removed.
+    fn brings_in(&self, entry: At, also_gone: bool) -> BTreeSet<At> {
+        let is_there = |by: &At| self.moment.for_history || self.stands(*by);
+        let all = self
             .recorded()
-            .filter(|by| self.world.named(*by, Role::Replaces).contains(&at))
-        {
-            let is_first = self.world.keys(by).1;
-            let is_in_four = FOUR.iter().any(|role| self.world.has(by, *role));
-            all.extend(match (is_first, is_in_four) {
-                (true, _) => self.brings_in(by, &self.leads_to(also_gone)[by], &nothing, also_gone),
-                (_, true) => self.brings_in(by, kept, &self.said_in_four(by, also_gone), also_gone),
-                _ => self.brings_in(by, kept, in_four, also_gone),
-            });
-        }
-        all
+            .filter(is_there)
+            .flat_map(|by| self.world.says_for(by, entry));
+        all.flat_map(|said| self.about_in_the_end(&said, also_gone)).collect()
     }
 
-    fn leads_to(&self, also_gone: bool) -> &[BTreeSet<At>] {
-        if also_gone {
-            &self.about
-        } else {
-            &self.upheld
+    /// K63, of what is said in place of something else.
+    fn about_in_the_end(&self, said: &[(Role, At)], also_gone: bool) -> BTreeSet<At> {
+        let has_end: Vec<bool> = self.about.iter().map(|about| !about.is_empty()).collect();
+        if !World::are_enough(said, &has_end) {
+            return BTreeSet::new();
         }
-    }
-
-    /// What its own keys in the four roles lead to.
-    fn said_in_four(&self, at: At, also_gone: bool) -> BTreeSet<At> {
-        let is_told = |role: &&Role| also_gone || ![Role::Withdraws, Role::Removes].contains(*role);
-        let keys = FOUR.iter().filter(is_told).flat_map(|role| self.world.named(at, *role));
-        keys.flat_map(|key| self.leads_to(also_gone)[key].clone()).collect()
-    }
-
-    /// What it and all that it replaced, directly or through others, say in the four roles, and what else they are about.
-    fn apart(&self, at: At, also_gone: bool, met: &mut BTreeSet<At>) -> [BTreeSet<At>; 2] {
-        if !met.insert(at) {
-            return Default::default();
-        }
-        let (keys, is_first) = self.world.keys(at);
-        if keys.is_empty() || is_first {
-            return [self.leads_to(also_gone)[at].clone(), BTreeSet::new()];
-        }
-        let mut both = [BTreeSet::new(), self.said_in_four(at, also_gone)];
-        for one in self.world.named(at, Role::Replaces) {
-            let before = self.apart(one, also_gone, met);
-            both.iter_mut().zip(before).for_each(|(all, more)| all.extend(more));
-        }
-        both
-    }
-
-    /// What a view has from one of its entries, or from a saying that it includes, which is also there for what it removed.
-    fn has_from(&self, saying: At, is_included: bool) -> BTreeSet<At> {
-        let also_gone = is_included || self.moment.for_history;
-        let [kept, in_four] = self.apart(saying, also_gone, &mut BTreeSet::new());
-        self.brings_in(saying, &kept, &in_four, also_gone)
+        let leads_to = if also_gone { &self.about } else { &self.upheld };
+        let is_told = |role: Role| also_gone || ![Role::Withdraws, Role::Removes].contains(&role);
+        let keys = World::keys_among(said).0.into_iter().filter(|(role, _)| is_told(*role));
+        keys.flat_map(|(_, key)| leads_to[key].clone()).collect()
     }
 
     /// K65. Where a datum has its place that says of a view that it includes or takes out something: where it was recorded,
@@ -643,7 +641,7 @@ impl Answers<'_> {
     fn gives(&self, at: At) -> BTreeSet<At> {
         match self.world.is_thing(at) {
             true => BTreeSet::from([at]),
-            false => self.has_from(at, true),
+            false => self.brings_in(at, true),
         }
     }
 
@@ -659,7 +657,7 @@ impl Answers<'_> {
                     let datum = &world.all[*entry];
                     let is_here = datum.view.is_some_and(|named| self.are_one(named, *view));
                     if is_here && datum.kind != Kind::Recording {
-                        more.extend(self.has_from(*entry, false));
+                        more.extend(self.brings_in(*entry, self.moment.for_history));
                     }
                     if self.says(*view, *entry) != Some(Role::Includes) {
                         continue;

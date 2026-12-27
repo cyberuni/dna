@@ -1062,3 +1062,30 @@ fn what_a_replaced_removal_removed_goes_when_the_next_one_removes_something_else
     world.say(Some(main), &[(v::REPLACES, same), (v::REMOVES, ben)]);
     assert!(!world.sees(mission, tom) && world.sees(mission, ben));
 }
+
+/// K64: a correction says what the one before it said, role by role. So one of another kind, which only a raw capture can
+/// record, says both.
+#[test]
+fn a_correction_of_another_kind_says_what_was_said_before_too() {
+    let (mut world, main, mission) = two_views();
+    let [crew, tom, job, ben, ann, eve] = [(); 6].map(|()| world.thing(Some(main)));
+    let joins = world.say(Some(mission), &[(v::SET, crew), (v::MEMBER, tom)]);
+    world.say(
+        Some(main),
+        &[
+            (v::SUBJECT, ben),
+            (v::FIELD, job),
+            (v::VALUE, eve),
+            (v::REPLACES, joins),
+        ],
+    );
+    assert!(world.sees(mission, ben) && world.sees(mission, tom) && !world.sees(mission, eve));
+    // It is so for what was said before the entry as well.
+    let confirms = world.say(Some(main), &[(v::CONFIRMS, ann)]);
+    world.say(Some(mission), &[(v::REPLACES, confirms), (v::CONFIRMS, eve)]);
+    assert!(!world.sees(mission, ann) && world.sees(mission, eve));
+    // A confirmation goes on where the correction only withdraws something.
+    let confirms = world.say(Some(mission), &[(v::CONFIRMS, ann)]);
+    world.say(Some(main), &[(v::REPLACES, confirms), (v::WITHDRAWS, eve)]);
+    assert!(world.sees(mission, ann));
+}

@@ -1134,6 +1134,8 @@ Cold judge after the third review, 2026-12-27: J2. Updated through the command: 
 
 Fourth independent review, 2026-12-27, F295. One rule in place of the exceptions of F270, of J2 of the judge after the third review, and of F295. Updated through the command: text.
 
+The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.
+
 ## K65
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G6 of the plan.
@@ -1260,6 +1262,8 @@ Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the
 
 Independent review, 2026-12-27, F270.
 
+The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.
+
 ## R1206
 
 Independent review, 2026-12-27, F271.
@@ -1283,3 +1287,5 @@ Cold judge after the second review, 2026-12-27: J4. Updated through the command:
 Third independent review, 2026-12-27, F285. Updated through the command: text.
 
 Cold judge after the third review, 2026-12-27: J1 and J2. Updated through the command: text.
+
+The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.

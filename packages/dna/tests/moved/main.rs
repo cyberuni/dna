@@ -168,6 +168,94 @@ fn a_request_through_another_name_does_not_cut_a_copy_short() {
     }
 }
 
+/// The file that the programs share is gone, so the service cannot go on, but it finishes its copy first.
+///
+/// reach#R1119
+#[test]
+fn a_service_that_lost_a_file_beside_its_store_finishes_its_copy_and_ends() {
+    let (place, said) = Place::new();
+    let service = place.process("a/x.dna");
+    let told = during_a_copy(&place, || {
+        fs::remove_file(place.at("a/x.dna-shm")).unwrap();
+        // Another program makes a new one.
+        let other = rusqlite::Connection::open(place.at("a/x.dna")).unwrap();
+        other.query_row("select count(*) from datum", [], |_| Ok(())).unwrap();
+        assert!(!is_copied(&place), "the copy was done before, so this showed nothing");
+    });
+    ends(service);
+    // It is made, and the service could not say so any more.
+    assert_eq!(told.unwrap_err()["cause"], "result-not-known", "copy#R712");
+    place.holds("a/x.dna", &said);
+}
+
+/// A request is sent again only when nothing of it was done. So nothing is recorded twice, and what was recorded is never
+/// told as refused, only as not known.
+///
+/// reach#R1119
+#[test]
+fn a_service_that_lost_a_file_beside_its_store_records_nothing_twice() {
+    let count = |name: &str, usual| std::env::var(name).map_or(usual, |many| many.parse().unwrap());
+    let (at_once, losses) = (count("DNA_LOST_AT_ONCE", 6), count("DNA_LOST_TIMES", 12));
+    let (place, said) = Place::new();
+    let (is_over, begun) = (AtomicBool::new(false), AtomicUsize::new(0));
+    let say = |who: usize| {
+        let mut told = vec![];
+        while !is_over.load(Ordering::SeqCst) {
+            let text = format!("one of {who} and {}.", told.len());
+            begun.fetch_add(1, Ordering::SeqCst);
+            let answer = place.dna("a/x.dna", &["datum", "add", &text, "--by", "Ada"]);
+            told.push((text, answer.err()));
+        }
+        told
+    };
+    let mut services = vec![];
+    let told: Vec<(String, Option<Value>)> = thread::scope(|scope| {
+        let all: Vec<_> = (0..at_once).map(|who| scope.spawn(move || say(who))).collect();
+        for _ in 0..losses {
+            let before = begun.load(Ordering::SeqCst);
+            while begun.load(Ordering::SeqCst) < before + 8 {
+                assert!(!all.iter().any(thread::ScopedJoinHandle::is_finished));
+                thread::sleep(Duration::from_millis(1));
+            }
+            services.extend(fs::read(place.at("a/x.dna.door")));
+            // It is missing when a service begins just now. Another program makes a new one, unless it is held up.
+            let _ = fs::remove_file(place.at("a/x.dna-shm"));
+            let other = rusqlite::Connection::open(place.at("a/x.dna")).unwrap();
+            let _ = other.query_row("select count(*) from datum", [], |_| Ok(()));
+        }
+        is_over.store(true, Ordering::SeqCst);
+        all.into_iter().flat_map(|one| one.join().unwrap()).collect()
+    });
+    let (mut held, mut after) = (String::new(), "beginning".to_owned());
+    loop {
+        let part = place.dna("a/x.dna", &["change", "list", "--after", &after]).unwrap();
+        if part["changes"].as_array().unwrap().is_empty() {
+            break;
+        }
+        // The names beside the changes hold some of the texts again.
+        held += &part["changes"].to_string();
+        after = part["point"].as_str().unwrap().into();
+    }
+    let mut unsure = 0;
+    for (text, refused) in &told {
+        let times = held.matches(&format!("\"{text}\"")).count();
+        let is_unsure = refused.as_ref().is_some_and(|why| why["cause"] == "result-not-known");
+        unsure += usize::from(is_unsure);
+        assert!(
+            times == usize::from(refused.is_none()) || (is_unsure && times == 1),
+            "{text} is there {times} times, and was told: {refused:?}"
+        );
+    }
+    services.dedup();
+    assert!(services.len() > 1, "no service ended, so this showed nothing");
+    eprintln!(
+        "{} captures, {unsure} of them not known, {} services",
+        told.len(),
+        services.len()
+    );
+    place.holds("a/x.dna", &said);
+}
+
 /// The old service runs for a moment still, and only that one knows whether its file was moved or deleted.
 ///
 /// reach#R1106

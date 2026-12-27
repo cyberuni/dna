@@ -544,7 +544,13 @@ impl Work {
             }
             Job::Written(written) => {
                 self.copying.now.fetch_sub(1, Ordering::SeqCst);
-                let _ = written.answer.send(Err(leaving()));
+                // One that was made is at its place, so to send the request again would only find that taken.
+                let told = if written.made.is_ok() {
+                    written_over()
+                } else {
+                    leaving()
+                };
+                let _ = written.answer.send(Err(told));
             }
             Job::ClearUp(done) => drop(done.send(())),
             Job::End(done, _) => {

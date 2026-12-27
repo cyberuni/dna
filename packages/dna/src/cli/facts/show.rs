@@ -883,6 +883,8 @@ struct History<'n, 'a> {
     gathered: Gathered<'n, 'a>,
     dropped: bool,
     also_in: Vec<Value>,
+    /// What the question that reads them takes in.
+    asked: Value,
 }
 
 impl<'n, 'a> History<'n, 'a> {
@@ -898,6 +900,7 @@ impl<'n, 'a> History<'n, 'a> {
             gathered: Gathered::of(names),
             dropped: false,
             also_in: vec![],
+            asked: question.asked.clone(),
         };
         let mut roles = vec!["starts at", "ends at"];
         // Only the past of one fact is told by what it followed.
@@ -1052,7 +1055,7 @@ impl<'n, 'a> History<'n, 'a> {
         let mut starts = vec![];
         for one in &into {
             if let Some(point) = self.gathered.taken(one, "starts at")? {
-                starts.push((self.gathered.place(scope, &point)?, point));
+                starts.push((self.gathered.place(&self.asked, scope, &point)?, point));
             }
         }
         // Of several, which is first is known only when each has a place.
@@ -1063,7 +1066,7 @@ impl<'n, 'a> History<'n, 'a> {
             return Ok((Became::Changed(into), None));
         };
         let since = match self.gathered.taken(id, "starts at")? {
-            Some(point) => self.gathered.place(scope, &point)?,
+            Some(point) => self.gathered.place(&self.asked, scope, &point)?,
             None => None,
         };
         // Where the order is not known, it is not said that it never held.
@@ -1404,12 +1407,11 @@ impl<'n, 'a> Gathered<'n, 'a> {
         Ok(date)
     }
 
-    /// Where a point stands on the timeline of a scope, or none when it has no place there.
-    fn place(&mut self, scope: &Value, point: &str) -> Result<Option<i64>, Stop> {
+    /// Where a point stands on the timeline of a scope, as the question takes it, or none when it has no place there.
+    fn place(&mut self, asked: &Value, scope: &Value, point: &str) -> Result<Option<i64>, Stop> {
         if let Some(scope) = scope.as_str() {
             if !self.timelines.contains_key(scope) {
-                // What holds is worked out from all the points, also from those that the view does not show.
-                let asked = json!({ "view": self.names.view_if_any(), "only": "every" });
+                // The timeline that the question takes, as for what holds at a moment (R234).
                 let got = self
                     .names
                     .ask(&json!({ "do": "timeline", "scope": scope, "asked": asked }))?;

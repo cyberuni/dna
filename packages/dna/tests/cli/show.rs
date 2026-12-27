@@ -498,3 +498,60 @@ fn a_history_of_points_with_no_known_order_does_not_say_that_a_fact_never_held()
         "R1046: {shown}"
     );
 }
+
+#[test]
+fn a_history_takes_the_timeline_that_the_question_takes() {
+    let ada = Ada::new();
+    let ann = ada.add(&["Ann"]);
+    ada.done(&["fact", "add", &ann, "job=none"]);
+    let job = ada.json(&["alias", "show", "field:job"])["datum"].clone();
+    let story = json!({ "by": ada.me, "datums": [
+        { "key": "story", "content": "story" },
+        { "key": "one", "content": "chapter 1" },
+        { "key": "two", "content": "chapter 2" },
+        { "key": "three", "content": "chapter 3" },
+        { "key": "line", "content": "line" },
+        { "connects": { "member": "#one", "set": "#line" } },
+        { "connects": { "member": "#two", "set": "#line" } },
+        { "connects": { "member": "#three", "set": "#line" } },
+        { "connects": { "subject": "#story", "timeline": "#line" } },
+        { "key": "smith", "content": "smith",
+          "connects": { "subject": ann, "field": job, "claimed in": "#story", "starts at": "#one" } },
+        { "content": "captain",
+          "connects": { "subject": ann, "field": job, "claimed in": "#story", "starts at": "#two", "follows": "#smith" } },
+    ] });
+    let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
+    let key = |name: &str| keys[name].as_str().unwrap().to_owned();
+    // Eve, whom the view leaves out, gives the story a timeline in the reverse order.
+    let eve = ada.add(&["Eve"]);
+    let reverse = json!({ "by": eve, "datums": [
+        { "key": "line", "content": "reverse" },
+        { "connects": { "member": key("three"), "set": "#line" } },
+        { "connects": { "member": key("two"), "set": "#line" } },
+        { "connects": { "member": key("one"), "set": "#line" } },
+        { "connects": { "subject": key("story"), "timeline": "#line" } },
+    ] });
+    ada.done(&["do", &captured(&reverse.to_string())]);
+    let (scope, smith, one) = (key("story"), key("smith"), key("one"));
+
+    let then = ada.json(&["fact", "show", &ann, "job", "--scope", &scope, "--at", &one]);
+    assert_eq!(then["facts"][0]["value"], "smith", "R234: {then}");
+    let history = ["fact", "show", &ann, "job", "--history", "--scope", &scope];
+    for typed in [
+        &history[..],
+        &["fact", "show", &smith],
+        &[&history[..], &["--only", "Ada"]].concat(),
+    ] {
+        let answer = ada.json(typed);
+        let told = answer["facts"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["value"] == "smith");
+        let told = told.unwrap();
+        assert_eq!(told["became"], "changed", "R1026: {typed:?}: {answer}");
+        if typed.len() > 3 {
+            assert_eq!(told["until"], "chapter 2", "R1026: {typed:?}: {answer}");
+        }
+    }
+}

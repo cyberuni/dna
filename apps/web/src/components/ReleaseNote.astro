@@ -1,0 +1,30 @@
+---
+/**
+ * Says that the pages describe commands that the released program does not have yet. At the release that has them, delete this
+ * file and its line under `components` in `astro.config.mjs`.
+ *
+ * It takes the place of Starlight's `MarkdownContent`, so no page names it, and `dna docs` does not hold it.
+ */
+import { Aside } from '@astrojs/starlight/components'
+import MarkdownContent from '@astrojs/starlight/components/MarkdownContent.astro'
+
+const { id } = Astro.locals.starlightRoute
+const hasStepsToType = id === 'start' || id === 'using/command-line' || id.startsWith('playbooks/')
+---
+
+<MarkdownContent>
+	{
+		hasStepsToType && (
+			<Aside type="caution" title="These commands are newer than the release">
+				<p>
+					The installer gives you DNA 0.1.0. It has no <code>dna view</code>, <code>dna alias</code>, <code>dna fact change</code> or{' '}
+					<code>dna datum search --stale</code>, so most commands on this page fail with it. They come with the next release.
+				</p>
+				<p>
+					Until then, <code>dna docs start</code> shows the tutorial for 0.1.0 in your terminal. Begin at its step 2.
+				</p>
+			</Aside>
+		)
+	}
+	<slot />
+</MarkdownContent>

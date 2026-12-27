@@ -17,43 +17,58 @@ hero:
       variant: minimal
 ---
 
-import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components'
+import { CardGrid, LinkCard } from '@astrojs/starlight/components'
 import DatumGraph from '../../components/DatumGraph.astro'
 import { factsAboutMara } from '../../lib/examples'
 
-DNA began as a tool for writing fiction. Each character was a datum, and so was each relationship and each event. It turned out to fit any information: conversations between agents, project work, research, a life.
+Use DNA for what people and agents need to record, connect and ask about: the characters of a story, the decisions of a project, notes and links, or what your agents learn about your machines. A fact can change, and you can still ask what held before.
 
-A datum is a piece of information, such as a single fact or a whole chapter. It can hold a value, point to other datums, and say how it relates to each.
+## See it work
 
-A datum never changes. To say something new about it, you attach another one. What is true now, what was true in March, and what you believed last week are questions, and DNA answers each of them.
+Mara is a nurse. No, that was a mistake: she was a doctor all along. In September she becomes a surgeon.
+
+```sh
+dna datum add Mara job=nurse
+dna fact correct Mara job=doctor
+dna fact change Mara job=surgeon --since 2026-09-01
+```
+
+What was her job in March?
+
+```sh
+dna fact show Mara job --at 2026-03-01
+```
+
+```text
+facts[1]{value,by,fact}:
+  doctor,Ada (bgpcjbay/3),bgpcjbay/15
+```
+
+And how did it come to be what it is now?
+
+```sh
+dna fact show Mara job --history
+```
+
+```text
+facts[3]{value,since,until,became,into,by,fact}:
+  surgeon,2026-09-01,"",holds,"",Ada (bgpcjbay/3),bgpcjbay/17
+  doctor,"",2026-09-01,changed,bgpcjbay/17,Ada (bgpcjbay/3),bgpcjbay/15
+  nurse,"","",corrected,bgpcjbay/15,Ada (bgpcjbay/3),bgpcjbay/13
+```
+
+Each answer says who recorded the fact, and gives the fact an identity such as `bgpcjbay/15`. The answers here are shown without the `help` lines, which offer commands that may come next. [Get started](/dna/start/) goes through these steps from the beginning.
+
+## How it works
+
+Mara, her name and each value of her job are datums. A datum never changes. To say something new about Mara, DNA attaches another datum to her. What holds now, and what held in March, are questions.
 
 <DatumGraph
 	graph={factsAboutMara}
 	caption="Mara is a datum. Her name, her job, and the correction of a mistake are datums attached to it."
 />
 
-## Six rules
-
-<CardGrid>
-	<Card title="1. There is one kind of thing" icon="document">
-		Metadata, connections, events, types, sets and answers are all datums.
-	</Card>
-	<Card title="2. A datum never changes" icon="approve-check-circle">
-		What is learned later is attached by a new datum.
-	</Card>
-	<Card title="3. Attaching changes only the network" icon="random">
-		Anyone can add, and nobody's datum is altered by it.
-	</Card>
-	<Card title="4. State is a question" icon="magnifier">
-		What was captured and how it is read are separate.
-	</Card>
-	<Card title="5. Only what was captured can be recovered" icon="pencil">
-		A birthday and a fixed typo look alike, unless the edit says which it was.
-	</Card>
-	<Card title="6. Each fact has one home" icon="puzzle">
-		A copy names its source, and can be rebuilt from it.
-	</Card>
-</CardGrid>
+[What is DNA](/dna/what-is-dna/) explains the idea, and the [six rules](/dna/principles/) say it in full.
 
 ## Use it
 
@@ -62,7 +77,8 @@ A datum never changes. To say something new about it, you attach another one. Wh
 	<LinkCard title="Playbook: keep a project's decisions" href="/dna/playbooks/decisions/" description="Your agents find what holds now, and not what it replaced." />
 	<LinkCard title="Playbook: hand work to an agent" href="/dna/playbooks/hand-work-to-an-agent/" description="Find every agent's question in one inbox." />
 	<LinkCard title="Playbook: give an agent a memory" href="/dna/playbooks/agent-memory/" description="Tell your agents a thing once, and correct it when it changes." />
-	<LinkCard title="Command line" href="/dna/using/command-line/" description="Capture, edit, ask and post from a terminal." />
+	<LinkCard title="Playbook: know when a summary is stale" href="/dna/playbooks/stale-summaries/" description="A summary names its sources, and DNA says when one has changed." />
+	<LinkCard title="Command line" href="/dna/using/command-line/" description="Add, change, search and ask from a terminal." />
 	<LinkCard title="Dashboard" href="/dna/using/dashboard/" description="Browse the store and join threads in your browser." />
 	<LinkCard title="Agents" href="/dna/using/agents/" description="Let an agent read and write a store over MCP." />
 	<LinkCard title="Programs" href="/dna/using/programs/" description="Ask and follow from TypeScript." />

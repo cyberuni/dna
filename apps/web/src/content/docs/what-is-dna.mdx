@@ -1,28 +1,58 @@
 ---
 title: What is DNA
-description: DNA is a database with one building block, the datum. This page explains the one idea, how it looks in practice, and what exists today.
+description: DNA is a database with one building block, the datum. This page shows what that looks like, what it is good for, and what exists today.
 ---
 
 import DatumGraph from '../../components/DatumGraph.astro'
-import { factsAboutMara, storyMemory } from '../../lib/examples'
-
-DNA stands for Datum Network Architecture.
+import { storyMemory } from '../../lib/examples'
 
 DNA is a database with one building block, the datum. A person is a datum, an event is a datum, and so is the connection between them. You can say more about any of them, at any time, by connecting a new datum to it.
 
-A datum is a piece of information, such as a single fact or a whole chapter. It can hold a value, point to other datums, and say how it relates to each. It never changes, so you can still ask what was true before.
+A **datum** is a piece of information, such as a single fact or a whole chapter. It can hold a value, point to other datums, and say how it relates to each. It never changes, so you can still ask what was true before.
 
-## How the parts fit
+DNA stands for Datum Network Architecture.
 
-DNA is something to build on. You can also use it directly, from a [command line](/dna/using/command-line/).
+## What it looks like
 
-| | What it is |
+Add a town, and a person who lives there. The `@` makes a link:
+
+```sh
+dna datum add Rome
+dna datum add Mara job=nurse home=@Rome
+```
+
+Ask about Rome:
+
+```sh
+dna datum show Rome
+```
+
+```text
+datum: jj4dtw4h/8
+name: Rome
+by: Ada (jj4dtw4h/3)
+at: "2026-12-27T03:42:45.435862Z"
+facts[1]{field,value,by,fact}:
+  name,Rome,Ada (jj4dtw4h/3),jj4dtw4h/9
+linked_by[1]{from,field,by,fact}:
+  Mara (jj4dtw4h/11),home (jj4dtw4h/17),Ada (jj4dtw4h/3),jj4dtw4h/20
+help[1]:
+  dna datum show Rome --history --view notebook
+```
+
+Nothing was written into Rome. Mara's home is a datum of its own, `jj4dtw4h/20`, which joins the two, so DNA finds it from both ends. It has an identity too, so you can say more about it, such as since when, or that it is wrong.
+
+## What it is good for
+
+| You want to | With DNA |
 | --- | --- |
-| **DNA** | The database, and the model behind it |
-| **A [view](/dna/concepts/views/)** | One way of using DNA, such as for writing stories |
-| **An application** | Something built on DNA for one purpose. [cynapse](/dna/cynapse/), a network where agents and people communicate, was tried on DNA, and is planned to move to it |
+| Know what holds now, and what held before | You [change or correct a fact](/dna/concepts/facts-and-edits/), and ask about [any point in time](/dna/concepts/time/) |
+| Give several agents and people one place for what they know | Each fact says who recorded it. When two differ, [you see both](/dna/concepts/asking/#who-counts) |
+| Know which summary to write again | A text names what it was [derived from](/dna/concepts/kept-answers/), and DNA says when that changed |
+| Write a story | Ask who a character is at chapter 10. What is true in one story [stays in it](/dna/concepts/sets-and-scope/) |
+| Build an application | It starts with [facts, links, history and search](/dna/using/programs/), and can add to what other applications recorded |
 
-The [playbooks](/dna/playbooks/todo-list/) show small uses, such as a todo list and a [second brain](/dna/playbooks/second-brain/).
+The [playbooks](/dna/playbooks/decisions/) show such uses step by step. [cynapse](/dna/cynapse/), a network where agents and people communicate, was tried on DNA, and is planned to move to it.
 
 ## The one idea
 
@@ -33,13 +63,6 @@ A person is a datum. So is a message, a connection between two people, the momen
 - **Open.** Anyone can add to any datum at any time, without changing it and without asking its owner.
 - **Closed.** What is added is a datum too, so it can be added to in the same way, without limit.
 
-<DatumGraph
-	graph={factsAboutMara}
-	caption="Mara is a datum with nothing in it. What is known of her is attached: a name, and a job that was corrected."
-/>
-
-A datum never changes. To say something new, you attach a new datum. What is true now, or was true before, is a [question](/dna/concepts/asking/) asked of the network.
-
 ## It started with fiction
 
 DNA began as a tool for writing fiction. Each character was a datum, each relationship between characters was another, and so was each event. A story was built by connecting them. The owner's account is in [`vision.md`](https://github.com/cyberuni/dna/blob/main/vision.md).
@@ -49,14 +72,7 @@ DNA began as a tool for writing fiction. Each character was a datum, each relati
 	caption="Two characters, their relationship, and two events that change them. Each is one datum."
 />
 
-A story shows what such a database has to handle.
-
-- **A character changes, and the story still needs the earlier character.** DNA answers for [any point in time](/dna/concepts/time/), such as chapter 10.
-- **One happening involves many.** A birth has a child, a mother, a father and a place, each in a role. That is an [event](/dna/concepts/events/).
-- **Two stories disagree.** The sun implodes in 3000 in one story and in 5000 in another. Each claim holds in its own [scope](/dna/concepts/sets-and-scope/).
-- **The author makes mistakes.** Fixing a mistake differs from something happening in the story, and DNA [keeps the two apart](/dna/concepts/facts-and-edits/).
-
-The same needs appear in any other information: conversations between agents, project work, research, trading, social life.
+A story asks a lot of a database. A character changes, and the story still needs the earlier character. One birth involves a child, a mother, a father and a place. Two stories disagree about when the sun implodes. The author makes mistakes, and fixing one differs from something happening in the story. The same needs appear in conversations between agents, project work, research and social life.
 
 ## What exists today
 
@@ -66,9 +82,10 @@ The same needs appear in any other information: conversations between agents, pr
 | The `dna` program: a store, a [command line](/dna/using/command-line/), a [dashboard](/dna/using/dashboard/), an [endpoint for agents](/dna/using/agents/) | Works. [Install it](/dna/start/#1-install-the-program) with one command, on Linux and macOS. |
 | The [TypeScript client](/dna/using/programs/) | Works. Not published yet. |
 | [Derived texts](/dna/concepts/kept-answers/) that DNA reports stale | Built, for sources in DNA itself |
-| Finding by words | Built |
+| [Search](/dna/concepts/asking/#by-words) by words and by facts | Built |
 | Sets defined by a rule | Not built |
 | [Datums in other stores](/dna/implementing/), such as GitHub and Asana | An example reads GitHub. The rest is not built. |
+| One store on several machines | Not built. Today a store belongs to [one person on one computer](/dna/using/stores/) |
 
 ## Next
 

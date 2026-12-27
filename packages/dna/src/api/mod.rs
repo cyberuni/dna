@@ -20,8 +20,8 @@ use crate::{
         MOST_SCOPES, TAKEN_OVER,
     },
     capture::{
-        views, views_there, Capture, Edit, Edited, Meaning, NewDatum, Question, Ref, RemoveRefusal, Removing, Start,
-        Unless, Written,
+        is_removed_view, views, views_there, Capture, Edit, Edited, Meaning, NewDatum, Question, Ref, RemoveRefusal,
+        Removing, Start, Unless, Written,
     },
     copy::{self, elsewhere},
     datum::{vocabulary as v, Content, Id, Link, Recording},
@@ -254,8 +254,13 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
     let reader = Reader::new(&*store, &settings)?;
     let removal = written.ids()[0];
     let (mut gone, mut back, mut still, mut leads) = (vec![], vec![], Map::new(), vec![]);
+    let all = views(&*store)?;
     for one in &removing.about {
-        let is_gone = reader.is_taken_away(*one)?;
+        // A view says itself whether it is there, also one whose author the view in use does not include.
+        let is_gone = match all.contains(one) {
+            true => is_removed_view(&*store, *one)?,
+            false => reader.is_taken_away(*one)?,
+        };
         if is_gone {
             gone.push(*one);
             let mut by = reader.removals(*one)?;
@@ -284,7 +289,6 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
         is_all &= all;
     }
     // Whether it holds, not whether it is shown. Whom a view includes decides about the view, whatever view is in use.
-    let all = views(&*store)?;
     let is_of_views = !removing.about.is_empty() && removing.about.iter().all(|one| all.contains(one));
     let counts = is_of_views || reader.stands(removal)?;
     let told = json!({

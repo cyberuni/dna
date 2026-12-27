@@ -1,9 +1,6 @@
 //! Taking away what was recorded, and bringing it back (R1130 to R1139). Nothing is deleted.
 
-use super::{
-    is_removed_view, itself_or_everybody, lasting_among, views, would_be_removed, Capture, CaptureRefusal, NewDatum,
-    Ref,
-};
+use super::{is_removed_view, lasting_among, views, would_be_removed, Capture, CaptureRefusal, NewDatum, Ref};
 use crate::{
     ask::{Made, Network, Reader, Refusal, Settings, Toward},
     datum::{vocabulary as v, Datum, Id},
@@ -24,7 +21,7 @@ pub enum RemoveRefusal {
     /// It was erased as a whole, and cannot come back.
     Erased(Id),
     ViewInUse(Id),
-    /// Only somebody whom this view includes can remove it.
+    /// Only somebody whom this view includes can remove it, or its author, when it never included anybody.
     ViewOfOthers(Id),
     /// Its scope counts no time in dates, so it cannot end now.
     NoEnd(Id),
@@ -83,7 +80,7 @@ impl Removing {
         let all = views(network)?;
         let of_views: Vec<Id> = about.into_iter().filter(|one| all.contains(one)).collect();
         let reader = match of_views.first() {
-            Some(view) => itself_or_everybody(network, *view, settings.now)?,
+            Some(view) => Reader::of_view_itself(network, *view, settings.now)?,
             None => reader,
         };
         let removes = match datum.is_removal() {
@@ -202,7 +199,8 @@ fn is_field_in_use<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Resul
     Ok(false)
 }
 
-/// Whether somebody can remove some views, or a removal of them: one whom each view includes that ever included anybody. The one that always stays
+/// Whether somebody can remove some views, or a removal of them: one whom each view includes, or its author when it
+/// never included anybody (R1250). The one that always stays
 /// does not go then, and neither does the one in use. `removes` is what the removal names, with the views that were
 /// merged.
 fn can_views_change<N: Network + ?Sized>(
@@ -221,9 +219,8 @@ fn can_views_change<N: Network + ?Sized>(
         if settings.view == Some(*view) && removes.contains(view) {
             return Err(RemoveRefusal::ViewInUse(*view));
         }
-        let its_own = itself_or_everybody(network, *view, settings.now)?;
-        // One that never included anybody can be removed by anybody (R1250).
-        if its_own.is_of_view_itself() && !its_own.schema().includes.contains(&by) {
+        let its_own = Reader::of_view_itself(network, *view, settings.now)?;
+        if !its_own.is_decided_by(by) {
             return Err(RemoveRefusal::ViewOfOthers(*view));
         }
         if removes.contains(view) && is_removed_view(network, *view)? {

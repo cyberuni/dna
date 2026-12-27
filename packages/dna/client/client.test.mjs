@@ -510,3 +510,17 @@ test('a service whose store is gone is not replaced', async () => {
 	writeFileSync(`${store}.door`, JSON.stringify({ ...door, speaks: 0 }))
 	await refused(dna({ store, program }), 'R506, R572')
 })
+
+test('a stranger takes no note away by calling it a view', async () => {
+	const { ask } = opened()
+	const { by } = await ask({ do: 'new-view', name: 'main', by: 'Ada', include: ['Ada'] })
+	const datums = [{ key: 'bo', content: 'Bo' }]
+	const [bo] = (await ask({ do: 'capture', by: '#bo', view: 'main', datums })).ids
+	for (const typedFirst of [false, true]) {
+		const [note] = (await ask({ do: 'capture', by, view: 'main', datums: [{ content: 'tea' }] })).ids
+		const said = [{ connects: { removes: note } }, { connects: { typed: note, type: 'view' } }]
+		await ask({ do: 'capture', by: bo, view: 'main', datums: typedFirst ? said.reverse() : said })
+		const newest = await ask({ do: 'newest', asked: { view: 'main' } })
+		assert.ok(JSON.stringify(newest).includes(note))
+	}
+})

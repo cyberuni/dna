@@ -3044,6 +3044,46 @@ fn an_agent_whose_view_is_removed_while_it_runs_is_told() {
     by_identity.end();
 }
 
+/// F318, by `dna do` and by a tool for agents. The client sends the same (`client/client.test.mjs`).
+#[test]
+fn a_stranger_takes_no_note_away_by_calling_it_a_view() {
+    let place = Place::new();
+    let me = place.me();
+    let mut agent = Agent::new(&place, &[]);
+    for by_agent in [false, true] {
+        for is_typed_first in [false, true] {
+            let words = format!("tea{by_agent}{is_typed_first}");
+            let note = place.note(&words, &me).unwrap()["ids"][0].clone();
+            let mut capture = |request: Value| match by_agent {
+                true => agent.call("dna_capture", &request)["structuredContent"].clone(),
+                false => {
+                    let mut request = request;
+                    request["do"] = "capture".into();
+                    place.dna(&["do", &request.to_string()]).unwrap()
+                }
+            };
+            let bo = capture(json!({ "by": "#bo", "view": "chat", "datums": [{ "key": "bo", "content": "Bo" }] }));
+            let mut datums = vec![
+                json!({ "connects": { "removes": note } }),
+                json!({ "connects": { "typed": note, "type": "view" } }),
+            ];
+            if is_typed_first {
+                datums.reverse();
+            }
+            let made = capture(json!({ "by": bo["ids"][0], "view": "chat", "datums": datums }));
+            assert_eq!(made["ids"].as_array().unwrap().len(), 2, "{made}");
+            for asked in [
+                json!({ "do": "newest", "asked": { "view": "chat" } }),
+                json!({ "do": "search", "words": words, "asked": { "view": "chat" } }),
+            ] {
+                let told = place.dna(&["do", &asked.to_string()]).unwrap();
+                assert!(told.to_string().contains(note.as_str().unwrap()), "{asked}: {told}");
+            }
+        }
+    }
+    agent.end();
+}
+
 /// A view that is replaced keeps its name, so nobody who uses it is locked out (capture#R1252).
 #[test]
 fn an_agent_whose_view_is_replaced_goes_on() {

@@ -510,7 +510,7 @@ pub fn one_view(store: &dyn Store, names: &Names<'_>, view: &str, now: i64) -> A
         "edits": by_field(schema.edits()),
         "may_drop": names.texts(&in_order(schema.may_drop.iter().copied())),
         "may_erase": names.texts(&in_order(schema.may_erase.iter().copied())),
-        "removed_by": names.texts(&reader.thing_removed_by(id)?),
+        "removed_by": names.texts(&Reader::of_view_itself(store, id, now)?.thing_removed_by(id)?),
     });
     names.with_names(told, Some(&reader), false)
 }

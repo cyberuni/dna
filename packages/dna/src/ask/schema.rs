@@ -118,9 +118,31 @@ pub struct Inclusion {
 pub(super) struct Times {
     set_up: Id,
     of: HashMap<Id, Vec<(Id, Option<Id>)>>,
+    /// Whether the view never included anybody, so that its author stands for those.
+    is_of_author: bool,
 }
 
 impl Times {
+    /// Of a view that never included anybody.
+    pub fn of_author(set_up: &Recording) -> Times {
+        Times {
+            set_up: set_up.id,
+            of: [(set_up.by, vec![(Id::BEFORE_MINTED, None)])].into(),
+            is_of_author: true,
+        }
+    }
+
+    pub fn is_of_author(&self) -> bool {
+        self.is_of_author
+    }
+
+    /// Whether what somebody records now counts.
+    pub fn count_now(&self, by: Id) -> bool {
+        self.of
+            .get(&by)
+            .is_some_and(|times| times.iter().any(|(_, until)| until.is_none()))
+    }
+
     pub fn is_nobody(&self) -> bool {
         self.of.is_empty()
     }
@@ -378,6 +400,7 @@ impl Parts {
         Times {
             set_up: self.set_up,
             of,
+            is_of_author: false,
         }
     }
 

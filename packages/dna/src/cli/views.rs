@@ -136,7 +136,7 @@ fn includes_somebody(view: &Value) -> bool {
     !strings(&view["includes"]).is_empty()
 }
 
-/// Whether a view, with all that is told of it, never included anybody. Anybody can remove such a one.
+/// Whether a view, with all that is told of it, never included anybody. Only who recorded such a one can remove it.
 fn is_of_nobody(entry: &Value) -> bool {
     let is_empty = |part: &str| entry[part].as_array().is_none_or(Vec::is_empty);
     is_empty("includes") && is_empty("excluded")
@@ -189,11 +189,10 @@ pub fn bring_back(names: &Names<'_>, id: &str, by: Option<&str>) -> Vec<Vec<Word
     let rows = entry["includes"].as_array().into_iter().flatten();
     let included: Vec<&str> = rows.filter_map(|row| row["datum"].as_str()).collect();
     let its_own = || -> Option<Word> {
-        let by = by?;
         if is_of_nobody(&entry) {
-            // It includes nobody, so anybody can.
-            return (is_identity(by) || others["including"].is_string()).then(|| by.to_owned().into());
+            return entry["recording"]["by"].as_str().map(|author| author.to_owned().into());
         }
+        let by = by?;
         if let Some(known) = others["including"].as_str() {
             return included.contains(&known).then(|| by.to_owned().into());
         }
@@ -780,7 +779,7 @@ impl Show {
         } else if is_of_nobody && names.stays(answer["view"].as_str().unwrap_or_default()).is_some() {
             told.steps.offer(&["view", "list"], None);
         } else if is_of_nobody {
-            // Nobody can say anything of it, so all that helps is to remove it.
+            // Nobody can say anything of it, so all that helps is that its author removes it.
             let words = [
                 vec!["view".into(), "remove".into(), written(&self.view)],
                 command(&["--by"]),
@@ -788,8 +787,9 @@ impl Show {
             .concat();
             let views = views_of(&names)?;
             if let Some(other) = views.iter().find(|view| includes_somebody(view)).and_then(called) {
+                let author = answer["recording"]["by"].as_str().unwrap_or_default();
                 told.steps
-                    .command(&[words, vec![IDENTITY.into()]].concat(), Some(other));
+                    .command(&[words, vec![author.to_owned().into()]].concat(), Some(other));
             }
         } else {
             let view = called(&answer).filter(|_| answer["name"].is_string());
@@ -826,7 +826,7 @@ impl Remove {
         let others = views.iter().filter(|view| view["id"] != id.as_str());
         let others: Vec<&Value> = others.filter(|view| includes_somebody(view)).collect();
         let by = match is_of_nobody(&entry) {
-            // Anybody can remove it, and nobody has a name there, so who acts is read in another view.
+            // Nobody has a name there, so who acts is read in another view. DNA says whether they recorded it.
             true => {
                 let of_others = others.first().and_then(|view| called(view));
                 cli.names(of_others).person(&self.by)

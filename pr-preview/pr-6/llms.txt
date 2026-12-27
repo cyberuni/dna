@@ -32,7 +32,8 @@ These pages describe DNA 0.1.0. An installed `dna` can be another version: `dna 
 - [dna datum](https://cyberuni.github.io/dna/pr-preview/pr-6/commands/datum/): Add a person, a note or any other thing, look at it, find it again, take it away, or erase it for good.
 - [dna fact](https://cyberuni.github.io/dna/pr-preview/pr-6/commands/fact/): Say something about a thing, change it when the world changes, correct a mistake, and see how it was before.
 - [dna alias](https://cyberuni.github.io/dna/pr-preview/pr-6/commands/alias/): Give a thing a short text that finds it again, change or remove that text, and see which ones there are.
-- [The others](https://cyberuni.github.io/dna/pr-preview/pr-6/commands/others/): Views, lists, messages, changes, the store and its service, requests as JSON, and updates.
+- [dna view](https://cyberuni.github.io/dna/pr-preview/pr-6/commands/view/): Say whose datums you see. Make a view, include and exclude people and agents, see who is in it, and take it away.
+- [The others](https://cyberuni.github.io/dna/pr-preview/pr-6/commands/others/): Beginning a store, lists, messages, changes, the store and its service, requests as JSON, and updates.
 
 ## Using DNA
 

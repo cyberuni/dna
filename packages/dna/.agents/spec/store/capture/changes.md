@@ -514,22 +514,34 @@ F201 of the third review of dna#147: a raw capture could leave a view that inclu
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
 
+Cold judge, 2026-12-27, first round: J1. Updated: text.
+
 ## R1250
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+Cold judge, 2026-12-27, first round: J6. Updated: text.
 
 ## R1251
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
 
+Cold judge, 2026-12-27, first round: J6. Updated: text.
+
 ## R1252
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+Cold judge, 2026-12-27, first round: J1, J6. Updated: text.
 
 ## R1253
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
 
+Cold judge, 2026-12-27, first round: J4, J5. Updated: text.
+
 ## R1254
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+Cold judge, 2026-12-27, first round: J7. Updated: text.

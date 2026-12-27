@@ -512,7 +512,13 @@ impl Show {
             }
             false => None,
         };
+        // A view has its name as its content. Its own command shows what it includes (reach#R1243).
+        let view_shown_as = match datum["content"].is_string() && !cli.out.is_json() {
+            true => names.view_shown_as(&id)?,
+            false => None,
+        };
         let all = All {
+            view_shown_as,
             head,
             facts: table,
             tables,
@@ -799,6 +805,10 @@ impl Show {
             // The others need a view, and none is in use.
             next.retain(|words| words.contains(&Word::from("--all")));
         }
+        if let Some(shown_as) = &all.view_shown_as {
+            let words = [command(&["view", "show"]), written(&[shown_as])].concat();
+            told.steps.command(&words, None);
+        }
         for words in next {
             told.steps.command(&words, view);
         }
@@ -899,6 +909,8 @@ impl Show {
 
 /// All that is told of a datum.
 struct All {
+    /// What `view show` takes for this datum, when it is a view.
+    view_shown_as: Option<String>,
     head: Map<String, Value>,
     facts: facts::Table,
     tables: Vec<Table>,

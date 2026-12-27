@@ -425,7 +425,10 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         Told::Datums(found, view) => steps.datums(&found, view.as_deref()),
         Told::Several(found, other, view) => {
             steps.datums(&found, Some(&view));
-            steps.offer(&["alias", "add", &other, ALIAS, "--by", IDENTITY], Some(&view));
+            // An alias is given in a view, so with none in use the command would be refused.
+            if !view.is_empty() {
+                steps.offer(&["alias", "add", &other, ALIAS, "--by", IDENTITY], Some(&view));
+            }
         }
         Told::Include(found, view) => {
             steps.datums(&found, Some(&view));

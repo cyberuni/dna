@@ -129,6 +129,27 @@ fn fits(path: &Path, alone: rusqlite::Result<Option<Fold>>) -> Together {
     }
 }
 
+/// How much of the file that SQLite shares tells about the log as a whole. It is there twice.
+const SHARED: usize = 48;
+
+/// Whether the last part of the log that is known of is there. It has a sum over all of the log before it.
+fn ends_as_known(log: &File, known: &[u8; SHARED]) -> bool {
+    let own = |at: usize| known[at..at + 4].try_into().map_or(0, u32::from_ne_bytes);
+    let number = |bytes: &[u8]| bytes.try_into().map_or(0, u32::from_be_bytes);
+    let size = match known[14..16].try_into().map_or(0, u16::from_ne_bytes) {
+        1 => 65_536,
+        size => u64::from(size),
+    };
+    let Some(before) = own(16).checked_sub(1) else {
+        return true;
+    };
+    let part = read_at::<24>(log, 32 + u64::from(before) * (24 + size));
+    part.is_some_and(|part| {
+        let mut numbers = [(4, 20), (16, 24), (20, 28)].into_iter();
+        part[8..16] == known[32..40] && numbers.all(|(in_log, at)| number(&part[in_log..in_log + 4]) == own(at))
+    })
+}
+
 /// What the programs that have a store open know of the log beside it.
 #[derive(Debug, PartialEq)]
 pub enum Known {
@@ -146,7 +167,7 @@ pub enum Known {
 pub fn known_to_others(path: &Path) -> Known {
     let open = |ending| File::open(beside(path, ending)).ok();
     let shared = open("-shm").filter(|shared| holder(shared, 128).is_some());
-    let known = shared.and_then(|shared| read_at::<40>(&shared, 0));
+    let known = shared.and_then(|shared| read_at::<SHARED>(&shared, 0));
     let Some(known) = known else { return Known::All };
     let log = open("-wal");
     let begins = log.as_ref().and_then(|log| read_at::<32>(log, 0));
@@ -170,13 +191,7 @@ pub fn known_to_others(path: &Path) -> Known {
     let salts = &begins[16..24];
     let size = 24 + u64::from(number(&begins[8..12]));
     // The last part that they know has to be the same one here, because a copy of the log can have gone on by itself.
-    let is_known = |part: [u8; 24]| {
-        part[8..16] == *salts
-            && [(4, 20), (16, 24), (20, 28)]
-                .iter()
-                .all(|(in_log, at)| number(&part[*in_log..in_log + 4]) == own(*at))
-    };
-    if parts > 0 && !read_at::<24>(&log, 32 + u64::from(parts - 1) * size).is_some_and(is_known) {
+    if parts > 0 && (known[32..40] != *salts || !ends_as_known(&log, &known)) {
         return Known::Other;
     }
     // All of it was put into the file, and it begins anew with what is written next.
@@ -456,7 +471,7 @@ impl Watched {
         self.now() != written || !self.is_shared()
     }
 
-    /// For the thread that writes, before it writes and before it confirms. `cp` can write another store into the file, and
+    /// For the thread that writes, before it writes and before it confirms. `cp` can write another store into the files, and
     /// the file that SQLite shares can be another one now. Nothing that is confirmed then would be kept.
     pub fn is_lost(&self) -> bool {
         let (now, folded) = (self.now(), self.folded());
@@ -465,8 +480,21 @@ impl Watched {
         if now == written.0 || (folded > 0 && folded != written.1) {
             *written = (now, folded);
         }
-        let is_lost = now != written.0 || !self.is_shared();
+        let is_lost = now != written.0 || !self.is_shared() || self.is_log_written_over();
         self.is_lost.fetch_or(is_lost, Ordering::SeqCst) || is_lost
+    }
+
+    /// `cp` can write into the log too. Another program that writes to the store changes what is shared as well, and then
+    /// this says nothing.
+    fn is_log_written_over(&self) -> bool {
+        let known = || read_at::<{ 2 * SHARED }>(self.shared.as_ref()?, 0);
+        let (Some(log), Some(before)) = (&self.log, known()) else {
+            return false;
+        };
+        let (Some(one), other) = (before.first_chunk::<SHARED>(), &before[SHARED..]) else {
+            return false;
+        };
+        one == other && !ends_as_known(log, one) && known() == Some(before)
     }
 
     pub fn was_lost(&self) -> bool {

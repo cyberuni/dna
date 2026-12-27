@@ -27,6 +27,8 @@ struct Of {
     held: Held,
     /// What was erased from it for good.
     erased: Held,
+    /// It was copied or erased from. That is a change too, and can be what is missing.
+    is_noted: bool,
     /// Which of the two stores it is, or a copy of that.
     store: usize,
 }
@@ -209,7 +211,7 @@ impl Run {
                      service was killed: {}",
                     self.is_cut
                 ));
-                if unsure.is_empty() && !self.is_cut {
+                if unsure.is_empty() && !self.is_cut && !of.is_noted {
                     self.fails(format!("{store} lacks nothing, and nothing explains why it says so"));
                 }
             }
@@ -510,8 +512,15 @@ impl Run {
         }
     }
 
+    fn is_noted(&mut self, store: &str) -> Of {
+        let file = self.file(store).unwrap();
+        let of = self.expected.get_mut(&file).unwrap();
+        of.is_noted = true;
+        of.clone()
+    }
+
     fn store_is_copied(&mut self, store: &str) {
-        let of = self.expected[&self.file(store).unwrap()].clone();
+        let of = self.is_noted(store);
         if self.below(3) == 0 {
             self.kills(store);
             self.is_read(store, true);
@@ -533,7 +542,7 @@ impl Run {
     }
 
     fn erases(&mut self, store: &str) {
-        let of = self.expected[&self.file(store).unwrap()].clone();
+        let of = self.is_noted(store);
         let known: Vec<_> = of.held.iter().filter(|one| self.texts[one].id.is_some()).collect();
         if known.is_empty() {
             return;

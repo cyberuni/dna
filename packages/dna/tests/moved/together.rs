@@ -113,6 +113,40 @@ fn a_log_is_not_judged_by_what_another_store_shares() {
     place.holds("a/x.dna", &said);
 }
 
+/// `cp` writes the log of another store into the one that a service has open. Nothing of it gets into the store.
+///
+/// copy#R724
+#[test]
+fn a_log_that_was_written_over_goes_into_no_store() {
+    for is_moved in [true, false] {
+        let (place, said) = Place::new();
+        place.dna("b/x.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
+        place.say("b/x.dna", "other", 5).unwrap();
+        let service = place.process("a/x.dna");
+        let store = if is_moved { "c/x.dna" } else { "a/x.dna" };
+        if is_moved {
+            fs::create_dir(place.at("c")).unwrap();
+            place.moves("a/x.dna", store, FILE);
+        }
+        place.copies("b/x.dna", "a/x.dna", &["-wal"]);
+        if !is_moved {
+            let _ = place.dna(store, &["service", "stop"]);
+        }
+        ends(service);
+        match place.dna(store, &["change", "list"]) {
+            Ok(held) => {
+                let held = held.to_string();
+                assert!(!held.contains("other"), "it holds what is of another store");
+                assert!(
+                    said.iter().all(|text| held.contains(text)),
+                    "it lacks something without a word"
+                );
+            }
+            Err(refused) => assert_eq!(refused["cause"], "leftovers", "{refused}"),
+        }
+    }
+}
+
 /// A copy that is refused leaves nothing to clear up, so nobody waits for that.
 ///
 /// copy#R1116

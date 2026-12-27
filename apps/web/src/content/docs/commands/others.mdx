@@ -1,0 +1,134 @@
+---
+title: The other commands
+description: Views, lists, messages, changes, the store and its service, requests as JSON, and updates.
+---
+
+These groups have no page of their own yet. For every option of a command, run it with `--help`, such as `dna set show --help`.
+
+| You want to | Command |
+| --- | --- |
+| Say whose datums count | [`dna view`](#views) |
+| Keep a list or an outline | [`dna set`](#lists) |
+| Write to somebody, and see what waits for you | [`dna thread`, `dna inbox`](#ask-somebody) |
+| See what was recorded last | [`dna change`](#what-changed) |
+| Check or copy the store | [`dna store`](#check-a-store) |
+| See or stop the service | [`dna service`](#the-service) |
+| Get the newest DNA | [`dna update`](#update-dna) |
+| Send any request from a program | [`dna do`](#requests-as-json) |
+| See your store in the browser | `dna open`, described under [Dashboard](/dna/using/dashboard/) |
+| Give an agent the store | `dna mcp` and `dna skill`, described under [Agents](/dna/using/agents/) |
+| Read these pages in the terminal | `dna docs`. They fit the version that is installed |
+
+The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-who-counts).
+
+## Views
+
+A [view](/dna/concepts/views/) says whose datums count. The first command makes one that includes you. The second includes what Ben records too:
+
+```sh
+dna view new notebook --by Ada
+dna view change notebook --include Ben
+```
+
+`dna view list` shows each view, and whom it includes.
+
+## Lists
+
+`dna set` keeps things in an order. A list is itself a thing, so make it first:
+
+```sh
+dna datum add Groceries --alias groceries
+dna set add groceries --name Milk
+dna set add groceries --name Bread
+dna set show groceries --field name
+```
+
+```text
+members[2]{id,by,name}:
+  a846vgm5/17,Ada (a846vgm5/3),Milk
+  a846vgm5/21,Ada (a846vgm5/3),Bread
+help[2]:
+  dna datum show a846vgm5/17 --view notebook
+  dna set add groceries --name <name> --by <your-identity> --view notebook
+```
+
+`dna set move` takes a thing from one list to another. [Keep a todo list](/dna/playbooks/todo-list/) has a longer example.
+
+## Ask somebody
+
+A message belongs to a thread, and a thread can be about anything. A message can wait for one or more people or agents:
+
+```sh
+dna datum add Builds
+dna thread post Builds 'May I delete the old build?' --awaits Ben
+dna inbox --by Ben
+```
+
+```text
+messages[1]{id,threads,by,text,recorded_at}:
+  a846vgm5/28,a846vgm5/25,Ada (a846vgm5/3),May I delete the old build?,"2026-12-27T05:44:54.918706Z"
+help[2]:
+  dna thread post a846vgm5/25 <text> --by Ben --answers a846vgm5/28 --view notebook
+  dna thread read a846vgm5/25 --view notebook
+```
+
+It stays in the inbox of each of them, which the [dashboard](/dna/using/dashboard/#see-what-waits-for-you) shows too, until that person answers it, or says it is dealt with. An answer by anybody else leaves it there. DNA wakes nobody: an agent sees it when it asks. [Hand work to an agent](/dna/playbooks/hand-work-to-an-agent/) shows a whole talk.
+
+To say only that a message refers to somebody, add a fact: `dna fact add <message> mentions=@Ben`. It waits for nothing, and tells nobody.
+
+## What changed
+
+`dna change recent` lists what was recorded, the newest first. `dna change list --follow` goes on as things happen, and prints one line for each change. With `--after now` it first prints the `point` it starts from. Keep the `point` of the last line you read, and you can go on from there later.
+
+## Check a store
+
+`dna store check` reads the whole store and says whether it is `whole`. If it is not, `problems` names what is wrong, up to 100 things. It repairs nothing, and others can go on using the store meanwhile. `dna store show` says which store it is. After damage, go back to a [copy](/dna/using/copies/).
+
+## The service
+
+One small service has the store open, and the commands ask it. The first command starts it, and it stops by itself after an hour without a request, or after five minutes when the file of the store was deleted. You do not need to manage it. While it runs, a file beside the store, ending in `.door`, tells the commands how to reach it.
+
+`dna service status` tells whether it runs, and its version. `dna service restart` starts one from the DNA that is on the machine now, such as after you built a newer one. A stop and a restart wait for a [copy](/dna/using/copies/) that is being made, unless you add `--now`: that copy then ends unfinished. When the file of the store is gone, a restart is refused, because it would begin an empty store.
+
+## Update DNA
+
+`dna update` gets the newest version, checks it, and makes it the one on your machine. Then it restarts each of your services that runs an older version. Your datums stay as they are. DNA looks for a newer version only when you run this.
+
+- **When it cannot get the new version, or that does not run on your machine,** nothing changes, and you are told why.
+- **When you stop it halfway,** DNA works, and the next update finishes the work. It waits for a [copy](/dna/using/copies/) that is being made.
+- **When a service does not start on the new version,** you are told which store it is, and why. When none does, DNA goes back to the version before, unless a store was already changed so that only the new one can read it.
+- **There is no way back for a store.** An older DNA may not read a store that a newer one has used.
+
+It updates a DNA that was installed from a release. One that you built with cargo is left as it is, and the command says how to update it.
+
+## Requests as JSON
+
+`dna do` sends any request, as an argument or piped in. A capture records several datums, all or none:
+
+```json
+{
+  "do": "capture",
+  "by": "7f3k9m2q/3",
+  "datums": [
+    { "key": "ann" },
+    { "content": "Ann", "connects": { "subject": "#ann", "field": "name" } }
+  ]
+}
+```
+
+`by` is the identity of who says it. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
+
+### Capture something only if it is not there yet
+
+Two agents that look first and capture then can both find nothing, and both capture. Give the question with the capture, and DNA does both as one step:
+
+```json
+{
+  "do": "capture",
+  "by": "7f3k9m2q/3",
+  "unless": [{ "do": "state", "thing": "7f3k9m2q/1040", "field": "7f3k9m2q/1041", "asked": { "view": "work" } }],
+  "datums": [{ "content": "unit 3", "connects": { "subject": "7f3k9m2q/1040", "field": "7f3k9m2q/1041" } }]
+}
+```
+
+When the question finds something, nothing is captured. The cause is `already-there`, and `found` names what is there. A question can ask for an alias (`"do": "alias"`), for what connects some datums (`"do": "connecting"`), or for what holds for a thing (`"do": "state"`). With several questions, all of them must find nothing. Each names its view under `asked`, also when `DNA_VIEW` is set.

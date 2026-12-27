@@ -31,8 +31,9 @@ export default defineConfig({
 			title: 'DNA',
 			description: 'Datum Network Architecture: a database with one building block, the datum.',
 			logo: { src: './public/favicon.svg', alt: '' },
-			// The banner of /dna/next/.
-			routeMiddleware: isNext(process.env.SITE_BASE ?? '') ? ['./src/lib/next.ts'] : [],
+			// Old addresses of parts of a page, and the banner of /dna/next/.
+			routeMiddleware: ['./src/lib/moved.ts', ...(isNext(process.env.SITE_BASE ?? '') ? ['./src/lib/next.ts'] : [])],
+			customCss: ['./src/styles/tables.css'],
 			head: [
 				{ tag: 'link', attrs: { rel: 'apple-touch-icon', href: '/dna/apple-touch-icon.png' } },
 				{ tag: 'meta', attrs: { property: 'og:image', content: 'https://cyberuni.github.io/dna/social.png' } },

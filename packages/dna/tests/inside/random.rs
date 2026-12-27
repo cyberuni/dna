@@ -512,6 +512,9 @@ struct Met {
     worlds: usize,
     /// Worlds in which something that holds names no view, or nothing that it includes or takes out, and still says so.
     in_part: usize,
+    /// Worlds in which a correction that holds replaced what two views said, and in which one moved it to another view.
+    of_two_views: usize,
+    moved: usize,
     changed: BTreeMap<&'static str, BTreeMap<&'static str, usize>>,
 }
 
@@ -552,6 +555,24 @@ impl Met {
             let answers_itself = maker.has(at, Role::Includes).len() + maker.has(at, Role::Excludes).len() > 0;
             let is_whole = !maker.has(at, Role::View).is_empty() && answers_itself;
             !is_whole && answers.holds(at) && !maker.world.model.says_of_views(at).is_empty()
+        }));
+        let model = &maker.world.model;
+        let corrects_words = |at: &usize| answers.holds(*at) && !model.says_of_views(*at).is_empty();
+        let before = |at: usize| -> Vec<BTreeSet<At>> {
+            let views = maker
+                .has(at, Role::Replaces)
+                .into_iter()
+                .map(|one| model.views_said(one));
+            views.filter(|views| !views.is_empty()).collect()
+        };
+        let holding: Vec<At> = (0..maker.world.ids.len()).filter(corrects_words).collect();
+        self.of_two_views += usize::from(holding.iter().any(|at| {
+            let before = before(*at);
+            before.iter().any(|views| views.is_disjoint(&before[0]))
+        }));
+        self.moved += usize::from(holding.iter().any(|at| {
+            let (before, now) = (before(*at), model.views_said(*at));
+            !before.is_empty() && before.iter().all(|views| views.is_disjoint(&now))
         }));
         self.worlds += usize::from(!met.is_empty());
         for (name, how) in met {
@@ -646,6 +667,12 @@ fn the_functions_and_the_model_agree_on_random_worlds() {
         met.in_part,
     ];
     assert!(each.iter().all(|count| *count as u64 > most / 4), "{met:?}");
+    assert!(
+        [met.of_two_views, met.moved]
+            .iter()
+            .all(|count| *count as u64 > most / 20),
+        "{met:?}"
+    );
     let ways: usize = met.changed.values().map(|how| how.len()).sum();
     assert_eq!(
         ways, 10,

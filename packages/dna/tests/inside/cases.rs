@@ -857,16 +857,56 @@ fn a_correction_keeps_its_place_for_a_saying_too() {
     assert!(!world.sees(mission, tom));
 }
 
-/// R1208: a correction that names another view has the place of what it corrects there too.
+/// R1208: an inclusion of Tom is moved from one view to the other. It is a new word there, said when it was moved.
 #[test]
-fn a_correction_that_names_another_view_keeps_its_place() {
-    let (mut world, main, mission) = two_views();
-    let tom = world.thing(Some(main));
-    let other = world.include(main, tom);
-    world.exclude(mission, tom);
-    let moved = [(v::VIEW, mission), (v::INCLUDES, tom), (v::REPLACES, other)];
-    world.say(Some(main), &moved);
-    assert!(!world.sees(mission, tom));
+fn an_inclusion_that_is_moved_to_another_view_is_new_there() {
+    for is_moved_first in [true, false] {
+        let (mut world, main, mission) = two_views();
+        let tom = world.thing(None);
+        let moved = |to: usize, one: usize| [(v::VIEW, to), (v::REPLACES, one)];
+        let first = world.include(main, tom);
+        if !is_moved_first {
+            world.exclude(mission, tom);
+        }
+        let there = world.say(None, &moved(mission, first));
+        assert!(world.sees(mission, tom));
+        if is_moved_first {
+            world.exclude(mission, tom);
+        }
+        assert_eq!(world.sees(mission, tom), !is_moved_first);
+        // A correction in the same view keeps the place from then on.
+        let again = world.say(None, &[(v::REPLACES, there)]);
+        assert_eq!(world.sees(mission, tom), !is_moved_first);
+        world.exclude(mission, tom);
+        let again = world.say(None, &[(v::REPLACES, again)]);
+        assert!(!world.sees(mission, tom));
+        // Moved away and back, it is new once more.
+        let away = world.say(None, &moved(main, again));
+        assert!(!world.sees(mission, tom));
+        world.say(None, &moved(mission, away));
+        assert!(world.sees(mission, tom));
+    }
+}
+
+/// R1208: one correction replaces what two views said. In each view it has the place of what it replaced there.
+#[test]
+fn a_correction_of_what_two_views_said_has_a_place_in_each() {
+    for is_turned in [true, false] {
+        let (mut world, _, mission) = two_views();
+        let crew = world.view(None);
+        let [tom, ben, reason] = [(); 3].map(|()| world.thing(None));
+        let first = world.include(mission, tom);
+        world.exclude(mission, tom);
+        let second = world.include(crew, ben);
+        world.exclude(crew, ben);
+        let (one, other) = if is_turned { (second, first) } else { (first, second) };
+        let both = [(v::REPLACES, one), (v::REPLACES, other), (v::BECAUSE, reason)];
+        let both = world.say(None, &both);
+        assert!(!world.sees(mission, tom) && !world.sees(crew, ben));
+        // And one more correction of that one.
+        world.say(None, &[(v::REPLACES, both)]);
+        assert!(!world.sees(mission, tom) && !world.sees(crew, ben));
+    }
 }
 
 /// R1209: an included saying brings in what it would bring in as an entry of the view.

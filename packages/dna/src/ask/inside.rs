@@ -401,8 +401,8 @@ fn said_by(whole: &impl Whole, views: &BTreeSet<Id>) -> Result<Vec<(BTreeSet<Id>
     // A correction can leave out the view that it is about.
     for entry in reached_from(&naming, |id| whole.replaced_by(id))? {
         if whole.holds(entry)? {
-            let place = place(whole, entry)?;
-            for (what, includes) in changes_by(whole, entry, views)? {
+            let (place, said) = changes_by(whole, entry, views)?;
+            for (what, includes) in said {
                 changes.push(((place, entry, !includes), Change { what, includes }));
             }
         }
@@ -431,10 +431,13 @@ struct Change {
     includes: bool,
 }
 
-/// What an entry says that these views include or take out. As in K64, a correction says what each that it replaced said, but
-/// where it names something itself, that. To include and to take out are two answers to one question, so one takes the place
-/// of the other (K72).
-fn changes_by(whole: &impl Whole, entry: Id, views: &BTreeSet<Id>) -> Result<BTreeSet<(Id, bool)>, Refusal> {
+/// What an entry says that these views, which are one, include or take out, and its place there: the last one of those that
+/// it replaced and that say these views too, or else where it was recorded (K72). As in K64, a correction says what each that it replaced said, but
+/// where it names something itself, that. To include and to take out are two answers to one question, so one replaces the
+/// other.
+fn changes_by(whole: &impl Whole, entry: Id, views: &BTreeSet<Id>) -> Result<(Id, BTreeSet<(Id, bool)>), Refusal> {
+    let is_here = |[of, ..]: &[Vec<Id>; 3]| of.iter().any(|view| views.contains(view));
+    let mut places: HashMap<Id, Id> = HashMap::new();
     let roles = [v::VIEW, v::INCLUDES, whole.takes_out()];
     let mut said: HashMap<Id, BTreeSet<[Vec<Id>; 3]>> = HashMap::new();
     // What replaces something is recorded after it, and has the greater identity.
@@ -462,28 +465,18 @@ fn changes_by(whole: &impl Whole, entry: Id, views: &BTreeSet<Id>) -> Result<BTr
                 before.into_iter().map(new).collect()
             }
         };
+        if all.iter().any(is_here) {
+            let before = datum.all(v::REPLACES).filter_map(|one| places.get(&one)).max();
+            places.insert(id, before.copied().unwrap_or(id));
+        }
         said.insert(id, all);
     }
     let mut changes = BTreeSet::new();
-    for [of, includes, out] in said.remove(&entry).into_iter().flatten() {
-        if of.iter().any(|view| views.contains(view)) {
-            changes.extend(includes.into_iter().map(|what| (what, true)));
-            changes.extend(out.into_iter().map(|what| (what, false)));
-        }
+    for [_, includes, out] in said.remove(&entry).into_iter().flatten().filter(is_here) {
+        changes.extend(includes.into_iter().map(|what| (what, true)));
+        changes.extend(out.into_iter().map(|what| (what, false)));
     }
-    Ok(changes)
-}
-
-/// Where something that a view said has its place (K72): where it was recorded, or, for a correction, the last place of what
-/// it replaced.
-fn place(whole: &impl Whole, entry: Id) -> Result<Id, Refusal> {
-    let mut last = None;
-    for id in reached(entry, |id| replaced(whole, id))? {
-        if replaced(whole, id)?.is_empty() {
-            last = last.max(Some(id));
-        }
-    }
-    Ok(last.unwrap_or(entry))
+    Ok((places.get(&entry).copied().unwrap_or(entry), changes))
 }
 
 fn replaced(whole: &impl Whole, id: Id) -> Result<Vec<Id>, Refusal> {

@@ -1278,6 +1278,8 @@ The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its 
 
 A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
 
+The review of the laws of the views, 2026-12-27 (F342, decisions#D168): a correction has a place in each view apart. Updated through the command: text.
+
 ## R1192
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds, with G4 of the plan.
@@ -1447,6 +1449,8 @@ Independent review, 2026-12-27, F272. The owner on 2026-12-27: "View is a datum,
 Second independent review, 2026-12-27, F280.
 
 The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
+The review of the laws of the views, 2026-12-27 (F342, decisions#D168): a correction has a place in each view apart. Updated through the command: text.
 
 ## R1209
 

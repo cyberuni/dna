@@ -481,3 +481,58 @@ fn a_correction_of_two_inclusions_says_each_apart() {
     sees_all(&world, mission, &[tom], &[ben]);
     sees_all(&world, crew, &[ben], &[tom]);
 }
+
+/// What a reader worked out from the statements alone.
+#[test]
+fn what_a_reader_worked_out() {
+    // A merge brings in what it merges into, and the other one as merged with it, until it is withdrawn.
+    let (mut world, main, [mission]) = views();
+    let [tom, thomas] = [(); 2].map(|()| world.thing(Some(main)));
+    let merge = world.say(Some(mission), &[(v::DUPLICATE, tom), (v::OF, thomas)]);
+    sees_all(&world, mission, &[tom, thomas], &[]);
+    world.say(Some(main), &[(v::WITHDRAWS, merge)]);
+    sees_all(&world, mission, &[], &[tom]);
+
+    // A fact about a fact goes on bringing in what the first one was about, when that is removed.
+    let (mut world, main, [mission, other]) = views();
+    let tom = world.thing(Some(main));
+    let fact = world.say(Some(mission), &[(v::SUBJECT, tom)]);
+    world.say(Some(other), &[(v::SUBJECT, fact)]);
+    world.say(Some(main), &[(v::REMOVES, fact)]);
+    sees_all(&world, other, &[tom], &[]);
+    sees_all(&world, mission, &[], &[tom]);
+
+    // Two corrections of one inclusion. The one that names nothing to include still says the first.
+    let (mut world, main, [mission]) = views();
+    let [tom, ben] = [(); 2].map(|()| world.thing(Some(main)));
+    let first = world.include(mission, tom);
+    world.say(Some(main), &[(v::REPLACES, first), (v::INCLUDES, ben)]);
+    world.say(Some(main), &[(v::REPLACES, first)]);
+    sees_all(&world, mission, &[tom, ben], &[]);
+
+    // Two corrections of one membership. The one that names nobody puts nobody on the list.
+    let (mut world, main, [mission]) = views();
+    let [list, tom, ben] = [(); 3].map(|()| world.thing(Some(main)));
+    let first = world.say(Some(main), &[(v::SET, list), (v::MEMBER, tom)]);
+    world.say(Some(main), &[(v::REPLACES, first), (v::SET, list), (v::MEMBER, ben)]);
+    world.say(Some(main), &[(v::REPLACES, first)]);
+    world.include(mission, list);
+    sees_all(&world, mission, &[list, ben], &[tom]);
+
+    // A view takes out Tom, and the view in its place includes them later.
+    let (mut world, main, [mission]) = views();
+    let tom = world.thing(Some(main));
+    world.exclude(mission, tom);
+    let next = world.say(Some(main), &[(v::REPLACES, mission)]);
+    world.include(next, tom);
+    sees_all(&world, mission, &[tom], &[]);
+    sees_all(&world, next, &[tom], &[]);
+
+    // Of two in the place of one list, one is removed.
+    let (mut world, main, [mission]) = views();
+    let (list, tom) = with_tom(&mut world, main, false);
+    let [one, _two] = [(); 2].map(|()| world.say(Some(main), &[(v::REPLACES, list)]));
+    world.include(mission, list);
+    world.say(Some(main), &[(v::REMOVES, one)]);
+    sees_all(&world, mission, &[tom], &[]);
+}

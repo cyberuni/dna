@@ -218,6 +218,16 @@ impl World {
         said
     }
 
+    /// K64. The views that a datum says in the role `view`: those that it names, or else those of each that it replaced.
+    pub fn views_said(&self, at: At) -> BTreeSet<At> {
+        let own = self.named(at, Role::View);
+        if !own.is_empty() {
+            return own.into_iter().collect();
+        }
+        let before = self.named(at, Role::Replaces).into_iter();
+        before.flat_map(|one| self.views_said(one)).collect()
+    }
+
     /// The same, only for the ways that lead through this entry.
     fn says_for(&self, at: At, entry: At) -> Vec<Vec<(Role, At)>> {
         match at {
@@ -648,15 +658,17 @@ impl Answers<'_> {
         self.now[one] == self.now[other]
     }
 
-    /// K72. Where a datum has its place that says of a view that it includes or takes out something: where it was recorded,
-    /// or the last place of those that it replaced.
-    fn place_of_change(&self, entry: At) -> At {
-        let before = self
-            .world
-            .replaced(entry)
-            .into_iter()
-            .filter(|one| !self.world.has(*one, Role::Replaces));
-        before.max().unwrap_or(entry)
+    /// K72. Where a datum has its place that says of a view that it includes or takes out something: the last place of those
+    /// that it replaced and that say this view too, or where it was recorded when there is none.
+    fn place_of_change(&self, entry: At, view: At) -> At {
+        let is_of_it = |one: &At| {
+            self.world
+                .views_said(*one)
+                .iter()
+                .any(|said| self.are_one_now(*said, view))
+        };
+        let before = self.world.named(entry, Role::Replaces).into_iter().filter(is_of_it);
+        before.map(|one| self.place_of_change(one, view)).max().unwrap_or(entry)
     }
 
     /// For each view, what it said last of each datum: that it includes it, or that it takes it out.
@@ -673,7 +685,7 @@ impl Answers<'_> {
                     continue;
                 }
                 // One that says both takes out.
-                let place = (self.place_of_change(entry), entry, role == Role::Excludes);
+                let place = (self.place_of_change(entry, named), entry, role == Role::Excludes);
                 for view in (0..count).filter(|one| self.are_one_now(*one, named)) {
                     for of in (0..count).filter(|one| self.are_one_now(*one, what)) {
                         if place >= places[view][of] {

@@ -5,7 +5,7 @@ use crate::{
     world::{Entry, To, World},
 };
 use dna::{
-    ask::inside::Keys,
+    ask::inside::{brings_in, Keys, Whole},
     capture::{Capture, NewDatum, NewView, Who, Written},
     datum::{vocabulary as v, Id, Kind, Link},
     sqlite::Sqlite,
@@ -163,6 +163,38 @@ fn rows(file: &Connection, sql: &str) -> Rows {
     found.unwrap().collect::<Result<_, _>>().unwrap()
 }
 
+/// Compares the rows of each view with what `ask::inside` brings into it now, and for a question for history. The rows leave
+/// out words, and that a recording is in its own view.
+fn as_the_functions_have_it(world: &World, brought: &Rows, context: &str) {
+    let told = world.told(world.now());
+    let mut entries: BTreeMap<Id, Vec<Id>> = BTreeMap::new();
+    for id in world.ids.iter().filter(|id| !id.is_vocabulary()) {
+        if let Some(view) = world.store.recording(*id).unwrap().unwrap().view {
+            entries.entry(view).or_default().push(*id);
+        }
+    }
+    let by_number: BTreeMap<i64, Id> = world.ids.iter().map(|id| (in_file(*id), *id)).collect();
+    for (view, entries) in entries {
+        for for_history in [false, true] {
+            let stands = |id: Id| for_history || told.stands(id).unwrap();
+            let mut defined = BTreeSet::new();
+            let mut kept = BTreeSet::new();
+            for entry in &entries {
+                let things = brings_in(&told, &BTreeSet::from([*entry]), for_history, false).unwrap();
+                defined.extend(things.into_iter().filter(|thing| !thing.is_vocabulary()));
+                let is_recording = world.store.recording(*entry).unwrap().unwrap().id == *entry;
+                kept.extend((is_recording && stands(*entry)).then_some(*entry));
+            }
+            for row in brought.iter().filter(|row| row[0] == in_file(view)) {
+                if (for_history || row[3] == 0) && stands(by_number[&row[2]]) {
+                    kept.insert(by_number[&row[1]]);
+                }
+            }
+            assert_eq!(kept, defined, "K64: view {view}, for history {for_history}\n{context}");
+        }
+    }
+}
+
 /// Compares the two tables with what the datums say. Gives how many rows are for history only, and how many entries are in the
 /// view of another one that they replaced.
 fn compare(world: &World, place: &Path, context: &str) -> (usize, usize) {
@@ -209,6 +241,7 @@ fn compare(world: &World, place: &Path, context: &str) -> (usize, usize) {
         "{context}"
     );
     assert_eq!(world.store.check().unwrap().problems, vec![], "copy#R725: {context}");
+    as_the_functions_have_it(world, &brought, context);
     (brought.iter().filter(|row| row[3] == 1).count(), taken.len())
 }
 
@@ -302,7 +335,8 @@ fn the_rows_are_right_where_many_replace_several() {
         v::REMOVES,
     ];
     let (mut taken, mut made_in_all) = (0, 0);
-    for seed in 1..=60_u64 {
+    let most = std::env::var("VIEW_WORLDS").ok().and_then(|most| most.parse().ok());
+    for seed in 1..=most.unwrap_or(60_u64) {
         let folder = tempfile::tempdir().unwrap();
         let place = folder.path().join("a.dna");
         let mut world = World::new(Box::new(Sqlite::open(&place).unwrap()));

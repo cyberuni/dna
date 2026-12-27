@@ -4,7 +4,7 @@
 //! as one in which something was said and undone, and one in which it was never said. Where they differ, the story is made
 //! smaller for as long as the law still breaks.
 //!
-//! `VIEW_WORLDS=5000` tries more stores of each law, as it does for the random worlds.
+//! `VIEW_WORLDS=5000` tries more stores of each law, as it does for the random worlds. `VIEW_LAW=3` tries only the third.
 
 use crate::{
     model::{At, Moment},
@@ -195,6 +195,10 @@ impl Told {
         self.at.keys().filter(is_out).copied().collect()
     }
 
+    fn is_there(&self, key: Key) -> bool {
+        self.world.model.at(self.world.now()).is_there[self.at[&key]]
+    }
+
     fn is_a_view(&self, key: Key) -> bool {
         let at = self.at[&key];
         self.world.model.all[at].links.is_empty() && VIEWS.contains(&key) || self.made_as_view(at)
@@ -318,8 +322,16 @@ fn say_of(rng: &mut Dice, story: &Story, key: Key) -> Op {
         1 => rng.one(&FIELDS),
         _ => rng.one(&PEOPLE),
     };
-    let links = match rng.roll(20) {
+    let links = match rng.roll(22) {
         0 => vec![],
+        20 | 21 => {
+            let what = if rng.chance(2) {
+                rng.one(&VIEWS)
+            } else {
+                rng.one(&LISTS)
+            };
+            vec![(rng.one(&[Replaces, Replaces, Removes, Withdraws]), what)]
+        }
         1..=3 => vec![
             (Subject, rng.one(&PEOPLE)),
             (Field, rng.one(&FIELDS)),
@@ -504,11 +516,12 @@ fn order(story: &Story, [first, ..]: [Key; 3], _: usize) -> Outcome {
 
 // ---- including
 
-/// If A includes B, A shows all that B shows, but for what came only through what A takes out.
+/// If A includes B, and B was neither removed nor withdrawn, A shows all that B shows, but for what came only through what A takes out.
 fn has_all(story: &Story, [a, b, _]: [Key; 3], _: usize) -> Outcome {
     only_if!(VIEWS.contains(&a) && VIEWS.contains(&b) && a != b);
     let story = with(story, &[op(NEW, None, &[(View, a), (Includes, b)])]);
     let told = some!(play(&story));
+    only_if!(told.is_there(b));
     let shown = told.shown();
     let out = told.taken_out(a);
     // What B has left when it takes out the same came in through something else.
@@ -526,7 +539,7 @@ fn has_all(story: &Story, [a, b, _]: [Key; 3], _: usize) -> Outcome {
     Holds
 }
 
-/// A view that only includes two others has what is in one of them, and nothing else.
+/// A view that only includes two others, which are there, has what is in one of them, and nothing else.
 fn union(story: &Story, [a, b, _]: [Key; 3], _: usize) -> Outcome {
     only_if!(VIEWS.contains(&a) && VIEWS.contains(&b));
     let both = [
@@ -535,6 +548,7 @@ fn union(story: &Story, [a, b, _]: [Key; 3], _: usize) -> Outcome {
         op(NEW + 2, None, &[(View, NEW), (Includes, b)]),
     ];
     let told = some!(play(&with(story, &both)));
+    only_if!(told.is_there(a) && told.is_there(b));
     let shown = told.shown();
     for key in told.at.keys().filter(|key| **key < NEW) {
         let is = shown[&(NEW, *key)].0;
@@ -560,7 +574,7 @@ fn twice(story: &Story, [a, what, _]: [Key; 3], number: usize) -> Outcome {
     same(&some!(play(&once)).shown(), &some!(play(&again)).shown(), &[])
 }
 
-/// Views that include each other have the same in them, where nothing is taken out.
+/// Views that include each other have the same in them, while they are there and nothing is taken out.
 fn circle(story: &Story, [a, b, c]: [Key; 3], _: usize) -> Outcome {
     only_if!([a, b, c].iter().all(|key| VIEWS.contains(key)));
     let story: Story = story
@@ -575,6 +589,7 @@ fn circle(story: &Story, [a, b, c]: [Key; 3], _: usize) -> Outcome {
         .map(|(nth, (from, to))| op(NEW + nth, None, &[(View, *from), (Includes, *to)]))
         .collect();
     let told = some!(play(&with(&story, &ring)));
+    only_if!([a, b, c].iter().all(|key| told.is_there(*key)));
     let shown = told.shown();
     for key in told.at.keys() {
         if shown[&(a, *key)] != shown[&(b, *key)] || shown[&(a, *key)] != shown[&(c, *key)] {
@@ -760,7 +775,6 @@ fn undone_twice(story: &Story, [entry, ..]: [Key; 3], number: usize) -> Outcome 
 }
 
 fn undo_twice(story: &Story, entry: Key, (first, then): (Rel, Rel)) -> Outcome {
-    only_if!(entry >= NAMES.len());
     let more = [op(NEW, None, &[(first, entry)]), op(NEW + 1, None, &[(then, NEW)])];
     same(
         &some!(play(story)).shown(),
@@ -796,6 +810,55 @@ fn right_at_first(story: &Story, [entry, ..]: [Key; 3], number: usize) -> Outcom
 fn corrected_elsewhere(story: &Story, [entry, place, _]: [Key; 3], number: usize) -> Outcome {
     only_if!(VIEWS.contains(&place) && of(story, entry).is_some_and(|one| names(one, View).is_empty()));
     corrected(story, entry, number, Some(Some(place)))
+}
+
+/// Correcting a list, a view or a thing, such as its name, changes nothing in any view.
+fn rewritten(story: &Story, [what, ..]: [Key; 3], number: usize) -> Outcome {
+    only_if!(what < NAMES.len());
+    let told = some!(play(story));
+    // What was removed or withdrawn is there again by a correction.
+    only_if!(told.is_there(what));
+    let twice = [
+        op(NEW, None, &[(Replaces, what)]),
+        op(NEW + 1, None, &[(Replaces, NEW)]),
+    ];
+    let after = with(story, &twice[..1 + number % 2]);
+    same(&told.shown(), &some!(play(&after)).shown(), &[])
+}
+
+/// Whoever includes or takes out the correction of a list or a view does so with the list or the view itself.
+fn under_the_new_name(story: &Story, [a, what, _]: [Key; 3], number: usize) -> Outcome {
+    only_if!(VIEWS.contains(&a) && what < NAMES.len() && a != what);
+    let story = with(story, &[op(NEW, None, &[(Replaces, what)])]);
+    let rel = if number.is_multiple_of(2) { Includes } else { TakesOut };
+    let [old, new] = [what, NEW].map(|to| with(&story, &[op(NEW + 1, None, &[(View, a), (rel, to)])]));
+    same(&some!(play(&old)).shown(), &some!(play(&new)).shown(), &[])
+}
+
+/// A list or a view that is removed or withdrawn gives a view as little as if nobody had included it.
+fn gone(story: &Story, [what, ..]: [Key; 3], number: usize) -> Outcome {
+    only_if!(VIEWS.contains(&what) || LISTS.contains(&what));
+    only_if!(!story
+        .iter()
+        .any(|one| !names(one, Duplicate).is_empty() || !names(one, Replaces).is_empty()));
+    // To include it again would undo that it was taken out.
+    only_if!(!story.iter().any(|one| names(one, TakesOut).contains(&what)));
+    let includes = |one: &&Op| names(one, Includes).contains(&what);
+    let includes: Vec<&Op> = story.iter().filter(includes).collect();
+    only_if!(
+        !includes.is_empty()
+            && includes
+                .iter()
+                .all(|one| one.place.is_none() && !is_named(story, one.key))
+    );
+    let includes: Vec<Key> = includes.iter().map(|one| one.key).collect();
+    let after = with(story, &[op(NEW, None, &[([Removes, Withdraws][number % 2], what)])]);
+    let never: Story = after
+        .iter()
+        .filter(|one| !includes.contains(&one.key))
+        .cloned()
+        .collect();
+    same(&some!(play(&after)).shown(), &some!(play(&never)).shown(), &includes)
 }
 
 // ---- what does not matter
@@ -903,7 +966,10 @@ fn as_view(story: &Story, list: Key) -> Outcome {
     same(&some!(play(story)).shown(), &some!(play(&as_view)).shown(), &sets)
 }
 
-const LAWS: [(&str, Law); 27] = [
+const LAWS: [(&str, Law); 30] = [
+    ("Correcting a thing, a list or a view changes nothing", rewritten),
+    ("The new name means what the old one means", under_the_new_name),
+    ("A list or a view that is gone gives nothing", gone),
     ("The past stays as it was", past),
     ("The order of what does not name each other does not matter", order),
     (
@@ -965,12 +1031,16 @@ fn out_is_out(story: &Story, [a, ..]: [Key; 3], _: usize) -> Outcome {
 #[test]
 fn the_laws_hold() {
     // Each on a thread of its own, but only a few at once.
+    let asked = std::env::var("VIEW_LAW")
+        .ok()
+        .and_then(|number| number.parse::<usize>().ok());
+    let laws = asked.map_or(&LAWS[..], |nth| &LAWS[nth - 1..nth]);
     let next = std::sync::atomic::AtomicUsize::new(0);
     let broken = std::sync::Mutex::new(vec![]);
     std::thread::scope(|scope| {
         for _ in 0..4 {
             scope.spawn(|| {
-                while let Some((title, law)) = LAWS.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
+                while let Some((title, law)) = laws.get(next.fetch_add(1, std::sync::atomic::Ordering::Relaxed)) {
                     if let Some(why) = try_law(title, *law) {
                         broken.lock().unwrap().push(why);
                     }
@@ -1016,7 +1086,8 @@ fn the_past_stays_with_dates_and_stories_too() {
         (0..11).for_each(|_| maker.step());
         let capture = maker.world.captures - 1;
         let count = maker.world.ids.len();
-        let story = Some(maker.story);
+        // The second half can correct a view, and that gives one more.
+        let (story, views) = (Some(maker.story), maker.views.clone());
         let asked = [
             (None, None, 150),
             (story, None, 250),
@@ -1034,7 +1105,7 @@ fn the_past_stays_with_dates_and_stories_too() {
                         chapter,
                     };
                     let told = maker.world.told(moment);
-                    for view in &maker.views {
+                    for view in &views {
                         let look = maker.world.look(*view, moment);
                         for id in &maker.world.ids[..count] {
                             all.push((is_in(&told, look, *id).unwrap(), is_seen(&told, look, *id).unwrap()));

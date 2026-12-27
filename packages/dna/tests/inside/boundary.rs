@@ -1,4 +1,4 @@
-//! Where a view ends: what is in it, what is only named there, and what goes when a list or a view is taken out (K65, K66).
+//! Where a view ends: what is in it, what is only named there, and what goes when a list or a view is taken out (K65, K66, K70).
 
 use crate::world::{entry, World};
 use dna::{
@@ -9,18 +9,18 @@ use dna::{
 use std::{sync::mpsc, thread, time::Duration};
 
 /// A store with the view `main`, and more views that are recorded there.
-fn views<const COUNT: usize>() -> (World, usize, [usize; COUNT]) {
+pub fn views<const COUNT: usize>() -> (World, usize, [usize; COUNT]) {
     let mut world = World::new(Box::new(Memory::default()));
     let main = world.view(None);
     let views = [(); COUNT].map(|()| world.view(Some(main)));
     (world, main, views)
 }
 
-fn is(thing: usize, field: usize, value: usize) -> [(Id, usize); 3] {
+pub fn is(thing: usize, field: usize, value: usize) -> [(Id, usize); 3] {
     [(v::SUBJECT, thing), (v::FIELD, field), (v::VALUE, value)]
 }
 
-fn sees_all(world: &World, view: usize, seen: &[usize], not_seen: &[usize]) {
+pub fn sees_all(world: &World, view: usize, seen: &[usize], not_seen: &[usize]) {
     for at in seen {
         assert!(world.sees(view, *at), "{at} is seen in {view}");
     }
@@ -81,7 +81,7 @@ fn a_comment_keeps_what_it_is_about_only_where_it_was_made() {
     }
 }
 
-/// K65: a list is taken out of the mission, which had it by itself or through the crew. Who came with it goes with it.
+/// K70: a list is taken out of the mission, which had it by itself or through the crew. Who came with it goes with it.
 #[test]
 fn what_came_in_through_a_list_goes_with_it() {
     for is_direct in [true, false] {
@@ -125,7 +125,7 @@ fn who_was_put_on_the_list_in_the_view_itself_stays() {
     }
 }
 
-/// K65: the crew and the guests both have the list through another view, and only the crew took it out.
+/// K70: the crew and the guests both have the list through another view, and only the crew took it out.
 #[test]
 fn a_list_can_still_come_in_through_another_view() {
     let (mut world, main, [mission, crew, guests, base]) = views();
@@ -146,7 +146,7 @@ fn a_list_can_still_come_in_through_another_view() {
     sees_all(&world, crew, &[cooks, rex], &[bots]);
 }
 
-/// K65: one list goes out here and another there, so no way is left for Rex, who is on both.
+/// K70: one list goes out here and another there, so no way is left for Rex, who is on both.
 #[test]
 fn each_way_is_looked_at_for_what_it_came_through() {
     let (mut world, main, [mission, crew, base]) = views();
@@ -194,7 +194,7 @@ fn what_came_only_through_a_view_goes_when_that_view_is_taken_out() {
     sees_all(&world, mission, &of_night, &[]);
 }
 
-/// K65: a deep shape in which each way by itself is stopped somewhere, and the links of the views still lead there. It is
+/// K70: a deep shape in which each way by itself is stopped somewhere, and the links of the views still lead there. It is
 /// decided by the links, because to follow each way by itself can take for ever.
 #[test]
 fn links_are_joined_and_ways_are_not_followed() {
@@ -234,7 +234,7 @@ fn has(world: &World, view: usize, at: usize) -> bool {
     is_seen(&world.told(world.now()), world.look(view, world.now()), world.ids[at]).unwrap()
 }
 
-/// K65: views that include each other in a circle, of one and of many.
+/// K71: views that include each other in a circle, of one and of many.
 #[test]
 fn a_circle_of_views_ends() {
     for count in [1, 2, 3, 200] {
@@ -266,7 +266,7 @@ fn a_circle_of_views_ends() {
     }
 }
 
-/// K65: each view of a step includes both of the next step, and one of them takes out a view that is at the end. There are
+/// K70: each view of a step includes both of the next step, and one of them takes out a view that is at the end. There are
 /// more ways than anybody can count: 2 to the power of the steps.
 fn ladder(steps: usize) {
     let (mut world, main, [top, end]) = views();
@@ -358,7 +358,7 @@ fn a_view_that_was_included_itself_leads_nowhere_when_it_is_taken_out() {
     sees_all(&world, mission, &[], &[night, rex, deep, kim]);
 }
 
-/// K65: a fact about Tom is on a list, and the mission includes both. What came only through the fact goes with it.
+/// K70: a fact about Tom is on a list, and the mission includes both. What came only through the fact goes with it.
 #[test]
 fn a_saying_that_is_taken_out_does_not_come_through_a_list() {
     let (mut world, main, [mission]) = views();
@@ -390,7 +390,7 @@ fn a_view_is_out_however_often_it_was_included() {
     sees_all(&world, crew, &[night, ann, guests, kim], &[]);
 }
 
-/// K65: somebody is on a list and is in a view, and the mission takes out both.
+/// K70: somebody is on a list and is in a view, and the mission takes out both.
 #[test]
 fn who_came_on_two_ways_goes_when_both_are_closed() {
     let (mut world, main, [mission, crew, night]) = views();
@@ -425,7 +425,7 @@ fn merged_views_have_and_take_out_the_same() {
     }
 }
 
-/// K65: the crew takes a list out, and the mission has it by itself.
+/// K70: the crew takes a list out, and the mission has it by itself.
 #[test]
 fn what_an_included_view_takes_out_is_out_only_on_the_ways_through_it() {
     let (mut world, main, [mission, crew]) = views();
@@ -452,40 +452,4 @@ fn a_saying_that_is_taken_out_is_seen_while_what_it_is_about_is_there() {
     sees_all(&world, mission, &[tom], &[age, fact]);
     world.include(mission, age);
     sees_all(&world, mission, &[tom, age, fact], &[crew]);
-}
-
-/// K65: a view that is removed is asked about, and is included in another one. So it is for a view that is corrected.
-#[test]
-fn a_removed_view_has_what_it_had_and_gives_nothing() {
-    let (mut world, main, [mission, crew]) = views();
-    let tom = world.thing(Some(crew));
-    world.include(mission, crew);
-    sees_all(&world, mission, &[crew, tom], &[]);
-    world.say(Some(main), &[(v::REMOVES, crew)]);
-    sees_all(&world, mission, &[crew], &[tom]);
-    sees_all(&world, crew, &[crew, tom], &[]);
-}
-
-/// K63, K65: an included note is replaced, and so is a list. What replaces a thing is about that thing, so it is seen.
-#[test]
-fn what_replaces_an_included_thing_is_seen_with_it() {
-    let (mut world, main, [mission]) = views();
-    let [note, bots, rex] = [(); 3].map(|()| world.thing(Some(main)));
-    world.say(Some(main), &[(v::SET, bots), (v::MEMBER, rex)]);
-    world.include(mission, note);
-    world.include(mission, bots);
-    let newer = world.say(Some(main), &[(v::REPLACES, note)]);
-    sees_all(&world, mission, &[note, newer, bots, rex], &[]);
-    let list = world.say(Some(main), &[(v::REPLACES, bots)]);
-    sees_all(&world, mission, &[bots, list], &[rex]);
-}
-
-/// R1205: an alias is given to Ben by one that follows the one of Tom. An entry that ended still brings in.
-#[test]
-fn an_alias_that_goes_on_to_somebody_else_leaves_the_first_in() {
-    let (mut world, main, [mission]) = views();
-    let [text, tom, ben] = [(); 3].map(|()| world.thing(Some(main)));
-    let first = world.say(Some(mission), &[(v::ALIAS, text), (v::OF, tom)]);
-    world.say(Some(mission), &[(v::ALIAS, text), (v::OF, ben), (v::FOLLOWS, first)]);
-    sees_all(&world, mission, &[tom, ben], &[]);
 }

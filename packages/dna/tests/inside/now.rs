@@ -1,0 +1,272 @@
+//! What a view includes or takes out is meant as it is now (K69): a list, a view, a thing and a saying that was corrected,
+//! removed or withdrawn after the view spoke of it.
+
+use crate::boundary::{is, sees_all, views};
+use crate::world::World;
+use dna::{
+    ask::inside::can_take_out,
+    datum::{vocabulary as v, Id},
+};
+
+/// What happens to a list or a view that has Tom.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Then {
+    Corrected,
+    /// And the correction is corrected once more.
+    CorrectedTwice,
+    /// And the correction is withdrawn, so that the first one is right again.
+    CorrectionWithdrawn,
+    /// A correction stays in force when it is removed (R1032), and nothing is there any more.
+    CorrectionRemoved,
+    Removed,
+    RemovalRemoved,
+    Withdrawn,
+}
+use Then::*;
+
+const ALL: [Then; 7] = [
+    Corrected,
+    CorrectedTwice,
+    CorrectionWithdrawn,
+    CorrectionRemoved,
+    Removed,
+    RemovalRemoved,
+    Withdrawn,
+];
+
+impl Then {
+    fn is_still_there(self) -> bool {
+        [Corrected, CorrectedTwice, CorrectionWithdrawn, RemovalRemoved].contains(&self)
+    }
+
+    /// Gives the last correction, or the thing itself.
+    fn happens_to(self, world: &mut World, main: usize, what: usize) -> usize {
+        let mut say = |role: Id, to: usize| world.say(Some(main), &[(role, to)]);
+        match self {
+            Corrected => say(v::REPLACES, what),
+            CorrectedTwice => {
+                let first = say(v::REPLACES, what);
+                say(v::REPLACES, first)
+            }
+            CorrectionWithdrawn | CorrectionRemoved => {
+                let first = say(v::REPLACES, what);
+                let role = if self == CorrectionWithdrawn {
+                    v::WITHDRAWS
+                } else {
+                    v::REMOVES
+                };
+                say(role, first);
+                what
+            }
+            Removed => {
+                say(v::REMOVES, what);
+                what
+            }
+            RemovalRemoved => {
+                let removal = say(v::REMOVES, what);
+                say(v::REMOVES, removal);
+                what
+            }
+            Withdrawn => {
+                say(v::WITHDRAWS, what);
+                what
+            }
+        }
+    }
+}
+
+/// A list or a view, with Tom on it or in it.
+fn with_tom(world: &mut World, main: usize, is_view: bool) -> (usize, usize) {
+    let tom = world.thing(Some(main));
+    let what = if is_view {
+        world.view(Some(main))
+    } else {
+        world.thing(Some(main))
+    };
+    match is_view {
+        true => world.include(what, tom),
+        false => world.say(Some(main), &[(v::SET, what), (v::MEMBER, tom)]),
+    };
+    (what, tom)
+}
+
+#[test]
+fn an_included_list_or_view_gives_what_it_has_while_it_is_there() {
+    for (then, is_view) in ALL.into_iter().flat_map(|then| [(then, false), (then, true)]) {
+        let (mut world, main, [mission, other]) = views();
+        let (crew, tom) = with_tom(&mut world, main, is_view);
+        world.include(mission, crew);
+        world.include(other, mission);
+        sees_all(&world, other, &[crew, tom], &[]);
+        let now = then.happens_to(&mut world, main, crew);
+        println!("{then:?}, a view: {is_view}");
+        for view in [mission, other] {
+            match then.is_still_there() {
+                true => sees_all(&world, view, &[crew, now, tom], &[]),
+                false => sees_all(&world, view, &[], &[crew, tom]),
+            }
+        }
+    }
+}
+
+/// Whoever names the correction means the same list or view as who names what it corrected.
+#[test]
+fn the_new_one_and_the_old_one_are_one() {
+    for is_view in [false, true] {
+        for then in [Corrected, CorrectedTwice] {
+            let (mut world, main, [mission, other]) = views();
+            let (crew, tom) = with_tom(&mut world, main, is_view);
+            let now = then.happens_to(&mut world, main, crew);
+            world.include(mission, now);
+            sees_all(&world, mission, &[crew, now, tom], &[]);
+            // Ben joins under the new one, and those who include the old one have Ben too.
+            world.include(other, crew);
+            let ben = world.thing(Some(main));
+            match is_view {
+                true => world.include(now, ben),
+                false => world.say(Some(main), &[(v::SET, now), (v::MEMBER, ben)]),
+            };
+            sees_all(&world, other, &[tom, ben], &[]);
+            if is_view {
+                sees_all(&world, now, &[crew, tom, ben], &[]);
+                sees_all(&world, crew, &[now, tom, ben], &[]);
+            }
+            // So taking out one of them takes out both.
+            let told = world.told(world.now());
+            assert!(can_take_out(&told, world.ids[mission], world.ids[now]).unwrap());
+            drop(told);
+            world.exclude(mission, crew);
+            world.exclude(other, now);
+            sees_all(&world, mission, &[], &[crew, now, tom, ben]);
+            sees_all(&world, other, &[], &[crew, now, tom, ben]);
+        }
+    }
+}
+
+#[test]
+fn what_is_taken_out_stays_out_whatever_happens_to_it() {
+    for (then, is_view) in ALL.into_iter().flat_map(|then| [(then, false), (then, true)]) {
+        let (mut world, main, [mission, inner]) = views();
+        let (crew, tom) = with_tom(&mut world, main, is_view);
+        world.include(inner, crew);
+        world.include(mission, inner);
+        world.exclude(mission, crew);
+        sees_all(&world, inner, &[crew, tom], &[]);
+        sees_all(&world, mission, &[inner], &[crew, tom]);
+        let now = then.happens_to(&mut world, main, crew);
+        sees_all(&world, mission, &[inner], &[crew, now, tom]);
+        // The inner view has it for as long as it is there.
+        match then.is_still_there() {
+            true => sees_all(&world, inner, &[crew, tom], &[]),
+            false => sees_all(&world, inner, &[], &[crew, tom]),
+        }
+    }
+}
+
+/// The mission and the crew include each other, and the crew is a view, or it has the list.
+#[test]
+fn a_circle_goes_on_while_its_views_are_there() {
+    for then in ALL {
+        for is_view in [true, false] {
+            let (mut world, main, [mission, crew]) = views();
+            let [tom, ada] = [mission, crew].map(|view| world.thing(Some(view)));
+            world.include(mission, crew);
+            world.include(crew, mission);
+            let (list, ben) = with_tom(&mut world, main, false);
+            world.include(crew, list);
+            for view in [mission, crew] {
+                sees_all(&world, view, &[tom, ada, ben, list, mission, crew], &[]);
+            }
+            then.happens_to(&mut world, main, if is_view { crew } else { list });
+            // Who asks about the crew itself is told what it has, also when it was removed.
+            sees_all(&world, crew, &[tom, ada, mission, crew], &[]);
+            match (then.is_still_there(), is_view) {
+                (true, _) => sees_all(&world, mission, &[tom, ada, ben, list, crew], &[]),
+                (false, true) => sees_all(&world, mission, &[tom], &[ada, ben, list, crew]),
+                (false, false) => sees_all(&world, mission, &[tom, ada, crew], &[ben, list]),
+            }
+        }
+    }
+}
+
+/// Two lists are put together by one that replaces both. Once that is withdrawn, each is by itself again.
+#[test]
+fn a_correction_of_two_makes_them_one_until_it_is_withdrawn() {
+    for is_view in [false, true] {
+        let (mut world, main, [mission]) = views();
+        let (crew, tom) = with_tom(&mut world, main, is_view);
+        let (team, ben) = with_tom(&mut world, main, is_view);
+        world.include(mission, crew);
+        let both = world.say(Some(main), &[(v::REPLACES, crew), (v::REPLACES, team)]);
+        sees_all(&world, mission, &[tom, ben, crew, team, both], &[]);
+        world.say(Some(main), &[(v::WITHDRAWS, both)]);
+        sees_all(&world, mission, &[tom, crew], &[ben, team]);
+    }
+}
+
+/// A note, a person, or whatever has nothing in it is meant as it is now too, and so it is on an included list.
+#[test]
+fn a_thing_is_there_while_it_is_not_removed() {
+    for (then, on_a_list) in ALL.into_iter().flat_map(|then| [(then, false), (then, true)]) {
+        let (mut world, main, [mission]) = views();
+        let note = world.thing(Some(main));
+        if on_a_list {
+            let list = world.thing(Some(main));
+            world.say(Some(main), &[(v::SET, list), (v::MEMBER, note)]);
+            world.include(mission, list);
+        } else {
+            world.include(mission, note);
+        }
+        let now = then.happens_to(&mut world, main, note);
+        match then.is_still_there() {
+            true => sees_all(&world, mission, &[note, now], &[]),
+            false => sees_all(&world, mission, &[], &[note]),
+        }
+    }
+}
+
+/// J9: an included removal, or a withdrawal, of a fact about Tom. It is replaced by one of a fact about Ben, or taken back.
+#[test]
+fn an_included_removal_gives_what_it_says_now() {
+    for role in [v::REMOVES, v::WITHDRAWS] {
+        for (then, on_a_list) in ALL.into_iter().flat_map(|then| [(then, false), (then, true)]) {
+            let (mut world, main, [mission]) = views();
+            let [tom, ben, job] = [(); 3].map(|()| world.thing(Some(main)));
+            let [of_tom, of_ben] = [tom, ben].map(|who| world.say(Some(main), &is(who, job, job)));
+            let gone = world.say(Some(main), &[(role, of_tom)]);
+            if on_a_list {
+                let list = world.thing(Some(main));
+                world.say(Some(main), &[(v::SET, list), (v::MEMBER, gone)]);
+                world.include(mission, list);
+            } else {
+                world.include(mission, gone);
+            }
+            sees_all(&world, mission, &[tom, of_tom, gone], &[ben]);
+            if then == Corrected {
+                let now = world.say(Some(main), &[(v::REPLACES, gone), (role, of_ben)]);
+                sees_all(&world, mission, &[ben, of_ben, now], &[tom, of_tom, gone]);
+                continue;
+            }
+            then.happens_to(&mut world, main, gone);
+            match then.is_still_there() {
+                true => sees_all(&world, mission, &[tom, of_tom, gone], &[ben]),
+                false => sees_all(&world, mission, &[], &[tom, of_tom, gone, ben]),
+            }
+        }
+    }
+}
+
+/// R1205, J7: the alias of Ben follows that of Tom, and each brings in its own where it was recorded.
+#[test]
+fn an_alias_that_goes_on_is_an_entry_only_where_it_was_recorded() {
+    for in_mission in [true, false] {
+        let (mut world, main, [mission, other]) = views();
+        let [text, tom, ben] = [(); 3].map(|()| world.thing(Some(main)));
+        let first = world.say(Some(mission), &[(v::ALIAS, text), (v::OF, tom)]);
+        let place = if in_mission { mission } else { other };
+        let next = world.say(Some(place), &[(v::ALIAS, text), (v::OF, ben), (v::FOLLOWS, first)]);
+        sees_all(&world, mission, &[tom, first], &[]);
+        sees_all(&world, place, &[ben, next], &[]);
+        assert_eq!(world.sees(mission, ben), in_mission);
+    }
+}

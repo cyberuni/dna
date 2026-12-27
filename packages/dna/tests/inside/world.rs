@@ -10,7 +10,10 @@ use dna::{
     datum::{vocabulary as v, Content, Datum, Id},
     store::Store,
 };
-use std::collections::{BTreeSet, HashMap};
+use std::{
+    cell::RefCell,
+    collections::{BTreeSet, HashMap},
+};
 
 const START: i64 = 1_800_000_000_000_000;
 
@@ -273,6 +276,7 @@ impl World {
             dates,
             scopes,
             world: self,
+            known: Known::default(),
         }
     }
 
@@ -284,7 +288,8 @@ impl World {
             let ends: BTreeSet<At> = ends.iter().map(|id| self.places[id]).collect();
             assert_eq!(ends, answers.about[at], "K63: {at}, {moment:?}\n{context}");
         }
-        for view in views {
+        // A correction of a view is one only from when it was recorded, and while nobody withdrew it.
+        for view in views.iter().filter(|view| answers.is_view_now[**view]) {
             let look = self.look(*view, moment);
             let seen = answers.seen(*view);
             for (at, id) in self.ids.iter().enumerate() {
@@ -327,6 +332,30 @@ pub struct Told<'w> {
     /// One for each scope that the question names, which reads the timeline of that.
     scopes: Vec<(Id, Reader<'w, dyn Store>)>,
     world: &'w World,
+    /// Asked once for each datum, because a check asks the same for every datum in every view.
+    known: Known,
+}
+
+#[derive(Default)]
+struct Known {
+    merged: Kept<Vec<Id>>,
+    replaced_by: Kept<Vec<Id>>,
+    stands: Kept<bool>,
+    is_corrected: Kept<bool>,
+    changes: Kept<Vec<Change>>,
+    members: Kept<Vec<Id>>,
+    is_view: Kept<bool>,
+}
+
+type Kept<T> = RefCell<HashMap<Id, T>>;
+
+fn once<T: Clone>(kept: &Kept<T>, id: Id, ask: impl FnOnce() -> Result<T, Refusal>) -> Result<T, Refusal> {
+    if let Some(known) = kept.borrow().get(&id) {
+        return Ok(known.clone());
+    }
+    let answer = ask()?;
+    kept.borrow_mut().insert(id, answer.clone());
+    Ok(answer)
 }
 
 impl Told<'_> {
@@ -374,15 +403,21 @@ impl Whole for Told<'_> {
     }
 
     fn stands(&self, id: Id) -> Result<bool, Refusal> {
-        Ok(self.dates.stands(id)? && self.dates.what_removed(id, None)?.is_empty())
+        once(&self.known.stands, id, || {
+            Ok(self.dates.stands(id)? && self.dates.what_removed(id, None)?.is_empty())
+        })
+    }
+
+    fn is_corrected(&self, id: Id) -> Result<bool, Refusal> {
+        once(&self.known.is_corrected, id, || Ok(!self.dates.stands(id)?))
     }
 
     fn replaced_by(&self, id: Id) -> Result<Vec<Id>, Refusal> {
-        self.attached(id, v::REPLACES)
+        once(&self.known.replaced_by, id, || self.attached(id, v::REPLACES))
     }
 
     fn merged(&self, id: Id) -> Result<Vec<Id>, Refusal> {
-        self.dates.merged(id)
+        once(&self.known.merged, id, || self.dates.merged(id))
     }
 
     fn recorded_in(&self, view: Id) -> Result<Vec<Id>, Refusal> {
@@ -399,27 +434,33 @@ impl Whole for Told<'_> {
     }
 
     fn changes_of(&self, view: Id) -> Result<Vec<Change>, Refusal> {
-        let holding = self.holding(view, v::VIEW)?;
-        let changes = holding.iter().flat_map(|datum| self.changes_in(datum));
-        Ok(changes.filter(|change| change.view == view).collect())
+        once(&self.known.changes, view, || {
+            let holding = self.holding(view, v::VIEW)?;
+            let changes = holding.iter().flat_map(|datum| self.changes_in(datum));
+            Ok(changes.filter(|change| change.view == view).collect())
+        })
     }
 
     fn members(&self, list: Id) -> Result<Vec<Id>, Refusal> {
-        let mut members = vec![];
-        for id in self.attached(list, v::SET)? {
-            let scopes = self.dates.scopes_of(id)?;
-            let mut holds = scopes.is_empty() && self.dates.stands(id)? && self.dates.holds_in_time(id, None)?;
-            for (scope, reader) in self.scopes.iter().filter(|(scope, _)| scopes.contains(scope)) {
-                holds |= reader.stands(id)? && reader.holds_in_time(id, Some(*scope))?;
+        once(&self.known.members, list, || {
+            let mut members = vec![];
+            for id in self.attached(list, v::SET)? {
+                let scopes = self.dates.scopes_of(id)?;
+                let mut holds = scopes.is_empty() && self.dates.stands(id)? && self.dates.holds_in_time(id, None)?;
+                for (scope, reader) in self.scopes.iter().filter(|(scope, _)| scopes.contains(scope)) {
+                    holds |= reader.stands(id)? && reader.holds_in_time(id, Some(*scope))?;
+                }
+                if holds {
+                    members.extend(self.find(id)?.iter().flat_map(|one| one.all(v::MEMBER)));
+                }
             }
-            if holds {
-                members.extend(self.find(id)?.iter().flat_map(|one| one.all(v::MEMBER)));
-            }
-        }
-        Ok(members)
+            Ok(members)
+        })
     }
 
     fn is_view(&self, id: Id) -> Result<bool, Refusal> {
-        Ok(self.dates.types(id, None)?.contains(&v::VIEW))
+        once(&self.known.is_view, id, || {
+            Ok(self.dates.types(id, None)?.contains(&v::VIEW))
+        })
     }
 }

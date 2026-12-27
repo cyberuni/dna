@@ -287,7 +287,7 @@ fn a_view_that_is_included_gives_all_that_is_in_it() {
     assert!(world.sees(team, ben) && !world.sees(mission, ben));
     // A view that is removed gives nothing, and one that is no longer included neither.
     let removal = world.say(Some(main), &[(v::REMOVES, crew)]);
-    assert!(!world.sees(mission, mara) && world.sees(mission, crew));
+    assert!(!world.sees(mission, mara) && !world.sees(mission, crew));
     world.say(Some(main), &[(v::REMOVES, removal)]);
     assert!(world.sees(mission, mara));
     world.say(Some(main), &[(v::WITHDRAWS, inclusion)]);
@@ -322,7 +322,7 @@ fn a_list_gives_its_members_and_not_theirs() {
     world.say(Some(main), &[(v::SET, list), (v::MEMBER, mara)]);
     assert!(world.sees(mission, list) && !world.sees(mission, mara));
     world.say(Some(main), &[(v::REMOVES, teams)]);
-    assert!(!world.sees(mission, ben) && world.sees(mission, teams));
+    assert!(!world.sees(mission, ben) && !world.sees(mission, teams));
 }
 
 /// R1198: taken out wins, until the thing itself is included again.
@@ -815,7 +815,7 @@ fn a_correction_of_what_a_view_said_keeps_its_place() {
     }
 }
 
-/// K65: a correction always keeps its place. The view had Tom, took them out, had Ben in the first place, and Tom again.
+/// K72: a correction always keeps its place. The view had Tom, took them out, had Ben in the first place, and Tom again.
 #[test]
 fn a_thing_that_a_correction_left_out_comes_back_in_its_old_place() {
     let (mut world, main, mission) = two_views();
@@ -843,7 +843,7 @@ fn a_correction_to_what_was_taken_out_since_does_not_bring_it_in() {
     assert!(world.sees(mission, tom));
 }
 
-/// K65: a saying that the view includes is taken out, and then the inclusion is corrected.
+/// K72: a saying that the view includes is taken out, and then the inclusion is corrected.
 #[test]
 fn a_correction_keeps_its_place_for_a_saying_too() {
     let (mut world, main, mission) = two_views();
@@ -911,7 +911,7 @@ fn each_way_from_an_entry_to_what_stands_in_its_place_counts() {
     }
 }
 
-/// K65: a view includes the record that removed a message, and it is there for that.
+/// K68: a view includes the record that removed a message, and it is there for that.
 #[test]
 fn an_included_removal_brings_in_what_it_removed() {
     for role in [v::REMOVES, v::WITHDRAWS] {
@@ -1028,7 +1028,7 @@ fn a_correction_of_a_removal_says_itself_what_it_is_about() {
     assert!(world.sees(mission, note));
 }
 
-/// K65: an included removal is there for what it removed, also when it is an entry of the view. Taking out a saying ends
+/// K68: an included removal is there for what it removed, also when it is an entry of the view. Taking out a saying ends
 /// what its correction gives.
 #[test]
 fn a_saying_is_included_and_taken_out_with_its_correction() {

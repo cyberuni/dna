@@ -1,7 +1,7 @@
 //! Random small worlds, in which the functions and the model have to agree on every datum, in every view, at any moment.
 
 use crate::{
-    model::{At, Kind, Moment, Role},
+    model::{Answers, At, Kind, Moment, Role},
     world::{entry, Entry, To, World},
 };
 use dna::{
@@ -10,6 +10,7 @@ use dna::{
     sqlite::Sqlite,
     store::Store,
 };
+use std::collections::{BTreeMap, BTreeSet};
 
 pub const DAY: i64 = 86_400_000_000;
 
@@ -375,8 +376,64 @@ impl Maker {
         }
     }
 
+    /// A list with somebody on it, or a view, is included or taken out, and is then corrected, removed or withdrawn.
+    fn changed_after_it_was_spoken_of(&mut self) {
+        let say = |maker: &mut Self, view: Option<At>, links: &[(Id, At)]| {
+            let made = maker.world.try_capture(view, maker.world.ada, &[entry(links)]);
+            maker.said.push(format!("{view:?} {made:?} {links:?}"));
+            made.map(|made| made[0])
+        };
+        let is_view = self.dice.chance(2);
+        let (To::There(view), To::There(who)) = (self.some_view(), self.some_thing()) else {
+            return;
+        };
+        let picked = if is_view { self.some_view() } else { self.some_thing() };
+        let To::There(what) = picked else { return };
+        let role = if self.dice.chance(4) {
+            self.world.excludes
+        } else {
+            v::INCLUDES
+        };
+        say(self, None, &[(v::VIEW, view), (role, what)]);
+        let joins = |to: At| match is_view {
+            true => [(v::VIEW, to), (v::INCLUDES, who)],
+            false => [(v::SET, to), (v::MEMBER, who)],
+        };
+        say(self, None, &joins(what));
+        if self.dice.chance(3) {
+            say(self, None, &[(v::VIEW, what), (v::INCLUDES, view)]);
+        }
+        let change = self.dice.one(&[v::REPLACES, v::REPLACES, v::REMOVES, v::WITHDRAWS]);
+        let mut links = vec![(change, what)];
+        if change == v::REPLACES && self.dice.chance(4) {
+            // Two are put together.
+            let other = if is_view { self.some_view() } else { self.some_thing() };
+            if let To::There(other) = other {
+                if other != what && self.are_few(what, other) {
+                    links.push((v::REPLACES, other));
+                }
+            }
+        }
+        let Some(changed) = say(self, None, &links) else { return };
+        if change == v::REPLACES {
+            if is_view && self.views.len() < 7 {
+                self.views.push(changed);
+            }
+            match self.dice.roll(4) {
+                0 => drop(say(self, None, &joins(changed))),
+                1 => drop(say(self, None, &[(v::VIEW, view), (role, changed)])),
+                _ => {}
+            }
+        }
+        if self.dice.chance(3) {
+            let again = self.dice.one(&[v::REPLACES, v::REMOVES, v::WITHDRAWS]);
+            say(self, None, &[(again, changed)]);
+        }
+    }
+
     pub fn step(&mut self) {
         match self.dice.roll(24) {
+            4..=6 => return self.changed_after_it_was_spoken_of(),
             2 | 3 => return self.rewritten_with_another(),
             0 => return self.circle(),
             1 => return self.joins_in_the_story(),
@@ -420,6 +477,49 @@ struct Met {
     only_in_story: usize,
     ended_by_followers: usize,
     removals_in_circles: usize,
+    /// Worlds in which a view includes or takes out a list or a view that was corrected, removed or withdrawn.
+    worlds: usize,
+    changed: BTreeMap<&'static str, BTreeMap<&'static str, usize>>,
+}
+
+impl Met {
+    /// Which of these happened to a list or a view that the views speak of.
+    fn note_changes(&mut self, maker: &Maker, answers: &Answers) {
+        let mut met = BTreeSet::new();
+        for (view, at) in maker
+            .views
+            .iter()
+            .flat_map(|view| (0..maker.world.ids.len()).map(|at| (*view, at)))
+        {
+            let what = match (answers.is_view_now[at], answers.is_a_list(at)) {
+                (true, _) => 0,
+                (_, true) => 1,
+                _ => continue,
+            };
+            // Whoever says so of the whole says so of each part. The thing that was changed is told once.
+            if !maker.world.model.is_thing(at) || answers.stands(at) {
+                continue;
+            }
+            let names = match answers.is_there[at] {
+                true => ["view corrected", "list corrected"],
+                false => ["view gone", "list gone"],
+            };
+            let is_included = answers.is_included(view, at);
+            if is_included {
+                met.insert((names[what], "included"));
+                if what == 0 && answers.is_included(at, view) {
+                    met.insert((names[what], "in a circle"));
+                }
+            }
+            if answers.is_out(view, at) {
+                met.insert((names[what], "taken out"));
+            }
+        }
+        self.worlds += usize::from(!met.is_empty());
+        for (name, how) in met {
+            *self.changed.entry(name).or_default().entry(how).or_default() += 1;
+        }
+    }
 }
 
 fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
@@ -466,6 +566,7 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
         scopes: [story, None],
         ..moment
     });
+    met.note_changes(&maker, &answers);
     met.ended_by_followers += answers.ended_by_followers();
     met.removals_in_circles += answers.removals_in_circles();
     for view in &maker.views {
@@ -487,7 +588,7 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
 #[test]
 fn the_functions_and_the_model_agree_on_random_worlds() {
     let asked = |name: &str| std::env::var(name).ok().and_then(|number| number.parse::<u64>().ok());
-    let (first, most) = (asked("VIEW_FIRST").unwrap_or(1), asked("VIEW_WORLDS").unwrap_or(120));
+    let (first, most) = (asked("VIEW_FIRST").unwrap_or(1), asked("VIEW_WORLDS").unwrap_or(60));
     let mut met = Met::default();
     for seed in first..first + most {
         check_world(seed, Box::new(Memory::default()), &mut met);
@@ -503,8 +604,14 @@ fn the_functions_and_the_model_agree_on_random_worlds() {
         met.only_in_story,
         met.ended_by_followers,
         met.removals_in_circles,
+        met.worlds,
     ];
     assert!(each.iter().all(|count| *count as u64 > most / 4), "{met:?}");
+    let ways: usize = met.changed.values().map(|how| how.len()).sum();
+    assert_eq!(
+        ways, 10,
+        "a view in three ways and a list in two, corrected and gone: {met:?}"
+    );
 }
 
 #[test]

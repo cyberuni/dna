@@ -551,9 +551,7 @@ impl Run {
         }
         let text = *known[self.below(known.len())];
         let (id, by) = (self.texts[&text].id.clone().unwrap(), &self.by[of.store]);
-        let told = self
-            .place
-            .dna(store, &["datum", "erase", &id, "--field", "name", "--by", by]);
+        let told = self.place.dna(store, &["datum", "erase", &id, "--yes", "--by", by]);
         let file = self.file(store).unwrap();
         match told {
             Ok(told) => {

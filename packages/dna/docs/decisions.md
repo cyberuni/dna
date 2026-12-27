@@ -1073,3 +1073,15 @@ The list of the aliases of a datum called the same time `since`. Of a fact, `sin
 What programs get over the service keeps `at`, and so does `do` as JSON. So a program does not have to change how it reads times when it takes a newer DNA. The client of 0.1.0 itself is refused, whatever the word is. Chosen by the coordinating agent.
 Alternatives: `created_at`; both words beside each other for programs, which says one thing twice in each answer.
 What would change it: a new form of the requests, which could use the same word for programs.
+
+**D170. The name of a view names a datum.** Agent, on 2026-12-27, after the owner's answer to Q139 of the coordinating agent: "View is a datum, and \"current\" or \"current_date\" is just a field. Just like in Asana, the project has fields for tasks, but itself can also has fields to record information about itself." The owner did not say how a command reads the name of a view. That is assumed here.
+`dna view show main` worked, and `dna fact add main current_date=0893-06-01` said that `main` was no name of a datum. So a person had to find the identity of the view first. Now every command that takes a datum takes the name of a view too. The name is read without letter case when nothing is exact, as the name of any datum is. A view need not include itself to be named.
+The requests that programs send keep their form: they take identities, and `view` takes a name. The client and the tools for agents resolve no names, so they did not change.
+Alternatives: a `name` fact in each view, which needs a change to each store that exists; the name read by the question `named`, which would also change what programs get and who `--by` can mean.
+What would change it: views that are named by their field `name`, like other things.
+
+**D171. A text that could mean a thing or a view is refused.** Agent, on 2026-12-27. Assumed.
+Two datums of one name are refused with the list of both. The same holds when one of them is a view. A script that named a thing keeps working while no view has a like name. When one has, it is refused, and never comes to mean the view. An alias or a word that is exactly the text is read first, as before. A removed view is not in the way, as the name of no removed datum is.
+`datum add` with the name of a view says so, as it does for the name of any datum.
+Alternatives: the thing is read without a word, so a person who types the name of the view changes the wrong datum; the view is read, so a script that named a thing changes meaning.
+What would change it: a way to say in a command that a view is meant, or a rule that no thing may be named like a view.

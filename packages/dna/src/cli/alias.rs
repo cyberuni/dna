@@ -253,7 +253,7 @@ fn still_leads(cli: &Cli<'_>, names: &Names<'_>, text: &str) -> Result<Option<(V
             false => names.alias(text)?,
         };
         if found.is_empty() {
-            found = names.having(text, any_case)?;
+            found = names.having_with_views(text, any_case)?;
         }
         if !found.is_empty() {
             break;
@@ -278,7 +278,7 @@ fn gone(alias: &str, view: &str) -> Stop {
 /// What else the text is the name of. An alias is read before a name, so the text no longer finds those.
 fn also_name_of(names: &Names<'_>, alias: &str, datum: &str) -> Result<Vec<Value>, Stop> {
     // Also those whose name differs only by case, which the text found until now.
-    let having = names.having(alias, true)?;
+    let having = names.having_with_views(alias, true)?;
     Ok(having.into_iter().filter(|one| one != datum).map(Value::from).collect())
 }
 

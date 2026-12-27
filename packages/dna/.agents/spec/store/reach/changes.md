@@ -982,6 +982,8 @@ Letter case is read as R1002 says, and `datum find` is gone (decisions#D146). Up
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
 
+Agent's choice, 2026-12-27 (decisions#D170). The sentence that a view is no datum in this sense was about what an argument asks for. It read as if the name of a view named no datum. Updated through the command: text; added sdd.decided-by decisions#D170.
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.
@@ -2207,3 +2209,41 @@ the third round of the judge found it, after the review of dna#147 Updated throu
 F162 of the second review of dna#147 Updated through the command: text.
 
 the judge of the specs, in the round after the second review of dna#147 (J22) Updated through the command: text.
+
+## R1240
+
+Agent's choice, 2026-12-27 (decisions#D170). Step 7a of the plan for new views: a command that takes a datum refused the name of a view.
+
+Renumbered through the command from R1186 to R1240.
+
+Cold judge, 2026-12-27, first round (F3): two people could build `--include` in two ways. It takes people as before. Updated through the command: text.
+
+## R1241
+
+Agent's choice, 2026-12-27 (decisions#D171). Two datums of one name are refused with both, and a script that names a thing must not begin to mean the view.
+
+Cold judge, 2026-12-27, first round (F1, F2, F6): the last sentence claimed more than the rule does, and the order with R1002 could be read in two ways. Updated through the command: text.
+
+## R1242
+
+Agent's choice, 2026-12-27 (decisions#D171). A removed datum is found by no name.
+
+Cold judge, 2026-12-27, second round (G2): no rule said whether a view that differs only by case is taken for a removed one. Updated through the command: text.
+
+## R1243
+
+Agent's choice, 2026-12-27 (decisions#D170). What a view includes is shown by view show, and datum show did not lead there.
+
+## R1244
+
+Agent's choice, 2026-12-27 (decisions#D170). The refusal of forget#R1166 and capture#R1141 has to hold on each way to name the view.
+
+Cold judge, 2026-12-27, first round (F5): a name can lead to another datum too. Updated through the command: text.
+
+## R1245
+
+Agent's choice, 2026-12-27 (decisions#D170). A new thing or alias can change what the name of a view means, so the answer says it.
+
+Cold judge, 2026-12-27, first round (F4): two commands that say the same were not named. Updated through the command: text.
+
+Cold judge, 2026-12-27, second round (G3): `set add --name` was not named. Updated through the command: text.

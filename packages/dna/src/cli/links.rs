@@ -380,7 +380,7 @@ impl Names<'_> {
             return Ok(vec![]);
         }
         // Both take in the exact text, so most words are done after these.
-        if self.alias_in_any_case(text)?.is_empty() && self.having(text, true)?.is_empty() {
+        if self.alias_in_any_case(text)?.is_empty() && self.having_with_views(text, true)?.is_empty() {
             return Ok(vec![]);
         }
         match self.datum(text) {

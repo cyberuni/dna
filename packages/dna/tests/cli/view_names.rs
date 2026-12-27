@@ -1,0 +1,238 @@
+//! The name of a view names it wherever a datum is named (reach#R1240 to R1245).
+
+use super::names::Ada;
+use serde_json::json;
+
+fn view(ada: &Ada, name: &str) -> String {
+    ada.json(&["view", "show", name])["view"].as_str().unwrap().to_owned()
+}
+
+fn second(ada: &Ada, name: &str) -> String {
+    let added = ada.json(&["view", "add", name, "--by", "Ada", "--include", "Ada"]);
+    added["view"].as_str().unwrap().to_owned()
+}
+
+/// What the facts of a datum hold, as `fact show` tells them.
+fn held(ada: &Ada, datum: &str) -> String {
+    ada.done(&["fact", "show", datum, "current_date"])
+}
+
+/// The identities that a refusal of a text that leads to several lists.
+fn several(ada: &Ada, typed: &[&str]) -> Vec<String> {
+    let told = ada.run(&[&["--format", "json"], typed].concat());
+    assert_eq!(told.status, 1, "{typed:?} {} {}", told.out, told.err);
+    let refused: serde_json::Value = serde_json::from_str(&told.err).unwrap();
+    assert_eq!(refused["cause"], "several-named", "{typed:?} {refused}");
+    let found = refused["found"].as_array().unwrap().iter();
+    found.map(|id| id.as_str().unwrap().to_owned()).collect()
+}
+
+fn cause(ada: &Ada, typed: &[&str]) -> String {
+    let told = ada.run(&[&["--format", "json"], typed].concat());
+    assert_eq!(told.status, 1, "{typed:?} {} {}", told.out, told.err);
+    let refused: serde_json::Value = serde_json::from_str(&told.err).unwrap();
+    refused["cause"].as_str().unwrap().to_owned()
+}
+
+#[test]
+fn a_command_that_takes_a_datum_takes_the_name_of_a_view() {
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    ada.done(&["fact", "add", "chat", "current_date=0893-06-01"]);
+    assert!(held(&ada, "chat").contains("0893-06-01"));
+    assert!(held(&ada, &chat).contains("0893-06-01"));
+    ada.done(&["fact", "change", "chat", "current_date=0894-01-01"]);
+    assert!(held(&ada, "chat").contains("0894-01-01"));
+    assert_eq!(ada.json(&["datum", "show", "chat"])["datum"], chat.as_str());
+    // A value that links, and a search for the link.
+    let ben = ada.add(&["Ben", "home=@chat"]);
+    let found = ada.done(&["datum", "search", "home=@chat"]);
+    assert!(found.contains(&ben), "{found}");
+    // A word that is kept, and would link with an `@`.
+    let told = ada.done(&["fact", "add", &ben, "place=chat"]);
+    assert!(told.contains("could_link") && told.contains(&chat), "{told}");
+    ada.done(&["alias", "add", "chat", "the-chat"]);
+    assert_eq!(ada.json(&["datum", "show", "the-chat"])["datum"], chat.as_str());
+}
+
+#[test]
+fn the_name_of_a_view_is_read_without_letter_case_when_nothing_is_exact() {
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    assert_eq!(ada.json(&["datum", "show", "Chat"])["datum"], chat.as_str());
+}
+
+#[test]
+fn the_name_of_a_view_is_read_with_several_views_and_with_all() {
+    let ada = Ada::new();
+    let other = second(&ada, "mission");
+    assert_eq!(ada.json(&["datum", "show", "mission"])["datum"], other.as_str());
+    assert_eq!(
+        ada.json(&["datum", "show", "mission", "--all"])["datum"],
+        other.as_str()
+    );
+}
+
+#[test]
+fn a_thing_and_a_view_of_one_name_are_both_listed() {
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    let added = ada.json(&["datum", "add", "chat"]);
+    let thing = added["datum"].as_str().unwrap().to_owned();
+    assert_eq!(added["name_is_also_of"], json!([chat]));
+    for typed in [
+        &["datum", "show", "chat"][..],
+        &["fact", "show", "chat"],
+        &["fact", "add", "chat", "current_date=0893-06-01"],
+        &["datum", "remove", "chat"],
+        &["datum", "erase", "chat", "--yes"],
+    ] {
+        let mut found = several(&ada, typed);
+        found.sort();
+        let mut both = vec![chat.clone(), thing.clone()];
+        both.sort();
+        assert_eq!(found, both, "{typed:?}");
+    }
+    assert_eq!(ada.json(&["datum", "show", &thing])["datum"], thing.as_str());
+    // The view commands read views only.
+    assert_eq!(view(&ada, "chat"), chat);
+}
+
+#[test]
+fn a_text_that_named_a_thing_never_comes_to_mean_the_view() {
+    // By its name in another letter case.
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    let thing = ada.add(&["Chat"]);
+    assert_eq!(several(&ada, &["datum", "show", "chat"]).len(), 2);
+    // Its own name, exactly, still leads to the thing.
+    assert_eq!(ada.json(&["datum", "show", "Chat"])["datum"], thing.as_str());
+    assert_eq!(ada.json(&["datum", "show", &chat])["datum"], chat.as_str());
+
+    // By an alias in another letter case.
+    let ada = Ada::new();
+    ada.add(&["Ben", "--alias", "CHAT"]);
+    assert_eq!(several(&ada, &["datum", "show", "chat"]).len(), 2);
+}
+
+#[test]
+fn an_alias_is_read_before_the_name_of_a_view() {
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    let thing = ada.add(&["Ben"]);
+    let told = ada.json(&["alias", "add", &thing, "chat"]);
+    assert_eq!(told["also_name_of"], json!([chat]));
+    assert_eq!(ada.json(&["datum", "show", "chat"])["datum"], thing.as_str());
+    // Once the alias is gone, the text is the name of the view again, and the answer says so.
+    let told = ada.done(&["alias", "remove", "chat"]);
+    assert!(told.contains(&chat), "{told}");
+    assert_eq!(ada.json(&["datum", "show", "chat"])["datum"], chat.as_str());
+}
+
+#[test]
+fn an_alias_that_is_given_or_taken_says_the_view_of_that_name() {
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    let added = ada.json(&["datum", "add", "Ben", "--alias", "chat"]);
+    assert_eq!(added["also_name_of"], json!([chat]));
+    let told = ada.done(&["alias", "change", "chat", "ben"]);
+    assert!(told.contains(&chat), "{told}");
+}
+
+#[test]
+fn a_removed_view_is_not_found_by_its_name() {
+    let ada = Ada::new();
+    let other = second(&ada, "mission");
+    ada.done(&["view", "remove", "mission", "--by", "Ada"]);
+    for typed in [
+        &["datum", "show", "mission"][..],
+        &["fact", "show", "mission"],
+        &["fact", "add", "mission", "current_date=0893-06-01"],
+        &["datum", "erase", "mission"],
+    ] {
+        assert_eq!(cause(&ada, typed), "removed-view", "{typed:?}");
+    }
+    assert_eq!(cause(&ada, &["datum", "remove", "mission"]), "already-removed");
+    assert_eq!(ada.json(&["datum", "show", &other])["datum"], other.as_str());
+    ada.done(&["fact", "add", &other, "current_date=0893-06-01"]);
+    // A thing of that name is the one that the name leads to.
+    let thing = ada.add(&["mission"]);
+    assert_eq!(ada.json(&["datum", "show", "mission"])["datum"], thing.as_str());
+}
+
+#[test]
+fn datum_show_of_a_view_leads_to_view_show() {
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    for typed in ["chat", &chat] {
+        let told = ada.run(&["datum", "show", typed]);
+        let help = told.help();
+        let offered = help.iter().find(|one| one.contains("view show"));
+        assert!(offered.is_some_and(|one| one.ends_with("view show chat")), "{help:?}");
+    }
+    let other = second(&ada, "mission");
+    ada.done(&["view", "remove", "mission", "--by", "Ada"]);
+    let help = ada.run(&["datum", "show", &other]).help();
+    assert!(
+        help.iter().any(|one| one.ends_with(&format!("view show {other}"))),
+        "{help:?}"
+    );
+    let ben = ada.add(&["Ben"]);
+    let help = ada.run(&["datum", "show", &ben]).help();
+    assert!(!help.iter().any(|one| one.contains("view show")), "{help:?}");
+}
+
+#[test]
+fn the_view_that_always_stays_is_neither_removed_nor_erased() {
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    for typed in ["chat", "Chat", &chat] {
+        assert_eq!(cause(&ada, &["datum", "remove", typed]), "view-stays");
+        assert_eq!(cause(&ada, &["datum", "erase", typed]), "view-stays");
+        assert_eq!(cause(&ada, &["datum", "erase", typed, "--yes"]), "view-stays");
+    }
+    assert_eq!(cause(&ada, &["view", "remove", "chat", "--by", "Ada"]), "view-stays");
+    assert_eq!(view(&ada, "chat"), chat);
+}
+
+#[test]
+fn a_new_name_says_which_view_differs_from_it_only_by_case() {
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    let added = ada.json(&["datum", "add", "Chat"]);
+    assert_eq!(added["name_differs_by_case_from"], json!([chat]));
+}
+
+#[test]
+fn a_view_is_listed_with_several_things_of_its_name() {
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    ada.add(&["chat"]);
+    ada.add(&["chat"]);
+    let found = several(&ada, &["datum", "show", "chat"]);
+    assert_eq!(found.len(), 3, "{found:?}");
+    assert!(found.contains(&chat), "{found:?}");
+}
+
+#[test]
+fn the_name_of_a_removed_view_does_not_lead_to_one_that_differs_by_case() {
+    let ada = Ada::new();
+    second(&ada, "mission");
+    let other = second(&ada, "Mission");
+    ada.done(&["view", "remove", "mission", "--by", "Ada"]);
+    assert_eq!(cause(&ada, &["datum", "show", "mission"]), "removed-view");
+    assert_eq!(
+        cause(&ada, &["fact", "add", "mission", "current_date=0893-06-01"]),
+        "removed-view"
+    );
+    assert_eq!(ada.json(&["datum", "show", "Mission"])["datum"], other.as_str());
+}
+
+#[test]
+fn set_add_says_which_view_differs_from_a_new_name_only_by_case() {
+    let ada = Ada::new();
+    let chat = view(&ada, "chat");
+    let list = ada.add(&["todo"]);
+    let added = ada.json(&["set", "add", &list, "--name", "Chat"]);
+    assert_eq!(added["name_differs_by_case_from"], json!([chat]));
+}

@@ -159,8 +159,8 @@ pub fn differing_by_case(names: &Names<'_>, name: Option<&str>) -> Vec<Value> {
         return vec![];
     };
     let all = || -> Result<Vec<String>, Stop> {
-        let exact = [names.alias(name)?, names.having(name, false)?].concat();
-        let mut found = [names.alias_in_any_case(name)?, names.having(name, true)?].concat();
+        let exact = [names.alias(name)?, names.having_with_views(name, false)?].concat();
+        let mut found = [names.alias_in_any_case(name)?, names.having_with_views(name, true)?].concat();
         found.retain(|one| !exact.contains(one));
         found.sort_unstable();
         found.dedup();
@@ -371,7 +371,7 @@ impl Add {
         new.can_be_made(&names)?;
         let mut notes = self.notes(&names, name)?;
         let also = match names.view_if_any() {
-            Some(_) => names.having(name, false)?,
+            Some(_) => names.having_with_views(name, false)?,
             None => {
                 notes.push("no view is named, so DNA did not look for others of this name".into());
                 vec![]

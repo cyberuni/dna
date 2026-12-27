@@ -5,19 +5,23 @@ description: Let an agent remember facts about your machines, accounts and habit
 
 **The need.** Each session, you tell your agent the same things again: which port the server uses, which version runs there. Notes in a file help until one of them is stale, and nothing says which.
 
-**What you get.** Facts that every session can look up. When one changes, the new value takes its place, and the old one is still there when you ask for it.
+**What you get.** Facts that every session can look up. When one changes, the new value takes its place, and the old one is still there when you ask for it. Afterwards you can ask your agent "Which Ubuntu version runs on my web server, and which one ran before?", and it knows both.
 
 You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-the-program), and a terminal with bash or zsh. The last part uses Claude Code, and any agent that speaks MCP will do.
 
 ## 1. Set up
 
+A view says whose facts count. This one is called `home`, and includes you and an agent called `helper`:
+
 ```sh
-export DNA_VIEW=home
-dna view add home --by Ada --include Ada --include helper
 export DNA_BY=Ada
+dna view add home --include Ada --include helper
+export DNA_VIEW=home
 ```
 
-`DNA_BY` says who is writing, so that you need not say it in each command.
+The two variables save typing. `DNA_BY` is who is writing, and `DNA_VIEW` is the view that the commands use. Put your own name in the place of Ada. If you have a view already, [Ada stays one person](/dna/concepts/views/#another-view-for-the-same-people) in both.
+
+This uses your own store, which is the one that your agent will read. To practice first, [name another file](/dna/start/#2-use-a-store-for-practice).
 
 ## 2. Remember a thing
 
@@ -25,24 +29,26 @@ export DNA_BY=Ada
 dna datum add "web server" os="Ubuntu 22.04" "ssh port"=2222 --alias web-server
 ```
 
-The name comes first, and then what you know about it, as `field=value`. The alias is a short name that you choose. You can use it wherever a command asks for a datum.
+The name comes first, and then what you know about it, as `field=value`. The alias is a short name that you choose. You can use it wherever a command asks for a datum:
 
 ```sh
 dna datum show web-server
 ```
 
 ```text
-datum: 014ecm26/11
+datum: yga96qsz/11
 name: web server
 aliases: web-server
-by: Ada (014ecm26/3)
-at: "2026-12-26T02:26:41.981175Z"
+by: Ada (yga96qsz/3)
+at: "2026-12-27T03:52:48.393885Z"
 facts[3]{field,value,by,fact}:
-  name,web server,Ada (014ecm26/3),014ecm26/12
-  os (014ecm26/15),Ubuntu 22.04,Ada (014ecm26/3),014ecm26/18
-  ssh port (014ecm26/19),2222,Ada (014ecm26/3),014ecm26/22
+  name,web server,Ada (yga96qsz/3),yga96qsz/12
+  os (yga96qsz/15),Ubuntu 22.04,Ada (yga96qsz/3),yga96qsz/18
+  ssh port (yga96qsz/19),2222,Ada (yga96qsz/3),yga96qsz/22
 linked_by: "0 facts link to \"web-server\""
 ```
+
+Each fact says who recorded it, and has an identity of its own, in the last column. Yours will differ. The answers on this page are shown without their `help` lines, which offer commands that may come next.
 
 ## 3. Change a fact
 
@@ -55,13 +61,19 @@ dna fact show web-server os --history
 
 ```text
 facts[2]{value,since,until,became,into,by,fact}:
-  Ubuntu 24.04,"2026-12-24T11:20:28.665353Z","",holds,"",Ada (014ecm26/3),014ecm26/24
-  Ubuntu 22.04,"","2026-12-24T11:20:28.665353Z",changed,014ecm26/24,Ada (014ecm26/3),014ecm26/18
+  Ubuntu 24.04,"2026-12-27T03:52:48.514821Z","",holds,"",Ada (yga96qsz/3),yga96qsz/24
+  Ubuntu 22.04,"","2026-12-27T03:52:48.514821Z",changed,yga96qsz/24,Ada (yga96qsz/3),yga96qsz/18
 ```
 
-If you only typed it wrongly, use `fact correct`. Then DNA knows that the old value was never true.
+| When | Say |
+| --- | --- |
+| The world changed | `dna fact change` |
+| You typed it wrongly, and it was never true | `dna fact correct` |
+| It no longer holds, and nothing takes its place | `dna fact remove` |
 
-When you do not remember what you called something, [search for its words](/dna/using/command-line/#search):
+## 4. Find it again
+
+When you do not remember what you called something, search for its words:
 
 ```sh
 dna datum search ubuntu
@@ -69,14 +81,12 @@ dna datum search ubuntu
 
 ```text
 found[1]{datum,name,field,value}:
-  014ecm26/11,web server,os (014ecm26/16),Ubuntu 24.04
-help[1]:
-  dna datum show 014ecm26/11 --view home
+  yga96qsz/11,web server,os (yga96qsz/15),Ubuntu 24.04
 ```
 
-It finds what holds now, so not Ubuntu 22.04.
+It finds what holds now, so Ubuntu 24.04 and not 22.04. A word also finds longer words that begin with it.
 
-## 4. Let an agent use it
+## 5. Let an agent use it
 
 Run this once. It gives Claude Code the store, as `helper`. For another agent, see [Agents](/dna/using/agents/#connect-an-agent).
 

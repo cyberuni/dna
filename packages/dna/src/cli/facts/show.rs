@@ -1051,12 +1051,10 @@ impl<'n, 'a> History<'n, 'a> {
     /// What became of a fact that others followed, and until when it held. What is before what on the timeline of its
     /// scope says it, and never the names of the points (R234).
     fn changed(&mut self, id: &str, scope: &Value, into: Vec<String>) -> Result<(Became, Option<String>), Stop> {
-        // The starts of the followers that have one, each with its place.
+        // Where each follower starts. One with no start does from the beginning of the timeline (R233).
         let mut starts = vec![];
         for one in &into {
-            if let Some(point) = self.gathered.taken(one, "starts at")? {
-                starts.push((self.gathered.place(&self.asked, scope, &point)?, point));
-            }
+            starts.push(self.start(scope, one)?);
         }
         // Of several, which is first is known only when each has a place.
         if starts.len() > 1 && starts.iter().any(|(place, _)| place.is_none()) {
@@ -1065,15 +1063,25 @@ impl<'n, 'a> History<'n, 'a> {
         let Some((until, point)) = starts.into_iter().min_by_key(|(place, _)| *place) else {
             return Ok((Became::Changed(into), None));
         };
-        let since = match self.gathered.taken(id, "starts at")? {
-            Some(point) => self.gathered.place(&self.asked, scope, &point)?,
-            None => None,
-        };
+        let (since, _) = self.start(scope, id)?;
         // Where the order is not known, it is not said that it never held.
         if since.zip(until).is_some_and(|(since, until)| until <= since) {
             return Ok((Became::NeverHeld(into), None));
         }
-        Ok((Became::Changed(into), self.gathered.date(&point)?))
+        let until = match point {
+            Some(point) => self.gathered.date(&point)?,
+            None => None,
+        };
+        Ok((Became::Changed(into), until))
+    }
+
+    /// Where a fact starts on the timeline of a scope, with the point that it says. No place means that the point has
+    /// none there, and no point that it starts at the beginning.
+    fn start(&mut self, scope: &Value, id: &str) -> Result<(Option<i64>, Option<String>), Stop> {
+        Ok(match self.gathered.taken(id, "starts at")? {
+            Some(point) => (self.gathered.place(&self.asked, scope, &point)?, Some(point)),
+            None => (Some(i64::MIN), None),
+        })
     }
 
     /// The row of one fact that no history lists, and why it does not.

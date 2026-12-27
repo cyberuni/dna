@@ -1108,6 +1108,8 @@ Cold judge after the review, 2026-12-27, second round: J10. Updated through the 
 
 The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#D168). Updated through the command: text.
 
+Cold judge after the laws, 2026-12-27, first round: what is in a view apart from what is seen, an included thing that was replaced, a removed view, an alias that only goes on. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1173,6 +1175,8 @@ The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is an
 The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
 
 The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
+Cold judge after the laws, 2026-12-27, first round: what is in a view apart from what is seen, an included thing that was replaced, a removed view, an alias that only goes on. Updated through the command: text.
 
 ## K66
 
@@ -1266,6 +1270,8 @@ The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is an
 
 The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
 
+Cold judge after the laws, 2026-12-27, first round: what is in a view apart from what is seen, an included thing that was replaced, a removed view, an alias that only goes on. Updated through the command: text.
+
 ## R1200
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G8 of the plan.
@@ -1314,6 +1320,8 @@ Independent review, 2026-12-27, F270.
 
 The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.
 
+Cold judge after the laws, 2026-12-27, first round: what is in a view apart from what is seen, an included thing that was replaced, a removed view, an alias that only goes on. Updated through the command: text.
+
 ## R1206
 
 Independent review, 2026-12-27, F271.
@@ -1341,6 +1349,8 @@ Third independent review, 2026-12-27, F285. Updated through the command: text.
 Cold judge after the third review, 2026-12-27: J1 and J2. Updated through the command: text.
 
 The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.
+
+Cold judge after the laws, 2026-12-27, first round: what is in a view apart from what is seen, an included thing that was replaced, a removed view, an alias that only goes on. Updated through the command: text.
 
 ## R1210
 

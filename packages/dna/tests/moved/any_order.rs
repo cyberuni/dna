@@ -20,14 +20,40 @@ use std::{
 /// Every text that is in a store, by its number.
 type Held = BTreeSet<usize>;
 
+/// What is known of one file.
+#[derive(Clone, Default)]
+struct Of {
+    /// What it has to hold, or to say that it lacks something.
+    held: Held,
+    /// What was erased from it for good.
+    erased: Held,
+    /// Which of the two stores it is, or a copy of that.
+    store: usize,
+}
+
+/// What is known of one text.
+struct Text {
+    store: usize,
+    /// Those that were asked for at the same moment have the same one.
+    moment: usize,
+    /// Its datum, once it was confirmed.
+    id: Option<String>,
+}
+
 struct Run {
     place: Place,
     seed: u64,
     random: u64,
-    /// What each file has to hold, or to say that it lacks something. A file is known by its number on the drive.
-    expected: BTreeMap<u64, Held>,
+    /// A file is known by its number on the drive.
+    expected: BTreeMap<u64, Of>,
     /// Copies that were made together with their logs, by all of their bytes, and what each holds.
-    whole: Vec<(u64, Held)>,
+    whole: Vec<(u64, Of)>,
+    texts: BTreeMap<usize, Text>,
+    moment: usize,
+    /// Who records, in each of the two stores.
+    by: Vec<String>,
+    /// Which file is at each place, after the last thing that a person did to them. DNA moves, makes and removes none.
+    there: BTreeMap<String, u64>,
     /// How often a store was opened without what is missing, because it said so.
     told: usize,
     /// How often a store said that it lacks something, and lacked nothing that was confirmed.
@@ -37,6 +63,8 @@ struct Run {
     /// A service was killed. When that was in the milliseconds between the note in the file and the change that takes it
     /// back, the file alone says that it lacks something, and is whole (D158).
     is_cut: bool,
+    /// What SQLite shares beside one store was put beside another one, or came back, and a service can still have it open.
+    is_swapped: bool,
     /// How often a service was too slow to begin, or to let go of the file, and that was refused. A machine whose drive is
     /// busy can take longer than DNA waits.
     slow: usize,
@@ -58,19 +86,41 @@ impl Run {
             random: seed.wrapping_mul(0x9e37_79b9_7f4a_7c15) | 1,
             expected: BTreeMap::new(),
             whole: vec![],
+            texts: BTreeMap::new(),
+            moment: 0,
+            by: vec![],
+            there: BTreeMap::new(),
             told: 0,
             wrongly: 0,
             unsure: Held::new(),
             is_cut: false,
+            is_swapped: false,
             slow: 0,
             count: 0,
             folders: 0,
             reader: None,
             done: vec![],
         };
-        run.expected.insert(run.file("a/x.dna").unwrap(), Held::new());
-        run.capture("a/x.dna", 3);
+        run.begins("a/x.dna");
+        if run.below(2) == 0 {
+            run.place
+                .dna("b/x.dna", &["view", "new", "home", "--by", "Ada"])
+                .unwrap();
+            run.begins("b/x.dna");
+        }
         run
+    }
+
+    fn begins(&mut self, store: &str) {
+        let of = Of {
+            store: self.by.len(),
+            ..Of::default()
+        };
+        self.expected.insert(self.file(store).unwrap(), of);
+        let found = self.place.dna(store, &["view", "list"]).unwrap();
+        self.by.push(found["views"][0]["includes"][0].as_str().unwrap().into());
+        self.there = self.files();
+        self.capture(store, 3);
     }
 
     fn below(&mut self, end: usize) -> usize {
@@ -97,6 +147,86 @@ impl Run {
         fs::metadata(self.place.at(store)).ok().map(|file| file.ino())
     }
 
+    /// The place of a store that a link leads to, or its own.
+    fn real(&self, store: &str) -> String {
+        let real = fs::canonicalize(self.place.at(store)).ok();
+        let real = real.and_then(|real| Some(real.strip_prefix(self.place.at("")).ok()?.to_str()?.to_owned()));
+        real.unwrap_or_else(|| store.into())
+    }
+
+    fn is_link(&self, store: &str) -> bool {
+        self.place.at(store).is_symlink()
+    }
+
+    /// Every file of a store, and no link.
+    fn files(&self) -> BTreeMap<String, u64> {
+        let all = self.stores().into_iter().filter(|store| !self.is_link(store));
+        all.filter_map(|store| Some((store.clone(), self.file(&store)?)))
+            .collect()
+    }
+
+    /// A person did something in these folders, and nobody did anything to the stores in the others.
+    fn changed(&mut self, folders: &[&str]) {
+        let there = self.files();
+        let others = |all: &BTreeMap<String, u64>| {
+            let mut all = all.clone();
+            all.retain(|store, _| !folders.contains(&store.split_once('/').unwrap().0));
+            all
+        };
+        if others(&there) != others(&self.there) {
+            self.fails(format!("the stores were {:?}, and are {there:?}", self.there));
+        }
+        self.there = there;
+    }
+
+    /// Looks at what a store holds, against everything that was asked of it.
+    fn judges(&mut self, store: &str, held: &Held, is_told: bool) {
+        let file = self
+            .file(store)
+            .unwrap_or_else(|| self.fails(format!("{store} is gone")));
+        let Some(of) = self.expected.get(&file).cloned() else {
+            self.fails(format!("nobody made the store at {store}"));
+        };
+        let text = |text: &usize| &self.texts[text];
+        let of_another: Vec<_> = held.iter().filter(|one| text(one).store != of.store).collect();
+        if !of_another.is_empty() {
+            self.fails(format!("{store} holds {of_another:?} of another store"));
+        }
+        let lost: Held = of.held.difference(held).copied().collect();
+        if is_told {
+            // It can lack the newest ones only.
+            let newest = of.held.intersection(held).map(|one| text(one).moment).max();
+            let wrong: Vec<_> = lost.iter().filter(|one| Some(text(one).moment) < newest).collect();
+            if !wrong.is_empty() {
+                self.fails(format!("{store} lacks {wrong:?}, and holds what came later: {held:?}"));
+            }
+            self.told += 1;
+            self.wrongly += usize::from(lost.is_empty());
+            if lost.is_empty() {
+                let unsure: Vec<_> = self.unsure.difference(held).copied().collect();
+                self.done.push(format!(
+                    "{store} lacks nothing that was confirmed, and said that it lacks something. Not told of: {unsure:?}. A \
+                     service was killed: {}",
+                    self.is_cut
+                ));
+                if unsure.is_empty() && !self.is_cut {
+                    self.fails(format!("{store} lacks nothing, and nothing explains why it says so"));
+                }
+            }
+        } else {
+            if !lost.is_empty() {
+                self.fails(format!("{store} lacks {lost:?} without a word"));
+            }
+            let back: Vec<_> = of.erased.intersection(held).collect();
+            if !back.is_empty() {
+                self.fails(format!("{store} holds {back:?} again, which were erased"));
+            }
+        }
+        let of = self.expected.get_mut(&file).unwrap();
+        of.erased.retain(|one| !held.contains(one));
+        of.held = held.clone();
+    }
+
     fn stores(&self) -> Vec<String> {
         let all = fs::read_dir(self.place.at("")).unwrap().flatten();
         let names = all.map(|folder| format!("{}/x.dna", folder.file_name().to_string_lossy()));
@@ -112,29 +242,7 @@ impl Run {
             let refused = match self.place.dna(store, &["change", "list", "--most", "5000"]) {
                 Ok(held) => {
                     let held = numbers(&held);
-                    let file = self
-                        .file(store)
-                        .unwrap_or_else(|| self.fails(format!("{store} is gone")));
-                    let expected = self.expected.entry(file).or_default();
-                    let lost: Vec<_> = expected.difference(&held).copied().collect();
-                    if is_told {
-                        self.told += 1;
-                        self.wrongly += usize::from(lost.is_empty());
-                        if lost.is_empty() {
-                            let unsure: Vec<_> = self.unsure.difference(&held).copied().collect();
-                            self.done.push(format!(
-                                "{store} lacks nothing that was confirmed, and said that it lacks something. Not told of: \
-                                 {unsure:?}. A service was killed: {}",
-                                self.is_cut
-                            ));
-                            if unsure.is_empty() && !self.is_cut {
-                                self.fails(format!("{store} lacks nothing, and nothing explains why it says so"));
-                            }
-                        }
-                    } else if !lost.is_empty() {
-                        self.fails(format!("{store} lacks {lost:?} without a word"));
-                    }
-                    self.expected.insert(file, held.clone());
+                    self.judges(store, &held, is_told);
                     return held;
                 }
                 Err(refused) => refused,
@@ -146,14 +254,24 @@ impl Run {
                 self.slow += 1;
                 continue;
             }
-            let log = self.place.at(&format!("{store}-wal"));
+            let log = self.place.at(&format!("{}-wal", self.real(store)));
             if refused["cause"] == "damaged" && told.contains("Look at its last place") {
                 if !self.finds_its_log(store) {
                     // Whatever has its log was written over since. The store said so.
                     self.told += 1;
-                    fs::remove_file(self.place.at(store)).unwrap();
+                    let real = self.real(store);
+                    fs::remove_file(self.place.at(&real)).unwrap();
+                    self.changed(&[real.split_once('/').unwrap().0]);
                     return Held::new();
                 }
+            } else if self.is_swapped && told.contains("End that program") {
+                // A service still has what was put beside this store.
+                let process = told.split_whitespace().nth(1).unwrap();
+                let _ = Command::new("kill")
+                    .args(["-9", process])
+                    .stderr(Stdio::null())
+                    .status();
+                ends(process.parse().unwrap());
             } else if refused["cause"] != "leftovers" {
                 self.fails(format!("{store} does not open"));
             } else if let Some((_, rest)) = told.split_once(" beside it, and ") {
@@ -176,7 +294,7 @@ impl Run {
 
     /// Looks everywhere for a log with which a store can be read.
     fn finds_its_log(&mut self, store: &str) -> bool {
-        let own = self.place.at(&format!("{store}-wal"));
+        let own = self.place.at(&format!("{}-wal", self.real(store)));
         let folders = fs::read_dir(self.place.at("")).unwrap().flatten();
         let files = folders
             .map(|folder| folder.path())
@@ -197,37 +315,64 @@ impl Run {
         })
     }
 
-    fn texts(&mut self, many: usize) -> Vec<usize> {
+    /// New ones that a store is asked for at one moment.
+    fn texts(&mut self, store: &str, many: usize) -> Vec<usize> {
         let from = self.count;
         self.count += many;
-        (from..self.count).collect()
+        self.moment += 1;
+        let of = self.file(store).and_then(|file| self.expected.get(&file));
+        let store = of
+            .unwrap_or_else(|| self.fails(format!("nobody made the store at {store}")))
+            .store;
+        let (moment, all) = (self.moment, from..self.count);
+        let new = |one| {
+            (
+                one,
+                Text {
+                    store,
+                    moment,
+                    id: None,
+                },
+            )
+        };
+        self.texts.extend(all.clone().map(new));
+        all.collect()
     }
 
     /// Whoever got a confirmation can look for it in the file that is there.
     fn confirmed(&mut self, store: &str, text: usize, told: &Result<Value, Value>) {
         match told {
-            Ok(_) => {
-                let Some(file) = self.file(store) else {
-                    self.fails(format!("{store}: {text} was confirmed, and no file is there"));
+            Ok(told) => {
+                let file = self.file(store).filter(|file| self.expected.contains_key(file));
+                let Some(file) = file else {
+                    self.fails(format!("{store}: {text} was confirmed, and its file is not there"));
                 };
-                self.expected.entry(file).or_default().insert(text);
+                self.expected.get_mut(&file).unwrap().held.insert(text);
+                self.texts.get_mut(&text).unwrap().id = told["datum"].as_str().map(str::to_owned);
             }
             Err(refused) => {
-                let known = ["leftovers", "result-not-known", "store-moved", "store-gone"];
-                let is_read = refused["cause"] == "in-use" && self.reader.is_some();
-                let is_slow = is_slow(refused);
                 if refused["cause"] == "result-not-known" {
                     self.unsure.insert(text);
                 }
-                self.slow += usize::from(is_slow);
-                // A kill while the log was put into the file, and then the file came here alone. Its log is looked for at the end.
-                let is_torn = refused["cause"] == "damaged" && message(refused).contains("Look at its last place");
-                if !is_read && !is_slow && !is_torn && !known.iter().any(|cause| refused["cause"] == *cause) {
-                    self.fails(format!("{store}: {refused}"));
-                }
-                self.done.push(format!("  refused: {}", refused["cause"]));
+                self.refused(store, refused);
             }
         }
+    }
+
+    /// Fails, unless this is what a store may say after what was done to it.
+    fn refused(&mut self, store: &str, refused: &Value) {
+        let known = ["leftovers", "result-not-known", "store-moved", "store-gone"];
+        let is_read = refused["cause"] == "in-use" && (self.reader.is_some() || self.is_swapped);
+        let is_slow = is_slow(refused);
+        self.slow += usize::from(is_slow);
+        // A kill while the log was put into the file, and then the file came here alone. Its log is looked for at the end.
+        let is_torn = refused["cause"] == "damaged" && message(refused).contains("Look at its last place");
+        // A copy that was never opened has no log yet. SQLite cannot give it one while another program reads it.
+        let is_locked = self.reader.is_some() && message(refused).contains("database is locked");
+        if !is_locked && !is_read && !is_slow && !is_torn && !known.iter().any(|cause| refused["cause"] == *cause) {
+            self.fails(format!("{store}: {refused}"));
+        }
+        self.done.push(format!("  refused: {}", refused["cause"]));
     }
 
     fn capture(&mut self, store: &str, many: usize) {
@@ -235,7 +380,8 @@ impl Run {
     }
 
     fn capture_each(&mut self, store: &str, many: usize, longer: usize) {
-        for text in self.texts(many) {
+        for _ in 0..many {
+            let text = self.texts(store, 1)[0];
             let told = adds(&self.place, store, text, longer);
             let is_refused = told.is_err();
             self.confirmed(store, text, &told);
@@ -247,7 +393,7 @@ impl Run {
 
     /// Captures while something else happens.
     fn capture_while(&mut self, stores: &[String], happens: impl FnOnce(&Place)) {
-        let texts = self.texts(stores.len());
+        let texts = self.texts(&stores[0], stores.len());
         let place = &self.place;
         let told: Vec<_> = thread::scope(|scope| {
             let asked: Vec<_> = stores
@@ -273,7 +419,7 @@ impl Run {
     fn bytes(&self, store: &str) -> Option<u64> {
         let mut all = DefaultHasher::new();
         for ending in WITH_LOG {
-            fs::read(self.place.at(&format!("{store}{ending}")))
+            fs::read(self.place.at(&format!("{}{ending}", self.real(store))))
                 .ok()?
                 .hash(&mut all);
         }
@@ -296,17 +442,135 @@ impl Run {
     }
 
     /// What the store at `to` has to hold, when its file has the very bytes of the other one.
-    fn is_same(&self, store: &str, to: &str) -> Option<Held> {
+    fn is_same(&self, store: &str, to: &str) -> Option<Of> {
         let bytes = |store: &str| fs::read(self.place.at(store)).ok();
         let is_same = bytes(to).is_some() && bytes(store) == bytes(to);
         is_same.then(|| self.expected.get(&self.file(to)?).cloned())?
     }
 
     fn has_log(&self, store: &str) -> bool {
-        fs::metadata(self.place.at(&format!("{store}-wal"))).is_ok_and(|log| log.len() > 0)
+        fs::metadata(self.place.at(&format!("{}-wal", self.real(store)))).is_ok_and(|log| log.len() > 0)
+    }
+
+    /// Another program reads, or only has the store open. When one does already, it goes on.
+    fn is_read(&mut self, store: &str, is_reading: bool) {
+        if self.reader.is_none() {
+            self.reader = Some(reads(&self.place.at(store), is_reading));
+        }
+    }
+
+    fn kills(&mut self, store: &str) {
+        self.is_cut = true;
+        kills(&self.place, &self.real(store));
+    }
+
+    /// Asks something twice. Once a service runs, nothing holds an answer up.
+    fn asks(&mut self, store: &str) {
+        let service = |run: &Self| fs::read(run.place.at(&format!("{}.door", run.real(store)))).ok();
+        if let Err(refused) = self.place.dna(store, &["view", "list"]) {
+            return self.refused(store, &refused);
+        }
+        let (before, asked) = (service(self), Instant::now());
+        let told = self.place.dna(store, &["view", "list"]);
+        let time = asked.elapsed();
+        if told.is_ok() && service(self) == before && time > Duration::from_secs(4) {
+            self.fails(format!("{store}: a question took {time:?}"));
+        }
+    }
+
+    /// Another program has the store open, and what SQLite shares with it is removed, or an older one comes back.
+    fn shared_is_changed(&mut self, store: &str) {
+        let (shared, kept) = (
+            self.place.at(&format!("{}-shm", self.real(store))),
+            self.place.at("kept-shm"),
+        );
+        if self.below(2) == 0 {
+            self.is_read(store, false);
+        }
+        if kept.exists() {
+            self.is_swapped = true;
+            fs::rename(kept, shared).unwrap();
+        } else if self.below(2) == 0 {
+            let _ = fs::rename(shared, kept);
+        } else {
+            let _ = fs::remove_file(shared);
+        }
+        if self.below(2) == 0 {
+            self.is_read(store, false);
+        }
+        self.capture(store, 1);
+        match self.below(3) {
+            0 => self.kills(store),
+            1 => {
+                let file = fs::OpenOptions::new().append(true).open(self.place.at(store)).unwrap();
+                file.set_modified(std::time::SystemTime::now()).unwrap();
+                self.capture(store, 1);
+            }
+            _ => {}
+        }
+    }
+
+    fn store_is_copied(&mut self, store: &str) {
+        let of = self.expected[&self.file(store).unwrap()].clone();
+        if self.below(3) == 0 {
+            self.kills(store);
+            self.is_read(store, true);
+        }
+        self.folders += 1;
+        let new = format!("made {}", self.folders);
+        fs::create_dir(self.place.at(&new)).unwrap();
+        let to = format!("{new}/x.dna");
+        let copy = ["store", "copy", &self.place.text(&to), "--by", &self.by[of.store]];
+        match self.place.dna(store, &copy) {
+            Ok(_) => {
+                self.changed(&[&new]);
+                self.expected.insert(self.file(&to).unwrap(), of);
+            }
+            // Nothing is left of it, which is looked for.
+            Err(refused) => self.refused(store, &refused),
+        }
+        self.asks(store);
+    }
+
+    fn erases(&mut self, store: &str) {
+        let of = self.expected[&self.file(store).unwrap()].clone();
+        let known: Vec<_> = of.held.iter().filter(|one| self.texts[one].id.is_some()).collect();
+        if known.is_empty() {
+            return;
+        }
+        let text = *known[self.below(known.len())];
+        let (id, by) = (self.texts[&text].id.clone().unwrap(), &self.by[of.store]);
+        let told = self
+            .place
+            .dna(store, &["datum", "erase", &id, "--field", "name", "--by", by]);
+        let file = self.file(store).unwrap();
+        match told {
+            Ok(told) => {
+                let of = self.expected.get_mut(&file).unwrap();
+                of.held.remove(&text);
+                of.erased.insert(text);
+                let says = format!("text number {text}.");
+                let has = |ending: &str| {
+                    let bytes = fs::read(self.place.at(&format!("{}{ending}", self.real(store)))).unwrap_or_default();
+                    bytes.windows(says.len()).any(|part| part == says.as_bytes())
+                };
+                if told["pending"] == false && WITH_LOG.iter().any(|ending| has(ending)) {
+                    self.fails(format!("{store}: {text} was erased, and its bytes are there"));
+                }
+            }
+            Err(refused) => {
+                if refused["cause"] == "result-not-known" {
+                    self.expected.get_mut(&file).unwrap().held.remove(&text);
+                    self.unsure.insert(text);
+                }
+                self.refused(store, &refused);
+            }
+        }
     }
 
     fn step(&mut self) {
+        let since = Instant::now();
+        self.changed(&[]);
         let stores = self.stores();
         let Some(store) = (!stores.is_empty()).then(|| stores[self.below(stores.len())].clone()) else {
             return;
@@ -315,10 +579,17 @@ impl Run {
         let to = format!("{}/x.dna", FOLDERS[self.below(FOLDERS.len())]);
         let wait = Duration::from_micros(self.below(60_000) as u64);
         // The third one more often, because a service puts the log into the file only then while it runs.
-        let what = self.below(20);
-        let what = if what < 17 { what } else { 3 };
+        let what = self.below(26);
+        let what = if what < 22 { what } else { 3 };
         self.done.push(format!("{what}: {store}, {to}, {wait:?}"));
-        let is_other = to != store && self.file(&to) != Some(file) && self.place.at(&to).parent().unwrap().exists();
+        let is_other = to != store
+            && self.file(&to) != Some(file)
+            && self.place.at(&to).parent().unwrap().exists()
+            && !self.is_link(&store)
+            && !self.is_link(&to);
+        let folder = |store: &str| store.split_once('/').unwrap().0.to_owned();
+        let folders = [folder(&store), folder(&to)];
+        let folders = folders.each_ref().map(String::as_str);
         match what {
             0..=2 => {
                 let many = 1 + self.below(5);
@@ -336,6 +607,7 @@ impl Run {
                     let (from, to) = (format!("{store}{ending}"), format!("{to}{ending}"));
                     let _ = fs::rename(self.place.at(&from), self.place.at(&to));
                 }
+                self.changed(&folders);
                 // What is there now is what was there before, to the byte. Nothing can tell that it was another file.
                 if let Some(held) = same.filter(|_| what == 4) {
                     self.expected.insert(file, held);
@@ -344,12 +616,22 @@ impl Run {
             }
             7 | 8 if is_other => {
                 let has_log = self.place.at(&format!("{store}-wal")).exists();
+                let is_over = self.file(&to).is_some();
                 let same = self.is_same(&store, &to).filter(|_| what == 7 || !has_log);
                 for ending in if what == 7 { FILE } else { WITH_LOG } {
                     let (from, to) = (format!("{store}{ending}"), format!("{to}{ending}"));
                     let _ = fs::copy(self.place.at(&from), self.place.at(&to));
                 }
+                self.changed(&folders);
                 self.is_copied(file, &to);
+                // Nobody asks for anything, and what was written over the file stays as it is.
+                if is_over {
+                    let written = fs::read(self.place.at(&to)).unwrap();
+                    thread::sleep(20 * wait);
+                    if fs::read(self.place.at(&to)).unwrap() != written {
+                        self.fails(format!("{to} was written over, and somebody wrote to it"));
+                    }
+                }
                 // A copy of the same bytes changes nothing, by whatever name.
                 if let Some(held) = same {
                     self.expected.insert(self.file(&to).unwrap(), held);
@@ -366,6 +648,7 @@ impl Run {
                 fs::rename(self.place.at(folder), self.place.at(&new)).unwrap();
                 // Whoever comes next finds an empty folder of the old name.
                 let _ = fs::create_dir(self.place.at(folder));
+                self.changed(&[folder, &new]);
             }
             10 if self.folders < 6 => {
                 let folder = store.split_once('/').unwrap().0;
@@ -376,32 +659,38 @@ impl Run {
                     .args([self.place.at(folder), self.place.at(&new)])
                     .status();
                 assert!(done.unwrap().success());
+                self.changed(&[&new]);
                 self.is_copied(file, &format!("{new}/x.dna"));
                 self.is_whole_copy(&format!("{new}/x.dna"));
             }
             11 if is_other && self.file(&to).is_none() => {
                 fs::hard_link(self.place.at(&store), self.place.at(&to)).unwrap();
+                self.changed(&folders);
             }
+            17 if is_other && self.file(&to).is_none() => {
+                std::os::unix::fs::symlink(self.place.at(&store), self.place.at(&to)).unwrap();
+            }
+            18 => self.shared_is_changed(&store),
+            19 if self.folders < 6 => self.store_is_copied(&store),
+            20 => self.erases(&store),
+            21 => self.asks(&store),
             12 => {
                 self.is_cut = true;
-                let asked = vec![store.clone(); 3];
+                let (asked, real) = (vec![store.clone(); 3], self.real(&store));
                 self.capture_while(&asked, |place| {
                     thread::sleep(wait);
-                    kills(place, &store);
+                    kills(place, &real);
                 });
             }
-            13 => {
-                self.is_cut = true;
-                kills(&self.place, &store);
-            }
+            13 => self.kills(&store),
             // The end of a service, cut short at any moment of it.
             14 => {
                 self.is_cut = true;
-                let place = &self.place;
+                let (place, real) = (&self.place, self.real(&store));
                 thread::scope(|scope| {
                     let asked = scope.spawn(|| place.dna(&store, &["service", "stop"]));
                     thread::sleep(Duration::from_millis(290) + wait);
-                    kills(place, &store);
+                    kills(place, &real);
                     let _ = asked.join();
                 });
             }
@@ -411,14 +700,14 @@ impl Run {
             },
             // Several begin at once, by every name that the file has.
             16 => {
-                self.is_cut = true;
-                kills(&self.place, &store);
+                self.kills(&store);
                 let names: Vec<_> = stores.iter().filter(|one| self.file(one) == Some(file)).collect();
                 let asked: Vec<_> = (0..5).map(|at| names[at % names.len()].clone()).collect();
                 self.capture_while(&asked, |_| ());
             }
             _ => {}
         }
+        self.done.push(format!("  it took {:?}", since.elapsed()));
         if self.below(3) == 0 {
             // Longer than a service takes to see that its file was moved.
             thread::sleep(Duration::from_millis(1500));
@@ -430,15 +719,17 @@ impl Run {
         if let Some(reader) = self.reader.take() {
             ends_reading(reader);
         }
+        self.changed(&[]);
         let is_killed = self.below(2) == 0;
         self.is_cut |= is_killed;
         self.done.push(format!("the end, killed: {is_killed}"));
         for store in self.stores() {
             match is_killed {
-                true => kills(&self.place, &store),
+                true => kills(&self.place, &self.real(&store)),
                 false => drop(self.place.dna(&store, &["service", "stop"])),
             }
         }
+        self.changed(&[]);
         self.keeps("at the end");
         for store in self.stores() {
             self.opens(&store);

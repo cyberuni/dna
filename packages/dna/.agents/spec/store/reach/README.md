@@ -351,6 +351,8 @@ flowchart TD
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D158 -->
 - **R1122** (assumed) When a store was moved with its log, and another file was put at the new place beside that log, the end of the first service changes neither that file nor the log. Every capture that is confirmed at the new place is still answered after that (E557).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D158 -->
+- **R1123** (assumed) When a person removed or replaced a file that the programs share beside a store while its service ran, and a program that is not DNA has the store open since, every capture that is confirmed after that is answered later, also when the service was killed. Until that program ends, a request can be refused as R1120 says (E557).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D158 -->
 
 ### UC18
 
@@ -682,7 +684,7 @@ flowchart TD
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D107 -->
 - **R569** (assumed) When a person stops or restarts a service that is making a copy, did not ask to go on without waiting, and is not refused (R571), the person is told for which store DNA waits. The service goes on answering, and ends once it makes no copy, also none that was begun meanwhile. When the person ends the command meanwhile, the service is neither stopped nor restarted (E547).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D110 -->
-- **R1115** (assumed) When a person asks for the state of a service or stops it, only a service that was started for the location they name counts as the one of that store. A service that has the same file open under another name is neither told of nor stopped. A start or a restart ends that one, as a request does (R1103, R1104) (E537, E538, E540, E542).
+- **R1125** (assumed) When a person asks for the state of a service or stops it, only a service that was started for the location they name counts as the one of that store. A service that has the same file open under another name is neither told of nor stopped. A start or a restart ends that one, as a request does (R1103, R1104) (E537, E538, E540, E542).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D157 -->
 - **R571** (assumed) When the service of a store runs and the file of that store was deleted and no other is at its place, a restart is refused, telling that the file is gone, and the service goes on until it is unused (R1101). This also holds when the service is making a copy, and when the person asks to go on without waiting (E550).
   <!-- ail sdd.from: UC36; sdd.decided-by: decisions#D156 -->

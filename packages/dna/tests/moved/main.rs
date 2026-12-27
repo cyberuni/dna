@@ -6,6 +6,7 @@ mod any_order;
 mod beside;
 mod place;
 mod table;
+mod together;
 
 use place::*;
 use serde_json::{json, Value};
@@ -261,16 +262,6 @@ fn a_store_whose_log_is_lost_opens_when_a_person_says_so() {
         // The sign counted once.
         assert!(!place.at(&format!("{store}.without-log")).exists());
     }
-}
-
-/// R112
-#[test]
-fn a_killed_service_loses_nothing_of_a_store_that_moves_with_its_log() {
-    let (place, mut said) = Place::new();
-    place.kill("a/x.dna");
-    place.moves("a/x.dna", "b/x.dna", WITH_LOG);
-    said.extend(place.say("b/x.dna", "after", 5).unwrap());
-    place.holds("b/x.dna", &said);
 }
 
 /// `cp` of a store in use. The store itself goes on, whatever becomes of what was copied.
@@ -610,22 +601,6 @@ fn a_store_that_came_with_its_own_log_goes_on() {
         said.extend(place.say("b/x.dna", "after", 2).unwrap());
         place.holds("b/x.dna", &said);
     }
-}
-
-/// SQLite removes a log that is beside an empty file.
-///
-/// copy#R1112
-#[test]
-fn an_empty_file_does_not_take_a_log_away() {
-    let (place, said) = Place::new();
-    place.kill("a/x.dna");
-    place.moves("a/x.dna", "b/x.dna", FILE);
-    fs::remove_file(place.at("a/x.dna.door")).unwrap();
-    fs::File::create(place.at("a/x.dna")).unwrap();
-    let refused = place.say("a/x.dna", "lost", 1).unwrap_err();
-    assert_eq!(refused["cause"], "leftovers", "{refused}");
-    fs::rename(place.at("a/x.dna-wal"), place.at("b/x.dna-wal")).unwrap();
-    place.holds("b/x.dna", &said);
 }
 
 /// Another program may set the time of the file, or read the store. Neither keeps anybody from it.

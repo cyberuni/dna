@@ -72,7 +72,8 @@ fn kinds(place: &Place) {
     door["left"] = "moved".into();
     fs::write(place.at("kinds/door moved"), door.to_string()).unwrap();
     // What a kill leaves before the note is in the file, and a program that is not DNA.
-    let notes = "update fold set earlier = name, name = 'next', needs_log = 1, place = '/a/x.dna', log = ''";
+    let notes =
+        "update fold set earlier = substr(name, 6), name = 'fold:next', needs_log = 1, place = '/a/x.dna', log = ''";
     for (log, writes) in [
         ("of the whole file", notes),
         ("says nothing", "pragma application_id = 7"),

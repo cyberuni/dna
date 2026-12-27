@@ -12,7 +12,7 @@ mod stored;
 mod words;
 
 pub use copying::{Begun, Settled};
-pub use folding::{together, unknown_to_others, Together, PATIENCE};
+pub use folding::{known_to_others, together, Known, Together, Watched, PATIENCE};
 
 use self::{
     folding::{Folding, Gate},
@@ -406,9 +406,7 @@ impl Sqlite {
     /// Runs one change to the file, all or none.
     fn change<T, E: From<Refusal>>(&self, change: impl FnOnce() -> Result<T, E>) -> Result<T, E> {
         let run = |sql| self.file.execute_batch(sql).map_err(|error| E::from(error.into()));
-        if let Some(folding) = &self.folding {
-            self.begin_log(folding)?;
-        }
+        self.begins_log()?;
         run("begin immediate")?;
         let done = change().and_then(|done| {
             self.end_note()?;

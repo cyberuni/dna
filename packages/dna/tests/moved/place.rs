@@ -55,7 +55,14 @@ impl Place {
             .arg(self.at(store))
             .args(["--format", "json"])
             .args(typed);
+        let asked = Instant::now();
         let output = command.stdin(Stdio::null()).output().unwrap();
+        // DNA waits for others, and says when that is in vain.
+        assert!(
+            asked.elapsed() < Duration::from_secs(60),
+            "{typed:?} took {:?}",
+            asked.elapsed()
+        );
         let read = |bytes: &[u8]| serde_json::from_slice(bytes).unwrap_or_else(|_| panic!("{typed:?}: {output:?}"));
         match output.status.success() {
             true => Ok(read(&output.stdout)),

@@ -158,12 +158,10 @@ impl Sqlite {
             .query_row("select lower(hex(randomblob(8)))", [], |row| row.get(0))
             .map_err(Refusal::from)?;
         // Noted before there is any file, so that whatever happens next can be cleared up.
-        self.file
-            .execute(
-                "insert into copying (token, place, device) values (?, ?, ?)",
-                params![token, text, on],
-            )
-            .map_err(Refusal::from)?;
+        self.change(|| {
+            let noted = "insert into copying (token, place, device) values (?, ?, ?)";
+            Ok::<_, Refusal>(self.file.execute(noted, params![token, text, on])?)
+        })?;
         let begun = claim(place, &token).and_then(|()| {
             let written = self.change(|| {
                 let written = plan_copy(self, self.next()?, now, text, request.by, request.why)?;
@@ -281,7 +279,8 @@ impl Sqlite {
         })
     }
 
-    /// Clears up after copies that were cut short, apart from those that are being made. Returns whether any is left.
+    /// Clears up after copies that were cut short, apart from those that are being made. Returns whether any is left. It
+    /// waits for nobody who reads, because everybody would wait with it.
     pub fn settle_copies(&mut self, being_made: &HashSet<String>, now: i64) -> Result<bool, Refusal> {
         let tokens: Vec<String> = {
             let mut find = self.file.prepare_cached("select token from copying")?;
@@ -290,6 +289,9 @@ impl Sqlite {
         };
         let mut is_left = false;
         for token in tokens.iter().filter(|token| !being_made.contains(*token)) {
+            if !self.may_write_now() {
+                return Ok(true);
+            }
             is_left |= self.settle_copy(token, now)? == Settled::Left;
         }
         Ok(is_left)

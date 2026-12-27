@@ -89,6 +89,9 @@ impl Which {
 struct Files {
     store: Which,
     log: Which,
+    /// What SQLite shares between the programs that have the store open.
+    #[serde(default)]
+    shared: Option<Which>,
     door: Which,
 }
 
@@ -117,6 +120,7 @@ pub enum Left {
 pub struct Still {
     pub store: bool,
     pub log: bool,
+    pub shared: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -232,6 +236,10 @@ impl Door {
         files.door.is_at(&beside(store, ".door")).then(|| Still {
             store: files.store.is_at(store),
             log: files.log.is_at(&beside(store, "-wal")),
+            shared: files
+                .shared
+                .as_ref()
+                .is_some_and(|which| which.is_at(&beside(store, "-shm"))),
         })
     }
 
@@ -246,6 +254,7 @@ impl Door {
                 Some(Files {
                     store: Which::at(store)?,
                     log: Which::at(&beside(store, "-wal"))?,
+                    shared: Which::at(&beside(store, "-shm")),
                     door: Which::of(&door)?,
                 })
             };

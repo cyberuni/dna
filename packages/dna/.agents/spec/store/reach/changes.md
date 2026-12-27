@@ -1804,9 +1804,11 @@ Independent review of dna#129, 2026-12-26 (decisions#D158): a program that only 
 
 Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.
 
-## R1115
+## R1125
 
 Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.
+
+2026-12-26. It was R1115 on this branch until now. Another item had that label before, and lost it in c543e26.
 
 ## R1118
 
@@ -1823,3 +1825,7 @@ Independent review of dna#129, 2026-12-26 (decisions#D158). Another program kept
 ## R1122
 
 The random test of dna#129, 2026-12-26 (decisions#D158). The first service emptied a log that another one used. Added.
+
+## R1123
+
+Second review of dna#129, 2026-12-26 (decisions#D158). A capture was lost when the file that SQLite shares was replaced under a service. Added.

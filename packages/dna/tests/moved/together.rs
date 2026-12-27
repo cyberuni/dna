@@ -1,0 +1,262 @@
+//! What another program shares with DNA, and who waits for whom.
+
+use super::place::*;
+use rusqlite::Connection;
+use serde_json::json;
+use std::{
+    fs,
+    process::{Command, Stdio},
+    sync::atomic::{AtomicBool, Ordering},
+    thread,
+    time::{Duration, Instant, SystemTime},
+};
+
+fn reads(place: &Place, store: &str) -> Connection {
+    let reader = Connection::open(place.at(store)).unwrap();
+    reader.execute_batch("begin; select count(*) from datum").unwrap();
+    reader
+}
+
+fn by(place: &Place, store: &str) -> String {
+    let found = place.dna(store, &["view", "list"]).unwrap();
+    found["views"][0]["includes"][0].as_str().unwrap().into()
+}
+
+fn touches(place: &Place, store: &str) {
+    let file = fs::OpenOptions::new().append(true).open(place.at(store)).unwrap();
+    file.set_modified(SystemTime::now() - Duration::from_secs(60)).unwrap();
+}
+
+/// Many datums in one capture.
+fn fills(place: &Place, store: &str, many: usize, long: usize) {
+    let long = "x".repeat(long);
+    let datums: Vec<_> = (0..many)
+        .map(|at| json!({ "content": format!("{at} {long}") }))
+        .collect();
+    let request = json!({ "do": "capture", "by": by(place, store), "datums": datums }).to_string();
+    fs::write(place.at("request"), request).unwrap();
+    let mut fill = Command::new(env!("CARGO_BIN_EXE_dna"));
+    fill.arg("--store").arg(place.at(store)).args(["do", "-"]);
+    fill.stdin(fs::File::open(place.at("request")).unwrap())
+        .stdout(Stdio::null());
+    assert!(fill.status().unwrap().success());
+}
+
+/// SQLite finds what the programs share by its name. Once another file has that name, a program that opens the store knows
+/// nothing of what the service writes, and the next one would write over it.
+///
+/// reach#R1123
+#[test]
+fn nothing_is_confirmed_that_another_program_would_not_know() {
+    for (is_older, is_killed) in [(false, false), (false, true), (true, false), (true, true)] {
+        let case = format!("an older one: {is_older}, killed: {is_killed}");
+        let (place, mut said) = Place::new();
+        let other = if is_older {
+            // One that another program had open when it was at another place.
+            place.copies("a/x.dna", "b/x.dna", WITH_LOG);
+            let other = Connection::open(place.at("b/x.dna")).unwrap();
+            other.query_row("select count(*) from datum", [], |_| Ok(())).unwrap();
+            place.moves("b/x.dna", "a/x.dna", &["-shm"]);
+            other
+        } else {
+            fs::remove_file(place.at("a/x.dna-shm")).unwrap();
+            let other = Connection::open(place.at("a/x.dna")).unwrap();
+            other.query_row("select count(*) from datum", [], |_| Ok(())).unwrap();
+            other
+        };
+        let two = place.say("a/x.dna", "two", 1);
+        said.extend(two.unwrap_or_default());
+        if is_killed {
+            // It can have ended by itself.
+            let process = place.process("a/x.dna").to_string();
+            let _ = Command::new("kill")
+                .args(["-9", &process])
+                .stderr(Stdio::null())
+                .status();
+            ends(process.parse().unwrap());
+        } else {
+            touches(&place, "a/x.dna");
+            said.extend(place.say("a/x.dna", "three", 1).unwrap_or_default());
+        }
+        match place.dna("a/x.dna", &["change", "list"]) {
+            Ok(held) => {
+                let held = held.to_string();
+                let lost: Vec<_> = said.iter().filter(|text| !held.contains(text.as_str())).collect();
+                assert!(lost.is_empty(), "{case}: {lost:?} lost without a word");
+            }
+            Err(refused) => assert_eq!(refused["cause"], "in-use", "{case}: {refused}"),
+        }
+        drop(other);
+        place.holds("a/x.dna", &said);
+    }
+}
+
+/// What the programs of another store share was put beside this one. SQLite reads the log by it, and the log seems to be
+/// another one. Nobody is told to move away the right log.
+///
+/// reach#R1120
+#[test]
+fn a_log_is_not_judged_by_what_another_store_shares() {
+    let (place, mut said) = Place::new();
+    place.stop();
+    said.extend(place.say("a/x.dna", "newest", 2).unwrap());
+    place.dna("b/x.dna", &["view", "new", "home", "--by", "Ada"]).unwrap();
+    place.say("b/x.dna", &"y".repeat(20_000), 9).unwrap();
+    let other = Connection::open(place.at("b/x.dna")).unwrap();
+    other.query_row("select count(*) from datum", [], |_| Ok(())).unwrap();
+    place.kill("a/x.dna");
+    place.kill("b/x.dna");
+    place.moves("b/x.dna", "a/x.dna", &["-shm"]);
+    let refused = place.dna("a/x.dna", &["change", "list"]).unwrap_err();
+    assert_eq!(refused["cause"], "in-use", "{refused}");
+    drop(other);
+    place.holds("a/x.dna", &said);
+}
+
+/// A copy that is refused leaves nothing to clear up, so nobody waits for that.
+///
+/// copy#R1116
+#[test]
+fn a_copy_that_was_refused_holds_nobody_up() {
+    let (place, mut said) = Place::new();
+    let by = by(&place, "a/x.dna");
+    place.stop();
+    let reader = reads(&place, "a/x.dna");
+    let to = place.text("b/k.dna");
+    let refused = place.dna("a/x.dna", &["store", "copy", &to, "--by", &by]).unwrap_err();
+    assert_eq!(refused["cause"], "in-use", "{refused}");
+    for _ in 0..3 {
+        let asked = Instant::now();
+        place.dna("a/x.dna", &["change", "list"]).unwrap();
+        assert!(asked.elapsed() < Duration::from_secs(2), "{:?}", asked.elapsed());
+    }
+    let asked = Instant::now();
+    let refused = place.say("a/x.dna", "lost", 1).unwrap_err();
+    assert_eq!(refused["cause"], "in-use", "{refused}");
+    assert!(asked.elapsed() < Duration::from_secs(8), "{:?}", asked.elapsed());
+    drop(reader);
+    said.extend(place.say("a/x.dna", "after", 1).unwrap());
+    place.holds("a/x.dna", &said);
+}
+
+/// Something of a copy is left from a service that was killed, and another program reads. It is cleared up once it can be.
+///
+/// copy#R1116
+#[test]
+fn what_is_left_of_a_copy_holds_nobody_up() {
+    let (place, mut said) = Place::new();
+    place.kill("a/x.dna");
+    let left = Connection::open(place.at("a/x.dna")).unwrap();
+    let on = std::os::unix::fs::MetadataExt::dev(&fs::metadata(place.at("b")).unwrap()) as i64;
+    let copy = "insert into copying (token, place, device) values ('one', ?, ?)";
+    left.execute(copy, rusqlite::params![place.text("b/k.dna"), on])
+        .unwrap();
+    drop(left);
+    let reader = reads(&place, "a/x.dna");
+    for _ in 0..3 {
+        let asked = Instant::now();
+        place.dna("a/x.dna", &["change", "list"]).unwrap();
+        assert!(asked.elapsed() < Duration::from_secs(3), "{:?}", asked.elapsed());
+    }
+    drop(reader);
+    said.extend(place.say("a/x.dna", "after", 1).unwrap());
+    place.holds("a/x.dna", &said);
+}
+
+/// A copy reads for as long as it is written, and so does a slow question. Meanwhile an erasure wants the log empty, or the
+/// log gets long. The other questions are answered as ever.
+///
+/// copy#R1116
+#[test]
+fn questions_do_not_wait_for_a_slow_one() {
+    use dna::{ask::Network, capture::*, forget::Request, sqlite::Sqlite, store::Store};
+    let place = Place::empty();
+    place.stop();
+    let mut store = Sqlite::open_alone(&place.at("a/x.dna"), &|| true, false).unwrap();
+    let by = store.changes_before(None, 1).unwrap()[0].recording.by;
+    let capture = |text: String| Capture {
+        datums: vec![NewDatum::saying(&*text)],
+        by: Some(by.into()),
+        ..Default::default()
+    };
+    let gone = store.capture(&capture("gone".into()), 1).unwrap().datums[0].id;
+    let (slow, quick) = (store.open_again().unwrap(), store.open_again().unwrap());
+    let is_over = &AtomicBool::new(false);
+    let slowest = thread::scope(|scope| {
+        scope.spawn(move || {
+            let waits = || {
+                while !is_over.load(Ordering::SeqCst) {
+                    thread::sleep(Duration::from_millis(5))
+                }
+            };
+            slow.at_one_moment(|slow| (slow.last().unwrap(), waits())).unwrap();
+        });
+        let asks = scope.spawn(move || {
+            let mut slowest = Duration::ZERO;
+            while !is_over.load(Ordering::SeqCst) {
+                let asked = Instant::now();
+                quick.at_one_moment(|quick| quick.last().unwrap()).unwrap();
+                slowest = slowest.max(asked.elapsed());
+                thread::sleep(Duration::from_millis(1));
+            }
+            slowest
+        });
+        thread::sleep(Duration::from_millis(100));
+        let request = Request {
+            datums: vec![gone],
+            by,
+            why: None,
+            fields: vec![],
+            view: None,
+        };
+        assert!(
+            store.erase(&request, 2).unwrap().pending,
+            "nobody was slow, so this showed nothing"
+        );
+        for at in 0..3 {
+            store
+                .capture(&capture(format!("{at} {}", "y".repeat(20_000_000))), 3)
+                .unwrap();
+        }
+        is_over.store(true, Ordering::SeqCst);
+        asks.join().unwrap()
+    });
+    assert!(slowest < Duration::from_secs(1), "{slowest:?}");
+}
+
+/// The log is long, and another program reads one state all the time. DNA waits for it once, and then captures go on.
+///
+/// copy#R1116
+#[test]
+fn captures_do_not_wait_each_time_for_a_program_that_reads() {
+    let (place, said) = Place::new();
+    let reader = reads(&place, "a/x.dna");
+    fills(&place, "a/x.dna", 12_000, 2000);
+    let times: Vec<_> = (0..6)
+        .map(|at| {
+            let asked = Instant::now();
+            place.say("a/x.dna", &format!("long {at}"), 1).unwrap();
+            asked.elapsed()
+        })
+        .collect();
+    let slow = times.iter().filter(|time| **time > Duration::from_secs(3)).count();
+    assert!(slow <= 1, "{times:?}");
+    drop(reader);
+    place.holds("a/x.dna", &said);
+}
+
+/// Whoever gets the file of a store does not learn from it where it was.
+///
+/// copy#R1124
+#[test]
+fn a_store_that_nobody_uses_does_not_tell_where_it_was() {
+    let (place, _) = Place::new();
+    let folder = place.text("a");
+    let has = || {
+        let file = fs::read(place.at("a/x.dna")).unwrap();
+        file.windows(folder.len()).any(|part| part == folder.as_bytes())
+    };
+    assert!(has(), "it is needed while the log is, so this showed nothing");
+    place.stop();
+    assert!(!has());
+}

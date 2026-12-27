@@ -146,7 +146,8 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
     let judge = || {
         (
             location::written(&store),
-            opens(&store).and_then(|how| shares_its_log(&store).map(|()| how)),
+            // First, because SQLite reads the log by what those programs share, and it would seem to be another one.
+            shares_its_log(&store).and_then(|()| opens(&store)),
         )
     };
     // Before there is a new file, because SQLite removes a log that is beside an empty one.
@@ -251,12 +252,13 @@ fn serve_with(engine: Engine, file: Arc<Kept>, store: &Path, idle: Duration) -> 
             .fallback(get(page))
             .with_state(service);
         door.put_up(store, || file.is_still_there() == Some(true))?;
-        let (kept, overwritten) = (file.clone(), ending.overwritten.clone());
+        let (kept, watched) = (file.clone(), ending.watched.clone());
         // The files beside the store can be replaced while it stays, by a move that is undone. Nobody finds this service
         // then, and the next one waits for it.
         let is_lost = move |store: &Path| {
             kept.is_moved()
-                || overwritten.load(Ordering::SeqCst)
+                || watched.was_lost()
+                || !watched.is_shared()
                 || (kept.is_still_there() == Some(true) && !Door::is_mine(store))
         };
         let (place, used) = (store.to_owned(), file.clone());
@@ -280,8 +282,9 @@ fn serve_with(engine: Engine, file: Arc<Kept>, store: &Path, idle: Duration) -> 
         // The log of a file that was deleted can be all that is left of the newest captures.
         let is_only_log = file.is_deleted() && file.is_still_there().is_none();
         let is_empty = ending.end(!is_only_log).await;
-        // A store that is back already can be moved away again before its next service starts.
-        if is_empty && (file.is_still_there().is_none() || file.was_moved()) {
+        // A store that is back already can be moved away again before its next service starts. One that was moved with its
+        // log has all of it there, also when nothing was put into the file.
+        if !is_only_log && (file.is_still_there().is_none() || file.was_moved()) {
             Door::leave(store, Left::Moved);
         } else if is_empty {
             Door::take_down(store);

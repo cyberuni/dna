@@ -340,6 +340,8 @@ dna#127, 2026-12-26 (decisions#D157). Found while dna#125 was tried. Added.
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). The first capture could be confirmed before the note was in the file. Added.
 
+Second review of dna#129, 2026-12-26 (decisions#D158). A refused copy held up each question after it. Updated: text.
+
 ## R1117
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A whole copy was refused. Added.
@@ -347,3 +349,7 @@ Independent review of dna#129, 2026-12-26 (decisions#D158). A whole copy was ref
 ## R1121
 
 The random test of dna#129, 2026-12-26 (decisions#D158). An older copy of the log hid the newest captures. Added.
+
+## R1124
+
+Second review of dna#129, 2026-12-26 (decisions#D158). A file told the folder of its store after a stop. Added.

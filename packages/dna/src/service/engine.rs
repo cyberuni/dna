@@ -10,7 +10,7 @@ use crate::{
     ask::{Network, Refusal},
     copy::CopyRefusal,
     datum::{Id, Recording},
-    sqlite::{logs, mark_in, read_ahead, together, Begun, OpenRefusal, Settled, Sqlite, Together, PATIENCE},
+    sqlite::{logs, mark_in, read_ahead, together, Begun, OpenRefusal, Settled, Sqlite, Together, Watched, PATIENCE},
     store::Store,
 };
 use serde_json::Value;
@@ -24,7 +24,7 @@ use std::{
         Arc, Mutex, PoisonError,
     },
     thread,
-    time::{Duration, Instant, SystemTime},
+    time::{Duration, Instant},
 };
 use tokio::sync::{oneshot, watch};
 
@@ -74,6 +74,8 @@ const TOGETHER: usize = 256;
 const PREPARED_AT_ONCE: usize = 1_000;
 /// How often an erasure that something held up is tried again.
 const TRY_AGAIN: Duration = Duration::from_secs(5);
+/// How long a question waits for what is left of a copy to be cleared up.
+const SOON: Duration = Duration::from_secs(1);
 
 #[derive(Clone)]
 pub struct Engine {
@@ -84,9 +86,8 @@ pub struct Engine {
     /// An erasure is not finished yet.
     pub erasing: Arc<AtomicBool>,
     pub copying: Copying,
-    /// Another program wrote into the file, so nothing is written to the store any more.
-    pub overwritten: Arc<AtomicBool>,
-    seen: Seen,
+    /// Once it is lost, nothing is written to the store any more.
+    pub watched: Arc<Watched>,
     place: Arc<Path>,
     /// The store had an earlier form until now.
     pub is_raised: bool,
@@ -342,7 +343,7 @@ impl Engine {
             }
             _ => {}
         }
-        let seen = Seen::new(file.clone());
+        let watched = writer.watched();
         // Before anything is written. An erasure that another program holds up keeps the file locked for seconds, and a
         // reader that opens it meanwhile would give up.
         let readers = (0..READERS).map(|_| writer.open_again()).collect::<Result<Vec<_>, _>>();
@@ -362,9 +363,8 @@ impl Engine {
         };
         // Before the first request, so that no question has to ask for it, and then wait for a step of preparing.
         work.clear_up(&mut writer);
-        let overwritten = seen.is_overwritten.clone();
-        let written_as = seen.clone();
-        thread::spawn(move || write(&mut writer, &to_write, &count, &pending, &mut work, &written_as));
+        let by_writer = watched.clone();
+        thread::spawn(move || write(&mut writer, &to_write, &count, &pending, &mut work, &by_writer));
         // Questions can be asked meanwhile. When this fails, they are only slower.
         let place = store.to_owned();
         thread::spawn(move || read_ahead(&place));
@@ -379,8 +379,7 @@ impl Engine {
             written,
             erasing,
             copying,
-            overwritten,
-            seen,
+            watched,
             place: store.into(),
             is_raised,
             mark,
@@ -413,13 +412,18 @@ impl Engine {
             &self.reads
         };
         let gone = || Failure::new("result-not-known", "DNA stopped before it answered");
-        let is_changed = self.seen.is_changed();
+        let is_changed = self.watched.is_changed();
         if !request.changes_the_store() && (is_changed || self.copying.left.load(Ordering::SeqCst)) {
             let (done, tried) = oneshot::channel();
             self.writes.send(Job::ClearUp(done)).map_err(|_| gone())?;
-            let _ = tried.await;
+            if is_changed {
+                let _ = tried.await;
+            } else {
+                // The one that writes can wait for another program meanwhile, and then what is left stays for longer.
+                let _ = tokio::time::timeout(SOON, tried).await;
+            }
             // The thread that writes knows whether it was this process.
-            if self.overwritten.load(Ordering::SeqCst) {
+            if self.watched.was_lost() {
                 return Err(leaving());
             }
         }
@@ -461,6 +465,9 @@ struct Work {
 impl Work {
     fn clear_up(&mut self, store: &mut Sqlite) {
         if self.copying.left.load(Ordering::SeqCst) {
+            if !self.failed.is_empty() && !store.may_write_now() {
+                return;
+            }
             for token in std::mem::take(&mut self.failed) {
                 self.end(store, token, false);
             }
@@ -570,76 +577,12 @@ impl Work {
 fn written_over() -> Failure {
     Failure::new(
         "result-not-known",
-        "another program wrote into the file of the store meanwhile",
+        "another program changed the files of the store meanwhile",
     )
 }
 
 fn leaving() -> Failure {
-    Failure::new("leaving", "another program wrote into the file of the store")
-}
-
-/// The file of the store as this process wrote it last. `cp` can write another store into it, and then nothing that is
-/// confirmed would be kept. Only the thread that writes to the store writes to the file.
-#[derive(Clone)]
-struct Seen {
-    kept: Arc<Kept>,
-    file: Arc<Mutex<Option<(u64, SystemTime)>>>,
-    folded: Arc<Mutex<(u64, i64)>>,
-    is_overwritten: Arc<AtomicBool>,
-}
-
-impl Seen {
-    fn new(kept: Arc<Kept>) -> Self {
-        let seen = Seen {
-            kept,
-            file: Arc::default(),
-            folded: Arc::default(),
-            is_overwritten: Arc::default(),
-        };
-        seen.keep(seen.now(), (0, 0));
-        seen
-    }
-
-    /// Of the file itself, which can be at another place by now.
-    fn now(&self) -> Option<(u64, SystemTime)> {
-        let file = self.kept.metadata()?;
-        Some((file.len(), file.modified().ok()?))
-    }
-
-    /// Whatever became of the file, this process did it.
-    fn look(&self, store: &Sqlite) {
-        self.keep(self.now(), store.folded());
-    }
-
-    fn keep(&self, file: Option<(u64, SystemTime)>, folded: (u64, i64)) {
-        *self.file.lock().unwrap_or_else(PoisonError::into_inner) = file;
-        *self.folded.lock().unwrap_or_else(PoisonError::into_inner) = folded;
-    }
-
-    /// The same as `is_overwritten`, after a change to the store. The log may have been put into the file, and the store
-    /// tells whether it was.
-    fn is_overwritten_meanwhile(&self, store: &Sqlite) -> bool {
-        let folded = store.folded();
-        let before = *self.folded.lock().unwrap_or_else(PoisonError::into_inner);
-        if folded.0 != before.0 || (folded.1 > 0 && folded.1 != before.1) {
-            self.keep(self.now(), folded);
-        }
-        *self.folded.lock().unwrap_or_else(PoisonError::into_inner) = folded;
-        self.is_overwritten()
-    }
-
-    /// Whether the file is not as it was. For a moment that is so too while this process writes to it itself.
-    fn is_changed(&self) -> bool {
-        let before = *self.file.lock().unwrap_or_else(PoisonError::into_inner);
-        self.now().zip(before).is_some_and(|(now, before)| now != before)
-    }
-
-    /// For the thread that writes. Once it was, it stays so. That another file is there, or none, is found out by whoever
-    /// answers.
-    fn is_overwritten(&self) -> bool {
-        let is_other = self.is_changed();
-        self.is_overwritten.fetch_or(is_other, Ordering::SeqCst) || is_other
-    }
+    Failure::new("leaving", "another program changed the files of the store")
 }
 
 fn write(
@@ -648,26 +591,24 @@ fn write(
     count: &watch::Sender<u64>,
     erasing: &AtomicBool,
     work: &mut Work,
-    seen: &Seen,
+    watched: &Watched,
 ) {
     let mut pending = store.finish_erasing().unwrap_or(true);
     let mut tried = Instant::now();
     // A store of an earlier form has datums to make ready. It is done between the requests.
     let mut preparing = true;
-    seen.look(store);
     loop {
         erasing.store(pending, Ordering::SeqCst);
         let wait = if preparing { Duration::ZERO } else { TRY_AGAIN };
         let first = match jobs.recv_timeout(wait) {
             Ok(job) => job,
             Err(RecvTimeoutError::Disconnected) => return,
-            Err(RecvTimeoutError::Timeout) if seen.is_overwritten() => {
+            Err(RecvTimeoutError::Timeout) if watched.is_lost() => {
                 preparing = false;
                 continue;
             }
             Err(RecvTimeoutError::Timeout) if preparing => {
                 preparing = prepare(store);
-                seen.is_overwritten_meanwhile(store);
                 continue;
             }
             Err(RecvTimeoutError::Timeout) => {
@@ -676,14 +617,13 @@ fn write(
                 if pending {
                     pending = store.finish_erasing().unwrap_or(true);
                     tried = Instant::now();
-                    seen.look(store);
                 }
                 continue;
             }
         };
         let mut waiting = vec![first];
         waiting.extend(jobs.try_iter().take(TOGETHER - 1));
-        if seen.is_overwritten() {
+        if watched.is_lost() {
             if waiting.into_iter().any(|job| work.refuse(job)) {
                 return;
             }
@@ -697,7 +637,7 @@ fn write(
             let job = match job {
                 Job::Asked(job) => job,
                 other => {
-                    capture(store, std::mem::take(&mut captures), seen);
+                    capture(store, std::mem::take(&mut captures), watched);
                     match other {
                         Job::Written(written) => work.finish(store, written),
                         // The log can be all that is left.
@@ -727,7 +667,7 @@ fn write(
                 captures.push(job);
                 continue;
             }
-            capture(store, std::mem::take(&mut captures), seen);
+            capture(store, std::mem::take(&mut captures), watched);
             if matches!(job.request, Request::Copy(_)) {
                 work.begin(store, job);
                 continue;
@@ -737,14 +677,12 @@ fn write(
             // Known before the actor is told, so the service does not stop in between.
             erasing.store(pending, Ordering::SeqCst);
             let mut answer = guarded(|| api::run(store, &job.request, now()));
-            if erases {
-                seen.look(store);
-            } else if seen.is_overwritten_meanwhile(store) {
+            if watched.is_lost() {
                 answer = Err(written_over());
             }
             let _ = job.answer.send(answer);
         }
-        capture(store, captures, seen);
+        capture(store, captures, watched);
         // Requests that keep coming do not stop it.
         preparing = preparing && prepare(store);
         // Every change ends with a recording. Those who follow are not woken for nothing.
@@ -755,9 +693,7 @@ fn write(
         if pending && !(is_only_asked_to_clear_up && tried.elapsed() < TRY_AGAIN) {
             pending = store.finish_erasing().unwrap_or(true);
             tried = Instant::now();
-            seen.look(store);
         }
-        seen.is_overwritten_meanwhile(store);
     }
 }
 
@@ -766,7 +702,7 @@ fn prepare(store: &mut Sqlite) -> bool {
     matches!(step, Ok(Ok(true)))
 }
 
-fn capture(store: &mut Sqlite, jobs: Vec<Asked>, seen: &Seen) {
+fn capture(store: &mut Sqlite, jobs: Vec<Asked>, watched: &Watched) {
     let (mut captures, mut ready) = (vec![], vec![]);
     for Asked { request, answer } in jobs {
         let Request::Capture(asked) = request else { continue };
@@ -783,12 +719,12 @@ fn capture(store: &mut Sqlite, jobs: Vec<Asked>, seen: &Seen) {
     }
     let written = catch_unwind(AssertUnwindSafe(|| store.capture_all(&captures, now())));
     let Ok(written) = written else { return };
-    let is_overwritten = seen.is_overwritten_meanwhile(store);
+    let is_lost = watched.is_lost();
     for ((asked, answer), written) in ready.into_iter().zip(written) {
         let told = written
             .map_err(|refusal| api::named(store, refusal.into()))
             .and_then(|written| api::captured(store, &asked, &written));
-        let told = if is_overwritten { Err(written_over()) } else { told };
+        let told = if is_lost { Err(written_over()) } else { told };
         let _ = answer.send(told);
     }
 }

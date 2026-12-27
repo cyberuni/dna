@@ -28,31 +28,6 @@ fn lacks_its_log(place: &Place, store: &str, said: &Said) {
     place.holds(store, said);
 }
 
-/// An empty log is left at the place that a store was moved away from. It says nothing of the next file that comes there.
-///
-/// copy#R1108
-#[test]
-fn an_empty_log_that_dna_left_excuses_nothing() {
-    for is_copied in [true, false] {
-        let (place, mut said) = Place::new();
-        let service = place.process("a/x.dna");
-        place.moves("a/x.dna", "b/x.dna", FILE);
-        ends(service);
-        fs::write(place.at("a/x.dna-wal"), "").unwrap();
-        said.extend(place.say("b/x.dna", "moved", 1).unwrap());
-        place.stop();
-        place.say("b/x.dna", "newest", 5).unwrap();
-        if is_copied {
-            place.copies("b/x.dna", "a/x.dna", FILE);
-        } else {
-            place.kill("b/x.dna");
-            fs::rename(place.at("b"), place.at("c")).unwrap();
-            place.moves("c/x.dna", "a/x.dna", FILE);
-        }
-        lacks_its_log(&place, "a/x.dna", &said);
-    }
-}
-
 /// The end of a service is held up by a reader, or cut short. What comes after it is as safe as before.
 ///
 /// copy#R1108, copy#R1116
@@ -440,8 +415,7 @@ fn a_log_that_was_only_begun_keeps_nobody_away() {
     let size = 24 + u32::from_be_bytes(log[8..12].try_into().unwrap()) as usize;
     let mut parts: Vec<_> = log[32..].chunks_exact(size).map(<[u8]>::to_vec).collect();
     // What is left from a still longer log has a note of another time.
-    let own = place.text("a/x.dna");
-    let note = |part: &Vec<u8>| Some(part.windows(own.len()).rposition(|text| text == own.as_bytes())? + own.len());
+    let note = |part: &Vec<u8>| Some(part.windows(5).rposition(|text| text == b"fold:")? + 5);
     let mut oldest = parts.iter().find(|part| note(part).is_some()).unwrap().clone();
     let note = note(&oldest).unwrap();
     oldest[note..note + 32].copy_from_slice(&[b'0'; 32]);

@@ -171,11 +171,13 @@ flowchart TD
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D157 -->
 - **R1111** (assumed) When a store is moved to another drive while its service runs, every capture that was confirmed before the move began is found at the new place, once the log is there too (R1108). A capture that is confirmed while the move goes on can be missing there (E711, E716).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D157 -->
-- **R1116** (assumed) A service confirms a capture only once the file of the store itself tells that it needs its log (R1108). When another program is in the middle of reading the store, and the file cannot be made to tell so within 5 seconds, the capture is refused, naming that program by its number where the system tells it, and nothing of the capture is kept. Questions are answered meanwhile (E716).
+- **R1116** (assumed) A service confirms a capture only once the file of the store itself tells that it needs its log (R1108). When another program is in the middle of reading the store, and the file cannot be made to tell so within 5 seconds, the capture is refused, naming that program by its number where the system tells it, and nothing of the capture is kept. A copy (R700) is refused in the same way. Questions are answered meanwhile, and also after such a refusal, without waiting for that program (E716).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D158 -->
 - **R1117** (assumed) When another program copied a store in use as a whole, as SQLite can, or put the whole log of a killed service into the file, requests to that file are answered with every capture that was confirmed before that, and none is refused for lack of the log (E711).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D158 -->
 - **R1121** (assumed) When the log beside a store goes on from its file, and the log that was left at the last place of the store does so too and holds captures that the first one lacks, a request is refused. The refusal names both logs, says what to do when the store was moved without its log, and gives a command that opens a store that was copied together with the first one. Both logs and the store are unchanged. When a store is still at the last place, nothing is refused (E716).
+  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D158 -->
+- **R1124** (assumed) Once the service of a store stopped with everything in the file, the file does not hold the path of the folder where the store is, unless somebody captured it or a copy was made to that folder (E711).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D158 -->
 
 ### UC32

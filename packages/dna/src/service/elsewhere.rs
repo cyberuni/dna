@@ -7,7 +7,7 @@
 use super::{client::send, door::beside, location::typed, processes, Door};
 use crate::{
     api::Failure,
-    sqlite::{logs, unknown_to_others},
+    sqlite::{known_to_others, logs, Known},
 };
 use std::{
     fs::File,
@@ -103,16 +103,16 @@ fn stranger(store: &Path) -> Option<Option<u32>> {
 
 /// Whether the programs that have the store open would lose what is in its log.
 fn knows_another_log(store: &Path) -> bool {
-    // A service that was killed here can have written one change that it had not told of yet, and did not confirm. One that
-    // wrote at another place told those programs nothing, and began with a change of its own.
+    // A service that was killed here can have written a change that it had not told of yet, and did not confirm. It tells by
+    // the very file that is shared now, or it told those programs nothing.
     let is_from_here = || {
         let still = Door::find(store).and_then(|door| door.still_there(store));
-        still.is_some_and(|still| still.store && still.log)
+        still.is_some_and(|still| still.store && still.log && still.shared)
     };
-    match unknown_to_others(store) {
-        Some(0) => false,
-        Some(1) => !is_from_here(),
-        _ => true,
+    match known_to_others(store) {
+        Known::All => false,
+        Known::Less => !is_from_here(),
+        Known::Other => true,
     }
 }
 

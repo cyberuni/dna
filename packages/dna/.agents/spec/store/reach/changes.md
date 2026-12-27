@@ -318,6 +318,8 @@ See UC19.2.
 
 The judge of the joined text with dna#129, 2026-12-27 (J38): the question for the views, which a command that does not say who acts can send, was not told of here. The words are the agent's. Updated through the command: text.
 
+The judge's round of 2026-12-27 after J37 was mended (J40 to J44): the words said more than DNA does. They say now what is so, and Q144, Q145 and Q146 keep the rest open. No behavior changed. The words are the agent's. Updated through the command: text.
+
 ## R525
 
 R100 asks for exact content through every entry point, and a terminal gives only text.
@@ -889,6 +891,8 @@ Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163)
 Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D163). After a second view, and with the name of a removed one, a person was sent to a list and not to the next command. Updated: text. Updated through the command: text.
 
 Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+The judge's round of 2026-12-27 after J37 was mended (J40 to J44): the words said more than DNA does. They say now what is so, and Q144, Q145 and Q146 keep the rest open. No behavior changed. The words are the agent's. Updated through the command: text.
 
 ## R584
 
@@ -2129,6 +2133,8 @@ Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163)
 Cold judge, 2026-12-26, after the review of dna#100 by hand (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 The judge of the joined text with dna#129, 2026-12-27 (J37, J38): `init` was offered where it is refused, because something of a store is left there, and the question for the views could end another service without a word here. The coordinating agent decided it. The words are the agent's. Updated through the command: text.
+
+The judge's round of 2026-12-27 after J37 was mended (J40 to J44): the words said more than DNA does. They say now what is so, and Q144, Q145 and Q146 keep the rest open. No behavior changed. The words are the agent's. Updated through the command: text.
 
 ## R1179
 

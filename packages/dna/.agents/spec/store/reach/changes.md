@@ -2178,6 +2178,8 @@ Read again before the judge, 2026-12-27, against a later withdrawal, removal and
 
 2026-12-27. Independent review, F318: anybody could take a datum of another away by calling it a view. Who recorded a view that never included anybody decides on it, and nobody else. Decided by the coordinating agent. Updated: text.
 
+Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
+
 ## R1181
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -2195,6 +2197,8 @@ Independent review, 2026-12-27, F316: a view made by hand that includes nobody m
 Read again before the judge, 2026-12-27, against a later withdrawal, removal and replacement: a view that lost everybody is not one that never included anybody, and what is said at the edges. Updated: text.
 
 2026-12-27. Independent review, F318: anybody could take a datum of another away by calling it a view. Who recorded a view that never included anybody decides on it, and nobody else. Decided by the coordinating agent. Updated: text.
+
+Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
 
 ## R1182
 

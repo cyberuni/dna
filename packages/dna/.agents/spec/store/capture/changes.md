@@ -544,6 +544,8 @@ Read again before the judge, 2026-12-27, against a later withdrawal, removal and
 
 2026-12-27. Independent review, F318: anybody could take a datum of another away by calling it a view. Who recorded a view that never included anybody decides on it, and nobody else. Decided by the coordinating agent. Updated: text.
 
+Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
+
 ## R1251
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -573,6 +575,8 @@ Merge of the reworked definition, 2026-12-27: A replacement of a view takes what
 Read again before the judge, 2026-12-27, against a later withdrawal, removal and replacement: a view that lost everybody is not one that never included anybody, and what is said at the edges. Updated: text.
 
 2026-12-27. A reader who saw only the specs took it for a rule about a plain capture. Updated: text.
+
+Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
 
 ## R1254
 

@@ -488,7 +488,9 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         }
         all.retain(|one| !one.is_vocabulary() && self.may_be_given(*one));
         let listed = all.iter().copied().find(|one| self.listed.contains(one));
-        listed.or(all.into_iter().min())
+        // What is old never takes the place of what is there.
+        let there = all.iter().copied().filter(|one| !self.is_gone(*one)).min();
+        listed.or(there).or(all.into_iter().min())
     }
 
     fn may_be_given(&self, id: Id) -> bool {
@@ -496,9 +498,12 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
             return true;
         }
         let is_there = !self.find(id).is_dropped() && self.reader.recording(id).unwrap().is_some();
-        let is_gone =
-            || self.reader.is_corrected(id).unwrap() || !self.reader.what_removed(id, None).unwrap().is_empty();
-        is_there && (self.asked.history_too || !is_gone())
+        is_there && (self.asked.history_too || !self.is_gone(id))
+    }
+
+    /// Whether it was corrected or removed.
+    fn is_gone(&self, id: Id) -> bool {
+        self.reader.is_corrected(id).unwrap() || !self.reader.what_removed(id, None).unwrap().is_empty()
     }
 
     /// What fits one part, by the thing that it tells of.
@@ -959,6 +964,65 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
         eprintln!("SHOW hits={hits}");
     }
     Ok(())
+}
+
+/// R1064: of those that were merged, a search with the history gives the one that it gives without it. When that is none, it
+/// gives the first recorded.
+#[test]
+fn a_removed_one_of_the_merged_is_not_given_for_one_that_is_there() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        let world = new_world(store.as_mut());
+        let (me, stranger) = (world.people[0], world.people[2]);
+        let mut put = |by: Id, datum: NewDatum| {
+            let capture = Capture {
+                datums: vec![datum],
+                by: Some(by.into()),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().datums[0].id
+        };
+        // The view does not trust who recorded the first one.
+        let first = put(stranger, NewDatum::saying("Ben Ott"));
+        let mine = put(me, NewDatum::saying("Ben"));
+        put(me, NewDatum::fact(mine, world.fields[0]).with("plumber"));
+        put(me, NewDatum::new().link(v::REMOVES, mine));
+        put(me, NewDatum::new().link(v::DUPLICATE, mine).link(v::OF, first));
+        // The same, where the removed one was recorded first.
+        let dan = put(me, NewDatum::saying("Dan"));
+        let there = put(stranger, NewDatum::saying("Dan Ott"));
+        put(me, NewDatum::fact(dan, world.fields[0]).with("baker"));
+        put(me, NewDatum::new().link(v::REMOVES, dan));
+        put(me, NewDatum::new().link(v::DUPLICATE, dan).link(v::OF, there));
+        // Both of these count, and both are removed. The first was merged into the other.
+        let old = put(me, NewDatum::saying("Cleo Ott"));
+        let new = put(me, NewDatum::saying("Cleo"));
+        put(me, NewDatum::fact(new, world.fields[0]).with("cook"));
+        put(me, NewDatum::new().link(v::DUPLICATE, old).link(v::OF, new));
+        put(me, NewDatum::new().link(v::REMOVES, old).link(v::REMOVES, new));
+        let settings = Settings::of(world.view, NOW);
+        for (words, history_too, given) in [
+            ("plumber", false, vec![first]),
+            ("plumber", true, vec![first]),
+            ("baker", false, vec![there]),
+            ("baker", true, vec![there]),
+            ("cook", false, vec![]),
+            ("cook", true, vec![old]),
+        ] {
+            let asked = Asked {
+                words: Some(words),
+                history_too,
+                ..Default::default()
+            };
+            let (found, ..) = searched(store.as_ref(), &settings, &asked, Limits::default());
+            let found: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+            assert_eq!(found, given, "R1064: {asked:?}");
+        }
+    }
 }
 
 /// Nothing in a search may need more room for each step of a chain, or a service would stop.

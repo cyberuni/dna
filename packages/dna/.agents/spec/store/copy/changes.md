@@ -308,6 +308,8 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 
 The third review of dna#129, 2026-12-26 (decisions#D158). One more case in which nothing is said. Updated: text.
 
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from R1126 now. Updated: text.
+
 ## R1109
 
 dna#127, 2026-12-26 (decisions#D157). Added.
@@ -316,11 +318,7 @@ Independent review of dna#129, 2026-12-26 (decisions#D158): every refusal names 
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). The place is the one where the log belongs. Updated: text.
 
-## R1110
-
-dna#127, 2026-12-26 (decisions#D157). Added.
-
-Independent review of dna#129, 2026-12-26 (decisions#D158): DNA can tell now that the log is of another moment. Updated: text.
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from R1126 now. Updated: text.
 
 ## UC30.6
 
@@ -328,15 +326,13 @@ dna#127, 2026-12-26 (decisions#D157). Added.
 
 Independent review of dna#129, 2026-12-26 (decisions#D158): DNA can tell now that the log is of another moment. Updated: text.
 
-## R1111
-
-dna#127, 2026-12-26 (decisions#D157). Added.
-
 ## R1112
 
 dna#127, 2026-12-26 (decisions#D157). Finding of the cold judge. Added. It held already, and no statement said so.
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not say what holds while a service runs, for a store that was moved away, and after the log is moved away. Updated: text.
+
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from R1126 now. Updated: text.
 
 ## R1113
 
@@ -344,9 +340,7 @@ dna#127, 2026-12-26 (decisions#D157). Found while dna#125 was tried. Added.
 
 Independent review of dna#129, 2026-12-26 (decisions#D158): an older copy of the same store was mixed with a later log. Updated: text.
 
-## R1114
-
-dna#127, 2026-12-26 (decisions#D157). Found while dna#125 was tried. Added.
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from R1126 now. Updated: text.
 
 ## R1116
 
@@ -368,6 +362,8 @@ The random test of dna#129, 2026-12-26 (decisions#D158). An older copy of the lo
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). The state and the stop of the service were left out. Updated: text.
 
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from R1126 now. Updated: text.
+
 ## R1124
 
 Second review of dna#129, 2026-12-26 (decisions#D158). A file told the folder of its store after a stop. Added.
@@ -379,3 +375,11 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 ## UC30.7
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). No extension covered this refusal. Added.
+
+## R1126
+
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). The rule from which the cases follow. The owner said what counts, and not these words. Added.
+
+## R1127
+
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). What DNA cannot notice was spread over three statements. Added.

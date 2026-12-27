@@ -161,7 +161,7 @@ fn goes(place: &Place, number: usize, [file, log, door]: [&str; 3]) {
     panic!("{case}: what the refusals say leads nowhere");
 }
 
-/// copy#R1108, copy#R1109, copy#R1113, copy#R1114, copy#R1116
+/// copy#R1108, copy#R1109, copy#R1113, copy#R1116, copy#R1126
 #[test]
 fn every_line_of_the_table_holds() {
     let place = Place::empty();

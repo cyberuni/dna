@@ -1822,6 +1822,8 @@ dna#127, 2026-12-26 (decisions#D157). Added.
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not say what the service does when another program keeps the log from being put into the file. Updated: text.
 
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from copy#R1126 now. Updated: text.
+
 ## R1106
 
 dna#127, 2026-12-26 (decisions#D157). Added.
@@ -1854,29 +1856,21 @@ Independent review of dna#129, 2026-12-26 (decisions#D158). A copied folder led 
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). A folder that changed while it was copied was left out. Updated: text.
 
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from copy#R1126 now. Updated: text.
+
 ## R1119
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A move that was undone kept everybody away for an hour. Added.
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It left out a copy, and a request after the service ended. Updated: text.
 
+The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from copy#R1126 now. Updated: text.
+
 ## R1120
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). Another program kept DNA from a store that main opens. Added.
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It named only a program that opened the store during a move, and not one from before it. Updated: text.
-
-## R1122
-
-The random test of dna#129, 2026-12-26 (decisions#D158). The first service emptied a log that another one used. Added.
-
-A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It cited the wrong case. Updated: text.
-
-## R1123
-
-Second review of dna#129, 2026-12-26 (decisions#D158). A capture was lost when the file that SQLite shares was replaced under a service. Added.
-
-A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It did not name the file, nor say what a request gets. Updated: text.
 
 ## R1170
 

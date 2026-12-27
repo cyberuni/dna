@@ -183,7 +183,7 @@ fn the_old_place_of_a_store_makes_no_new_one() {
 
 /// The new file is another one, so the service of before cannot help. The files hold everything when both came.
 ///
-/// copy#R1111
+/// copy#R1109, copy#R1127
 #[test]
 fn a_store_that_was_moved_to_another_drive_goes_on() {
     let (place, mut said) = Place::new();
@@ -284,7 +284,7 @@ fn a_store_whose_log_is_lost_opens_when_a_person_says_so() {
 
 /// `cp` of a store in use. The store itself goes on, whatever becomes of what was copied.
 ///
-/// copy#R1108, copy#R1110
+/// copy#R1108, copy#R1126
 #[test]
 fn a_store_that_was_copied_by_hand_goes_on() {
     let (place, mut said) = Place::new();
@@ -318,7 +318,7 @@ fn a_store_that_was_copied_by_hand_goes_on() {
 
 /// A copy by hand whose two files are not of one moment lacks a part of the store.
 ///
-/// copy#R1110
+/// copy#R1126
 #[test]
 fn a_copy_by_hand_that_lacks_a_part_is_refused() {
     let place = Place::empty();
@@ -606,7 +606,7 @@ fn a_store_never_takes_the_log_of_another_one() {
 
 /// A person moves the two files that hold everything, and not the door.
 ///
-/// copy#R1114
+/// copy#R1109
 #[test]
 fn a_store_that_came_with_its_own_log_goes_on() {
     for is_folded in [false, true] {
@@ -818,7 +818,7 @@ fn a_service_that_cannot_be_reached_is_waited_for_and_then_named() {
 
 /// A drive that is another one than that of the temporary folder, where there is one.
 ///
-/// copy#R1111
+/// copy#R1109, copy#R1127
 #[test]
 fn a_store_really_moves_between_two_drives() {
     let other = Path::new("/dev/shm");

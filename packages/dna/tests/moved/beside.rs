@@ -399,7 +399,7 @@ fn a_program_that_knows_another_log_is_named_until_it_ends() {
 
 /// A service was killed after it wrote the first part of the log into the file, and before the last.
 ///
-/// copy#R1108, copy#R1110
+/// copy#R1126
 #[test]
 fn a_file_that_was_cut_short_says_where_to_look_for_its_log() {
     let (place, mut said) = Place::new();
@@ -457,7 +457,7 @@ fn a_log_that_was_only_begun_keeps_nobody_away() {
 
 /// A store was moved with its log, and a copy of the file was put over it. The first service still has that log open.
 ///
-/// reach#R1122
+/// reach#R1119
 #[test]
 fn a_service_that_ends_leaves_the_log_of_another_one_alone() {
     let (place, mut said) = Place::new();
@@ -549,7 +549,7 @@ fn a_log_is_judged_again_when_the_file_was_written_since() {
 
 /// The same while the first service is ending, at any moment of it.
 ///
-/// reach#R1122
+/// reach#R1119
 #[test]
 fn a_log_has_one_service_at_a_time() {
     thread::scope(|scope| {

@@ -564,3 +564,19 @@ fn a_view_has_what_it_gives_only_while_something_leads_back_to_it() {
         sees_all(&world, mission, &[], &[tom]);
     }
 }
+
+/// K68, K70, R1198: the crew is a list with Ben on it, and as a view it takes Ben out. That is only for the crew itself, so
+/// whoever includes the crew has Ben by the list.
+#[test]
+fn a_view_that_takes_out_who_is_on_it_still_gives_them_as_a_list() {
+    let (mut world, main, [mission, crew]) = views();
+    let ben = world.thing(None);
+    world.say(Some(main), &[(v::SET, crew), (v::MEMBER, ben)]);
+    world.exclude(crew, ben);
+    world.include(mission, crew);
+    sees_all(&world, mission, &[crew, ben], &[]);
+    sees_all(&world, crew, &[], &[ben]);
+    world.include(crew, mission);
+    sees_all(&world, mission, &[ben], &[]);
+    sees_all(&world, crew, &[mission], &[ben]);
+}

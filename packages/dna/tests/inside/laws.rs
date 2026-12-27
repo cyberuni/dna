@@ -560,6 +560,10 @@ fn union(story: &Story, [a, b, _]: [Key; 3], _: usize) -> Outcome {
     ];
     let told = some!(play(&with(story, &both)));
     only_if!(told.is_there(a) && told.is_there(b));
+    // Who is on a list that is a view too, and that takes them out, is not in it, and is in what includes that list (R1198).
+    let answers = told.world.model.at(told.world.now());
+    let is_both = |view: Key| answers.is_a_list(told.at[&view]) && !told.taken_out(view).is_empty();
+    only_if!(!is_both(a) && !is_both(b));
     let shown = told.shown();
     for key in told.at.keys().filter(|key| **key < NEW) {
         let is = shown[&(NEW, *key)].0;

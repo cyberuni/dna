@@ -51,6 +51,9 @@ impl Met {
     }
 }
 
+/// Asks of the views that each corrected word said, and of those that its correction says.
+type Fits<'f> = dyn Fn(&[BTreeSet<At>], &BTreeSet<At>) -> bool + 'f;
+
 /// Every kind, and whether this world holds it. `in_chapter` is a moment at which it is asked about a point of a story.
 pub fn kinds(maker: &Maker, in_chapter: Moment) -> Vec<(&'static str, bool)> {
     let (world, model) = (&maker.world, &maker.world.model);
@@ -89,9 +92,8 @@ pub fn kinds(maker: &Maker, in_chapter: Moment) -> Vec<(&'static str, bool)> {
             .filter(|one| !words[*one].is_empty());
         replaced.map(|one| model.views_said(one)).collect()
     };
-    let corrects_words = |fits: &dyn Fn(&[BTreeSet<At>], &BTreeSet<At>) -> bool| {
-        any(&|at| is_word(at) && !before(at).is_empty() && fits(&before(at), &model.views_said(at)))
-    };
+    let corrects_words =
+        |fits: &Fits| any(&|at| is_word(at) && !before(at).is_empty() && fits(&before(at), &model.views_said(at)));
 
     // What the views include and take out now.
     let views: Vec<At> = maker

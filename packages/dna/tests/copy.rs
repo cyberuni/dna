@@ -711,7 +711,6 @@ fn a_check_finds_a_row_of_a_view_that_was_taken_out_or_added() {
     let [main, mission, tom, ben, second] = [main, mission, tom, ben, second].map(in_file);
     let brought = "what is brought into each view";
     let others = "the views of each datum";
-    let taken = "the views that a replacement takes over";
     for (at, (damage, said)) in [
         (
             format!("delete from brought where view = {mission} and datum = {ben}"),
@@ -734,8 +733,6 @@ fn a_check_finds_a_row_of_a_view_that_was_taken_out_or_added() {
             others,
         ),
         (format!("insert into brought_other values ({tom}, {ben})"), others),
-        (format!("delete from taken_over where datum = {second}"), taken),
-        (format!("insert into taken_over values ({tom}, {mission})"), taken),
         (
             format!("update recording set view = {main} where view = {mission}"),
             brought,

@@ -3,8 +3,10 @@
 use crate::{random::Maker, world::World};
 use dna::{
     ask::inside::Keys,
-    datum::{Id, Kind},
+    capture::{Capture, NewDatum, NewView, Who, Written},
+    datum::{vocabulary as v, Id, Kind, Link},
     sqlite::Sqlite,
+    store::Store,
 };
 use rusqlite::Connection;
 use std::{
@@ -76,6 +78,77 @@ fn led_to(world: &World) -> BTreeMap<Id, BTreeMap<Id, bool>> {
     }
 }
 
+/// K64. What a datum says, for each way back to something that replaced nothing.
+fn says(world: &World, id: Id) -> BTreeSet<Vec<(Id, Id)>> {
+    let datum = world.store.find(id).unwrap().unwrap();
+    let old: Vec<Id> = datum.all(v::REPLACES).collect();
+    if old.is_empty() {
+        let mut own: Vec<_> = datum.links.iter().map(|link| (link.role, link.to)).collect();
+        if Keys::of(&datum) == Keys::None {
+            own.push((v::REPLACES, id));
+        }
+        return BTreeSet::from([own]);
+    }
+    old.into_iter()
+        .flat_map(|one| after(world, id, says(world, one)))
+        .collect()
+}
+
+/// The same, only for the ways that lead through this entry.
+fn says_for(world: &World, id: Id, entry: Id) -> BTreeSet<Vec<(Id, Id)>> {
+    if id == entry {
+        return says(world, id);
+    }
+    let old: Vec<Id> = world.store.find(id).unwrap().unwrap().all(v::REPLACES).collect();
+    old.into_iter()
+        .flat_map(|one| after(world, id, says_for(world, one, entry)))
+        .collect()
+}
+
+/// What each of these says, but in each role in which the datum names something itself, that.
+fn after(world: &World, id: Id, before: BTreeSet<Vec<(Id, Id)>>) -> BTreeSet<Vec<(Id, Id)>> {
+    let datum = world.store.find(id).unwrap().unwrap();
+    let own = || datum.links.iter().filter(|link| link.role != v::REPLACES);
+    let mut all = BTreeSet::new();
+    for mut links in before {
+        links.retain(|(role, _)| own().all(|link| link.role != *role));
+        links.extend(own().map(|link| (link.role, link.to)));
+        all.insert(links);
+    }
+    all
+}
+
+/// The things to which something leads that names these, each with whether that is only for history.
+fn by_links(leads: &BTreeMap<Id, BTreeMap<Id, bool>>, links: &[(Id, Id)]) -> BTreeMap<Id, bool> {
+    let links: Vec<Link> = links.iter().map(|(role, to)| Link { role: *role, to: *to }).collect();
+    let of = |key: &Id| match key.is_vocabulary() {
+        true => BTreeMap::from([(*key, false)]),
+        false => leads.get(key).cloned().unwrap_or_default(),
+    };
+    let does = |key: &Id| !of(key).is_empty();
+    let (rest, named): (bool, Vec<(Id, bool)>) = match Keys::among(&links) {
+        Keys::None => (false, vec![]),
+        Keys::Each { all, members } => (
+            all.iter().all(does) && (members.is_empty() || members.iter().any(does)),
+            all.into_iter().chain(members).map(|key| (key, false)).collect(),
+        ),
+        Keys::Any { upheld, taken_back } => (
+            true,
+            [(upheld, false), (taken_back, true)]
+                .into_iter()
+                .flat_map(|(keys, back)| keys.into_iter().map(move |key| (key, back)))
+                .collect(),
+        ),
+    };
+    let mut all = BTreeMap::new();
+    for (key, back) in named.into_iter().filter(|_| rest) {
+        for (thing, only) in of(&key) {
+            *all.entry(thing).or_insert(true) &= only || back;
+        }
+    }
+    all
+}
+
 type Rows = BTreeSet<Vec<i64>>;
 
 fn rows(file: &Connection, sql: &str) -> Rows {
@@ -87,46 +160,33 @@ fn rows(file: &Connection, sql: &str) -> Rows {
     found.unwrap().collect::<Result<_, _>>().unwrap()
 }
 
-/// Compares the three tables with what the datums say. Gives how many rows are for history only, and how many come from a
-/// replacement.
+/// Compares the two tables with what the datums say. Gives how many rows are for history only, and how many entries are in the
+/// view of another one that they replaced.
 fn compare(world: &World, place: &Path, context: &str) -> (usize, usize) {
     let leads = led_to(world);
-    let (mut brought, mut others, mut taken) = (BTreeMap::new(), Rows::new(), Rows::new());
+    let (mut brought, mut others, mut taken) = (BTreeMap::new(), Rows::new(), BTreeSet::new());
     let entries: Vec<Id> = world.ids.iter().copied().filter(|id| !id.is_vocabulary()).collect();
-    // What took the place of each, and whether that says itself what it is about.
-    let mut replaced_by: BTreeMap<Id, Vec<(Id, bool)>> = BTreeMap::new();
-    for by in &entries {
-        let datum = world.store.find(*by).unwrap().unwrap();
-        for old in datum.all(dna::datum::vocabulary::REPLACES) {
-            let is_own = matches!(Keys::of(&datum), Keys::Each { .. });
-            replaced_by.entry(old).or_default().push((*by, is_own));
-        }
-    }
     for entry in &entries {
         let recording = world.store.recording(*entry).unwrap().unwrap();
-        let Some(view) = recording.view.filter(|_| recording.id != *entry) else {
-            continue;
-        };
-        // From the entry on to each datum that took its place, with the one that says what it is about.
-        let (mut open, mut seen) = (vec![(*entry, *entry)], BTreeSet::new());
-        while let Some((one, said)) = open.pop() {
-            if !seen.insert((one, said)) {
+        let Some(view) = recording.view else { continue };
+        for id in entries.iter().filter(|id| *id >= entry) {
+            // That a recording is in its own view is told by the recording.
+            if recording.id == *id {
                 continue;
             }
-            if world.store.recording(one).unwrap().unwrap().view != Some(view) {
-                taken.insert(vec![in_file(one), in_file(view)]);
-            }
-            for (thing, only) in leads.get(&said).into_iter().flatten() {
-                if !thing.is_vocabulary() {
-                    let row = brought
-                        .entry([in_file(view), in_file(*thing), in_file(one)])
-                        .or_insert(true);
-                    *row &= *only;
-                    others.insert(vec![in_file(*thing), in_file(view)]);
+            for links in says_for(world, *id, *entry) {
+                if world.store.recording(*id).unwrap().unwrap().view != Some(view) {
+                    taken.insert((*id, view));
                 }
-            }
-            for (by, is_own) in replaced_by.get(&one).into_iter().flatten() {
-                open.push((*by, if *is_own { *by } else { said }));
+                for (thing, only) in by_links(&leads, &links) {
+                    if !thing.is_vocabulary() {
+                        let row = brought
+                            .entry([in_file(view), in_file(thing), in_file(*id)])
+                            .or_insert(true);
+                        *row &= only;
+                        others.insert(vec![in_file(thing), in_file(view)]);
+                    }
+                }
             }
         }
     }
@@ -145,7 +205,6 @@ fn compare(world: &World, place: &Path, context: &str) -> (usize, usize) {
         others,
         "{context}"
     );
-    assert_eq!(rows(&file, "select datum, view from taken_over"), taken, "{context}");
     assert_eq!(world.store.check().unwrap().problems, vec![], "copy#R725: {context}");
     (brought.iter().filter(|row| row[3] == 1).count(), taken.len())
 }
@@ -167,4 +226,58 @@ fn the_rows_are_what_the_definition_says_on_random_worlds() {
         taken += met.1;
     }
     assert!(only_history > 10 && taken > 10, "{only_history} {taken}");
+}
+
+const NOW: i64 = 1_800_000_000_000;
+
+/// A store with one view, that view, and the person who made it.
+fn a_store(place: &Path) -> (Sqlite, Id, Id) {
+    let mut store = Sqlite::open(place).unwrap();
+    let view = NewView {
+        name: "main".into(),
+        by: Some(Who::Named("Ada".into())),
+        include: vec![Who::Named("Ada".into())],
+        ..Default::default()
+    };
+    let made = store.capture(&view.capture(&store).unwrap(), NOW).unwrap();
+    let main = made.recording.view.unwrap();
+    (store, main, made.recording.by)
+}
+
+fn recorded(store: &mut Sqlite, by: Id, view: Id, datums: Vec<NewDatum>) -> Written {
+    let capture = Capture {
+        datums,
+        by: Some(by.into()),
+        view: Some(view),
+        ..Default::default()
+    };
+    store.capture(&capture, NOW).unwrap()
+}
+
+#[test]
+fn a_fact_about_the_recording_of_an_import_has_one_row() {
+    // K64: a recording is a thing, and what it recorded is only named.
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path().join("a.dna");
+    let (mut store, main, me) = a_store(&place);
+    let rows_of = NewDatum::saying("rows of the import");
+    let datums = (0..100)
+        .map(|at| NewDatum::saying(format!("{at}").as_str()))
+        .chain([rows_of]);
+    let made = recorded(&mut store, me, main, datums.collect());
+    let (recording, field) = (made.recording.id, made.ids()[100]);
+    let fact = NewDatum::saying(100i64)
+        .link(v::SUBJECT, recording)
+        .link(v::FIELD, field);
+    let fact = recorded(&mut store, me, main, vec![fact]).ids()[0];
+    let file = Connection::open(&place).unwrap();
+    let sql = format!(
+        "select datum from brought where source = {} order by datum",
+        in_file(fact)
+    );
+    assert_eq!(
+        rows(&file, &sql),
+        Rows::from([vec![in_file(recording)], vec![in_file(field)]])
+    );
+    assert_eq!(store.check().unwrap().problems, vec![]);
 }

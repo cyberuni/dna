@@ -391,8 +391,10 @@ impl Whole for Told<'_> {
         let mut found = vec![];
         for (recording, named) in &self.world.views {
             if *named == view {
-                let recording = self.find(*recording)?;
-                found.extend(recording.iter().flat_map(|one| one.all(v::RECORDED)));
+                if let Some(made) = self.find(*recording)? {
+                    found.push(made.id);
+                    found.extend(made.all(v::RECORDED));
+                }
             }
         }
         Ok(found)

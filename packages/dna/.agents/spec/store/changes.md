@@ -1112,11 +1112,15 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 
 Cold judge, 2026-12-27, first round: J6. Updated through the command: text.
 
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
+
 ## K63
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G9 of the plan.
 
 Independent review, 2026-12-27, F273. Updated through the command: text.
+
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
 ## K64
 
@@ -1129,6 +1133,14 @@ Independent review, 2026-12-27, F270 and F275. Updated through the command: text
 Cold judge after the review, 2026-12-27, first round: J1. Updated through the command: text.
 
 Second independent review, 2026-12-27, F282. Updated through the command: text.
+
+Cold judge after the third review, 2026-12-27: J2. Updated through the command: text.
+
+Fourth independent review, 2026-12-27, F295. One rule in place of the exceptions of F270, of J2 of the judge after the third review, and of F295. Updated through the command: text.
+
+The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.
+
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
 ## K65
 
@@ -1144,6 +1156,10 @@ Second independent review, 2026-12-27, F280 and F281. Updated through the comman
 
 Cold judge after the second review, 2026-12-27: J2 and J3. Updated through the command: text.
 
+Third independent review, 2026-12-27, F285. Updated through the command: text.
+
+Cold judge after the third review, 2026-12-27: J1, J3 and J4. Updated through the command: text.
+
 ## K66
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G3 of the plan.
@@ -1152,11 +1168,15 @@ Cold judge, 2026-12-27, first round: J10. Updated through the command: text.
 
 Independent review, 2026-12-27, F273. Updated through the command: text.
 
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
+
 ## R1192
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds, with G4 of the plan.
 
 Renumbered through the command from R34 to R1192.
+
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
 ## R1193
 
@@ -1175,6 +1195,8 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G3 of the plan.
 
 Independent review, 2026-12-27, F273. Updated through the command: text.
+
+The coordinator, 2026-12-27, from the review of step 2: a recording is a thing, and what it recorded is only named. Updated through the command: text.
 
 ## R1196
 
@@ -1199,6 +1221,8 @@ Cold judge after the review, 2026-12-27, first round: J8. Updated through the co
 Second independent review, 2026-12-27, F280. Updated through the command: text.
 
 Cold judge after the second review, 2026-12-27: J1. Updated through the command: text.
+
+Cold judge after the third review, 2026-12-27: J5. Updated through the command: text.
 
 ## R1199
 
@@ -1230,6 +1254,8 @@ Independent review, 2026-12-27, F270. Updated through the command: text.
 
 Cold judge after the second review, 2026-12-27: J4. Updated through the command: text.
 
+Cold judge after the third review, 2026-12-27: J6. Updated through the command: text.
+
 ## R1203
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G10 of the plan. K26 says how it is until the switch.
@@ -1247,6 +1273,8 @@ Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the
 ## R1205
 
 Independent review, 2026-12-27, F270.
+
+The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.
 
 ## R1206
 
@@ -1267,6 +1295,12 @@ Second independent review, 2026-12-27, F280.
 Second independent review, 2026-12-27, F281.
 
 Cold judge after the second review, 2026-12-27: J4. Updated through the command: text.
+
+Third independent review, 2026-12-27, F285. Updated through the command: text.
+
+Cold judge after the third review, 2026-12-27: J1 and J2. Updated through the command: text.
+
+The coordinator after the fourth independent review, 2026-12-27: one plain rule for what a correction says, role by role, in place of the exceptions. Updated through the command: text.
 
 ## R1255
 

@@ -274,6 +274,8 @@ Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cy
 
 Cold judge, 2026-12-27, first round: J9. Updated: text.
 
+Independent review, 2026-12-27, F293: the names of the views are kept to find a view by its name. Updated: text.
+
 ## R726
 
 decisions#D88

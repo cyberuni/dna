@@ -21,7 +21,7 @@ pub trait Whole {
     fn replaced_by(&self, id: Id) -> Result<Vec<Id>, Refusal>;
     /// Each datum that is one with it by a merge that is not corrected, itself included.
     fn merged(&self, id: Id) -> Result<Vec<Id>, Refusal>;
-    /// The entries whose recording names this view. The recordings themselves are not among them.
+    /// The entries of this view (K64): the recordings that name it, and what they recorded.
     fn recorded_in(&self, view: Id) -> Result<Vec<Id>, Refusal>;
     /// What this view says that it includes or takes out, as far as that holds, whatever its scope. Something of no scope
     /// that follows it ends it, as it ends an alias (R972).
@@ -55,7 +55,7 @@ pub enum Keys {
         /// The members that it puts on a list. One of them is enough.
         members: Vec<Id>,
     },
-    /// It is a correction, a confirmation, a removal or a recording. One of all these is enough for it to be seen.
+    /// It is a correction, a confirmation or a removal. One of all these is enough for it to be seen.
     Any {
         upheld: Vec<Id>,
         /// What it withdraws or removes. Recording that something no longer holds brings nothing into a view (K64).
@@ -65,11 +65,11 @@ pub enum Keys {
 
 impl Keys {
     pub fn of(datum: &Datum) -> Keys {
-        Keys::of_links(&datum.links)
+        Keys::among(&datum.links)
     }
 
     /// The same, by the connections alone.
-    pub fn of_links(links: &[Link]) -> Keys {
+    pub fn among(links: &[Link]) -> Keys {
         let leads = links.iter().any(|link| [v::ALIAS, v::DUPLICATE].contains(&link.role));
         let named = |is_key: &dyn Fn(Id) -> bool| -> Vec<Id> {
             let keys: BTreeSet<Id> = links
@@ -89,7 +89,7 @@ impl Keys {
         if !all.is_empty() || !members.is_empty() {
             return Keys::Each { all, members };
         }
-        let upheld = named(&|role| [v::REPLACES, v::CONFIRMS, v::RECORDED].contains(&role));
+        let upheld = named(&|role| [v::REPLACES, v::CONFIRMS].contains(&role));
         let mut taken_back = named(&|role| [v::WITHDRAWS, v::REMOVES].contains(&role));
         taken_back.retain(|key| !upheld.contains(key));
         match upheld.is_empty() && taken_back.is_empty() {
@@ -98,13 +98,42 @@ impl Keys {
         }
     }
 
-    pub fn is_saying(&self) -> bool {
-        *self != Keys::None
+    /// The keys of a saying that is about these. In place of a longer way to them it leads to the same.
+    pub fn to(things: &Bringing) -> Keys {
+        let those = |taken: bool| {
+            things
+                .iter()
+                .filter(move |(_, only)| **only == taken)
+                .map(|(thing, _)| *thing)
+        };
+        Keys::Any {
+            upheld: those(false).collect(),
+            taken_back: those(true).collect(),
+        }
     }
 
-    /// Whether a replacement says itself what it is about. Any other one says it of what was said before.
-    fn is_own(&self) -> bool {
-        matches!(self, Keys::Each { .. })
+    /// Whether `among` regards this role.
+    pub fn looks_at(role: Id) -> bool {
+        [
+            v::SUBJECT,
+            v::FIELD,
+            v::SET,
+            v::MEMBER,
+            v::TYPED,
+            v::VIEW,
+            v::OF,
+            v::ALIAS,
+            v::DUPLICATE,
+            v::REPLACES,
+            v::CONFIRMS,
+            v::WITHDRAWS,
+            v::REMOVES,
+        ]
+        .contains(&role)
+    }
+
+    pub fn is_saying(&self) -> bool {
+        *self != Keys::None
     }
 
     /// Each key, with whether the datum only takes it back.
@@ -123,6 +152,14 @@ impl Keys {
             Keys::Any { upheld, taken_back } => (upheld, taken_back),
         };
         some.iter().chain(others).copied()
+    }
+
+    /// Those, or only the ones by which something is brought in (K64).
+    fn told(&self, also_taken_back: bool) -> Vec<Id> {
+        match self {
+            Keys::Any { upheld, .. } if !also_taken_back => upheld.clone(),
+            _ => self.all().collect(),
+        }
     }
 
     /// Whether a saying rests on enough of its keys.
@@ -198,48 +235,43 @@ impl Way {
 /// Finds what a datum names in key roles. `None` for a datum that is not there.
 pub type KeysOf<'k> = dyn FnMut(Id) -> Result<Option<Keys>, Refusal> + 'k;
 
-/// A thing that an entry can bring into a view, as long as the entry stands.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub struct Brings {
-    pub thing: Id,
-    /// The entry only withdraws or removes on the way to it, so it brings the thing in only for a question that asks for
-    /// history (R1202).
-    pub only_for_history: bool,
-}
+/// Things, each with whether it is only withdrawn or removed on the way to it. Such a one is brought in only for a question
+/// that asks for history (R1202).
+pub type Bringing = BTreeMap<Id, bool>;
 
-/// Things, each with whether it is there only for history.
-type Bringing = BTreeMap<Id, bool>;
-
-/// What each of some entries can bring into the views that it is in (K64), whatever holds now. It never changes, because
-/// no datum does, so a store keeps it. A word is in every view, so it is not among them.
+/// What each of some entries brings into a view (K64) while it stands. An entry comes with its keys, or with those of what
+/// it says in place of what it replaced, once for each way (`Said`). This never changes, because no datum does, so a store
+/// keeps it. A word is told too, though it is in every view.
 ///
 /// It gives what `led_to` gives for each. The entries of one capture can be about each other, in long chains too, so they
 /// are gone through together.
-pub fn brought_by(entries: &[Id], keys_of: &mut KeysOf<'_>) -> Result<Vec<(Id, Vec<Brings>)>, Refusal> {
-    let mut found = Vec::with_capacity(entries.len());
-    let mut on_sayings = vec![];
-    'entries: for entry in entries {
-        let Some(keys) = keys_of(*entry)? else { continue };
-        for key in keys.all() {
-            if keys_of(key)? != Some(Keys::None) {
-                on_sayings.push(*entry);
-                continue 'entries;
-            }
+pub fn brought_by(entries: &[(Id, Vec<Keys>)], keys_of: &mut KeysOf<'_>) -> Result<Vec<Bringing>, Refusal> {
+    let mut found = vec![Bringing::new(); entries.len()];
+    let (mut on_sayings, mut open) = (vec![], vec![]);
+    for (at, (entry, says)) in entries.iter().enumerate() {
+        let mut is_on_things = true;
+        for key in says.iter().flat_map(Keys::all) {
+            is_on_things = is_on_things && keys_of(key)? == Some(Keys::None);
         }
         // Nearly all are things, or are about things.
-        found.push((
-            *entry,
-            match keys {
-                Keys::None => in_views([(*entry, false)]),
-                keys => in_views(keys.taking_back()),
-            },
-        ));
+        if is_on_things {
+            for keys in says {
+                match keys {
+                    Keys::None => drop(found[at].insert(*entry, false)),
+                    keys => add(&mut found[at], keys.taking_back()),
+                }
+            }
+        } else {
+            on_sayings.push(at);
+            open.extend(says.iter().flat_map(Keys::all));
+        }
     }
     if on_sayings.is_empty() {
         return Ok(found);
     }
-    let way = Way::of(on_sayings.clone(), keys_of)?;
+    let way = Way::of(open, keys_of)?;
     let order = way.resting_in_order(|_| Ok(true))?;
+    let resting: HashSet<Id> = order.iter().copied().collect();
     let mut said_of: HashMap<Id, Vec<Id>> = HashMap::new();
     for id in &order {
         for key in way.keys[id].all() {
@@ -247,20 +279,20 @@ pub fn brought_by(entries: &[Id], keys_of: &mut KeysOf<'_>) -> Result<Vec<(Id, V
         }
     }
     let mut brought: HashMap<Id, Bringing> = HashMap::new();
-    let mut waits: HashSet<Id> = order.iter().copied().collect();
+    let through = |keys: &Keys, brought: &HashMap<Id, Bringing>, all: &mut Bringing| {
+        for (key, is_taken_back) in keys.taking_back() {
+            let things = brought.get(&key).into_iter().flatten();
+            add(all, things.map(|(thing, only)| (*thing, *only || is_taken_back)));
+        }
+    };
+    let mut waits = resting.clone();
     let mut open = VecDeque::from(order);
     while let Some(one) = open.pop_front() {
         waits.remove(&one);
         let mut all = Bringing::new();
         match &way.keys[&one] {
             Keys::None => drop(all.insert(one, false)),
-            keys => {
-                for (key, is_taken_back) in keys.taking_back() {
-                    for (thing, only) in brought.get(&key).into_iter().flatten() {
-                        *all.entry(*thing).or_insert(true) &= *only || is_taken_back;
-                    }
-                }
-            }
+            keys => through(keys, &brought, &mut all),
         }
         // Two confirmations can name each other, so one is looked at again when what it is about grew.
         if brought.get(&one) != Some(&all) {
@@ -272,71 +304,59 @@ pub fn brought_by(entries: &[Id], keys_of: &mut KeysOf<'_>) -> Result<Vec<(Id, V
             }
         }
     }
-    for entry in on_sayings {
-        let all = brought.get(&entry).into_iter().flatten();
-        found.push((entry, in_views(all.map(|(thing, only)| (*thing, *only)))));
+    for at in on_sayings {
+        for keys in entries[at].1.iter().filter(|keys| keys.rest_on(&resting)) {
+            through(keys, &brought, &mut found[at]);
+        }
     }
     Ok(found)
 }
 
-/// The entries whose place an entry takes. It is in every view that they are in.
-pub fn taking_the_place_of(links: &[Link]) -> impl Iterator<Item = Id> + '_ {
+/// Of two ways to a thing, one on which nothing is taken back is enough.
+fn add(all: &mut Bringing, things: impl IntoIterator<Item = (Id, bool)>) {
+    for (thing, only_for_history) in things {
+        *all.entry(thing).or_insert(true) &= only_for_history;
+    }
+}
+
+/// The entries that an entry replaces. It is in every view that they are in.
+pub fn replaced_in(links: &[Link]) -> impl Iterator<Item = Id> + '_ {
     links.iter().filter(|link| link.role == v::REPLACES).map(|link| link.to)
 }
 
-/// The views that an entry can bring something into: the one in which it was recorded, and those of each entry whose place
-/// it takes. When Ben takes the place of Tom in a fact of the mission, Ben is in the mission, wherever that was recorded. This never
-/// changes either, so a long chain of replacements is followed one step at a time.
-pub fn views_of(
-    own: Option<Id>,
-    replaced: &[Id],
-    mut views_of_it: impl FnMut(Id) -> Result<Vec<Id>, Refusal>,
-) -> Result<Vec<Id>, Refusal> {
-    let mut views: Vec<Id> = own.into_iter().collect();
-    for one in replaced {
-        for view in views_of_it(*one)? {
-            if !views.contains(&view) {
-                views.push(view);
+/// What an entry says, once for each way on which it replaced something (K64).
+type Ways = HashSet<Vec<Link>>;
+
+/// What an entry says in each view that it is in: the one that it was recorded in, and those of each entry that it replaced,
+/// also over others. When Ben takes the place of Tom in a fact of the mission, Ben is in the mission, wherever that was
+/// recorded. It follows from the same of what it replaced, so a long chain is followed one step at a time.
+#[derive(Clone, Debug)]
+pub struct Said {
+    whole: Ways,
+    in_views: BTreeMap<Id, Ways>,
+}
+
+impl Said {
+    /// `own` is the view in which it was recorded, and `before` is this of each that it replaces.
+    pub fn of(id: Id, links: &[Link], own: Option<Id>, before: &[&Said]) -> Said {
+        let links: Vec<Link> = links.iter().filter(|link| Keys::looks_at(link.role)).copied().collect();
+        let whole = says_after(id, &links, before.iter().map(|one| &one.whole));
+        let mut in_views: BTreeMap<Id, Ways> = BTreeMap::new();
+        for view in before.iter().flat_map(|one| one.in_views.keys()) {
+            if Some(*view) != own && !in_views.contains_key(view) {
+                let there = before.iter().filter_map(|one| one.in_views.get(view));
+                in_views.insert(*view, says_after(id, &links, there));
             }
         }
+        in_views.extend(own.map(|view| (view, whole.clone())));
+        Said { whole, in_views }
     }
-    Ok(views)
-}
 
-/// What a replacement brings into a view in which it is only by what it took the place of (K64). `brings` is what it is about.
-/// When it does not say that itself, it brings in what was brought there before, and not what else it names. `before` tells
-/// that of a thing: whether a replaced entry brings it into this view, and whether it does so only for history.
-pub fn brought_over(
-    keys: &Keys,
-    brings: &[Brings],
-    mut before: impl FnMut(Id) -> Result<Option<bool>, Refusal>,
-) -> Result<Vec<Brings>, Refusal> {
-    if keys.is_own() {
-        return Ok(brings.to_vec());
+    /// The keys of what it says in each view, for `brought_by`.
+    pub fn keys(&self) -> impl Iterator<Item = (Id, Vec<Keys>)> + '_ {
+        let keys = |ways: &Ways| ways.iter().map(|links| Keys::among(links)).collect();
+        self.in_views.iter().map(move |(view, ways)| (*view, keys(ways)))
     }
-    let mut over = vec![];
-    for one in brings {
-        if let Some(only_for_history) = before(one.thing)? {
-            over.push(Brings {
-                only_for_history,
-                ..*one
-            });
-        }
-    }
-    Ok(over)
-}
-
-fn in_views(things: impl IntoIterator<Item = (Id, bool)>) -> Vec<Brings> {
-    // An entry can name one thing as a list and as a member of it.
-    let mut all = Bringing::new();
-    for (thing, only_for_history) in things.into_iter().filter(|(thing, _)| !thing.is_vocabulary()) {
-        *all.entry(thing).or_insert(true) &= only_for_history;
-    }
-    let brings = all.into_iter().map(|(thing, only_for_history)| Brings {
-        thing,
-        only_for_history,
-    });
-    brings.collect()
 }
 
 /// What a datum is about in the end (K63): itself when it is a thing, and else the things to which its keys lead.
@@ -356,8 +376,7 @@ fn led_to(whole: &impl Whole, id: Id, also_taken_back: bool) -> Result<BTreeSet<
         }
         match &way.keys[&one] {
             Keys::None => drop(things.insert(one)),
-            Keys::Any { upheld, .. } if !also_taken_back => open.extend(upheld),
-            keys => open.extend(keys.all()),
+            keys => open.extend(keys.told(also_taken_back)),
         }
     }
     Ok(things)
@@ -408,7 +427,7 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
         }
         for view in &views {
             for entry in whole.recorded_in(*view)? {
-                if !brings_in(whole, entry, at.for_history)?.is_disjoint(&one) {
+                if !brings_in(whole, entry, at.for_history, false)?.is_disjoint(&one) {
                     return Ok(true);
                 }
             }
@@ -460,30 +479,96 @@ pub fn members_seen(whole: &impl Whole, at: Looked, membership: Id) -> Result<Ve
 }
 
 /// What a view has from something that it includes, or that is on a list that it includes (K65): that itself, or for a saying
-/// what it would bring in as an entry of the view.
+/// what it would bring in as an entry of the view, and also what it withdraws or removes. A clean-up of the view should keep
+/// nothing in it, but somebody who includes a removal wants to see it.
 fn gives(whole: &impl Whole, id: Id, for_history: bool) -> Result<BTreeSet<Id>, Refusal> {
     match whole.find(id)?.is_some_and(|datum| Keys::of(&datum).is_saying()) {
-        true => brings_in(whole, id, for_history),
+        true => brings_in(whole, id, for_history, true),
         false => Ok(BTreeSet::from([id])),
     }
 }
 
-/// The things that an entry brings into the view that it was recorded in (K64): those that it is about while it stands, or
-/// those that a datum which took its place is about while that one does. A question for history leaves out nothing.
-fn brings_in(whole: &impl Whole, entry: Id, for_history: bool) -> Result<BTreeSet<Id>, Refusal> {
-    // A replacement with keys of the first kind says itself what it is about. Any other one says it of what was said before.
-    let mut open = vec![(entry, entry)];
-    let (mut seen, mut things) = (HashSet::from([(entry, entry)]), BTreeSet::new());
-    while let Some((one, said)) = open.pop() {
-        if for_history || whole.stands(one)? {
-            things.extend(led_to(whole, said, for_history)?);
-        }
-        for by in whole.replaced_by(one)? {
-            let is_own = whole.find(by)?.is_some_and(|datum| Keys::of(&datum).is_own());
-            let next = (by, if is_own { by } else { said });
-            if seen.insert(next) {
-                open.push(next);
+/// The things that an entry brings into the view that it was recorded in (K64). What replaced it is an entry of that view
+/// too, so it tells what each of them says, while that one stands. A question for history leaves out nothing.
+fn brings_in(whole: &impl Whole, entry: Id, for_history: bool, also_taken_back: bool) -> Result<BTreeSet<Id>, Refusal> {
+    let replaced = |id: Id| -> Result<Vec<Id>, Refusal> {
+        Ok(whole
+            .find(id)?
+            .iter()
+            .flat_map(|datum| datum.all(v::REPLACES))
+            .collect())
+    };
+    let mut said: HashMap<Id, HashSet<Vec<Link>>> = HashMap::new();
+    // What replaces something is recorded after it, and has the greater identity.
+    for id in reached(entry, replaced)? {
+        said.insert(id, says(whole, id, &said)?);
+    }
+    // Only what is said in place of the entry matters from here on.
+    said.retain(|id, _| *id == entry);
+    let entries = reached(entry, |id| whole.replaced_by(id))?;
+    for id in entries.iter().filter(|id| **id != entry) {
+        said.insert(*id, says(whole, *id, &said)?);
+    }
+    let mut things = BTreeSet::new();
+    for id in entries {
+        if for_history || whole.stands(id)? {
+            for links in &said[&id] {
+                things.extend(led_to_by(whole, links, for_history || also_taken_back)?);
             }
+        }
+    }
+    Ok(things)
+}
+
+/// This one, and all that `next` leads to from it.
+fn reached(from: Id, next: impl Fn(Id) -> Result<Vec<Id>, Refusal>) -> Result<BTreeSet<Id>, Refusal> {
+    let (mut all, mut open) = (BTreeSet::new(), vec![from]);
+    while let Some(one) = open.pop() {
+        if all.insert(one) {
+            open.extend(next(one)?);
+        }
+    }
+    Ok(all)
+}
+
+/// What a datum says, once for each way on which it replaced something (K64): what that one `said`, but in each role in which
+/// it names something itself, that. In the role `replaces` it is only the thing that the way began with.
+fn says(whole: &impl Whole, id: Id, said: &HashMap<Id, HashSet<Vec<Link>>>) -> Result<HashSet<Vec<Link>>, Refusal> {
+    let Some(datum) = whole.find(id)? else {
+        return Ok(HashSet::new());
+    };
+    let before = datum.all(v::REPLACES).filter_map(|one| said.get(&one));
+    Ok(says_after(id, &datum.links, before))
+}
+
+/// The same, by the connections of the datum and what each that it replaces `said`.
+fn says_after<'s>(id: Id, links: &[Link], said: impl Iterator<Item = &'s Ways>) -> Ways {
+    let mut own: Vec<Link> = links.iter().filter(|link| link.role != v::REPLACES).copied().collect();
+    if replaced_in(links).next().is_none() {
+        let role = v::REPLACES;
+        own.extend((!Keys::among(links).is_saying()).then_some(Link { role, to: id }));
+        return HashSet::from([own]);
+    }
+    let in_place_of = |before: &Vec<Link>| {
+        let is_kept = |link: &&Link| own.iter().all(|one| one.role != link.role);
+        before.iter().filter(is_kept).chain(&own).copied().collect()
+    };
+    said.flatten().map(in_place_of).collect()
+}
+
+/// What is said by these links is about these things in the end (K63).
+fn led_to_by(whole: &impl Whole, links: &[Link], also_taken_back: bool) -> Result<BTreeSet<Id>, Refusal> {
+    let keys = Keys::among(links);
+    let mut resting = HashSet::new();
+    for key in keys.all() {
+        if !about(whole, key)?.is_empty() {
+            resting.insert(key);
+        }
+    }
+    let mut things = BTreeSet::new();
+    if keys.rest_on(&resting) {
+        for key in keys.told(also_taken_back) {
+            things.extend(led_to(whole, key, also_taken_back)?);
         }
     }
     Ok(things)

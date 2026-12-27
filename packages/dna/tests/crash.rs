@@ -240,11 +240,11 @@ fn older() -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/form-6.dna")
 }
 
-/// What the file holds of the form that came with the views: the column and the four tables.
+/// What the file holds of the form that came with the views: the column and the three tables.
 fn of_the_later_form(place: &Path) -> i64 {
     let file = rusqlite::Connection::open(place).unwrap();
     let sql = "select (select count(*) from pragma_table_info('recording') where name = 'view')
-        + (select count(*) from sqlite_schema where type = 'table' and name in ('brought', 'brought_other', 'taken_over', 'view_name'))";
+        + (select count(*) from sqlite_schema where type = 'table' and name in ('brought', 'brought_other', 'view_name'))";
     file.query_row(sql, [], |row| row.get(0)).unwrap()
 }
 
@@ -276,7 +276,7 @@ fn a_store_is_raised_whole_or_not_at_all_when_a_kill_comes_between() {
         for place in &places {
             let is_raised = form(place) == dna::sqlite::FORM;
             assert!(is_raised || form(place) == 6, "R1255");
-            assert_eq!(of_the_later_form(place), if is_raised { 5 } else { 0 }, "R1255");
+            assert_eq!(of_the_later_form(place), if is_raised { 4 } else { 0 }, "R1255");
             met[usize::from(is_raised)] += 1;
             let store = Sqlite::open(place).unwrap();
             assert_eq!(store.check().unwrap().problems, vec![]);
@@ -303,5 +303,5 @@ fn a_store_that_cannot_be_raised_keeps_its_older_form() {
     let store = Sqlite::open(&place).unwrap();
     assert_eq!(store.check().unwrap().problems, vec![]);
     drop(store);
-    assert_eq!((form(&place), of_the_later_form(&place)), (dna::sqlite::FORM, 5));
+    assert_eq!((form(&place), of_the_later_form(&place)), (dna::sqlite::FORM, 4));
 }

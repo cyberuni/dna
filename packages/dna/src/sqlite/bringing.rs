@@ -3,25 +3,24 @@
 //! What it is about, and which views it is in, is for `ask::inside` to say. A row is written with the entry and never
 //! changed after it. It says where to look, and not what holds.
 
-use super::{number, packed, stored::stored, Sqlite};
+use super::{packed, stored::stored, Sqlite};
 use crate::{
     ask::{
-        inside::{brought_by, brought_over, taking_the_place_of, views_of, Brings, Keys},
+        inside::{brought_by, replaced_in, Keys, Said},
         Network, Refusal,
     },
     capture::Written,
-    datum::{vocabulary as v, Content, Datum, Id},
+    datum::{vocabulary as v, Content, Datum, Id, Link},
 };
 use rusqlite::{params, OptionalExtension};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 
 /// Since form 7. `source` is the entry that brings `datum` into `view`. With `history`, it does so only for a question that
-/// asks for history. `brought_other` is the way back from a thing to the views. `taken_over` has the views that an entry is
-/// in beside its own, because it replaced one that is in them. `view_name` has the text of each view, by the entry that makes it one.
+/// asks for history. `brought_other` is the way back from a thing to the views. An entry that
+/// replaces one of another view has rows there too. No row says that a recording is in its own view, since the recording does. `view_name` has the text of each view, by the entry that makes it one.
 pub(super) const TABLES: &str = "
 create table brought (view integer, datum integer, source integer, history integer not null, primary key (view, datum, source)) without rowid;
 create table brought_other (datum integer, view integer, primary key (datum, view)) without rowid;
-create table taken_over (datum integer, view integer, primary key (datum, view)) without rowid;
 create table view_name (entry integer primary key, view integer not null, text text not null);
 create index view_called on view_name (text);
 ";
@@ -58,75 +57,71 @@ impl Sqlite {
         Ok(())
     }
 
-    /// What a datum names in key roles. Its content is not read.
-    pub(super) fn keys(&self, id: Id) -> Result<Option<Keys>, Refusal> {
+    /// What a datum names. Its content is not read.
+    pub(super) fn links(&self, id: Id) -> Result<Option<Vec<Link>>, Refusal> {
         if id.is_vocabulary() {
-            return Ok(Some(Keys::None));
+            return Ok(Some(vec![]));
         }
         let mut find = self.file.prepare_cached("select links from datum where id = ?")?;
         let links: Option<Vec<u8>> = find.query_row([stored(id)], |row| row.get(0)).optional()?;
         match links {
-            Some(links) if links.is_empty() => Ok(Some(Keys::None)),
             Some(links) => match packed::unpack(&links) {
-                Some(links) => Ok(Some(Keys::of_links(&links))),
+                Some(links) => Ok(Some(links)),
                 None => Err(Refusal::Damaged(format!("datum {id} cannot be read"))),
             },
             // A recording is in a table of its own.
-            None => Ok(self.find(id)?.map(|datum| Keys::of(&datum))),
+            None => Ok(self.find(id)?.map(|datum| datum.links)),
         }
     }
 
-    /// The views in which an entry is that the store holds.
-    pub(super) fn views_with(&self, entry: Id) -> Result<Vec<Id>, Refusal> {
-        // A recording is no entry.
-        let recording = self.recording(entry)?.filter(|recording| recording.id != entry);
-        let Some(recording) = recording else { return Ok(vec![]) };
-        let mut views: Vec<Id> = recording.view.into_iter().collect();
-        let mut find = self
-            .file
-            .prepare_cached("select view from taken_over where datum = ? order by view")?;
-        for view in find.query_map([stored(entry)], |row| number(row, 0))? {
-            views.push(view?);
-        }
-        Ok(views)
+    pub(super) fn keys(&self, id: Id) -> Result<Option<Keys>, Refusal> {
+        Ok(self.links(id)?.map(|links| Keys::among(&links)))
     }
 
-    /// Whether one of these entries brings a thing into a view, and whether they all do so only for history.
-    fn brought_before(&self, view: Id, thing: Id, entries: &[Id]) -> Result<Option<bool>, Refusal> {
-        let sql = "select history from brought where view = ? and datum = ? and source = ?";
-        let mut find = self.file.prepare_cached(sql)?;
-        let mut found = None;
-        for entry in entries {
-            let only: Option<bool> = find
-                .query_row([stored(view), stored(thing), stored(*entry)], |row| row.get(0))
-                .optional()?;
-            found = [found, only].into_iter().flatten().reduce(|one, other| one && other);
+    /// What an entry says in each view that it is in. `known` has that of others that replaced something, and gets it.
+    pub(super) fn said<'k>(&self, entry: Id, known: &'k mut HashMap<Id, Said>) -> Result<Option<&'k Said>, Refusal> {
+        let (mut found, mut open) = (HashMap::new(), vec![entry]);
+        while let Some(one) = open.pop() {
+            if known.contains_key(&one) || found.contains_key(&one) {
+                continue;
+            }
+            if let Some(links) = self.links(one)? {
+                open.extend(replaced_in(&links));
+                found.insert(one, links);
+            }
         }
-        Ok(found)
+        // What replaces something is recorded after it, and has the greater identity.
+        for one in found.keys().copied().collect::<BTreeSet<Id>>() {
+            let own = match one.is_vocabulary() {
+                true => None,
+                false => self.recording(one)?.and_then(|recording| recording.view),
+            };
+            let links = &found[&one];
+            let before: Vec<&Said> = replaced_in(links).filter_map(|old| known.get(&old)).collect();
+            let said = Said::of(one, links, own, &before);
+            known.insert(one, said);
+        }
+        // There are many that replaced nothing, and each is found again at once.
+        for (one, links) in &found {
+            if *one != entry && replaced_in(links).next().is_none() {
+                known.remove(one);
+            }
+        }
+        Ok(known.get(&entry))
     }
 
     /// Notes what the entries of a capture bring in. All its datums have to be written, because one can name a later one.
     pub(super) fn bring(&self, written: &Written) -> Result<(), Refusal> {
-        let own = written.recording.view;
-        // The replacements that are in other views than the capture, and all entries that are in some view.
-        let (mut others, mut entries) = (HashMap::new(), vec![]);
+        let (mut views, mut entries, mut said) = (vec![], vec![], HashMap::new());
         for datum in written.datums.iter().filter(|datum| datum.id != written.recording.id) {
-            let replaced: Vec<Id> = taking_the_place_of(&datum.links).collect();
-            if !replaced.is_empty() {
-                let all = views_of(own, &replaced, |one| self.views_with(one))?;
-                let mut keep = self.file.prepare_cached("insert into taken_over values (?, ?)")?;
-                let all: Vec<Id> = all.into_iter().filter(|view| Some(*view) != own).collect();
-                for view in &all {
-                    keep.execute([stored(datum.id), stored(*view)])?;
+            if replaced_in(&datum.links).next().is_some() {
+                for (view, says) in self.said(datum.id, &mut said)?.into_iter().flat_map(Said::keys) {
+                    views.push(view);
+                    entries.push((datum.id, says));
                 }
-                if own.is_some() || !all.is_empty() {
-                    entries.push(datum.id);
-                }
-                if !all.is_empty() {
-                    others.insert(datum.id, (Keys::of(datum), replaced, all));
-                }
-            } else if own.is_some() {
-                entries.push(datum.id);
+            } else if let Some(view) = written.recording.view {
+                views.push(view);
+                entries.push((datum.id, vec![Keys::of(datum)]));
             }
         }
         if entries.is_empty() {
@@ -149,23 +144,11 @@ impl Sqlite {
         let mut way_back = self
             .file
             .prepare_cached("insert or ignore into brought_other values (?, ?)")?;
-        let mut note = |view: Id, entry: Id, brings: &[Brings]| -> Result<(), Refusal> {
-            for one in brings {
-                keep.execute(row(view, entry, *one))?;
-                way_back.execute([stored(one.thing), stored(view)])?;
-            }
-            Ok(())
-        };
-        for (entry, brings) in brought {
-            if let Some(view) = own {
-                note(view, entry, &brings)?;
-            }
-            let Some((keys, replaced, views)) = others.get(&entry) else {
-                continue;
-            };
-            for view in views {
-                let over = brought_over(keys, &brings, |thing| self.brought_before(*view, thing, replaced))?;
-                note(*view, entry, &over)?;
+        for ((view, (entry, _)), things) in views.iter().zip(&entries).zip(brought) {
+            // A word is in every view.
+            for (thing, only_for_history) in things.into_iter().filter(|(thing, _)| !thing.is_vocabulary()) {
+                keep.execute(row(*view, thing, *entry, only_for_history))?;
+                way_back.execute([stored(thing), stored(*view)])?;
             }
         }
         Ok(())
@@ -173,11 +156,6 @@ impl Sqlite {
 }
 
 /// A row of `brought`.
-pub(super) fn row(view: Id, entry: Id, brings: Brings) -> [i64; 4] {
-    [
-        stored(view),
-        stored(brings.thing),
-        stored(entry),
-        brings.only_for_history.into(),
-    ]
+pub(super) fn row(view: Id, thing: Id, entry: Id, only_for_history: bool) -> [i64; 4] {
+    [stored(view), stored(thing), stored(entry), only_for_history.into()]
 }

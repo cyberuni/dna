@@ -120,48 +120,82 @@ impl World {
 
     /// K62. The keys, and whether they are of the first kind.
     fn keys(&self, at: At) -> (Vec<At>, bool) {
-        let mut keys = vec![];
-        for (role, to) in &self.all[at].links {
-            if *role == Role::Member || self.is_other_key(at, *role) {
-                keys.push(*to);
-            }
-        }
+        let (keys, is_first) = Self::keys_among(&self.all[at].links);
+        (keys.into_iter().map(|(_, to)| to).collect(), is_first)
+    }
+
+    fn keys_among(links: &[(Role, At)]) -> (Vec<(Role, At)>, bool) {
+        let is_first = |(role, _): &&(Role, At)| *role == Role::Member || Self::is_other_key(links, *role);
+        let keys: Vec<_> = links.iter().filter(is_first).copied().collect();
         if !keys.is_empty() {
             return (keys, true);
         }
-        for role in [
-            Role::Replaces,
-            Role::Withdraws,
-            Role::Confirms,
-            Role::Removes,
-            Role::Recorded,
-        ] {
-            keys.extend(self.named(at, role));
-        }
-        (keys, false)
+        let second = [Role::Replaces, Role::Withdraws, Role::Confirms, Role::Removes];
+        let keys = links.iter().filter(|(role, _)| second.contains(role));
+        (keys.copied().collect(), false)
     }
 
     /// Whether a saying has enough of its keys among these: each one, but for the members of a membership and for what a
-    /// correction, a removal, a confirmation or a recording names, of which one is enough.
+    /// correction, a removal or a confirmation names, of which one is enough.
     fn has_enough(&self, at: At, those: &[bool]) -> bool {
-        let (keys, is_first) = self.keys(at);
+        Self::are_enough(&self.all[at].links, those)
+    }
+
+    fn are_enough(links: &[(Role, At)], those: &[bool]) -> bool {
+        let (keys, is_first) = Self::keys_among(links);
         if !is_first {
-            return keys.iter().any(|key| those[*key]);
+            return keys.iter().any(|(_, key)| those[*key]);
         }
-        let links = &self.all[at].links;
-        let mut members = links.iter().filter(|(role, _)| *role == Role::Member).peekable();
-        let has_member = members.peek().is_none() || members.any(|(_, to)| those[*to]);
-        let mut others = links.iter().filter(|(role, _)| self.is_other_key(at, *role));
-        has_member && others.all(|(_, to)| those[*to])
+        let (members, others): (Vec<_>, Vec<_>) = keys.iter().partition(|(role, _)| *role == Role::Member);
+        (members.is_empty() || members.iter().any(|(_, to)| those[*to])) && others.iter().all(|(_, to)| those[*to])
     }
 
     /// A role of the first kind, but for `member`.
-    fn is_other_key(&self, at: At, role: Role) -> bool {
+    fn is_other_key(links: &[(Role, At)], role: Role) -> bool {
         match role {
             Role::Subject | Role::Field | Role::Set | Role::Typed | Role::View => true,
-            Role::Of => self.has(at, Role::Alias) || self.has(at, Role::Duplicate),
+            Role::Of => links
+                .iter()
+                .any(|(one, _)| [Role::Alias, Role::Duplicate].contains(one)),
             _ => false,
         }
+    }
+
+    /// K64. What a datum says, for each way back to something that replaced nothing: what the one before it said, but in
+    /// each role that it names something in itself, that. In the role `replaces` it is only the thing at the beginning.
+    fn says(&self, at: At) -> Vec<Vec<(Role, At)>> {
+        let before = self.named(at, Role::Replaces);
+        if before.is_empty() {
+            let mut said = self.all[at].links.clone();
+            said.extend(self.is_thing(at).then_some((Role::Replaces, at)));
+            return vec![said];
+        }
+        self.says_after(at, before.into_iter().flat_map(|one| self.says(one)))
+    }
+
+    /// The same, only for the ways that lead through this entry.
+    fn says_for(&self, at: At, entry: At) -> Vec<Vec<(Role, At)>> {
+        match at {
+            _ if at < entry => vec![],
+            _ if at == entry => self.says(at),
+            _ => {
+                let before = self.named(at, Role::Replaces).into_iter();
+                self.says_after(at, before.flat_map(|one| self.says_for(one, entry)))
+            }
+        }
+    }
+
+    fn says_after(&self, at: At, before: impl Iterator<Item = Vec<(Role, At)>>) -> Vec<Vec<(Role, At)>> {
+        let mut own = self.all[at].links.clone();
+        own.retain(|(role, _)| *role != Role::Replaces);
+        let is_named = |role: Role| own.iter().any(|(one, _)| *one == role);
+        before
+            .map(|mut said| {
+                said.retain(|(role, _)| !is_named(*role));
+                said.extend(&own);
+                said
+            })
+            .collect()
     }
 
     pub fn is_thing(&self, at: At) -> bool {
@@ -248,7 +282,7 @@ impl World {
         answers.upheld = answers.what_each_leads_to(|at, key| {
             // A role of the first kind makes the others no keys.
             let (_, is_first) = answers.world.keys(at);
-            let upholds = [Role::Replaces, Role::Confirms, Role::Recorded];
+            let upholds = [Role::Replaces, Role::Confirms];
             is_first || upholds.iter().any(|role| answers.world.named(at, *role).contains(&key))
         });
         answers.changes = answers.all_changes();
@@ -524,23 +558,27 @@ impl Answers<'_> {
         }
     }
 
-    /// K64. What it is about while it stands, and what those that took its place are about while they do. `said` is the last
-    /// one on the way that has keys of the first kind.
-    fn brings_in(&self, entry: At, said: At) -> BTreeSet<At> {
-        let mut things = BTreeSet::new();
-        if self.moment.for_history {
-            things.extend(&self.about[said]);
-        } else if self.stands(entry) {
-            things.extend(&self.upheld[said]);
-        }
-        for by in self
+    /// K64. What an entry and each datum that took its place says, while that one stands, or for a question for history also
+    /// after that. `also_gone` is for what is only withdrawn or removed.
+    fn brings_in(&self, entry: At, also_gone: bool) -> BTreeSet<At> {
+        let is_there = |by: &At| self.moment.for_history || self.stands(*by);
+        let all = self
             .recorded()
-            .filter(|by| self.world.named(*by, Role::Replaces).contains(&entry))
-        {
-            let is_own = self.world.keys(by).1;
-            things.extend(self.brings_in(by, if is_own { by } else { said }));
+            .filter(is_there)
+            .flat_map(|by| self.world.says_for(by, entry));
+        all.flat_map(|said| self.about_in_the_end(&said, also_gone)).collect()
+    }
+
+    /// K63, of what is said in place of something else.
+    fn about_in_the_end(&self, said: &[(Role, At)], also_gone: bool) -> BTreeSet<At> {
+        let has_end: Vec<bool> = self.about.iter().map(|about| !about.is_empty()).collect();
+        if !World::are_enough(said, &has_end) {
+            return BTreeSet::new();
         }
-        things
+        let leads_to = if also_gone { &self.about } else { &self.upheld };
+        let is_told = |role: Role| also_gone || ![Role::Withdraws, Role::Removes].contains(&role);
+        let keys = World::keys_among(said).0.into_iter().filter(|(role, _)| is_told(*role));
+        keys.flat_map(|(_, key)| leads_to[key].clone()).collect()
     }
 
     /// K65. Where a datum has its place that says of a view that it includes or takes out something: where it was recorded,
@@ -597,7 +635,7 @@ impl Answers<'_> {
     fn gives(&self, at: At) -> BTreeSet<At> {
         match self.world.is_thing(at) {
             true => BTreeSet::from([at]),
-            false => self.brings_in(at, at),
+            false => self.brings_in(at, true),
         }
     }
 
@@ -612,8 +650,8 @@ impl Answers<'_> {
                 for entry in &all {
                     let datum = &world.all[*entry];
                     let is_here = datum.view.is_some_and(|named| self.are_one(named, *view));
-                    if is_here && datum.kind != Kind::Recording {
-                        more.extend(self.brings_in(*entry, *entry));
+                    if is_here {
+                        more.extend(self.brings_in(*entry, self.moment.for_history));
                     }
                     if self.says(*view, *entry) != Some(Role::Includes) {
                         continue;

@@ -1858,6 +1858,8 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
+The judge of the joined text, 2026-12-27: what the statements left out, or said in two ways. Updated: text.
+
 ## R1107
 
 dna#127, 2026-12-26 (decisions#D157). Added.
@@ -1880,6 +1882,8 @@ The judge, 2026-12-26: what the statements left out, or said in two ways. Update
 
 The judge, 2026-12-26: a refusal had no edge of its own. Updated: text.
 
+The judge of the joined text, 2026-12-27: what the statements left out, or said in two ways. Updated: text.
+
 ## R1118
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A copied folder led to the store that it was copied from. Added.
@@ -1896,6 +1900,8 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 
 The owner on [dna#152](https://github.com/cyberuni/dna/issues/152), 2026-12-26, as the coordinating agent passed it on: the causes need no list, and what counts is what a person can do (decisions#D158). It follows from copy#R1126 now. Updated: text.
 
+The judge of the joined text, 2026-12-27: what the statements left out, or said in two ways. Updated: text.
+
 ## R1120
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). Another program kept DNA from a store that main opens. Added.
@@ -1905,6 +1911,8 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
 The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
+
+The judge of the joined text, 2026-12-27: what the statements left out, or said in two ways. Updated: text.
 
 ## R1170
 

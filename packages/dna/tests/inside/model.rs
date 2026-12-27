@@ -80,6 +80,9 @@ pub struct World {
     pub all: Vec<Datum>,
 }
 
+/// A place on the timeline of a scope.
+type Placed = (Option<At>, i64);
+
 /// What is in each view and what is seen in it, at one moment.
 pub struct Answers<'w> {
     world: &'w World,
@@ -88,7 +91,7 @@ pub struct Answers<'w> {
     /// By the timeline of dates.
     removed: Vec<bool>,
     /// What is removed at a place on the timeline of a scope, once it was worked out.
-    removed_at: RefCell<BTreeMap<(Option<At>, i64), Vec<bool>>>,
+    removed_at: RefCell<BTreeMap<Placed, Vec<bool>>>,
     /// What each view said last of each datum.
     changes: Vec<Vec<Option<Role>>>,
     /// Those that are one, as the first of them.
@@ -321,23 +324,24 @@ impl Answers<'_> {
         Some((starts, starts <= now && ends.is_none_or(|ends| now < ends)))
     }
 
-    /// ask#R1032. What is removed at a place on the timeline of a scope.
-    fn removed_in(&self, scope: Option<At>, now: i64) -> Vec<bool> {
-        if let Some(known) = self.removed_at.borrow().get(&(scope, now)) {
-            return known.clone();
-        }
+    /// The removals in effect at a place on the timeline of a scope, each with what goes by it.
+    fn removals_in(&self, scope: Option<At>, now: i64) -> BTreeMap<At, BTreeSet<At>> {
         let world = self.world;
         let is_on = |at: &At| !self.corrected[*at] && self.span(*at, scope, now).is_some_and(|(_, is_on)| is_on);
-        let mut all: Vec<(At, BTreeSet<At>)> = vec![];
+        let mut all = BTreeMap::new();
         for by in self.recorded().filter(is_on) {
             let names = world.removes(by);
             let goes = |one: &At| names.contains(one) || !world.replaced(*one).is_disjoint(&names);
             if !names.is_empty() {
-                all.push((by, self.recorded().filter(goes).collect()));
+                all.insert(by, self.recorded().filter(goes).collect());
             }
         }
-        // What each removal leads to, by what it removes, what that removes, and so on.
-        let mut leads: BTreeMap<At, BTreeSet<At>> = all.iter().cloned().collect();
+        all
+    }
+
+    /// What each removal leads to: what it removes, what that removes, and so on.
+    fn lead(removals: &BTreeMap<At, BTreeSet<At>>) -> BTreeMap<At, BTreeSet<At>> {
+        let mut leads = removals.clone();
         loop {
             let before = leads.clone();
             for goes in leads.values_mut() {
@@ -350,9 +354,35 @@ impl Answers<'_> {
                 goes.extend(more);
             }
             if leads == before {
-                break;
+                return leads;
             }
         }
+    }
+
+    /// How many removals lead back to themselves.
+    pub fn removals_in_circles(&self) -> usize {
+        let leads = Self::lead(&self.removals_in(None, self.date()));
+        leads.iter().filter(|(by, goes)| goes.contains(by)).count()
+    }
+
+    /// How many memberships and parts of views something ended by following them.
+    pub fn ended_by_followers(&self) -> usize {
+        let is_one = |at: &At| self.world.has(*at, Role::Set) || self.world.has(*at, Role::View);
+        let now = self.date();
+        self.recorded()
+            .filter(is_one)
+            .filter(|at| self.is_followed(*at, None, now))
+            .count()
+    }
+
+    /// ask#R1032. What is removed at a place on the timeline of a scope.
+    fn removed_in(&self, scope: Option<At>, now: i64) -> Vec<bool> {
+        if let Some(known) = self.removed_at.borrow().get(&(scope, now)) {
+            return known.clone();
+        }
+        let world = self.world;
+        let mut all = self.removals_in(scope, now);
+        let leads = Self::lead(&all);
         // In a circle, only one whose place is later removes another.
         for (by, goes) in &mut all {
             let is_circle = |one: &At| leads.get(one).is_some_and(|back| back.contains(by));
@@ -361,7 +391,7 @@ impl Answers<'_> {
         let mut removed = vec![false; world.all.len()];
         loop {
             let mut next = vec![false; world.all.len()];
-            for (_, goes) in all.iter().filter(|(by, _)| !removed[*by]) {
+            for (_, goes) in all.iter().filter(|(by, _)| !removed[**by]) {
                 goes.iter().for_each(|one| next[*one] = true);
             }
             if next == removed {

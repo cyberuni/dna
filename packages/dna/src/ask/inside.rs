@@ -316,8 +316,9 @@ fn newest(changes: &[Change], one: &BTreeSet<Id>) -> Option<bool> {
         .map(|change| change.includes)
 }
 
-/// Whether a view can take this out (R1199). A word stays, and so does the view itself, and what is merged with one of them. A single saying can only be taken out where the view includes that saying
-/// itself. Else it goes with what it is about, or it is removed.
+/// Whether a view can take this out (R1199). A word stays, and so does the view itself, and what is merged with one of
+/// them. A single saying can only be taken out where the view includes that saying itself. Else it goes with what it is
+/// about, or it is removed.
 pub fn can_take_out(whole: &impl Whole, view: Id, id: Id) -> Result<bool, Refusal> {
     let Some(datum) = whole.find(id)? else {
         return Err(Refusal::NotHeld(id));

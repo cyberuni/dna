@@ -521,6 +521,8 @@ fn a_suggestion_merges_nothing_and_a_merge_does_everywhere() {
     assert!(world.sees(mission, ann) && world.sees(mission, merge));
     world.exclude(mission, ann);
     assert!(!world.sees(mission, anna), "both are taken out as one");
+    world.say(Some(main), &[(v::REMOVES, merge)]);
+    assert!(!world.sees(mission, anna), "a removal does not part them");
     world.say(Some(main), &[(v::WITHDRAWS, merge)]);
     assert!(world.sees(mission, anna) && !world.sees(mission, ann));
 }
@@ -738,4 +740,36 @@ fn of_removals_in_a_circle_the_later_one_counts() {
     let again = [(v::REPLACES, first), (v::REMOVES, membership), (v::REMOVES, back)];
     world.say(Some(main), &again);
     assert!(!world.sees(mission, tom), "the one said last removes the other");
+}
+
+/// K64: an entry goes on bringing in when it ended, when it has not begun, and when it is of a story.
+#[test]
+fn an_entry_that_ended_still_brings_in() {
+    let (mut world, main, mission) = two_views();
+    let [crew, other, tom, ben] = [(); 4].map(|()| world.thing(Some(main)));
+    let (story, chapters, _) = world.story(Some(main), 2);
+    let was = world.say(Some(mission), &[(v::SET, crew), (v::MEMBER, tom)]);
+    let goes = [(v::SET, other), (v::MEMBER, tom), (v::FOLLOWS, was)];
+    world.say(Some(main), &goes);
+    let joins = [
+        (v::SET, crew),
+        (v::MEMBER, ben),
+        (v::CLAIMED_IN, story),
+        (v::STARTS_AT, chapters[1]),
+    ];
+    world.say(Some(mission), &joins);
+    assert!(world.sees(mission, tom) && world.sees(mission, was) && world.sees(mission, ben));
+}
+
+/// K65: a correction of what a view said is regarded by when it was recorded itself.
+#[test]
+fn a_correction_of_an_inclusion_is_the_last_that_the_view_said() {
+    let (mut world, main, mission) = two_views();
+    let tom = world.thing(Some(main));
+    let inclusion = world.include(mission, tom);
+    world.exclude(mission, tom);
+    assert!(!world.sees(mission, tom));
+    let again = [(v::VIEW, mission), (v::INCLUDES, tom), (v::REPLACES, inclusion)];
+    world.say(Some(mission), &again);
+    assert!(world.sees(mission, tom));
 }

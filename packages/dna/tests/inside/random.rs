@@ -2,7 +2,7 @@
 
 use crate::{
     model::{At, Kind, Moment, Role},
-    world::{Entry, To, World},
+    world::{entry, Entry, To, World},
 };
 use dna::{
     datum::{vocabulary as v, Id},
@@ -271,7 +271,54 @@ impl Maker {
         links
     }
 
+    /// Something is removed and brought back, and the one that brings it back is removed by a correction of the first removal.
+    fn circle(&mut self) {
+        let To::There(gone) = self.entry_to_correct() else {
+            return;
+        };
+        if self.is_of_a_view(gone) {
+            return;
+        }
+        let views = self.views.clone();
+        let say = |maker: &mut Self, links: &[(Id, At)]| {
+            let view = maker.dice.one(&views);
+            let made = maker.world.try_capture(Some(view), maker.world.ada, &[entry(links)]);
+            maker.said.push(format!("{view} {made:?} {links:?}"));
+            made.map(|made| made[0])
+        };
+        let Some(first) = say(self, &[(v::REMOVES, gone)]) else {
+            return;
+        };
+        let Some(back) = say(self, &[(v::REMOVES, first)]) else {
+            return;
+        };
+        let again = [(v::REPLACES, first), (v::REMOVES, back), (v::REMOVES, gone)];
+        let is_same = self.dice.chance(2);
+        say(self, &again[..if is_same { 3 } else { 2 }]);
+    }
+
+    /// Somebody joins a list in the story, and a view includes the list.
+    fn joins_in_the_story(&mut self) {
+        let (view, list, who) = (self.some_view(), self.some_thing(), self.some_thing());
+        let from = self.dice.roll(3);
+        let from = To::There(self.chapters[from]);
+        let joins = vec![
+            (v::SET, list),
+            (v::MEMBER, who),
+            (v::CLAIMED_IN, To::There(self.story)),
+            (v::STARTS_AT, from),
+        ];
+        let entries = [vec![(v::VIEW, view), (v::INCLUDES, list)], joins].map(|links| Entry { date: None, links });
+        let made = self.world.try_capture(None, self.world.ada, &entries);
+        self.said.push(format!("None {made:?} {entries:?}"));
+    }
+
     fn step(&mut self) {
+        match self.dice.roll(24) {
+            0 => return self.circle(),
+            1 => return self.joins_in_the_story(),
+            _ => {}
+        }
         let count = 1 + self.dice.roll(3);
         let entries: Vec<Entry> = (0..count)
             .map(|_| Entry {
@@ -306,6 +353,10 @@ struct Met {
     out: usize,
     circles: usize,
     only_in_history: usize,
+    /// Things that a view has only for a question about the story.
+    only_in_story: usize,
+    ended_by_followers: usize,
+    removals_in_circles: usize,
 }
 
 fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
@@ -318,21 +369,28 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
     let early = maker.begins + maker.dice.roll(last - maker.begins);
     let (story, other) = (Some(maker.story), Some(maker.other));
     let chapter = maker.dice.one(&maker.chapters);
+    let mut moment = |capture: usize, scopes: [Option<At>; 2]| Moment {
+        capture,
+        date: maker.dice.one(&[50, 150, 250, 40_000]) * DAY,
+        for_history: false,
+        scopes,
+        chapter: None,
+    };
     let asked = [
-        (early, false, [None; 2], None),
-        (last, false, [None, other], None),
-        (last, true, [None; 2], None),
-        (last, seed % 4 == 0, [story, None], Some(chapter)),
-        (early, false, [story, other], None),
+        moment(early, [None; 2]),
+        moment(early, [story, other]),
+        moment(last, [None, other]),
+        Moment {
+            for_history: true,
+            ..moment(last, [None; 2])
+        },
+        Moment {
+            chapter: Some(chapter),
+            for_history: seed.is_multiple_of(4),
+            ..moment(last, [story, None])
+        },
     ];
-    for (capture, for_history, scopes, chapter) in asked {
-        let moment = Moment {
-            capture,
-            date: maker.dice.one(&[50, 150, 250, 40_000]) * DAY,
-            for_history,
-            scopes,
-            chapter,
-        };
+    for moment in asked {
         maker.world.check(moment, &maker.views, &context);
     }
     let moment = maker.world.now();
@@ -341,13 +399,21 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
         for_history: true,
         ..moment
     });
+    let told = maker.world.model.at(Moment {
+        scopes: [story, None],
+        ..moment
+    });
+    met.ended_by_followers += answers.ended_by_followers();
+    met.removals_in_circles += answers.removals_in_circles();
     for view in &maker.views {
+        let in_story = told.seen(*view);
         let (seen, before) = (answers.seen(*view), past.seen(*view));
         for at in 0..seen.len() {
             let is_saying = !maker.world.model.is_thing(at);
             met.seen += usize::from(is_saying && seen[at]);
             met.hidden += usize::from(is_saying && !seen[at]);
             met.only_in_history += usize::from(!seen[at] && before[at]);
+            met.only_in_story += usize::from(!seen[at] && in_story[at]);
             met.circles += usize::from(answers.about[at].is_empty());
             met.out += usize::from(answers.is_out(*view, at));
             met.through += usize::from(answers.is_through(*view, at));
@@ -357,10 +423,10 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
 
 #[test]
 fn the_functions_and_the_model_agree_on_random_worlds() {
-    let most = std::env::var("VIEW_WORLDS").ok().and_then(|most| most.parse().ok());
-    let most: u64 = most.unwrap_or(120);
+    let asked = |name: &str| std::env::var(name).ok().and_then(|number| number.parse::<u64>().ok());
+    let (first, most) = (asked("VIEW_FIRST").unwrap_or(1), asked("VIEW_WORLDS").unwrap_or(120));
     let mut met = Met::default();
-    for seed in 1..=most {
+    for seed in first..first + most {
         check_world(seed, Box::new(Memory::default()), &mut met);
     }
     println!("{most} worlds: {met:?}");
@@ -371,6 +437,9 @@ fn the_functions_and_the_model_agree_on_random_worlds() {
         met.out,
         met.circles,
         met.only_in_history,
+        met.only_in_story,
+        met.ended_by_followers,
+        met.removals_in_circles,
     ];
     assert!(each.iter().all(|count| *count as u64 > most / 4), "{met:?}");
 }

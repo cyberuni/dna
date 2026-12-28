@@ -2012,6 +2012,8 @@ The names of fields, 2026-12-28 (decisions#D254): The third of the [three refusa
 
 The names of fields, 2026-12-28 (decisions#D254): `due=..2026` is a text today and becomes a range with D242, so it is refused as well. Decided by the coordinating agent. Updated: text.
 
+The names of fields, 2026-12-28 (decisions#D254): A value that is always a text is never a range, so it is not refused, and a value such as `../src` can still be found in its field. Decided by the coordinating agent. Updated: text.
+
 ## R1076
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

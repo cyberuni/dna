@@ -119,8 +119,8 @@ impl Run {
             ..Of::default()
         };
         self.expected.insert(self.file(store).unwrap(), of);
-        let found = self.place.dna(store, &["view", "list"]).unwrap();
-        self.by.push(found["views"][0]["includes"][0].as_str().unwrap().into());
+        let found = self.place.dna(store, &["view", "show", "home"]).unwrap();
+        self.by.push(found["recording"]["by"].as_str().unwrap().into());
         self.there = self.files();
         self.capture(store, 3);
     }

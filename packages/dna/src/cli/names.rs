@@ -962,6 +962,9 @@ impl<'a> Names<'a> {
     /// The person that a text stands for. No person is made.
     pub fn person(&self, text: &str) -> Result<String, Stop> {
         // What somebody does in a view that was removed is refused before anything is recorded (reach#R1185).
+        if !is_identity(text) && self.word(text)?.is_some() {
+            return Err(Self::not_a_person(text));
+        }
         if !is_identity(text) || self.view.is_some() {
             self.can_record()?;
         }

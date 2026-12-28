@@ -13,6 +13,12 @@ pub struct Place {
     pub folder: tempfile::TempDir,
 }
 
+/// Whether a command needs a view and names none.
+fn needs_a_view(typed: &[&str]) -> bool {
+    let of_view = ["datum", "fact", "alias", "set", "thread", "inbox"];
+    typed.first().is_some_and(|first| of_view.contains(first))
+        && !typed.iter().any(|one| ["--view", "--all"].contains(one))
+}
 /// What was confirmed, in the order it was.
 pub type Said = Vec<String>;
 
@@ -57,6 +63,9 @@ impl Place {
             .arg(self.at(store))
             .args(["--format", "json"])
             .args(typed);
+        if needs_a_view(typed) {
+            command.env("DNA_VIEW", "home");
+        }
         let asked = Instant::now();
         let output = command.stdin(Stdio::null()).output().unwrap();
         // DNA waits for others, and says when that is in vain.

@@ -107,8 +107,8 @@ fn a_copy_that_is_the_only_one_left_is_never_to_be_removed() {
     // While its store is there, the whole copy that it names can be made.
     let refused = place.dna("b/backup.dna", &["store", "show"]).unwrap_err();
     let copy = commands(&refused)[0].replace("<new file>", &place.text("b/whole.dna"));
-    let found = place.dna("a/x.dna", &["view", "list"]).unwrap();
-    runs(&format!("{copy} --by {}", found["views"][0]["includes"][0]));
+    let found = place.dna("a/x.dna", &["view", "show", "home"]).unwrap();
+    runs(&format!("{copy} --by {}", found["recording"]["by"]));
     let held = place.dna("b/whole.dna", &["change", "list"]).unwrap().to_string();
     assert!(held.contains("newest 2."));
     place.kill("a/x.dna");
@@ -371,8 +371,8 @@ fn the_commands_of_a_refusal_work_in_a_folder_of_any_name() {
     place.copies(&store, "b/x.dna", FILE);
     let refused = place.dna("b/x.dna", &["store", "show"]).unwrap_err();
     let copy = commands(&refused)[0].replace("<new file>", &place.text("b/whole.dna"));
-    let found = place.dna(&store, &["view", "list"]).unwrap();
-    runs(&format!("{copy} --by {}", found["views"][0]["includes"][0]));
+    let found = place.dna(&store, &["view", "show", "home"]).unwrap();
+    runs(&format!("{copy} --by {}", found["recording"]["by"]));
     place.kill(&store);
     fs::remove_file(place.at(&format!("{store}-wal"))).unwrap();
     lacks_its_log(&place, &store, &said);

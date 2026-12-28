@@ -275,6 +275,12 @@ fn until(what: &str, is_so: impl Fn() -> bool) {
 }
 
 /// The home of a person, the programs they can use, and their stores.
+/// Whether a command needs a view and names none.
+fn needs_a_view(typed: &[&str]) -> bool {
+    let of_view = ["datum", "fact", "alias", "set", "thread", "inbox"];
+    typed.first().is_some_and(|first| of_view.contains(first))
+        && !typed.iter().any(|one| ["--view", "--all"].contains(one))
+}
 struct Home(tempfile::TempDir);
 
 impl Home {
@@ -397,6 +403,9 @@ impl Home {
         let mut command = Command::new(self.link());
         command.env("HOME", self.at("")).env_remove("XDG_DATA_HOME");
         command.args(["--format", "json", "--store"]).arg(store).args(typed);
+        if needs_a_view(typed) {
+            command.env("DNA_VIEW", "chat");
+        }
         let output = command.output().unwrap();
         let read = |bytes: &[u8]| serde_json::from_slice(bytes).unwrap_or_else(|_| panic!("{output:?}"));
         match output.status.success() {
@@ -1180,7 +1189,7 @@ fn no_store_keeps_an_install_or_an_update_away() {
 #[test]
 fn an_update_mixes_no_earlier_store_into_a_copy() {
     let (site, home, [a, b]) = installed_with_services(["a.dna", "b.dna"]);
-    let me = home.ask(&a, &["view", "add", "copying", "--by", "me"]).unwrap()["by"].clone();
+    let me = home.ask(&a, &["view", "add", "chat", "--by", "me"]).unwrap()["by"].clone();
     let me = me.as_str().unwrap();
     let copies = ["used", "new"].map(|name| {
         let copy = home.store(name);
@@ -1188,7 +1197,7 @@ fn an_update_mixes_no_earlier_store_into_a_copy() {
             .unwrap();
         copy
     });
-    let new_view = home.ask(&b, &["view", "add", "earlier", "--by", "other"]).unwrap();
+    let new_view = home.ask(&b, &["view", "add", "chat", "--by", "earlier"]).unwrap();
     for at in 0..20 {
         let text = format!("{at} {}", "x".repeat(2000));
         home.ask(&copies[0], &["datum", "add", &text, "--by", me]).unwrap();
@@ -1207,10 +1216,7 @@ fn an_update_mixes_no_earlier_store_into_a_copy() {
     assert_eq!(told["restarted"], paths(&[&a, &b]), "R851");
     assert_eq!(home.ask(&a, &["change", "list"]).unwrap(), held, "R851, copy#R724");
     let other = home.ask(&b, &["change", "list"]).unwrap().to_string();
-    assert!(
-        other.contains("copying") && !other.contains("earlier"),
-        "R851, copy#R722"
-    );
+    assert!(other.contains("chat") && !other.contains("earlier"), "R851, copy#R722");
 }
 
 /// What macOS has in place of sha256sum also finds a program that is not the one that was published.
@@ -1631,7 +1637,7 @@ impl Home {
         let datums: Vec<Value> = (0..20_000)
             .map(|at| json!({ "content": format!("{at} {}", "x".repeat(2000)) }))
             .collect();
-        let request = json!({ "do": "capture", "by": me, "datums": datums }).to_string();
+        let request = json!({ "do": "capture", "by": me, "view": "chat", "datums": datums }).to_string();
         fs::write(self.store("request"), request).unwrap();
         let mut command = Command::new(self.link());
         command

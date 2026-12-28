@@ -33,6 +33,12 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 /// What this program and its service say to each other (D107). A service that says less is replaced.
 const SPEAKS: u32 = 12;
 
+/// Whether a command needs a view and names none.
+fn needs_a_view(typed: &[&str]) -> bool {
+    let of_view = ["datum", "fact", "alias", "set", "thread", "inbox"];
+    typed.first().is_some_and(|first| of_view.contains(first))
+        && !typed.iter().any(|one| ["--view", "--all"].contains(one))
+}
 struct Place {
     folder: tempfile::TempDir,
 }
@@ -56,6 +62,9 @@ impl Place {
             .arg(self.store())
             .args(as_json(typed))
             .args(typed);
+        if needs_a_view(typed) {
+            command.env("DNA_VIEW", "chat");
+        }
         command
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
@@ -83,6 +92,9 @@ impl Place {
     fn capture(&self, capture: &str) -> Result<Value, Value> {
         let mut request: Value = serde_json::from_str(capture).unwrap();
         request["do"] = "capture".into();
+        if request["view"].is_null() {
+            request["view"] = "chat".into();
+        }
         self.dna(&["do", &request.to_string()])
     }
 
@@ -427,7 +439,7 @@ fn a_request_can_be_piped_in() {
     let place = Place::new();
     let me = place.me();
     let mut command = place.command(&["do"]).spawn().unwrap();
-    let capture = json!({ "do": "capture", "by": me, "datums": [{ "key": "a", "content": "é\n\"" }] });
+    let capture = json!({ "do": "capture", "by": me, "view": "chat", "datums": [{ "key": "a", "content": "é\n\"" }] });
     command
         .stdin
         .take()
@@ -826,7 +838,7 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
     place.dna(&["do", &new.to_string()]).unwrap();
     let thread = place.note("a thread", &me).unwrap()["ids"][0].clone();
     let fact = json!({ "content": "a", "connects": { "subject": thread, "field": "text" } });
-    let fact = json!({ "do": "capture", "by": me, "datums": [fact] });
+    let fact = json!({ "do": "capture", "by": me, "view": "chat", "datums": [fact] });
     let fact = place.dna(&["do", &fact.to_string()]).unwrap()["ids"][0].clone();
     let held = place.dna(&["change", "list"]).unwrap();
     let nobody = me.replace(me.split('/').nth(1).unwrap(), "99999");
@@ -1697,9 +1709,12 @@ fn every_request(for_agents: bool, mut send: impl FnMut(&str, Value) -> Value) {
         { "key": "thread" }, { "key": "field" }, { "key": "gone", "content": "gone" },
         { "key": "fact", "content": 1, "connects": { "subject": "#thread", "field": "#field" } },
     ]);
-    let keys = send("capture", json!({ "by": by, "datums": datums }))["keys"].clone();
+    let keys = send("capture", json!({ "by": by, "view": "x", "datums": datums }))["keys"].clone();
     let thread = keys["thread"].clone();
-    send("post", json!({ "thread": thread, "text": "hello", "by": by }));
+    send(
+        "post",
+        json!({ "thread": thread, "text": "hello", "by": by, "view": "x" }),
+    );
     send(
         "edit",
         json!({ "fact": keys["fact"], "content": 2, "meaning": "happened", "by": by, "view": "x" }),
@@ -1892,7 +1907,7 @@ fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
         .clone();
     let mut agent = Agent::new(&place, &[]);
     let datums = json!([{ "content": "x" }]);
-    let captured = agent.call("dna_capture", &json!({ "by": other, "datums": datums }));
+    let captured = agent.call("dna_capture", &json!({ "by": other, "view": "chat", "datums": datums }));
     let id = captured["structuredContent"]["ids"][0].clone();
     let got = agent.call("dna_get", &json!({ "ids": [id] }));
     assert_eq!(
@@ -1932,7 +1947,7 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
         .unwrap()["by"]
         .clone();
     let keeper = keeper.as_str().unwrap();
-    let new = json!({ "do": "new-view", "name": "kept", "by": me, "include": [me], "may_erase": [keeper] });
+    let new = json!({ "do": "new-view", "name": "kept", "by": me, "include": [me] });
     place.dna(&["do", &new.to_string()]).unwrap();
     let secret = place.note("a secret", &me).unwrap()["ids"][0].clone();
     let mut agent = Agent::new(&place, &["--by", keeper, "--view", "kept"]);
@@ -1963,17 +1978,12 @@ fn every_way_in_refuses_the_same_requests() {
     let mut agent = Agent::new(&place, &["--by", &me]);
     let held = place.dna(&["change", "list"]).unwrap();
     for (request, arguments, cause) in [
-        ("new-view", json!({ "name": "none" }), "nothing-included"),
         (
             "new-view",
-            json!({ "name": "odd", "include": ["a/b"] }),
-            "not-an-identity",
+            json!({ "name": "odd", "include": ["zzzzzzzz/9"] }),
+            "another-store",
         ),
-        (
-            "new-view",
-            json!({ "name": "odd", "include": [" "] }),
-            "not-an-identity",
-        ),
+        ("new-view", json!({ "name": "odd", "include": [" "] }), "not-a-name"),
         ("changes", json!({ "most": 0 }), "not-understood"),
         ("recent", json!({ "most": 0 }), "not-understood"),
         ("newest", json!({ "most": 0 }), "not-understood"),
@@ -2028,8 +2038,8 @@ fn of_several_that_claim_one_thing_at_once_exactly_one_gets_it() {
         let thing = thing.unwrap()["ids"][0].clone();
         let unless =
             json!([{ "do": "connecting", "connects": [{ "role": role, "to": thing }], "asked": { "view": view } }]);
-        let claim = json!({ "do": "capture", "by": me, "unless": unless, "datums": [{ "content": "mine", "connects": { "subject": thing, "field": "name" } }] });
-        let answer = json!({ "thread": thread, "text": "I will", "answers": thing, "unless": unless });
+        let claim = json!({ "do": "capture", "by": me, "view": view, "unless": unless, "datums": [{ "content": "mine", "connects": { "subject": thing, "field": "name" } }] });
+        let answer = json!({ "thread": thread, "text": "I will", "answers": thing, "view": view, "unless": unless });
         let kept: usize = thread::scope(|scope| {
             let all: Vec<_> = (0..8)
                 .map(|at| {
@@ -2938,16 +2948,14 @@ fn dna_mcp_is_refused_when_its_author_leads_nobody_and_speaks_no_protocol() {
         assert!(refused.get("help").is_none(), "R573: {refused}");
         refused["cause"].as_str().unwrap().to_owned()
     };
-    assert_eq!(refused(&["--by", "nobody", "--view", "chat"]), "no-such-included");
+    assert_eq!(refused(&["--by", "nobody", "--view", "chat"]), "not-named");
     assert_eq!(refused(&["--by", "awaits", "--view", "chat"]), "not-a-person");
-    // The only view is in use when nobody names one, and none is when there are several.
-    assert_eq!(refused(&["--by", "nobody"]), "no-such-included");
-    let mut agent = Agent::new(&place, &["--by", "me"]);
+    // No view is in use when nobody names one, also when the store has only one (store#R1214).
+    assert_eq!(refused(&["--by", "me"]), "no-view");
+    let mut agent = Agent::new(&place, &["--by", "me", "--view", "chat"]);
     let listed = agent.call("dna_threads", &json!({}));
     assert_eq!(listed["isError"], false, "R907: {listed}");
     agent.end();
-    place.dna(&["view", "add", "other", "--by", &me]).unwrap();
-    assert_eq!(refused(&["--by", "me"]), "no-view");
     let twice = format!(
         r##"{{"by":"{me}","datums":[{{"key":"h","content":"both"}},{{"connects":{{"alias":"#h","of":"{me}"}}}},{{"key":"o"}},{{"connects":{{"alias":"#h","of":"#o"}}}}]}}"##
     );
@@ -2992,11 +3000,11 @@ fn an_agent_records_in_the_view_that_it_was_started_with() {
     let note = note["structuredContent"]["ids"][0].clone();
     let erased = agent.call("dna_erase", &json!({ "datums": [note] }));
     assert_eq!(erased["structuredContent"]["erased"], json!([note]), "{erased}");
-    assert_eq!(recorded_in(&place), Value::Null, "an erasure that names no view");
+    assert_eq!(recorded_in(&place), "dna_log:erasures", "an erasure that names no view");
     let made = agent.call("dna_capture", &json!({ "datums": [{ "content": "another" }] }));
     let another = made["structuredContent"]["ids"][0].clone();
     agent.call("dna_erase", &json!({ "datums": [another], "view": "chat" }));
-    assert_eq!(recorded_in(&place), chat, "an erasure that names one");
+    assert_eq!(recorded_in(&place), "dna_log:erasures", "an erasure that names one");
     let sets_up = json!([{ "key": "s", "content": "side" }, { "connects": { "typed": "#s", "type": "view" } }]);
     let made = agent.call("dna_capture", &json!({ "datums": sets_up }));
     assert_eq!(recorded_in(&place), made["structuredContent"]["keys"]["s"], "{made}");
@@ -3068,43 +3076,22 @@ fn an_agent_whose_view_is_removed_while_it_runs_is_told() {
     by_identity.end();
 }
 
-/// F318, by `dna do` and by a tool for agents. The client sends the same (`client/client.test.mjs`).
+/// F318, by `dna do` and by a tool for agents: nobody makes a view of a datum that was there before.
 #[test]
-fn a_stranger_takes_no_note_away_by_calling_it_a_view() {
+fn nobody_makes_a_view_of_somebody_elses_note() {
     let place = Place::new();
     let me = place.me();
     let mut agent = Agent::new(&place, &[]);
-    for by_agent in [false, true] {
-        for is_typed_first in [false, true] {
-            let words = format!("tea{by_agent}{is_typed_first}");
-            let note = place.note(&words, &me).unwrap()["ids"][0].clone();
-            let mut capture = |request: Value| match by_agent {
-                true => agent.call("dna_capture", &request)["structuredContent"].clone(),
-                false => {
-                    let mut request = request;
-                    request["do"] = "capture".into();
-                    place.dna(&["do", &request.to_string()]).unwrap()
-                }
-            };
-            let bo = capture(json!({ "by": "#bo", "view": "chat", "datums": [{ "key": "bo", "content": "Bo" }] }));
-            let mut datums = vec![
-                json!({ "connects": { "removes": note } }),
-                json!({ "connects": { "typed": note, "type": "view" } }),
-            ];
-            if is_typed_first {
-                datums.reverse();
-            }
-            let made = capture(json!({ "by": bo["ids"][0], "view": "chat", "datums": datums }));
-            assert_eq!(made["ids"].as_array().unwrap().len(), 2, "{made}");
-            for asked in [
-                json!({ "do": "newest", "asked": { "view": "chat" } }),
-                json!({ "do": "search", "words": words, "asked": { "view": "chat" } }),
-            ] {
-                let told = place.dna(&["do", &asked.to_string()]).unwrap();
-                assert!(told.to_string().contains(note.as_str().unwrap()), "{asked}: {told}");
-            }
-        }
-    }
+    let note = place.note("tea", &me).unwrap()["ids"][0].clone();
+    let typed = json!([{ "connects": { "typed": note, "type": "view" } }]);
+    let request = json!({ "by": me, "view": "chat", "datums": typed });
+    assert_eq!(agent.refusal("dna_capture", &request).0, "typed-as-view");
+    assert_eq!(
+        place.capture(&request.to_string()).unwrap_err()["cause"],
+        "typed-as-view"
+    );
+    let views = place.dna(&["view", "list"]).unwrap();
+    assert_eq!(views["views"].as_array().unwrap().len(), 1, "{views}");
     agent.end();
 }
 
@@ -3137,8 +3124,11 @@ fn an_agent_whose_view_is_replaced_goes_on() {
     let (cause, message) = by_the_new_one.refusal("dna_recent", &json!({}));
     assert_eq!(cause, "not-a-view");
     assert!(message.contains(mission), "{message}");
-    // So is who starts one there with an author, who is looked up in the view.
-    let started = place.command(&["mcp", "--by", &me, "--view", second]).output().unwrap();
+    // So is who starts one there with an author by name, who is looked up in the view.
+    let started = place
+        .command(&["mcp", "--by", "me", "--view", second])
+        .output()
+        .unwrap();
     let told = String::from_utf8_lossy(&[started.stdout, started.stderr].concat()).into_owned();
     assert!(!started.status.success() && told.contains(mission), "{told}");
     by_name.end();

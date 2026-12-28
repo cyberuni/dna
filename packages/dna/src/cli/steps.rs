@@ -205,12 +205,12 @@ impl<'a> Steps<'a> {
     pub fn search(&mut self, words: &str, view: &str, history: bool) {
         // A line break ends a word as a space does, and would split the line that offers this.
         let words = words.replace(char::is_control, " ");
-        // A word with a `=` would be read as a fact.
+        // A word with a `=` would be read as a fact, and one with a `<` or a `>` as a comparison.
         let mut all = vec!["datum".into(), "search".into()];
         if history {
             all.push("--history".into());
         }
-        if words.contains('=') {
+        if words.contains(['=', '<', '>']) {
             all.push(REST.into());
         }
         all.push(written(&words));

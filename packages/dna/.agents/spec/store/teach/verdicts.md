@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Found | Sorted | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 1 | J121 R924: each word of DNA is written with its prefix, against K74 for roles, reading rules and what an edit means | claude-sonnet-5-6 |  |  | J121 R924: each word of DNA is written with its prefix, against K74 for roles, reading rules and what an edit means |  |  | ae6b4f0f9ee7 | 2026-12-28 | b6cf1c9b |
+| README.md | 1, 0 |  | claude-sonnet-5-6 |  |  | J121 R924: each word of DNA is written with its prefix, against K74 for roles, reading rules and what an edit means |  |  | 7636da8bb824 | 2026-12-28 | 2cec6013 |

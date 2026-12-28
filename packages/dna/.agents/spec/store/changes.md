@@ -820,6 +820,8 @@ Review of the switch, 2026-12-27 (decisions#D228): It refused the view of erasur
 
 Round 1 of the judge on the switch, 2026-12-28: J8: what a name that nothing has does there. Updated: text.
 
+The owner answered Q230, 2026-12-28 (decisions#D269): A request too makes nobody new by including them, so the tools for agents have the same rule. Updated: text.
+
 ## K33
 
 Added on 2026-12-22, from the text of R258, because R261 and R264 rest on it too.

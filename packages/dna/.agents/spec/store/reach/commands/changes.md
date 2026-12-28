@@ -456,6 +456,8 @@ Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163).
 
 The commands on views, 2026-12-28 (decisions#D264): One way to say it for everything that a text can stand for, and not only for a datum. Updated: text.
 
+The owner answered Q230, 2026-12-28 (decisions#D269): `--include` of `view change` gives a text no other meaning any more, and one refusal can name several texts. Updated: text.
+
 ## R882
 
 Agent's choice, 2026-12-24 (decisions#D123). Before, `thread post --by Ada` made a second Ada without a word.
@@ -619,6 +621,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 The switch, 2026-12-27 (decisions#D226): A name is looked for in the view in use and then in the whole store, and nobody has to be included to act. Updated: text.
 
 Review of the switch, 2026-12-27 (decisions#D230): F1: as R880. Updated: text.
+
+The owner answered Q230, 2026-12-28 (decisions#D269): No two new names can be given in one command any more. Updated: text.
 
 ## R1085
 

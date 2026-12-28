@@ -32,6 +32,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The commands on views, 2026-12-28 (decisions#D269): The name of a removed view made a new datum, tried on 2026-12-28. The kind of each. Updated: text.
 
+The owner answered Q230, 2026-12-28 (decisions#D269): `--include` with a name that nobody has is refused. It made a new datum. Updated: text.
+
 ## R896
 
 Agent's choice, 2026-12-24 (decisions#D123). An addition by someone who does not count has no effect (store#R18), and a second person with the name of a voice could not be told from the first.
@@ -55,6 +57,8 @@ Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163)
 F200 of the third review of dna#147 Updated through the command: text.
 
 The switch, 2026-12-27 (decisions#D221): A view may include nothing, so that nobody is left is no reason any more. What cannot be taken out is one. Updated: text.
+
+The owner answered Q230, 2026-12-28 (decisions#D269): `--include` with a name that nobody has is refused. So no new name can meet a datum given beside it. Updated: text.
 
 ## R897
 
@@ -82,11 +86,15 @@ the review of dna#147 found that an alias made a second person (F151) Updated th
 
 The switch, 2026-12-27 (decisions#D226): A name is looked for in the view in use and then in the whole store, and nobody has to be included to act. So the steps for who is not included go. Updated: text.
 
+The owner answered Q230, 2026-12-28 (decisions#D269): `--include` with a name that nobody has is refused. Only `--by` makes a new datum. Updated: text.
+
 ## R989
 
 A mistyped name silently made a datum (decisions#D145). Added. Also tells what was there before (decisions#D145).
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
+The owner answered Q230, 2026-12-28 (decisions#D269): `--include` with a name that nobody has is refused. Only `--by` can make a new one. Updated: text.
 
 ## R1177
 
@@ -290,6 +298,8 @@ Second review of the switch, 2026-12-28 (decisions#D176): F15: `store copy` was 
 
 Round 1 of the judge on the switch, 2026-12-28: J207: a command that was stopped left datums without a name. Updated: text.
 
+The owner answered Q230, 2026-12-28 (decisions#D269): `--include` with a name that nobody has is refused. Only the author can be new. Updated: text.
+
 ## R1258
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -316,6 +326,12 @@ The commands on views, 2026-12-28 (decisions#D261): The list as a tree, and the 
 
 The commands on views, 2026-12-28 (decisions#D262): One statement for each command that shows or records something. Added.
 
+## R1316
+
+The owner answered Q230, 2026-12-28 (decisions#D269): `--include` with a name that nobody has is refused. One rule for each place where a view is told what to include or to take out. Added.
+
 ## Q230
 
 The commands on views, 2026-12-28 (decisions#D269): Two things that the owner said speak against each other here. Added.
+
+The owner answered Q230, 2026-12-28 (decisions#D269): Answered by R1316. Removed.

@@ -759,7 +759,7 @@ or cut JSON too, which breaks a script that reads the whole answer. What would c
 adjust it to something meaningful. Focus on Screaming Architecture and AXI. make sure the CLI commands reads well and if needed compare to other cli and rate it. I'll be afk". Every choice here is the agent's. The rules are in the
 [reach spec](../.agents/spec/store/reach/README.md) (R574 to R585 and R880 to R909).
 Why: commands named what is inside DNA, such as `state` and `derived`, which are not a verb and a noun, and common jobs needed JSON written by hand. A command now takes what a person knows, such as the name of a person (D145), because a number is nothing a person knows.
-A name of nobody who is included makes no new person, because a second Ada was made without a word. Only setting up a view and including make one.
+A name of nobody who is included makes no new person, because a second Ada was made without a word. Only setting up a view makes one, its author (D269).
 `datum` stays, because everything is a datum. A group names what a person works with, and a command says what happens to it in a plain verb.
 The owner also named uses to try on 2026-12-24: a todo app, a second brain and a mind-map. The commands for a list, `set show`, `add` and `move`, and `fact remove` (D147) are the agent's choice from trying those. `set` is the model's own word, and `datum members` went away, so that one command reads a list.
 After letting small agents use the built commands, the agent let `dna mcp` take a name (D145), because it started with a name and then every write failed.
@@ -1253,7 +1253,7 @@ What would change it: an app that has to turn a list into a view.
 
 **D226. A name is looked for in the view, and then in the whole store.** Agent, on 2026-12-27, assumed.
 A name was looked for among those whom the view includes, and for a new view among those of every view. No view is a list of people now. So each text is read in the view in use first, also without regard to letter case, and only when nothing there has it in the whole store. It is one rule for things, people, fields, and views, and the refusal `not-included` goes. What is changed or removed is read in the view alone (D230). A person who types `--by ada` in the mission is the Ada of the mission, also when another view has an `ada` of its own.
-A name after `--include` that leads to nothing still makes a new datum. That is kept, and asked (D269).
+A name after `--include` that leads to nothing is refused (D269).
 Alternatives: only the view, by which a fact about somebody of another view needs an identity; or the whole store at once, by which a second Tom elsewhere has every command refused.
 What would change it: people who write about somebody of another view without knowing it.
 
@@ -1357,14 +1357,14 @@ What would change it: programs of 0.1.0 that cannot be updated.
 - With `--history` on one fact, `--only` filters what gave way to that fact, and never the fact itself, because the person named it.
 - A new view that includes nothing is among its own newest things, because it is recorded in itself. One that is made with somebody in it is not, because what is recorded with it connects it as a view, and that makes it a part (ask#R1039).
 - A removed view goes on standing in the list of what another view includes. That list is what was recorded, and the removal can be taken back.
-- Two new names in one change of a view that differ only by case are one person, when the request does not regard case.
+- In a request for a new view, a name to include that nobody has, and that differs only by case from the new author's, is the author, when the request does not regard case. No other name to include may be new (D269).
 
 Alternatives: for the old entries, to work them out in each question, which made each question of an old store slower.
 What would change it: a spec that says otherwise for one of them.
 
 **D236. What the answers call the edge of a view.** Agent, on 2026-12-28, assumed.
 `members_outside` says that a set has members that the view does not have (ask#R1286). `not_in_view` names what a question named and the view does not have (store#R12). `now_in_view` names what a command brought into the view (reach#R880). A request that would change the view of erasures is refused as `built-in-view`, a change of what the view does not have as `not-in-view`, and a capture that would make a view of a datum that is there as `typed-as-view`.
-A request `new-view` takes `part_of`, the view that the new one becomes a part of, and `name_new`, by which each new person gets a name. The command `view add` did both in requests of its own before, so a failure between them left half of it. The request `views` has no `including` any more, and `named` has `or_content` in place of `among`, because no view decides who somebody is.
+A request `new-view` takes `part_of`, the view that the new one becomes a part of, and `name_new`, by which a new author gets a name. The command `view add` did both in requests of its own before, so a failure between them left half of it. The request `views` has no `including` any more, and `named` has `or_content` in place of `among`, because no view decides who somebody is.
 What would change it: a program that finds one of these names wrong before the next release.
 
 **D237. Where a word of DNA has its prefix in a request.** Agent, on 2026-12-28, assumed. It follows D227.
@@ -1513,11 +1513,12 @@ An inclusion with `ends_at` was reported to have no effect. Since the switch it 
 Alternative: to refuse the end, which would be an exception to how everything else ends.
 What would change it: nothing that is known.
 
-**D269. `--include` with a name that nobody has goes on making a new datum.** Settled with the owner on 2026-12-25 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8063767321)): "`--include` with a name that nobody has makes a new datum, and the answer says that it is new." These are the words of the record. That it stays so is the agent's, assumed.
-Against it speaks what the owner said later (D264), and that a mistyped name makes a second thing. The new views need it less: `datum add Ben --view mission` puts Ben in the mission. It was settled when a view included people who record, and the owner has not said that the later word is meant for it.
-The name of a view includes the view and makes nothing new. The name of a removed view is refused, where `view change` made a new datum of it.
-Alternative: to refuse it with `"Tomm" does not exist` and to offer `datum add`, which the agent recommends.
-What would change it: the answer of the owner to Q230 of the spec of views.
+**D269. `--include` with a name that nobody has is refused.** Owner, on 2026-12-28 (Q230 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8163894322)). Asked "Should DNA refuse `dna view change mission --include Tomm` when there's no Tomm (O70, my recommendation), or keep making a new one (O71)?", the owner: "q230 agree".
+It takes the place of the answer of 2026-12-25 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8063767321)), by which it made a new datum. A typing mistake would leave a second person that is easy to miss, while the one who was meant is still not in the view.
+Somebody new is put in with `datum add Tomm --view mission`, which the refusal offers.
+The rest is the agent's, assumed. It is one rule for each place where a view is told what to include or to take out: `view add --include`, `view change`, and the requests behind them, so also the tools for agents (views#R1316, store#R25). When one of several names is missing, nothing is recorded, and each missing one is named, so nobody has to find them one by one. `view add` offers itself without the missing names. It does not offer `datum add`, because the view is not there yet, and a step has to work as it stands (D270). `--by` of `view add` still makes its person, because somebody has to be the first.
+Alternative: to go on making a new datum and to say that it is new, which was O71.
+What would change it: people who mostly include somebody new.
 
 **D270. What is offered can be run as it stands.** Agent, on 2026-12-28, assumed.
 The judge found two offers that would be refused. `view show` offered `set show` of a removed list without a view, and `fact` alone offered commands that a wrong `DNA_VIEW` refuses. Both are one rule, and commands#R583 says it for all offers: a step carries what it needs from the command that offers it, and works with the settings that are there, once a wrong `DNA_VIEW` is unset.

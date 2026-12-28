@@ -2684,6 +2684,8 @@ Round 3 of the judge on the names of fields, 2026-12-28: J229: the pair for the 
 
 The rethink after round 3 of the judge on the names of fields, 2026-12-28: J229: which command puts a value right depends on the field and on what the thing holds there, so each pair follows its own rule. Updated: text.
 
+The review of the names of fields, 2026-12-28 (decisions#D253): `voice` and `instance` are likely names for a field of a person, and nearly nobody means the word of DNA by them. They follow the rule that `type` has. Updated: text.
+
 ## R1291
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): `--only` gives nothing that was corrected, and a reader has to see how to get it. It takes the place of R1290, which marked what no longer holds. Added.

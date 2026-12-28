@@ -76,8 +76,8 @@ fn field_of(names: Option<&Names<'_>>, text: &str) -> Result<Option<String>, Sto
     }
 }
 
-/// How one `field=value` is offered, or `None` when no name can be offered for its field.
-fn meant(names: Option<&Names<'_>>, typed: &str) -> Result<Option<Meant>, Stop> {
+/// How one `field=value` for a thing is offered, or `None` when no name can be offered for its field.
+fn meant(names: Option<&Names<'_>>, thing: Option<&str>, typed: &str) -> Result<Option<Meant>, Stop> {
     let (text, value) = pair(typed).unwrap_or_default();
     let mut field = field_of(names, text)?;
     // Spaces around a field are no part of its name, unless one is there that has them.
@@ -96,9 +96,14 @@ fn meant(names: Option<&Names<'_>>, typed: &str) -> Result<Option<Meant>, Stop> 
     };
     // What a thing is goes into the field of the person (store#R1294).
     if field.as_deref() == Some(TYPE) {
-        return meant(names, &format!("type={value}"));
+        return meant(names, thing, &format!("type={value}"));
     }
-    if let Some(beside) = WordBeside::of(text, Some(value)) {
+    let beside = match names {
+        Some(names) => WordBeside::of_thing(text, names, || thing.map(Into::into)),
+        None => WordBeside::of(text, None),
+    };
+    // `dna:type` takes no value.
+    if let Some(beside) = beside.filter(|one| one.word() != TYPE) {
         let word = format!("{}={value}", beside.word());
         return Ok(Some(Meant {
             word: match names {
@@ -236,9 +241,14 @@ fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Mended, Stop> {
             ..Mended::default()
         });
     };
+    let target = unwritten(&head[2]);
+    let thing = match (names, target, head[0].as_ref()) {
+        (Some(names), Some(target), "fact") => names.changed(target).ok(),
+        _ => None,
+    };
     let (mut all, mut left_out) = (vec![], vec![]);
     for word in &pairs {
-        match meant(names, word)? {
+        match meant(names, thing.as_deref(), word)? {
             Some(one) => all.push((one, word)),
             None => left_out.push(word.clone()),
         }
@@ -246,11 +256,6 @@ fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Mended, Stop> {
     if all.is_empty() {
         return Ok(Mended::default());
     }
-    let target = unwritten(&head[2]);
-    let thing = match (names, target, head[0].as_ref()) {
-        (Some(names), Some(target), "fact") => names.changed(target).ok(),
-        _ => None,
-    };
     let (Some(names), Some(thing)) = (names, thing) else {
         let pairs = all.iter().flat_map(|(one, _)| written(&[&one.word]));
         let command = head.iter().cloned().chain(pairs).chain(rest.iter().cloned());

@@ -694,3 +694,59 @@ fn a_refused_name_is_told_once_and_is_no_field() {
         assert!(said.contains("is a field of a person"), "R1281: {said}");
     }
 }
+
+/// reach#R1281: an older name of a word, such as `voice`, is told only where a fact is in the field of the word.
+#[test]
+fn an_older_name_of_a_word_is_told_only_where_a_fact_is_there() {
+    let ada = Ada::new();
+    ada.add(&["m1", "x=1"]);
+    let words = [
+        ("voice", "dna:includes"),
+        ("Instance", "dna:view"),
+        ("recorded in view", "dna:recorded_in"),
+        ("type", "dna:type"),
+    ];
+    for (text, word) in words {
+        let pair = format!("{text}=alto");
+        for typed in [
+            &["fact", "show", "m1", text][..],
+            &["fact", "remove", "m1", text],
+            &["fact", "change", "m1", &pair],
+            &["datum", "search", &pair],
+            &["datum", "erase", "m1", "--field", text],
+            &["fact", "add", "m1", &pair],
+            &["datum", "add", "new", &pair],
+        ] {
+            let told = ada.run(typed);
+            let said = format!("{}{}", told.out, told.err);
+            assert!(!said.contains(word), "R1281: {typed:?}: {said}");
+        }
+    }
+
+    let m2 = ada.add(&["m2", "dna:includes=mezzo"]);
+    let refused = ada.refused(&["fact", "change", "m2", "voice=bass"], "no-fact");
+    assert_eq!(
+        short(&refused),
+        [format!("fact change {m2} dna:includes=bass")],
+        "R1281"
+    );
+    assert!(
+        refused["message"].as_str().unwrap().contains("dna:includes"),
+        "R1281: {refused}"
+    );
+    let has = |typed: &[&str], offer: &str| {
+        let told = ada.run(typed);
+        let said = format!("{}{}", told.out, told.err);
+        assert!(said.contains(offer), "R1281: {typed:?}: {said}");
+    };
+    has(&["fact", "show", "m2", "voice"], "fact show m2 dna:includes");
+    has(
+        &["fact", "remove", "m2", "Voice"],
+        &format!("fact show {m2} dna:includes"),
+    );
+    has(&["datum", "search", "voice=mezzo"], "datum search dna:includes=mezzo");
+    has(&["datum", "erase", "m2", "--field", "voice"], "Nothing was erased");
+    has(&["fact", "add", "m2", "voice=low"], "DNA has a word of its own, ");
+    let told = ada.run(&["datum", "search", "voice=tenor"]);
+    assert!(!told.out.contains("dna:includes"), "R1281: {}", told.out);
+}

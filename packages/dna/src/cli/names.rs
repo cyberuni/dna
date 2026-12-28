@@ -306,8 +306,13 @@ impl<'a> Names<'a> {
 
     /// A text that is an alias of no datum. What it says can still be searched for.
     fn none(&self, text: &str) -> Stop {
+        self.none_but(text, renamed::word(text))
+    }
+
+    /// The same, with the name of the word that the text was once.
+    fn none_but(&self, text: &str, new: Option<&str>) -> Stop {
         let mut message = format!("{text:?} is no identity, no word of DNA, no alias, and no name of a datum");
-        if let Some(new) = renamed::word(text) {
+        if let Some(new) = new {
             message += &format!(". The word {text:?} is now {new:?}");
         }
         let next = match &self.view {
@@ -910,7 +915,10 @@ impl<'a> Names<'a> {
         }
         if other.is_empty() {
             let beside: Vec<WordBeside> = WordBeside::of(text, None).into_iter().collect();
-            return Err(word_beside::refused(&beside, self, None, self.none(text)));
+            // Of such a text a command speaks only where a fact is in the field of the word.
+            let is_untold = beside.is_empty() && WordBeside::of_any(text, None).is_some();
+            let new = renamed::word(text).filter(|_| !is_untold);
+            return Err(word_beside::refused(&beside, self, None, self.none_but(text, new)));
         }
         let message = format!("{text:?} is an alias of {}, which is no field", listed(&other));
         let refused = json!({ "cause": "not-named", "message": message });

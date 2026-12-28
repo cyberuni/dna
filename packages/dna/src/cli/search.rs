@@ -5,7 +5,6 @@ use super::{
     facts::{command, one_field, pair, show as facts},
     links::{self, Meant, Reads, MOST_OFFERED},
     names::Names,
-    offers::TYPE,
     run::{content, Cli, Stop, Told, LISTED, SHOWN},
     shown::{self, Shown},
     stale::{self, Report},
@@ -566,13 +565,13 @@ impl Search {
         Ok(())
     }
 
-    /// The facts with `dna:type` in the place of `type`, when an older DNA recorded there what is looked for (reach#R1281).
-    fn in_type(&self, names: &Names<'_>, facts: &[String]) -> Result<Option<Vec<String>>, Stop> {
-        let with = facts.iter().map(|word| match pair(word) {
-            Some((text, value)) if WordBeside::of_any(text, None).is_some_and(|one| one.word() == TYPE) => {
-                format!("{TYPE}={value}")
-            }
-            _ => word.clone(),
+    /// The facts with the word of DNA in the place of a text such as `type`, when what is looked for is recorded there
+    /// (reach#R1281).
+    fn where_held(&self, names: &Names<'_>, facts: &[String]) -> Result<Option<Vec<String>>, Stop> {
+        let with = facts.iter().map(|word| {
+            let (text, value) = pair(word).unwrap_or_default();
+            let beside = WordBeside::of_any(text, None).filter(WordBeside::is_only_held);
+            beside.map_or_else(|| word.clone(), |one| format!("{}={value}", one.word()))
         });
         let with: Vec<String> = with.collect();
         if with == facts {
@@ -594,7 +593,7 @@ impl Search {
         if let Some(with) = word_beside::with_words(&facts) {
             offered.push(self.again(&self.with_facts(&with)));
         }
-        if let Some(with) = self.in_type(names, &facts)? {
+        if let Some(with) = self.where_held(names, &facts)? {
             offered.push(self.again(&self.with_facts(&with)));
         }
         if past {

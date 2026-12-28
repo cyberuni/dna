@@ -153,15 +153,14 @@ has four settings, and each has a default.
 | Recorded by | only datums recorded up to a point in author time | now |
 | World time | what holds at a point on a timeline | the present on the real timeline, the last point in a story |
 | Scope | which story or project the answer is about | facts that belong to no scope |
-| Only | whose datums count, in place of what the view includes, or everyone's | what the view includes |
+| Only | whose datums count, in place of everybody's | everybody's |
 
 - **Scope is closed.** A plain question leaves out facts that belong to a scope, so a story's facts are never
   read as real. A question that names a scope gets only that scope's facts, unless it also asks for facts
   with none.
-- **Choosing who counts protects an open network.** Anyone may attach a correction. It counts only for a reader who counts
-  its author. It is still recorded, and a reader who asks can see it (D19). The schema says what the view includes at
-  first. Only an author the view already includes can include another, or withdraw one, taken in the order recorded, so
-  nobody can include themselves. The same holds for every other change to the schema.
+- **A view says what is seen, and the whole store what holds.** Anyone may attach a correction, and it counts in every view. A
+  reader who wants to know what one person said names that person, and then only what that one recorded counts (D221). Who
+  recorded something gives no permission to do anything (D222).
 
 **State** is the answer to "what holds for this thing?" To find a field's state:
 
@@ -244,22 +243,23 @@ dropped, or its world time was "the present".
 
 ## Forgetting
 
-- **Dropping.** A view may drop facts that were replaced, if every view of the store counts them as corrected, nothing is attached to them but their recording and their
+- **Dropping.** A view may drop facts that were replaced, if whoever recorded them replaced them too, nothing is attached to them but their recording and their
   correction, and nothing was derived from them. Earlier questions that would have used them then say that history was dropped.
 - **Erasing.** Erasing removes a datum's content for good, such as a pasted secret. The identity and a
   record of the erasure stay. So does what it connects, but for the value that a fact links to and the text of an alias,
-  which are what those say. Nothing attached is erased with it, unless the request asks for the whole: then what the
-  person may erase of its facts and aliases goes too, and it is removed for good. Everything derived from it goes stale. Erasure is
-  finished only when no copy that DNA controls still holds the content, fingerprints and kept answers included. A copy of the store that a person asked for is a store of its own, and the erasure names it. The datum's
-  author and the person who runs the store may erase. A view may allow others.
+  which are what those say. Nothing attached is erased with it, unless the request asks for the whole: then
+  its facts and aliases go too, and it is removed for good. Everything derived from it goes stale. Erasure is
+  finished only when no copy that DNA controls still holds the content, fingerprints and kept answers included. A copy of the store that a person asked for is a store of its own, and the erasure names it. The records
+  of erasures are in a view that DNA has for them.
 
 ## Views
 
-A **view** includes what was recorded by the datums you choose, and says how to read it. Any datum can be included: a
-person, an agent, a program. What comes in is what it recorded, not the datum itself. There is one view for each way of
-using DNA, such as fiction writing or agent communication. One view serves every
-story a writer writes. It is not a store. Its schema says which types, fields and roles it
-uses, what an ordinary edit means for each field, how each field is read, what the view includes, and what is dropped.
+A **view** holds things: what was recorded in it and what that is about, and what it includes, but for what it takes out. What is
+said about these things is seen in it, whoever said it and wherever. Any datum can be included: a person, a note, a list, another
+view. What is on an included list, or in an included view, comes with it. A fact about a thing outside the view is not seen, and
+still counts. A view also says how to read. There is one view for each way of using DNA, such as fiction writing or agent
+communication, or for one piece of work. It is not a store. Its schema says which types, fields and roles it
+uses, what an ordinary edit means for each field, how each field is read, and what is dropped.
 
 A schema describes and guides. It does not close the network: a datum the schema never mentioned can
 still be attached.
@@ -308,7 +308,7 @@ datum that stands for both.
 | Correction and removal | replaces, withdraws, confirms, removes |
 | Sets and scope | member, set, claimed in |
 | Identity | alias, duplicate, of |
-| Reading | reads, by rule, includes |
+| Reading | reads, by rule, includes, excludes |
 | Schema | view, edits as, may drop, may erase |
 | Other stores | observed, version, seen at |
 | Forgetting | erased, dropped |

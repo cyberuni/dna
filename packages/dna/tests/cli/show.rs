@@ -267,7 +267,7 @@ fn a_value_beside_others_is_shown_with_who_said_it() {
     let thread = ada.add(&["Launch", "--alias", "t/launch"]);
     let posted = ada.json(&["thread", "post", &thread, "Hello?", "--by", "Bo", "--awaits", "Ada"]);
     let message = posted["message"].as_str().unwrap().to_owned();
-    ada.done(&["fact", "add", &message, "text=Other text"]);
+    ada.done(&["fact", "add", &message, "dna:text=Other text"]);
     for typed in [&["thread", "read", "t/launch"][..], &["inbox", "--by", "Ada"]] {
         let out = ada.done(typed);
         assert!(
@@ -368,14 +368,14 @@ fn a_store_that_0_1_0_wrote_is_shown() {
     let place = super::Place::new();
     let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/by-0.1.0.dna");
     std::fs::copy(fixture, place.store()).unwrap();
-    // Ann and the one who recorded it each said a job of one datum, as 0.1.0 wrote it. Bob, whom `chat` does not include,
-    // said a third.
+    // Ann and the one who recorded it each said a job of one datum, as 0.1.0 wrote it. Bob, whom `chat` did not include,
+    // said a third. It is about somebody in the view, so it is seen there.
     let thing = "nvw0csyp/15";
     let told = place.run(&["fact", "show", thing, "--history", "--view", "chat", "--format", "json"]);
     let answer: Value = serde_json::from_str(&told.done()).unwrap();
     assert_eq!(
         rows(&answer),
-        [row("pilot", "holds"), row("teacher", "holds")],
+        [row("baker", "holds"), row("pilot", "holds"), row("teacher", "holds")],
         "R891: {answer}"
     );
 }
@@ -522,16 +522,6 @@ fn a_history_takes_the_timeline_that_the_question_takes() {
     ] });
     let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
     let key = |name: &str| keys[name].as_str().unwrap().to_owned();
-    // Eve, whom the view leaves out, gives the story a timeline in the reverse order.
-    let eve = ada.add(&["Eve"]);
-    let reverse = json!({ "by": eve, "datums": [
-        { "key": "line", "content": "reverse" },
-        { "connects": { "member": key("three"), "set": "#line" } },
-        { "connects": { "member": key("two"), "set": "#line" } },
-        { "connects": { "member": key("one"), "set": "#line" } },
-        { "connects": { "subject": key("story"), "timeline": "#line" } },
-    ] });
-    ada.done(&["do", &captured(&reverse.to_string())]);
     let (scope, smith, one) = (key("story"), key("smith"), key("one"));
 
     let then = ada.json(&["fact", "show", &ann, "job", "--scope", &scope, "--at", &one]);

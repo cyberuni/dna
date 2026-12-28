@@ -9,12 +9,15 @@ pub use edit::{Edit, Edited, Meaning, Start};
 pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
 pub use view::{
-    as_it_reads, is_removed_view, is_view, lasting_among, runner, view_replaced_by, view_to_record_in, views,
-    views_there, would_be_removed, ChangeRefusal, ChangeView, NewView, Who,
+    has_view, is_removed_view, is_view, lasting_among, view_replaced_by, view_to_record_in, views, views_there,
+    would_be_removed, ChangeRefusal, ChangeView, NewView, Who,
 };
 
 use crate::{
-    ask::{left_empty, moment, person, Network, Refusal},
+    ask::{
+        inside::{view_of_capture, Recorded},
+        moment, person, Network, Refusal,
+    },
     datum::{vocabulary as v, Body, Content, Datum, Id, Link, Recording},
 };
 use std::collections::BTreeSet;
@@ -93,6 +96,8 @@ pub struct Capture {
     pub view: Option<Id>,
     /// The view that is only fixed for the way into DNA.
     pub fixed_view: Option<Id>,
+    /// The view that a request to change or to remove one is about.
+    pub changes: Option<Id>,
     /// Nothing is captured when one of these finds something.
     pub unless: Vec<Unless>,
 }
@@ -132,9 +137,12 @@ pub enum CaptureRefusal {
         source: Id,
         now: Vec<Id>,
     },
-    NothingIncluded,
-    /// A view would include nobody any more (capture#R1142).
-    NobodyLeft,
+    /// It sets up a view, and names another one to record in (store#R1274).
+    ViewAndNew(Id),
+    /// It sets up more than one view (store#R1274).
+    SeveralViews,
+    /// It types a datum as a view that the store held already (store#R1275).
+    TypedAsView(Id),
     NameInUse(Id),
     /// This view always stays (capture#R1141).
     Stays(Id),
@@ -218,6 +226,10 @@ pub fn prepare<N: Network + ?Sized>(
             if [v::RECORDED, v::ERASED, v::DROPPED, v::COPIED].contains(&link.role) {
                 return Err(CaptureRefusal::OnlyDnaWrites(at));
             }
+            let changes = [v::VIEW, v::REPLACES, v::WITHDRAWS, v::REMOVES, v::DUPLICATE, v::OF];
+            if link.to == v::ERASURES && changes.contains(&link.role) {
+                return Err(Refusal::NotAView(v::ERASURES).into());
+            }
             if [v::REPLACES, v::WITHDRAWS, v::REMOVES].contains(&link.role) && link.to >= next {
                 return Err(CaptureRefusal::CorrectsItsOwnCapture(at));
             }
@@ -240,24 +252,47 @@ pub fn prepare<N: Network + ?Sized>(
         by: named(v::BY, by)?,
         from: capture.from.map(|from| named(v::FROM, from)).transpose()?,
         why: capture.why.map(|why| named(v::WHY, why)).transpose()?,
-        view: match first_view_of(&datums).filter(|_| capture.view.is_none()) {
-            // A new view is recorded in itself (store#R1200).
-            Some(new) => Some(new),
-            None => view_to_record_in(network, capture.view.or(capture.fixed_view))?,
-        },
+        view: view_of(network, capture, &datums, next)?,
     };
-    if left_empty(network, (recording.by, recording.id, &datums))?.is_some() {
-        return Err(CaptureRefusal::NobodyLeft);
-    }
     unless::check(network, &capture.unless, now)?;
     datums.push(as_datum(&recording, datums.iter().map(|datum| datum.id)));
     Ok(Written { datums, recording })
 }
 
-/// The first view that these datums set up.
-fn first_view_of(datums: &[Datum]) -> Option<Id> {
-    let typing = datums.iter().find(|datum| datum.one(v::TYPE) == Some(v::VIEW));
-    typing.and_then(|datum| datum.one(v::TYPED))
+/// The view that this is recorded in (store#R1200). `next` is the first datum of the capture.
+fn view_of<N: Network + ?Sized>(
+    network: &N,
+    capture: &Capture,
+    datums: &[Datum],
+    next: Id,
+) -> Result<Option<Id>, CaptureRefusal> {
+    let mut sets_up: Vec<Id> = vec![];
+    for datum in datums.iter().filter(|datum| datum.connects(Some(v::TYPE), v::VIEW)) {
+        for typed in datum.all(v::TYPED) {
+            if typed < next || typed.is_vocabulary() {
+                return Err(CaptureRefusal::TypedAsView(typed));
+            }
+            if !sets_up.contains(&typed) {
+                sets_up.push(typed);
+            }
+        }
+    }
+    match (sets_up.as_slice(), capture.view) {
+        ([_, _, ..], _) => return Err(CaptureRefusal::SeveralViews),
+        ([_], Some(view)) => return Err(CaptureRefusal::ViewAndNew(view)),
+        _ => {}
+    }
+    let named = |view: Option<Id>| view.map(|view| view_to_record_in(network, view)).transpose();
+    let (view, fixed) = (named(capture.view)?, named(capture.fixed_view)?);
+    let is_settled = view.or(fixed).or(capture.changes).is_some() || !sets_up.is_empty();
+    Ok(view_of_capture(Recorded {
+        named: view,
+        sets_up: &sets_up,
+        changes: capture.changes,
+        fixed,
+        has_view: !is_settled && has_view(network)?,
+        ..Recorded::default()
+    })?)
 }
 
 /// The view that always stays, when these new datums would take it away: by what they remove, or by a removal that they

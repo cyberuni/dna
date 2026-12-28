@@ -111,7 +111,25 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         scope: Option<Id>,
         found: &mut Vec<Match>,
     ) -> Result<bool, Refusal> {
-        if named.is_empty() || !self.is_shown(id)? {
+        if corrected_too {
+            self.for_history();
+        }
+        if named.is_empty() || !self.is_given(id)? {
+            return Ok(false);
+        }
+        self.whoever_matches(id, named, corrected_too, scope, found)
+    }
+
+    /// The same whoever recorded it by the moment, and also when it is not seen.
+    pub(super) fn whoever_matches(
+        &self,
+        id: Id,
+        named: &[(Option<Id>, Id)],
+        corrected_too: bool,
+        scope: Option<Id>,
+        found: &mut Vec<Match>,
+    ) -> Result<bool, Refusal> {
+        if !self.is_recorded(id)? {
             return Ok(false);
         }
         let corrected = self.is_corrected(id)?;
@@ -200,7 +218,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             }
             if one.is_plain && is_simple {
                 // Nothing bears on it, so it holds.
-                if self.is_shown_by(one.datum, one.by)? {
+                if self.is_given_by(one.datum, one.by)? {
                     counted(one.datum);
                     count += 1;
                 }

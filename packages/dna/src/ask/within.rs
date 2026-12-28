@@ -4,17 +4,18 @@
 //!
 //! A store says where to look, and this decides. What a view includes and takes out, and each view that it reaches, is gathered
 //! once for a question. All else is looked for when somebody asks for it.
-//!
-//! DNA does not use it yet: no answer, request or command changes by it.
 
 use super::{
-    inside::{any, as_it_is_now, brings_in, changes_by, is_seen_by, key, reached_from, Keys, Looked, Whole},
+    before::judge_of_views,
+    inside::{any, as_it_is_now, brings_in, changes_by, is_seen_by, key, reached_from, EntriesOf, Keys, Looked, Whole},
+    schema::is_view,
     Network, Reader, Refusal,
 };
 use crate::datum::{vocabulary as v, Datum, Id, Kind};
 use std::{
     cell::{OnceCell, RefCell},
-    collections::{BTreeSet, BinaryHeap, HashMap, VecDeque},
+    collections::{BTreeSet, BinaryHeap, HashMap, HashSet, VecDeque},
+    hash::Hash,
     rc::Rc,
 };
 
@@ -37,17 +38,18 @@ pub struct AsOf<'n, N: Network + ?Sized> {
     dates: Reader<'n, N>,
     /// The same for each scope that the question names, by the timeline of that one.
     scopes: Vec<(Id, Reader<'n, N>)>,
-    /// The role in which a view takes something out. DNA has no word for that yet.
-    takes_out: Option<Id>,
+    /// What an older DNA recorded and has no effect in some views, which are one (R1273), by the first of them. There is
+    /// none for nearly every view.
+    of_views: RefCell<HashMap<Id, Option<Rc<Reader<'n, N>>>>>,
 }
 
 impl<'n, N: Network + ?Sized> AsOf<'n, N> {
     /// Each reader has to take in what everybody recorded, by the same moment. `Reader::as_of` makes them.
-    pub fn new(dates: Reader<'n, N>, scopes: Vec<(Id, Reader<'n, N>)>, takes_out: Option<Id>) -> Self {
+    pub fn new(dates: Reader<'n, N>, scopes: Vec<(Id, Reader<'n, N>)>) -> Self {
         AsOf {
             dates,
             scopes,
-            takes_out,
+            of_views: RefCell::default(),
         }
     }
 
@@ -85,7 +87,7 @@ impl<'n, N: Network + ?Sized> AsOf<'n, N> {
         }
         let of = self.dates.scopes_of(membership)?;
         if of.is_empty() {
-            return self.holds(membership);
+            return Ok(self.dates.stands(membership)? && self.dates.holds_in_time(membership, None)?);
         }
         for (scope, reader) in self.scopes.iter().filter(|(scope, _)| of.contains(scope)) {
             if reader.stands(membership)? && reader.holds_in_time(membership, Some(*scope))? {
@@ -122,8 +124,10 @@ impl<N: Network + ?Sized> Whole for AsOf<'_, N> {
 
     /// Goes through all recordings. Only the definition asks this, and `Inside` never does.
     fn recorded_in(&self, view: Id) -> Result<Vec<Id>, Refusal> {
+        let (network, cut) = (self.dates.network(), self.dates.moment_cut());
+        let authors = network.included_before(view, cut)?;
         let mut found = vec![];
-        let mut next = self.dates.recording(self.dates.moment_cut())?;
+        let mut next = self.dates.recording(cut)?;
         while let Some(recording) = next {
             let made = self.dates.held(recording.id)?;
             let recorded: Vec<Id> = made.all(v::RECORDED).collect();
@@ -131,7 +135,12 @@ impl<N: Network + ?Sized> Whole for AsOf<'_, N> {
                 Kind::Minted(first) => Id::minted(first - 1),
                 Kind::Word(_) => None,
             };
-            if recording.view == Some(view) {
+            let is_there = match network.entries_of(&recording)? {
+                Some(EntriesOf::View(of)) => of == view,
+                Some(EntriesOf::Author(by)) => authors.contains(&by),
+                None => false,
+            };
+            if is_there {
                 found.push(recording.id);
                 found.extend(recorded);
             }
@@ -144,12 +153,19 @@ impl<N: Network + ?Sized> Whole for AsOf<'_, N> {
         self.attached(view, v::VIEW)
     }
 
-    fn holds(&self, id: Id) -> Result<bool, Refusal> {
-        Ok(self.dates.stands(id)? && self.dates.holds_in_time(id, None)?)
-    }
-
-    fn takes_out(&self) -> Id {
-        self.takes_out.unwrap_or(Id::BEFORE_MINTED)
+    fn holds(&self, id: Id, views: &BTreeSet<Id>) -> Result<bool, Refusal> {
+        let name = key(views);
+        let known = self.of_views.borrow().get(&name).cloned();
+        let of_views = match known {
+            Some(known) => known,
+            None => {
+                let judge = judge_of_views(&self.dates, views)?.map(Rc::new);
+                self.of_views.borrow_mut().insert(name, judge.clone());
+                judge
+            }
+        };
+        let judge = of_views.as_deref().unwrap_or(&self.dates);
+        Ok(judge.stands(id)? && judge.holds_in_time(id, None)?)
     }
 
     fn members(&self, list: Id) -> Result<Vec<Id>, Refusal> {
@@ -163,7 +179,7 @@ impl<N: Network + ?Sized> Whole for AsOf<'_, N> {
     }
 
     fn is_view(&self, id: Id) -> Result<bool, Refusal> {
-        Ok(self.dates.types(id, None)?.contains(&v::VIEW))
+        is_view(self.dates.network(), id, self.dates.end())
     }
 }
 
@@ -219,8 +235,9 @@ pub struct Inside<'n, N: Network + ?Sized> {
     leads: Vec<Lead>,
     /// By the key of the parts.
     lead_of: HashMap<Id, usize>,
-    /// The views that are reached, each datum that is one with one.
-    views: HashMap<Id, usize>,
+    /// The views that are reached, each datum that is one with one, by what the entries of each are found under: the view
+    /// itself, and each author whose old entries it has (R1255).
+    views: HashMap<EntriesOf, Vec<usize>>,
     /// The views that take something out. What a view says last is said here for all that is one with it.
     out_of: Places,
     /// Some view takes out something that leads on.
@@ -240,9 +257,11 @@ pub struct Inside<'n, N: Network + ?Sized> {
     known: RefCell<HashMap<Id, bool>>,
     /// Whether a saying is seen.
     seen: RefCell<HashMap<Id, bool>>,
+    /// What the question names. It counts as in the view, and a saying as seen there (R12).
+    named: RefCell<HashSet<Id>>,
 }
 
-fn add<T: PartialEq>(places: &mut HashMap<Id, Vec<T>>, id: Id, at: T) {
+fn add<K: Eq + Hash, T: PartialEq>(places: &mut HashMap<K, Vec<T>>, id: K, at: T) {
     let all = places.entry(id).or_default();
     if !all.contains(&at) {
         all.push(at);
@@ -266,9 +285,81 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
             hanging: RefCell::default(),
             known: RefCell::default(),
             seen: RefCell::default(),
+            named: RefCell::default(),
         };
         inside.reach()?;
         Ok(inside)
+    }
+
+    /// What holds in the whole store at the moment of the question.
+    pub fn whole(&self) -> &AsOf<'n, N> {
+        &self.whole
+    }
+
+    /// Whether this is the view itself, or one with it (K69).
+    pub fn is_itself(&self, id: Id) -> bool {
+        self.leads[0].parts.contains(&id)
+    }
+
+    /// Whether the view itself includes this or takes it out by its last word (K72). `None` when it says nothing of it.
+    pub fn last_word(&self, id: Id) -> Result<Option<bool>, Refusal> {
+        let said = self.last_said(&self.leads[0].parts)?;
+        Ok(said
+            .into_iter()
+            .find(|(parts, _)| parts.contains(&id))
+            .map(|(_, includes)| includes))
+    }
+
+    /// Whether the view surely has all that is on a list now, because it leads to the list and nothing is taken out.
+    pub fn has_all_on(&self, list: Id) -> bool {
+        let is_it = |at: &usize| self.leads[*at].parts.contains(&list);
+        self.out_of.is_empty() && self.lists.iter().any(is_it)
+    }
+
+    /// What the view itself includes and takes out by its last word, each by the first of those that are one, in that order.
+    pub fn last_words(&self) -> Result<Vec<(Id, bool)>, Refusal> {
+        let said = self.last_said(&self.leads[0].parts)?;
+        let mut said: Vec<_> = said.iter().map(|(parts, includes)| (key(parts), *includes)).collect();
+        said.sort_unstable();
+        Ok(said)
+    }
+
+    /// Each entry by which the view itself includes this now.
+    pub fn included_by(&self, id: Id) -> Result<Vec<Id>, Refusal> {
+        let (views, mut naming, mut found) = (&self.leads[0].parts, BTreeSet::new(), vec![]);
+        for view in views {
+            naming.extend(self.whole.naming_view(*view)?);
+        }
+        for entry in reached_from(&naming, |id| self.whole.replaced_by(id))? {
+            let says = |(_, what, includes): &(Id, Id, bool)| *includes && *what == id;
+            if self.whole.holds(entry, views)? && changes_by(&self.whole, entry, views)?.iter().any(says) {
+                found.push(entry);
+            }
+        }
+        Ok(found)
+    }
+
+    /// For this question, this counts as in the view (R12).
+    pub fn count_as_in(&self, id: Id) {
+        if self.named.borrow_mut().insert(id) {
+            self.known.borrow_mut().clear();
+            self.seen.borrow_mut().clear();
+        }
+    }
+
+    /// Whether it is in the view, or seen there, also without the question that names it.
+    pub fn is_seen_unnamed(&self, id: Id) -> Result<bool, Refusal> {
+        if self.named.borrow().is_empty() {
+            return self.is_seen(id);
+        }
+        let named = self.named.take();
+        self.known.borrow_mut().clear();
+        self.seen.borrow_mut().clear();
+        let is_seen = self.is_seen(id);
+        self.known.borrow_mut().clear();
+        self.seen.borrow_mut().clear();
+        self.named.replace(named);
+        is_seen
     }
 
     /// Goes from the view to each one that it includes, and to those that these include, and gathers what they say.
@@ -282,7 +373,13 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
                 continue;
             }
             let parts = self.leads[at].parts.clone();
-            self.views.extend(parts.iter().map(|view| (*view, at)));
+            for view in &parts {
+                add(&mut self.views, EntriesOf::View(*view), at);
+                let network = self.whole.dates.network();
+                for author in network.included_before(*view, self.whole.dates.moment_cut())? {
+                    add(&mut self.views, EntriesOf::Author(author), at);
+                }
+            }
             for (what, includes) in self.last_said(&parts)? {
                 if !includes {
                     what.iter().for_each(|one| add(&mut self.out_of, *one, at));
@@ -362,7 +459,7 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         // To take out the view itself or a word says nothing.
         let mut said: Vec<(BTreeSet<Id>, bool, Last)> = vec![];
         for entry in reached_from(&naming, |id| self.whole.replaced_by(id))? {
-            if !self.whole.holds(entry)? {
+            if !self.whole.holds(entry, views)? {
                 continue;
             }
             for (place, what, includes) in changes_by(&self.whole, entry, views)? {
@@ -529,7 +626,8 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         if let Some(known) = self.known.borrow().get(&one[0]) {
             return Ok(*known);
         }
-        let is_in = one.iter().any(|one| one.is_vocabulary()) || self.is_given(&one, &self.out_by(&one), true)?;
+        let is_named = |one: &Id| one.is_vocabulary() || self.named.borrow().contains(one);
+        let is_in = one.iter().any(is_named) || self.is_given(&one, &self.out_by(&one), true)?;
         self.known.borrow_mut().insert(one[0], is_in);
         Ok(is_in)
     }
@@ -557,9 +655,9 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
             {
                 return Ok(true);
             }
-            let is_view_open = |view: Id| {
-                let at = self.views.get(&view);
-                at.is_some_and(|at| is_open(*at) && !out_by.contains(at))
+            let is_view_open = |of: EntriesOf| {
+                let at = self.views.get(&of).into_iter().flatten();
+                at.into_iter().any(|at| is_open(*at) && !out_by.contains(at))
             };
             if self.is_brought(*id, &is_view_open)?
                 || (also_by_itself && self.is_recorded_there(*id, &is_view_open)?)
@@ -578,14 +676,19 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         }
     }
 
-    /// Whether it is a recording that names an open view.
-    fn is_recorded_there(&self, id: Id, is_open: &impl Fn(Id) -> bool) -> Result<bool, Refusal> {
+    /// Whether it is a recording that is an entry of an open view.
+    fn is_recorded_there(&self, id: Id, is_open: &impl Fn(EntriesOf) -> bool) -> Result<bool, Refusal> {
+        // A recording names at least who made it.
+        if self.whole.dates.held(id)?.links.is_empty() {
+            return Ok(false);
+        }
         let recording = self.whole.dates.recording(id)?.filter(|recording| recording.id == id);
-        Ok(recording.and_then(|recording| recording.view).is_some_and(is_open) && self.holds_for(id)?)
+        let of = recording.map(|recording| self.whole.dates.network().entries_of(&recording));
+        Ok(of.transpose()?.flatten().is_some_and(is_open) && self.holds_for(id)?)
     }
 
     /// Whether some entry of an open view brings it in (K64).
-    fn is_brought(&self, thing: Id, is_open: &impl Fn(Id) -> bool) -> Result<bool, Refusal> {
+    fn is_brought(&self, thing: Id, is_open: &impl Fn(EntriesOf) -> bool) -> Result<bool, Refusal> {
         if self.views.len() > self.few {
             let into = self.whole.dates.network().brought_into(thing, self.views.len())?;
             // A thing can be known in more views than this one reaches.
@@ -606,8 +709,8 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         Ok(false)
     }
 
-    /// Whether some entry that can bring it into this view does. The newest is the likeliest, so it is asked first.
-    fn is_brought_into(&self, view: Id, thing: Id) -> Result<bool, Refusal> {
+    /// Whether some of these entries that can bring it in does. The newest is the likeliest, so it is asked first.
+    fn is_brought_into(&self, view: EntriesOf, thing: Id) -> Result<bool, Refusal> {
         let (mut before, mut most) = (self.whole.dates.end(), self.few.max(1));
         loop {
             let network = self.whole.dates.network();
@@ -723,6 +826,9 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         let Some(keys) = self.whole.keys(id)? else {
             return Ok(Some(false));
         };
+        if self.named.borrow().contains(&id) {
+            return Ok(Some(true));
+        }
         if keys == Keys::None {
             return self.is_in(id).map(Some);
         }
@@ -801,6 +907,27 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         Ok(newest)
     }
 
+    /// The first of the things that this fits, the newest first, before one. It is asked of each thing that the view leads to
+    /// itself, and of each one that can be seen in it though the view does not lead to it. Each is asked once.
+    pub(super) fn newest_that(
+        &self,
+        before: Option<Id>,
+        most: usize,
+        fits: impl Fn(Id) -> Result<bool, Refusal>,
+    ) -> Result<Vec<Id>, Refusal> {
+        let end = self.whole.dates.end();
+        let end = before.map_or(end, |before| before.min(end));
+        let mut walk = Walk::with(self, end, most, true)?;
+        let mut found = vec![];
+        while found.len() < most {
+            let Some(id) = walk.next()? else { break };
+            if fits(id)? {
+                found.push(id);
+            }
+        }
+        Ok(found)
+    }
+
     /// Whether the view leads to this thing itself, and to no newer one that it was merged with.
     fn is_the_one_given(&self, id: Id) -> Result<bool, Refusal> {
         let one = self.whole.dates.all_merged(id)?;
@@ -830,10 +957,18 @@ struct Walk<'i, 'n, N: Network + ?Sized> {
     last: Option<Id>,
 }
 
-/// The things of one view, read in parts.
+/// Where the things of a stream are read.
+#[derive(Clone, Copy)]
+enum Origin {
+    Entries(EntriesOf),
+    /// What no entry brings in by itself.
+    Apart,
+}
+
+/// The things of one view, or of another place, read in parts.
 struct Stream {
     /// `None` for what is all read.
-    view: Option<Id>,
+    from: Option<Origin>,
     /// The newest last.
     read: Vec<Id>,
     before: Id,
@@ -842,6 +977,11 @@ struct Stream {
 
 impl<'i, 'n, N: Network + ?Sized> Walk<'i, 'n, N> {
     fn new(inside: &'i Inside<'n, N>, end: Id, most: usize) -> Result<Self, Refusal> {
+        Walk::with(inside, end, most, false)
+    }
+
+    /// The same, also with what no entry brings in by itself.
+    fn with(inside: &'i Inside<'n, N>, end: Id, most: usize, with_apart: bool) -> Result<Self, Refusal> {
         let on_lists = inside.on_lists()?;
         let told = inside.leads[0].parts.iter().chain(inside.given.keys());
         let told = told.chain(on_lists.ever.keys()).chain(on_lists.by_others.keys());
@@ -850,13 +990,14 @@ impl<'i, 'n, N: Network + ?Sized> Walk<'i, 'n, N> {
         // Few of the first ones of many views are among the newest of all.
         let at_once = (most / inside.views.len()).clamp(1, 32);
         let mut streams = vec![Stream {
-            view: None,
+            from: None,
             read: told,
             before: end,
             at_once,
         }];
-        streams.extend(inside.views.keys().map(|view| Stream {
-            view: Some(*view),
+        let from = inside.views.keys().map(|view| Origin::Entries(*view));
+        streams.extend(from.chain(with_apart.then_some(Origin::Apart)).map(|from| Stream {
+            from: Some(from),
             read: vec![],
             before: end,
             at_once,
@@ -876,13 +1017,18 @@ impl<'i, 'n, N: Network + ?Sized> Walk<'i, 'n, N> {
     /// Takes the next one of a stream, if there is one.
     fn go_on(&mut self, at: usize) -> Result<(), Refusal> {
         let stream = &mut self.streams[at];
-        if let (true, Some(view)) = (stream.read.is_empty(), stream.view) {
+        if let (true, Some(from)) = (stream.read.is_empty(), stream.from) {
             let network = self.inside.whole.dates.network();
-            stream.read = network.newest_in(view, self.inside.at.for_history, stream.before, stream.at_once)?;
+            stream.read = match from {
+                Origin::Entries(of) => {
+                    network.newest_in(of, self.inside.at.for_history, stream.before, stream.at_once)?
+                }
+                Origin::Apart => network.newest_apart(stream.before, stream.at_once)?,
+            };
             stream.read.reverse();
             match stream.read.first() {
                 Some(last) if stream.read.len() == stream.at_once => stream.before = *last,
-                _ => stream.view = None,
+                _ => stream.from = None,
             }
             stream.at_once = (stream.at_once * 4).min(AT_ONCE);
         }

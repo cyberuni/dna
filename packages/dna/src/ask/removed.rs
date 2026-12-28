@@ -214,6 +214,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     /// The removals in effect, the one recorded last first, beginning before one (R1150).
     pub fn removed(&self, before: Option<Id>, most: usize) -> Result<Vec<Removal>, Refusal> {
+        self.for_history();
         let (mut found, mut before, mut at_once) = (vec![], before, AT_ONCE);
         loop {
             let part = self.network.removals(before, at_once)?;
@@ -222,7 +223,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             before = Some(*last);
             for removal in part {
                 // The record of an erasure removes too, and nobody can bring that back.
-                if !self.is_shown(removal)? || !self.stands(removal)? || self.held(removal)?.one(v::ERASED).is_some() {
+                if !self.is_given(removal)? || !self.stands(removal)? || self.held(removal)?.one(v::ERASED).is_some() {
                     continue;
                 }
                 let mut removes = vec![];

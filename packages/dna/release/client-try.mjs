@@ -20,7 +20,8 @@ const { by } = await ask({ do: 'new-view', name: 'try', by: 'Ada', include: ['Ad
 const { keys } = await ask({
 	do: 'capture',
 	by,
-	datums: [{ key: 'mara' }, { content: 'Mara', connects: { subject: '#mara', field: 'name' } }],
+	view: 'try',
+	datums: [{ key: 'mara' }, { content: 'Mara', connects: { subject: '#mara', field: 'dna:name' } }],
 })
 const thing${types ? ': Id' : ''} = keys.mara
 const { state } = await ask({ do: 'state', thing, asked: { view: 'try' } })

@@ -169,6 +169,7 @@ fn new_world(store: &mut dyn Store) -> World {
         let capture = Capture {
             datums: names.iter().map(|name| NewDatum::saying(*name)).collect(),
             by: Some(me.into()),
+            view: first.recording.view,
             ..Default::default()
         };
         store.capture(&capture, NOW).unwrap().ids()
@@ -216,6 +217,7 @@ fn capture_of(step: &Step, world: &World, store: &Memory) -> Option<Capture> {
     let capture = |by: usize, datums: Vec<NewDatum>| Capture {
         datums,
         by: Some(world.people[by].into()),
+        view: Some(world.view),
         ..Default::default()
     };
     let content = |at: usize| pick(&contents(), at);
@@ -402,7 +404,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         let mut told = vec![];
         for alias in self.beside(v::ALIAS, id) {
             // One that was erased leads nowhere, also when its text stays (forget#R1160).
-            if self.reader.counted(alias.id).unwrap() && !alias.is_erased() {
+            if self.reader.is_given(alias.id).unwrap() && !alias.is_erased() {
                 let holds = !self.reader.is_corrected(alias.id).unwrap() && self.in_time(alias.id, None);
                 told.extend(alias.all(v::OF).map(|of| (of, true, holds)));
             }
@@ -412,7 +414,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         }
         let is_alias = self
             .beside(v::ALIAS, id)
-            .any(|alias| self.reader.counted(alias.id).unwrap());
+            .any(|alias| self.reader.is_shown(alias.id).unwrap());
         let is_used = self.all.iter().any(|one| {
             let connects = one.links.iter().any(|link| link.to == id && link.role != v::ALIAS);
             connects && self.stands(one.id, scope)
@@ -441,7 +443,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         let is_spoken_of = self.beside(v::SUBJECT, id).any(|fact| {
             let is_of = self.reader.scopes_of(fact.id).unwrap();
             made(fact) == Made::Fact
-                && self.reader.counted(fact.id).unwrap()
+                && self.reader.is_shown(fact.id).unwrap()
                 && scope.map_or(is_of.is_empty(), |scope| is_of.contains(&scope))
                 && (self.asked.history_too || self.stands(fact.id, scope))
         });
@@ -497,7 +499,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         if id.is_vocabulary() {
             return true;
         }
-        let is_there = !self.find(id).is_dropped() && self.reader.recording(id).unwrap().is_some();
+        let is_there = !self.find(id).is_dropped() && self.reader.is_shown(id).unwrap();
         is_there && (self.asked.history_too || !self.is_gone(id))
     }
 
@@ -511,7 +513,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         let mut found: BTreeMap<Id, Why> = BTreeMap::new();
         for datum in &self.all {
             let id = datum.id;
-            if datum.is_dropped() || !fits(datum) || !self.reader.counted(id).unwrap() {
+            if datum.is_dropped() || !fits(datum) || !self.reader.is_given(id).unwrap() {
                 continue;
             }
             let scopes = self.reader.scopes_of(id).unwrap();
@@ -751,6 +753,12 @@ fn compare(
     all.dedup_by_key(|one| one.id);
     let needs_judge = asked.state.is_some() || !asked.from.is_empty();
     let judge = needs_judge.then(|| Rc::new(RefCell::new(Judge::new(&reader).unwrap())));
+    // Which of those that were merged is given does not depend on whose records are asked for (R239).
+    let of_anybody = Settings {
+        only: None,
+        ..settings.clone()
+    };
+    let of_anybody = Reader::new(memory, &of_anybody).unwrap();
     let plain = Plain {
         reader: &reader,
         judge,
@@ -758,7 +766,7 @@ fn compare(
         asked,
         all,
         reasons,
-        listed: reader.newest(None, 9999).unwrap(),
+        listed: of_anybody.newest(None, 9999).unwrap(),
     };
     let mut every = 0;
     for one in &found {
@@ -870,7 +878,6 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
                     why: None,
                     what: Default::default(),
                     view: None,
-                    recorded_in: None,
                 };
                 prop_assert_eq!(file.erase(&request, NOW), memory.erase(&request, NOW));
             }
@@ -944,11 +951,11 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
             1 => vec![None, Some(world.stories[1])],
             _ => vec![None],
         };
-        settings.whose = match at / 5 % 6 {
-            0 => Whose::Every,
-            1 => Whose::Only(vec![world.people[1]]),
-            _ => Whose::Included,
-        };
+        match at / 5 % 6 {
+            0 => settings.is_whole = true,
+            1 => settings.only = Some(vec![world.people[1]]),
+            _ => {}
+        }
         if (at / 7).is_multiple_of(5) && !world.points.is_empty() {
             let point = pick(&world.points, at / 2);
             // What was recorded later is not known then, and is refused.
@@ -983,6 +990,7 @@ fn a_removed_one_of_the_merged_is_not_given_for_one_that_is_there() {
             let capture = Capture {
                 datums: vec![datum],
                 by: Some(by.into()),
+                view: Some(world.view),
                 ..Default::default()
             };
             store.capture(&capture, NOW).unwrap().datums[0].id
@@ -1034,6 +1042,7 @@ fn a_remark_at_the_end_of_a_long_chain_tells_of_its_thing() {
     let thing = world.things[0];
     let mut capture = Capture {
         by: Some(world.people[0].into()),
+        view: Some(world.view),
         ..Default::default()
     };
     let field = world.fields[0];
@@ -1067,6 +1076,7 @@ fn a_search_over_a_long_chain_of_changes_ends() {
         let capture = Capture {
             datums: vec![datum],
             by: Some(world.people[0].into()),
+            view: Some(world.view),
             ..Default::default()
         };
         store.capture(&capture, NOW).unwrap().datums[0].id
@@ -1112,6 +1122,7 @@ fn long_texts_that_begin_alike_are_told_apart_before_they_are_counted() {
     let long = |end: &str| format!("{} {end}", "word ".repeat(30));
     let mut capture = Capture {
         by: Some(world.people[0].into()),
+        view: Some(world.view),
         ..Default::default()
     };
     for at in 0..40 {
@@ -1165,6 +1176,7 @@ fn more_than_a_search_looks_at_is_told_and_an_exact_name_is_found() {
         captures.push(Capture {
             datums,
             by: Some(world.people[0].into()),
+            view: Some(world.view),
             ..Default::default()
         });
     }
@@ -1181,6 +1193,7 @@ fn more_than_a_search_looks_at_is_told_and_an_exact_name_is_found() {
     let wrong = Capture {
         datums: wrong,
         by: Some(world.people[0].into()),
+        view: Some(world.view),
         ..Default::default()
     };
     file.capture(&wrong, NOW).unwrap();

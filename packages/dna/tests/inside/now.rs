@@ -87,11 +87,7 @@ impl Then {
 /// A list or a view, with Tom on it or in it.
 fn with_tom(world: &mut World, main: usize, is_view: bool) -> (usize, usize) {
     let tom = world.thing(Some(main));
-    let what = if is_view {
-        world.view(Some(main))
-    } else {
-        world.thing(Some(main))
-    };
+    let what = if is_view { world.view() } else { world.thing(Some(main)) };
     match is_view {
         true => world.include(what, tom),
         false => world.say(Some(main), &[(v::SET, what), (v::MEMBER, tom)]),
@@ -225,13 +221,19 @@ fn what_became_a_membership_is_still_there() {
     world.include(crew, tom);
     world.include(mission, crew);
     world.say(Some(main), &[(v::REPLACES, crew), (v::SET, list), (v::MEMBER, ben)]);
-    sees_all(&world, mission, &[crew, tom], &[list, ben]);
+    // The crew is recorded in itself, so what replaces it is an entry of the crew, and so is what that says.
+    sees_all(&world, mission, &[crew, tom, list, ben], &[]);
+    let (guests, team, eve) = (world.view(), world.thing(Some(main)), world.thing(Some(main)));
+    world.say(Some(main), &[(v::SET, team), (v::MEMBER, guests)]);
+    world.include(mission, team);
+    world.say(Some(main), &[(v::REPLACES, guests), (v::SET, list), (v::MEMBER, eve)]);
+    sees_all(&world, mission, &[guests, team], &[eve]);
     // So is a note on an included list.
     let [note, notes, ann] = [(); 3].map(|()| world.thing(Some(main)));
     world.say(Some(main), &[(v::SET, notes), (v::MEMBER, note)]);
     world.include(mission, notes);
     world.say(Some(main), &[(v::REPLACES, note), (v::SET, list), (v::MEMBER, ann)]);
-    sees_all(&world, mission, &[note, notes, list, ann], &[ben]);
+    sees_all(&world, mission, &[note, notes, list, ann], &[eve]);
 }
 
 /// A note, a person, or whatever has nothing in it is meant as it is now too, and so it is on an included list.
@@ -307,7 +309,7 @@ fn a_correction_of_what_a_view_said_says_the_rest_as_before() {
     for is_out in [false, true] {
         let (mut world, main, [mission, crew]) = views();
         let [tom, ben, reason] = [(); 3].map(|()| world.thing(Some(main)));
-        let role = if is_out { world.excludes } else { v::INCLUDES };
+        let role = if is_out { v::EXCLUDES } else { v::INCLUDES };
         if is_out {
             // Else there is nobody to take out.
             for view in [mission, crew] {
@@ -343,7 +345,7 @@ fn a_correction_of_what_a_view_said_says_the_rest_as_before() {
 #[test]
 fn a_correction_can_turn_what_a_view_said() {
     let (mut world, main, [mission]) = views();
-    let (tom, out) = (world.thing(Some(main)), world.excludes);
+    let (tom, out) = (world.thing(Some(main)), v::EXCLUDES);
     let said = world.exclude(mission, tom);
     let turned = world.say(Some(main), &[(v::REPLACES, said), (v::INCLUDES, tom)]);
     sees_all(&world, mission, &[tom], &[]);

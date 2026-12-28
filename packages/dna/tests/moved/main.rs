@@ -87,13 +87,13 @@ fn a_service_puts_everything_into_a_store_that_was_moved() {
 
 /// Does something while the service of `a/x.dna` makes a copy to `b/copy.dna`, which has to be finished all the same.
 fn during_a_copy(place: &Place, happens: impl FnOnce()) -> Result<Value, Value> {
-    let found = place.dna("a/x.dna", &["view", "list"]).unwrap();
-    let by = found["views"][0]["includes"][0].as_str().unwrap().to_owned();
+    let found = place.dna("a/x.dna", &["view", "show", "home"]).unwrap();
+    let by = found["recording"]["by"].as_str().unwrap().to_owned();
     let long = "x".repeat(2000);
     let datums: Vec<Value> = (0..20_000)
         .map(|at| json!({ "content": format!("{at} {long}") }))
         .collect();
-    let request = json!({ "do": "capture", "by": by, "datums": datums }).to_string();
+    let request = json!({ "do": "capture", "by": by, "view": "home", "datums": datums }).to_string();
     fs::write(place.at("request"), &request).unwrap();
     let mut fill = Command::new(env!("CARGO_BIN_EXE_dna"));
     fill.arg("--store").arg(place.at("a/x.dna")).args(["do", "-"]);
@@ -570,8 +570,8 @@ fn is_replaced(new: &str, way: &str, put: fn(&Place), is_long: bool) {
     let (place, before) = Place::new();
     let mut said = if new == "a backup" {
         let to = place.text("b/new.dna");
-        let found = place.dna("a/x.dna", &["view", "list"]).unwrap();
-        let by = found["views"][0]["includes"][0].as_str().unwrap();
+        let found = place.dna("a/x.dna", &["view", "show", "home"]).unwrap();
+        let by = found["recording"]["by"].as_str().unwrap();
         place.dna("a/x.dna", &["store", "copy", &to, "--by", by]).unwrap();
         before
     } else if new == "a copy by hand" {
@@ -636,8 +636,8 @@ fn is_replaced(new: &str, way: &str, put: fn(&Place), is_long: bool) {
 fn a_store_that_is_written_over_while_it_is_busy_confirms_nothing_that_is_lost() {
     for _ in 0..6 {
         let (place, mut said) = Place::new();
-        let found = place.dna("a/x.dna", &["view", "list"]).unwrap();
-        let by = found["views"][0]["includes"][0].as_str().unwrap();
+        let found = place.dna("a/x.dna", &["view", "show", "home"]).unwrap();
+        let by = found["recording"]["by"].as_str().unwrap();
         let to = place.text("b/new.dna");
         place.dna("a/x.dna", &["store", "copy", &to, "--by", by]).unwrap();
         let (place, is_over) = (&place, &AtomicBool::new(false));
@@ -688,12 +688,12 @@ fn a_store_never_takes_the_log_of_another_one() {
         }
         let other = Place::empty();
         let mut said = other.say("a/x.dna", "other", 3).unwrap();
-        let found = other.dna("a/x.dna", &["view", "list"]).unwrap();
-        let by = &found["views"][0]["includes"][0];
+        let found = other.dna("a/x.dna", &["view", "show", "home"]).unwrap();
+        let by = &found["recording"]["by"];
         for at in 0..many {
             let text = format!("many {at}.");
             let datums: Vec<Value> = (0..20).map(|_| json!({ "content": text })).collect();
-            let request = json!({ "do": "capture", "by": by, "datums": datums });
+            let request = json!({ "do": "capture", "by": by, "view": "home", "datums": datums });
             other.dna("a/x.dna", &["do", &request.to_string()]).unwrap();
             said.push(text);
         }
@@ -777,7 +777,7 @@ fn a_store_that_another_program_touched_goes_on() {
 /// R112
 #[test]
 fn a_store_that_a_library_wrote_to_needs_no_log() {
-    use dna::{capture::*, sqlite::Sqlite, store::Store};
+    use dna::{ask::Network, capture::*, sqlite::Sqlite, store::Store};
     let (place, mut said) = Place::new();
     place.kill("a/x.dna");
     let mut store = Sqlite::open(&place.at("a/x.dna")).unwrap();
@@ -785,6 +785,7 @@ fn a_store_that_a_library_wrote_to_needs_no_log() {
     let capture = Capture {
         datums: vec![NewDatum::saying("from a library.")],
         by: Some(by.into()),
+        view: store.view_called("home").unwrap(),
         ..Default::default()
     };
     store.capture(&capture, 1).unwrap();

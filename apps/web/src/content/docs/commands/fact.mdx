@@ -14,7 +14,7 @@ A fact says one thing about something, in one field: Mara's job is nurse. Use `d
 | You want to see what holds, or what held before | [`dna fact show`](#show) |
 | It must not be kept at all, such as a password | [`dna datum erase`](/dna/commands/datum/#erase-for-good) |
 
-The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-who-counts), and that Mara is there:
+The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-in-which-view), and that Mara is there:
 
 ```sh
 dna datum add Mara job=nurse
@@ -37,10 +37,10 @@ dna fact change Mara job=doctor --since 2026-09-01
 ```
 
 ```text
-fact: cxm8xnkj/15
+fact: cxm8xnkj/14
 was[1]{fact,value,by}:
-  cxm8xnkj/13,nurse,Ada (cxm8xnkj/3)
-point: cxm8xnkj/17
+  cxm8xnkj/12,nurse,Ada (cxm8xnkj/3)
+point: cxm8xnkj/16
 help[1]:
   dna fact show Mara job --history --view notebook
 ```
@@ -52,10 +52,10 @@ dna fact correct Mara job=surgeon
 ```
 
 ```text
-fact: cxm8xnkj/18
+fact: cxm8xnkj/17
 was[1]{fact,value,by}:
-  cxm8xnkj/15,doctor,Ada (cxm8xnkj/3)
-point: cxm8xnkj/19
+  cxm8xnkj/14,doctor,Ada (cxm8xnkj/3)
+point: cxm8xnkj/18
 help[1]:
   dna fact show Mara job --history --view notebook
 ```
@@ -71,7 +71,7 @@ help[1]:
 | `--since <date>` | When it happened, or since when the right value holds: a date, or a point on a timeline |
 | `--derived-from <datum>` | A source: a datum that the new text was derived from, best the one fact that you used. Without it, a changed text is derived from what holds now in the place of its sources |
 
-It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}
 
@@ -84,7 +84,7 @@ It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/
 | `--since <date>` | When it happened, or since when the right value holds: a date, or a point on a timeline |
 | `--derived-from <datum>` | A source: a datum that the new text was derived from, best the one fact that you used. Without it, a changed text is derived from what holds now in the place of its sources |
 
-It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}
 
@@ -96,9 +96,9 @@ dna fact show Mara job --history
 
 ```text
 facts[3]{value,since,until,became,into,by,fact}:
-  surgeon,2026-09-01,"",holds,"",Ada (cxm8xnkj/3),cxm8xnkj/18
-  doctor,2026-09-01,"",corrected,cxm8xnkj/18,Ada (cxm8xnkj/3),cxm8xnkj/15
-  nurse,"",2026-09-01,changed,cxm8xnkj/18,Ada (cxm8xnkj/3),cxm8xnkj/13
+  surgeon,2026-09-01,"",holds,"",Ada (cxm8xnkj/3),cxm8xnkj/17
+  doctor,2026-09-01,"",corrected,cxm8xnkj/17,Ada (cxm8xnkj/3),cxm8xnkj/14
+  nurse,"",2026-09-01,changed,cxm8xnkj/17,Ada (cxm8xnkj/3),cxm8xnkj/12
 help[1]:
   dna fact show Mara job --view notebook
 ```
@@ -113,7 +113,7 @@ Without `--history` you see only what holds now. Without a field you see all fac
 | --- | --- |
 | `--history` | Also what no longer holds, newest first, and what became of each |
 
-It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do. It also takes the [settings of a question](/dna/using/command-line/#choose-what-counts).
+It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do. It also takes the [settings of a question](/dna/using/command-line/#choose-what-is-shown).
 
 {/* end of options */}
 
@@ -126,13 +126,13 @@ dna fact add Mara language=Italian language=Danish
 ```
 
 ```text
-facts[2]: cxm8xnkj/23,cxm8xnkj/24
-field: cxm8xnkj/20
+facts[2]: cxm8xnkj/22,cxm8xnkj/23
+field: cxm8xnkj/19
 holds[2]{field,value,by,fact}:
-  language,Italian,Ada (cxm8xnkj/3),cxm8xnkj/23
-  language,Danish,Ada (cxm8xnkj/3),cxm8xnkj/24
-point: cxm8xnkj/25
-recorded_at: "2026-12-27T05:44:55.105867Z"
+  language,Italian,Ada (cxm8xnkj/3),cxm8xnkj/22
+  language,Danish,Ada (cxm8xnkj/3),cxm8xnkj/23
+point: cxm8xnkj/24
+recorded_at: "2026-12-28T12:59:04.887015Z"
 help[1]:
   dna fact show Mara language --history --view notebook
 ```
@@ -147,7 +147,7 @@ A field that is new, such as `language`, is made. [Write a fact](/dna/using/comm
 | `--because <datum>` | A datum that is why |
 | `--derived-from <datum>` | A source: a datum that the text was derived from, which means worked out from. DNA says when the text is stale. Name the one fact that you used: after a whole thing, each new fact about it makes the text stale |
 
-It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}
 
@@ -163,11 +163,11 @@ dna fact change Mara language=Swedish
 error: "2 facts hold in \"language\" for \"Mara\". Name one by its identity"
 cause: several-facts
 facts[2]{fact,value,by}:
-  cxm8xnkj/23,Italian,Ada (cxm8xnkj/3)
-  cxm8xnkj/24,Danish,Ada (cxm8xnkj/3)
+  cxm8xnkj/22,Italian,Ada (cxm8xnkj/3)
+  cxm8xnkj/23,Danish,Ada (cxm8xnkj/3)
 help[2]:
+  dna fact change cxm8xnkj/22 Swedish --by Ada --view notebook
   dna fact change cxm8xnkj/23 Swedish --by Ada --view notebook
-  dna fact change cxm8xnkj/24 Swedish --by Ada --view notebook
 ```
 
 Nothing was written. Take the line that you mean: it names the fact by its identity, and gives the new value without a field. `correct` works the same way, and `remove` takes the identity alone.
@@ -186,13 +186,13 @@ dna fact remove Mara job
 
 ```text
 removed[1]{fact,value,by}:
-  cxm8xnkj/18,surgeon,Ada (cxm8xnkj/3)
-removal: cxm8xnkj/26
-ids[1]: cxm8xnkj/26
-point: cxm8xnkj/27
-recorded_at: "2026-12-27T05:44:55.161371Z"
+  cxm8xnkj/17,surgeon,Ada (cxm8xnkj/3)
+removal: cxm8xnkj/25
+ids[1]: cxm8xnkj/25
+point: cxm8xnkj/26
+recorded_at: "2026-12-28T12:59:04.960335Z"
 help[2]:
-  dna datum remove cxm8xnkj/26 --by Ada --view notebook
+  dna datum remove cxm8xnkj/25 --by Ada --view notebook
   dna fact show Mara job --history --view notebook
 ```
 
@@ -200,6 +200,6 @@ Mara has no job from now on. The history keeps the old ones, and none of them co
 
 {/* options of dna fact remove */}
 
-It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}

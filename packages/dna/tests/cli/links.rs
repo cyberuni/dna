@@ -50,8 +50,8 @@ impl Town {
     fn bodies(&self) -> Vec<String> {
         let store = self.ann.split_once('/').unwrap().0;
         let mut all: Vec<String> = [
-            "", " ", "ann", "ANN", "Ann Lee", "ann lee", "Gus", "gus", "nobody", "name", "12", "-1.5", "1.10", "true",
-            "\"ann\"", "\"12\"", "\"", "a@b", "ann@", "=ann", "--", "--by", "null",
+            "", " ", "ann", "ANN", "Ann Lee", "ann lee", "Gus", "gus", "nobody", "dna:name", "name", "12", "-1.5",
+            "1.10", "true", "\"ann\"", "\"12\"", "\"", "a@b", "ann@", "=ann", "--", "--by", "null",
         ]
         .map(Into::into)
         .to_vec();
@@ -64,7 +64,7 @@ impl Town {
     fn leads(&self, text: &str) -> Leads {
         match text {
             _ if text == self.ann => Leads::To(self.ann.clone()),
-            "name" => Leads::To("name".into()),
+            "dna:name" => Leads::To("dna:name".into()),
             _ if text.to_lowercase() == "ann" || text.to_lowercase() == "ann lee" => Leads::To(self.ann.clone()),
             _ if text.to_lowercase() == "gus" => Leads::ToSeveral,
             _ => match self.odd.iter().find(|(name, _)| *name == text) {
@@ -97,7 +97,7 @@ impl Town {
 
     /// The datums that a plain word could have meant.
     fn could_be(&self, typed: &str) -> usize {
-        let is_word = !typed.starts_with('@') && !typed.contains('\n') && typed != "name";
+        let is_word = !typed.starts_with('@') && !typed.contains('\n') && typed != "dna:name";
         if !is_word || self.holds(typed) != Holds::Content(typed.into()) {
             return 0;
         }
@@ -153,7 +153,7 @@ impl Town {
         let next = again();
         assert_eq!(next.status, 0, "R1042: {value:?}: {}{}", next.out, next.err);
         assert_eq!(self.last_value(), Holds::Link(id.clone()), "R1042: {value:?}");
-        self.ada.done(&["fact", "remove", &id, "name"]);
+        self.ada.done(&["fact", "remove", &id, "dna:name"]);
     }
 
     /// Runs a command with one value, and holds what was recorded against the rules. The words are made anew each time,
@@ -367,7 +367,7 @@ fn every_way_to_name_a_datum_leads_to_it_in_each_command() {
             let run = || town.ada.run(typed);
             town.follow(run(), run);
         }
-        if text != "name" {
+        if text != "dna:name" {
             let told = town.ada.run(&["fact", "add", "--", &text, "seen=true"]);
             let expected = i32::from(!matches!(town.leads(&text), Leads::To(_)));
             assert_eq!(told.status, expected, "R880: {text:?}: {}", told.out);
@@ -384,6 +384,14 @@ fn every_text_can_be_the_name_of_a_new_datum() {
         let told = town.ada.run(&typed);
         if text.trim().is_empty() {
             assert_eq!(told.status, 1, "R885: {text:?}: {}", told.out);
+            continue;
+        }
+        if text == "dna:name" {
+            assert!(
+                told.status == 1 && told.out.contains("not-a-name"),
+                "store#R1279: {}",
+                told.out
+            );
             continue;
         }
         assert_eq!(told.status, 0, "R885: {text:?}: {}", told.out);

@@ -44,9 +44,10 @@ async function everything({ ask }) {
 	const { keys } = await keep({
 		do: 'capture',
 		by,
+		view: 'x',
 		datums: [
 			{ key: 'ann' },
-			{ key: 'fact', content: 'Ann', connects: { subject: '#ann', field: 'name' } },
+			{ key: 'fact', content: 'Ann', connects: { subject: '#ann', field: 'dna:name' } },
 			{ key: 'thread' },
 			{ key: 'alias', content: 'people/ann' },
 			{ connects: { alias: '#alias', of: '#ann' } },
@@ -54,8 +55,8 @@ async function everything({ ask }) {
 			{ connects: { subject: '#thread', timeline: '#line' } },
 			{ content: 1, connects: { member: '#ann', set: '#line' } },
 			{ key: 'gone', content: 'gone' },
-			{ key: 'tea', content: 'tea', connects: { subject: '#ann', field: 'text' } },
-			{ key: 'milk', content: 'milk', connects: { subject: '#ann', field: 'text', 'added beside': 'text' } },
+			{ key: 'tea', content: 'tea', connects: { subject: '#ann', field: 'dna:text' } },
+			{ key: 'milk', content: 'milk', connects: { subject: '#ann', field: 'dna:text', 'added beside': 'dna:text' } },
 			{ key: 'kept', content: 'She is called Ann.', connects: { 'derived from': '#fact' } },
 		],
 	})
@@ -65,7 +66,7 @@ async function everything({ ask }) {
 	await keep({ do: 'view', view: 'x' })
 	await keep({ do: 'change-view', view: 'x', by, include: ['Bo'] })
 	await ask({ do: 'change-view', view: 'x', by: 'me', exclude: ['bo'], any_case: true })
-	await keep({ do: 'post', thread: keys.thread, text: 'hello', by, direction: true })
+	await keep({ do: 'post', thread: keys.thread, text: 'hello', by, view: 'x', direction: true })
 	await keep({
 		do: 'edit',
 		fact: keys.fact,
@@ -78,10 +79,10 @@ async function everything({ ask }) {
 	await keep({ do: 'holding', datums: [keys.fact], asked })
 	await keep({ do: 'fresh', answers: [keys.kept], asked })
 	await keep({ do: 'derived', from: [keys.fact], states: ['stale'], asked })
-	await keep({ do: 'get', ids: [keys.ann, 'subject'], view: 'x' })
-	await ask({ do: 'capture', by, datums: [{ connects: { removes: keys.tea, 'starts at': '#recording' } }] })
+	await keep({ do: 'get', ids: [keys.ann, 'dna:subject'], view: 'x' })
+	await ask({ do: 'capture', by, view: 'x', datums: [{ connects: { removes: keys.tea, 'starts at': '#recording' } }] })
 	await keep({ do: 'state', thing: keys.ann, others_too: true, asked })
-	await keep({ do: 'members', set: keys.thread, fields: ['text'], part: { from: 'last', most: 5 }, asked })
+	await keep({ do: 'members', set: keys.thread, fields: ['dna:text'], part: { from: 'last', most: 5 }, asked })
 	await keep({ do: 'timeline', scope: keys.thread, asked })
 	await keep({ do: 'threads', asked })
 	await keep({ do: 'alias', alias: 'people/ann', asked })
@@ -96,7 +97,7 @@ async function everything({ ask }) {
 	assert.equal((await ask(counted)).answers[0].counted_all, true)
 	assert.equal((await ask({ ...counted, not_kind: 'fact', merged_too: true, part: {} })).answers[0].count, 0)
 	assert.deepEqual((await ask({ do: 'state', thing: keys.ann, scopes_too: true, asked })).also_holds_in, [])
-	await keep({ do: 'newest', most: 1, fields: ['name'], asked: { view: 'x' } })
+	await keep({ do: 'newest', most: 1, fields: ['dna:name'], asked: { view: 'x' } })
 	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
 	await keep({ do: 'copy', place: join(folder, `copy-${count++}.dna`), by })
 	const would = await ask({ do: 'remove', datum: keys.ann, only_tell: true, by, view: 'x' })
@@ -113,7 +114,7 @@ async function everything({ ask }) {
 	await keep({ do: 'erase', datums: [keys.gone], by })
 	await keep({ do: 'drop', by, view: 'x' }).catch((error) => {
 		assert.equal(error.cause, 'nothing-may-drop')
-		answers.drop = { dropped: [], record: null }
+		answers.drop = { dropped: [], record: null, only_told: false }
 	})
 	await keep({ do: 'recent', view: 'x' })
 	await keep({ do: 'changes', after: 'beginning', view: 'x' })
@@ -122,7 +123,7 @@ async function everything({ ask }) {
 
 test('it sends every request, starts the service, and its types are what DNA says (R539, R540, R543)', async () => {
 	const answers = await everything(opened())
-	const [name, text] = ['name', 'text'].map((field) => answers.state.state.find((one) => one.field === field))
+	const [name, text] = ['dna:name', 'dna:text'].map((field) => answers.state.state.find((one) => one.field === field))
 	assert.equal(name.facts[0].content, 'Anna')
 	assert.equal(name.others[0].corrected_by[0], name.facts[0].id)
 	assert.deepEqual([text.facts[0].content, text.others[0].content], ['milk', 'tea'])
@@ -130,7 +131,7 @@ test('it sends every request, starts the service, and its types are what DNA say
 	assert.equal(answers.fresh.answers[0].because[0].cause, 'corrected')
 	assert.deepEqual(answers.derived.answers, answers.fresh.answers)
 	assert.equal(answers.erase.copies[0].record, answers.copy.record)
-	assert.equal(answers.members.sets[0].members[0].types[0], 'direction')
+	assert.equal(answers.members.sets[0].members[0].types[0], 'dna:direction')
 	// TypeScript refuses an answer that lacks a part, or has one that the types do not know.
 	const lines = Object.entries(answers).map(
 		([name, answer]) => `export const ${wordOf(name)}: Answers['${name}'] = ${JSON.stringify(answer)}`,
@@ -186,7 +187,9 @@ test('it goes on when the service stopped, and nothing is done twice (R540)', as
 	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	for (let at = 0; at < 5; at++) {
 		stop()
-		await Promise.all([0, 1, 2].map((one) => ask({ do: 'capture', by, datums: [{ content: at * 3 + one }] })))
+		await Promise.all(
+			[0, 1, 2].map((one) => ask({ do: 'capture', by, view: 'x', datums: [{ content: at * 3 + one }] })),
+		)
 	}
 	const { changes } = await ask({ do: 'changes' })
 	const said = changes.slice(1).map((change) => change.datums[0].content)
@@ -211,7 +214,7 @@ test('it follows changes from now, each once, also when the service is killed (R
 	for (let at = 0; at < 6; at++) {
 		// Killed once before it was given anything, and once after.
 		if (at === 0 || at === 3) stop()
-		await ask({ do: 'capture', by, datums: [{ content: at }] })
+		await ask({ do: 'capture', by, view: 'x', datums: [{ content: at }] })
 	}
 	await following
 	assert.deepEqual(heard, [0, 1, 2, 3, 4, 5])
@@ -236,8 +239,7 @@ test('a program says in which view it records, and is told it (capture#R1250)', 
 	assert.equal(await last(), other.view)
 	await ask({ do: 'post', thread: keys.talk, text: 'hi', by, view })
 	assert.equal(await last(), view)
-	await ask({ do: 'post', thread: keys.talk, text: 'hi', by })
-	assert.equal(await last(), null, 'there are two')
+	await assert.rejects(ask({ do: 'post', thread: keys.talk, text: 'hi', by }), { cause: 'no-view' }, 'store#R1256')
 	await assert.rejects(ask({ do: 'capture', by, datums: [{}], view: 'nothing' }), { cause: 'not-a-view' })
 	await stop?.()
 })
@@ -267,7 +269,7 @@ test('a change whose answer is lost is not known, and is not sent again (R508, R
 	// No process can have this number, and it can work with every program, so nothing takes its place.
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 12 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 13 }),
 	)
 	const { ask } = dna({ store, program })
 	try {
@@ -302,7 +304,7 @@ test('an application is told in time when the service stops taking requests (R54
 	const store = join(folder, 'silent.dna')
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 12 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 13 }),
 	)
 	const since = Date.now()
 	try {
@@ -321,7 +323,7 @@ test('a wait that is cut off is not known, and gives every change when sent agai
 	await new Promise((soon) => setTimeout(soon, 500))
 	stop()
 	await cut
-	for (const content of [1, 2]) await ask({ do: 'capture', by, datums: [{ content }] })
+	for (const content of [1, 2]) await ask({ do: 'capture', by, view: 'x', datums: [{ content }] })
 	const { changes } = await ask({ do: 'changes', after: point }, { wait: 30_000 })
 	assert.deepEqual(
 		changes.map((change) => change.datums[0].content),
@@ -373,11 +375,12 @@ test('what must not be there yet is named, and what is left can be asked for', a
 	const { ask } = opened()
 	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	const asked = { view: 'x' }
-	const { keys } = await ask({ do: 'capture', by, datums: [{ key: 'thread' }] })
-	const first = await ask({ do: 'post', thread: keys.thread, text: 'one', by })
-	const second = await ask({ do: 'post', thread: keys.thread, text: 'two', by })
+	const { keys } = await ask({ do: 'capture', by, view: 'x', datums: [{ key: 'thread' }] })
+	const first = await ask({ do: 'post', thread: keys.thread, text: 'one', by, view: 'x' })
+	const second = await ask({ do: 'post', thread: keys.thread, text: 'two', by, view: 'x' })
 	const answer = {
 		do: 'post',
+		view: 'x',
 		thread: keys.thread,
 		text: 'yes',
 		by,
@@ -412,7 +415,7 @@ test('numbers decide whether the client and the service work together (R506, R50
 		assert.equal(door().process, first, `R507, R554: ${version}`)
 	}
 	tell({ oldest_program: 999 })
-	await assert.rejects(ask({ do: 'capture', by, datums: [{ content: 'refused' }] }), (error) => {
+	await assert.rejects(ask({ do: 'capture', by, view: 'x', datums: [{ content: 'refused' }] }), (error) => {
 		assert.equal(error.cause, 'program-too-old', 'R556')
 		assert.match(error.message, /Start the program again, or update it/, 'R556')
 		return true
@@ -470,7 +473,7 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 	await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
 	const store = join(folder, 'lacking.dna')
 	const refusal = async (version) => {
-		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 12 }
+		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 13 }
 		writeFileSync(`${store}.door`, JSON.stringify(door))
 		const error = await dna({ store, program })
 			.ask({ do: 'threads' })
@@ -522,8 +525,9 @@ test('a stranger takes no note away by calling it a view', async () => {
 	const [bo] = (await ask({ do: 'capture', by: '#bo', view: 'main', datums })).ids
 	for (const typedFirst of [false, true]) {
 		const [note] = (await ask({ do: 'capture', by, view: 'main', datums: [{ content: 'tea' }] })).ids
-		const said = [{ connects: { removes: note } }, { connects: { typed: note, type: 'view' } }]
-		await ask({ do: 'capture', by: bo, view: 'main', datums: typedFirst ? said.reverse() : said })
+		const said = [{ connects: { removes: note } }, { connects: { typed: note, type: 'dna:view' } }]
+		const taking = ask({ do: 'capture', by: bo, view: 'main', datums: typedFirst ? said.reverse() : said })
+		await assert.rejects(taking, { cause: 'typed-as-view' })
 		const newest = await ask({ do: 'newest', asked: { view: 'main' } })
 		assert.ok(JSON.stringify(newest).includes(note))
 	}

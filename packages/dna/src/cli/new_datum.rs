@@ -4,9 +4,10 @@ use super::{
     alias::tell_also_name_of,
     facts::{command, joined, pair, sources, spaced, unspaced, with_by, with_sources, written, Facts, Reasons},
     links::{self, Kept, Reads},
-    names::{is_identity, Names},
+    names::{can_be_given, is_identity, Names},
     run::{content, Cli, Stop, Told, SHOWN},
     steps::{self, Word, NAME},
+    word_beside::{self, For, WordBeside},
 };
 use crate::service::caseless;
 use serde_json::{json, Map, Value};
@@ -31,7 +32,7 @@ impl New<'_> {
         }
         let mut datums = vec![first];
         if let Some(name) = self.name {
-            let mut fact = json!({ "content": name, "connects": { "subject": "#it", "field": "name" } });
+            let mut fact = json!({ "content": name, "connects": { "subject": "#it", "field": "dna:name" } });
             if !self.from.is_empty() {
                 fact["connects"]["derived from"] = self.from.clone().into();
             }
@@ -66,6 +67,9 @@ impl New<'_> {
 
     /// Refuses what `alias add` refuses, for each alias of the new datum.
     pub fn can_be_made(&self, names: &Names<'_>) -> Result<(), Stop> {
+        if let Some(name) = self.name {
+            can_be_given(name)?;
+        }
         let aliases = self.distinct();
         for (at, alias) in aliases.iter().enumerate() {
             names.can_be_an_alias(alias, None)?;
@@ -203,7 +207,7 @@ pub struct Add {
     #[arg(allow_negative_numbers = true)]
     name: Option<String>,
     /// Facts about it. The first `=` parts the two. A value that begins with `@` links to a datum, by its identity, alias,
-    /// or name, as in friend=@ben, and `@@ben` is the text "@ben". A longer text is text='...'. A number, `true`, or
+    /// or name, as in friend=@ben, and `@@ben` is the text "@ben". A longer text is dna:text='...'. A number, `true`, or
     /// `false` is kept as one when written as DNA writes it back, and `count='"12"'` keeps a number as text
     #[arg(value_name = "FIELD=VALUE", allow_negative_numbers = true)]
     pairs: Vec<String>,
@@ -223,7 +227,7 @@ pub struct Add {
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
-    /// The view in use, by name or identity. The only view of a store needs no name
+    /// The view in use, by name or identity
     #[arg(long, env = "DNA_VIEW")]
     pub view: Option<String>,
 }
@@ -255,7 +259,7 @@ impl Add {
         let mut pairs = vec![];
         let name = match (&self.old_name, &self.name) {
             (Some(name), text) => {
-                pairs.extend(text.iter().map(|text| format!("text={text}")));
+                pairs.extend(text.iter().map(|text| format!("dna:text={text}")));
                 Some(name)
             }
             (None, text) => text.as_ref(),
@@ -331,13 +335,21 @@ impl Add {
     }
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let name = self.name.as_deref().unwrap_or_default();
         let names = cli.names(self.view.as_deref());
+        // A `name=Tom` in the place of the name can be meant for a word of DNA as much as one after it (reach#R1281).
+        let all: Vec<String> = self.name.iter().chain(&self.pairs).cloned().collect();
+        let beside = WordBeside::all_of(&all);
+        self.add(cli, &names, &beside)
+            .map_err(|stop| word_beside::refused(&beside, &names, None, stop))
+    }
+
+    fn add(&self, cli: &Cli<'_>, names: &Names<'_>, beside: &[WordBeside]) -> Result<(), Stop> {
+        let name = self.name.as_deref().unwrap_or_default();
         if !self.aliases.is_empty() || !self.pairs.is_empty() {
             names.view()?;
         }
         let by = names.person(&self.by)?;
-        let from = sources(&names, &self.derived_from, &|from| {
+        let from = sources(names, &self.derived_from, &|from| {
             self.typed_from(Some(name), &self.pairs, from)
         })?;
         // The facts name what they were worked out from, and the name does when there is none.
@@ -353,12 +365,12 @@ impl Add {
             from: of_name,
         };
         let checked = |pairs: &[String]| -> Result<Facts, Stop> {
-            if let Some(meant) = unspaced(&names, pairs)? {
-                let meant = links::settled(&names, &meant, Reads::Pairs)?;
+            if let Some(meant) = unspaced(names, pairs)? {
+                let meant = links::settled(names, &meant, Reads::Pairs)?;
                 return Err(spaced(self.typed(Some(name), &meant), names.view_if_any()));
             }
             Facts::read(
-                &names,
+                names,
                 "#it",
                 pairs,
                 Reasons {
@@ -369,17 +381,17 @@ impl Add {
             )
         };
         let can = |pairs: &[String]| -> Result<bool, Stop> {
-            new.can_be_made(&names)?;
+            new.can_be_made(names)?;
             for alias in &self.aliases {
                 if !names.aliases_like(alias)?.is_empty() {
                     return Ok(false);
                 }
             }
-            checked(pairs)?.build(&names)?;
+            checked(pairs)?.build(names)?;
             Ok(true)
         };
         links::all_lead(
-            &names,
+            names,
             &self.pairs,
             Reads::Pairs,
             &self.by,
@@ -387,24 +399,18 @@ impl Add {
             &|pairs| can(pairs).unwrap_or(false),
         )?;
         let facts = checked(&self.pairs)?;
-        new.can_be_made(&names)?;
-        let mut notes = self.notes(&names, name)?;
-        let also = match names.view_if_any() {
-            Some(_) => names.having_with_views(name, false)?,
-            None => {
-                notes.push("no view is named, so DNA did not look for others of this name".into());
-                vec![]
-            }
-        };
-        let taken = name_is_alias_of(&names, Some(name));
-        let like = differing_by_case(&names, Some(name));
+        new.can_be_made(names)?;
+        let mut notes = self.notes(names, name)?;
+        let also = names.having_with_views(name, false)?;
+        let taken = name_is_alias_of(names, Some(name));
+        let like = differing_by_case(names, Some(name));
         // Another command may make a field between looking and capturing. Then it is used.
         let mut tries = 0;
         let (built, mut answer) = loop {
             tries += 1;
-            let built = facts.build(&names)?;
+            let built = facts.build(names)?;
             let datums = [new.datums(), built.datums.clone()].concat();
-            let mut unless = new.guards(&names)?;
+            let mut unless = new.guards(names)?;
             let of_aliases = unless.len() as u64;
             unless.extend(built.unless.iter().cloned());
             let capture =
@@ -415,10 +421,10 @@ impl Add {
                     if refused["cause"] == "already-there"
                         && refused["question"].as_u64().is_some_and(|at| at >= of_aliases)
                         && tries < 3 => {}
-                Err(stop) => return Err(stop.map_refused(|refused| new.taken(cli, &names, &self.by, refused))),
+                Err(stop) => return Err(stop.map_refused(|refused| new.taken(cli, names, &self.by, refused))),
             }
         };
-        notes.extend(built.notes(cli, &names)?);
+        notes.extend(built.notes(cli, names)?);
         let id = answer["keys"]["it"].as_str().unwrap_or_default().to_owned();
         let mut steps = cli.out.steps();
         let shows = self.aliases.first().unwrap_or(&id);
@@ -436,7 +442,7 @@ impl Add {
         let kept = built.kept(&facts, &answer);
         let rows: Vec<Value> = kept.iter().map(Kept::row).collect();
         if !rows.is_empty() {
-            lead.push(("facts", links::shown(cli, &names, &rows)?.into()));
+            lead.push(("facts", links::shown(cli, names, &rows)?.into()));
         }
         answer["facts"] = rows.into();
         if !also.is_empty() {
@@ -447,7 +453,7 @@ impl Add {
                 also.len().min(SHOWN)
             };
             // Only a hint, told after the write, so what cannot be named is left out (reach#R1246).
-            if let Ok(shown) = cli.named(&names, &also[..most]) {
+            if let Ok(shown) = cli.named(names, &also[..most]) {
                 if most < also.len() {
                     lead.push(("name_is_also_of_count", also.len().into()));
                 }
@@ -455,28 +461,26 @@ impl Add {
                 answer["name_is_also_of"] = also.into();
             }
         }
-        hinted(cli, &names, "name_is_alias_of", taken, &mut lead, &mut answer);
-        hinted(cli, &names, "name_differs_by_case_from", like, &mut lead, &mut answer);
+        hinted(cli, names, "name_is_alias_of", taken, &mut lead, &mut answer);
+        hinted(cli, names, "name_differs_by_case_from", like, &mut lead, &mut answer);
         notes.extend(tell_also_name_of(
             cli,
-            &names,
+            names,
             &self.aliases,
             &id,
             &mut lead,
             &mut answer,
         ));
         if !kept.is_empty() {
-            let counts = names.included().unwrap_or_default().contains(&by);
-            links::tell_could(
-                cli,
-                &names,
-                &kept,
-                (&self.by, counts),
-                &mut lead,
-                &mut answer,
-                &mut steps,
-            )?;
+            links::tell_could(cli, names, &kept, &self.by, &mut lead, &mut answer, &mut steps)?;
         }
+        let ends = |words| with_by(with_sources(words, &self.derived_from), &self.by);
+        let (said, offered) = word_beside::told(beside, names, &id, For::Value("change"), &ends)?;
+        notes.extend(said);
+        for words in offered {
+            steps.command(&words, names.view_if_any());
+        }
+        cli.tell_entered(names, &mut lead, &mut answer);
         if !notes.is_empty() {
             let note = notes.join(". ");
             lead.push(("note", note.clone().into()));

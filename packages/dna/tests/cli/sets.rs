@@ -39,7 +39,7 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
     let before = ada.last();
     let shown = ada.done(&["set", "show", "list:todo"]);
     assert!(
-        shown.starts_with("members[4]{id,by,content,name}:\n"),
+        shown.starts_with("members[4]{id,by,content,\"dna:name\"}:\n"),
         "R899, R578: {shown}"
     );
     assert_eq!(ada.last(), before, "R899");
@@ -54,7 +54,7 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
     let help = ada.done(&["set", "show", "--help"]);
     assert!(help.contains("false"), "R900: {help}");
     ada.refused(&["set", "show", "list:todo", "--without-field", "nope"], "not-named");
-    let condition = json!({ "role": "subject", "connects": [{ "role": "field", "to": "name" }] }).to_string();
+    let condition = json!({ "role": "subject", "connects": [{ "role": "field", "to": "dna:name" }] }).to_string();
     assert_eq!(
         members(&ada, "list:todo", &["--without", &condition]),
         std::slice::from_ref(&other),
@@ -79,7 +79,7 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
     assert!(shown.starts_with("members[4]{id,by,content,done}:\n"), "R899: {shown}");
 
     let read = ada.done(&["thread", "read", "list:todo", "--most", "2"]);
-    assert!(read.starts_with("members[2]{id,by,name}:\n"), "R894: {read}");
+    assert!(read.starts_with("members[2]{id,by,\"dna:name\"}:\n"), "R894: {read}");
     let read = ada.json(&["thread", "read", "list:todo", "--after", &tea]);
     assert_eq!(read["sets"][0]["members"][0]["id"], *other, "R894");
     assert!(
@@ -224,7 +224,10 @@ fn an_outline_goes_into_each_set_once_at_its_least_depth() {
     );
 
     let out = ada.done(&["set", "show", "map/root", "--depth", "2"]);
-    assert!(out.starts_with("members[5]{id,depth,set,by,name}:\n"), "R901: {out}");
+    assert!(
+        out.starts_with("members[5]{id,depth,set,by,\"dna:name\"}:\n"),
+        "R901: {out}"
+    );
     ada.follow_all(&ada.run(&["set", "show", "map/root", "--depth", "2"]));
     for typed in [
         ["--depth", "0"].as_slice(),

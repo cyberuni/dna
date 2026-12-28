@@ -165,6 +165,9 @@ struct Work {
 impl<N: Network + ?Sized> Reader<'_, N> {
     /// The things and notes that fit, in each scope that the question is about.
     pub fn search(&self, search: &Search<'_>) -> Result<Vec<FoundIn>, Refusal> {
+        if search.history_too {
+            self.for_history();
+        }
         self.scopes.iter().map(|scope| self.search_in(search, *scope)).collect()
     }
 
@@ -481,16 +484,15 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         // An alias leads by what connects it, so there is no short way. A fact with the same text is none (R1064).
         let may_be_plain = !matches!(part, Part::Alias(_));
         for (one, told) in proposed.iter().zip(self.network.telling(proposed)?) {
-            let by = told.by.or(one.by);
             // When nothing bears on it, it holds, so only this is asked.
-            if !self.is_shown_by(one.datum, by)? {
+            if !self.is_given(one.datum)? {
                 continue;
             }
             if let Some((thing, is_name)) = told
                 .plain
                 .filter(|(_, is_name)| may_be_plain && (work.scope.is_none() || *is_name))
             {
-                let mut fits = self.is_recorded(thing)?;
+                let mut fits = self.is_shown(thing)?;
                 if let (Part::Kept(kept), true) = (part, fits) {
                     fits = self.is_kept_and_fits(kept, one.datum, work)?;
                 } else if fits && !one.certain {
@@ -529,7 +531,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     ) -> Result<Vec<Evidence>, Refusal> {
         let mut found = vec![];
         for id in of_it {
-            if self.is_shown(*id)? {
+            if self.is_given(*id)? {
                 let evidence = self.evidence(part, *id, work)?;
                 found.extend(evidence.into_iter().filter(|(of, _)| *of == thing).map(|(_, one)| one));
             }
@@ -814,12 +816,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             && !is_a_part(self.network, id)?)
     }
 
-    /// Whoever recorded it, as somebody who counts says something of it.
+    /// Whoever recorded it, as something that is seen says something of it.
     fn can_be_given(&self, id: Id, history: bool) -> Result<bool, Refusal> {
         if id.is_vocabulary() {
             return Ok(true);
         }
-        if !self.is_recorded(id)? || self.held(id)?.is_dropped() {
+        if !self.is_shown(id)? || self.held(id)?.is_dropped() {
             return Ok(false);
         }
         if history {
@@ -878,7 +880,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 }
                 Part::Kept(_) => datum.one(v::DERIVED_FROM).is_some(),
             });
-            Ok(may_fit && self.says(id, None, history, scope)?.is_some())
+            Ok(may_fit && self.says(id, history, scope)?.is_some())
         })
     }
 }
@@ -1000,11 +1002,7 @@ pub fn is_equal(one: &Content, other: &Content) -> bool {
 }
 
 fn unsure(datum: Id) -> Proposed {
-    Proposed {
-        datum,
-        by: None,
-        certain: false,
-    }
+    Proposed { datum, certain: false }
 }
 
 /// The number that a text is, when it is written as DNA writes that number.

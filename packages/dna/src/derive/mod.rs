@@ -40,8 +40,6 @@ pub enum Cause {
 /// Why DNA cannot tell.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Why {
-    /// The question does not count its author.
-    NotCounted,
     /// Nothing is recorded of it.
     NothingKnown,
     /// It names a part that nothing uses.

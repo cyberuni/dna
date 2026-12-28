@@ -4,7 +4,7 @@ use crate::model::{self, Answers, At, Kind, Moment, Role};
 use dna::{
     ask::{
         inside::{about, is_in, is_seen, members_seen, Looked, Whole},
-        moment, AsOf, Inside, Reader, RecordedBy, Refusal, Settings, Whose, WorldTime,
+        moment, AsOf, Inside, Reader, RecordedBy, Refusal, Settings, WorldTime,
     },
     capture::{Capture, CaptureRefusal, NewDatum, Ref, Written},
     datum::{vocabulary as v, Content, Datum, Id},
@@ -20,7 +20,7 @@ use std::{
 const START: i64 = 1_800_000_000_000_000;
 
 /// The words that the cases name. A word that is only a role need not be here.
-const WORDS: [Id; 5] = [v::NAME, v::TEXT, v::AWAITS, v::DIRECTION, v::VIEW];
+const WORDS: [Id; 6] = [v::NAME, v::TEXT, v::AWAITS, v::DIRECTION, v::VIEW, v::ERASURES];
 
 /// A datum that is there, or one of the same capture, by its place in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +46,18 @@ pub fn entry(links: &[(Id, At)]) -> Entry {
     Entry { date: None, links }
 }
 
+/// The first entry is a view.
+fn typing(world: &World) -> Entry {
+    let links = vec![(v::TYPED, To::New(0)), (v::TYPE, To::There(world.word(v::VIEW)))];
+    Entry { date: None, links }
+}
+
+/// The first entry includes Ada.
+fn including(world: &World) -> Entry {
+    let links = vec![(v::VIEW, To::New(0)), (v::INCLUDES, To::There(world.ada))];
+    Entry { date: None, links }
+}
+
 /// Any store, as a reader keeps it.
 type Held = dyn Store;
 
@@ -53,9 +65,10 @@ pub struct World {
     pub store: Box<dyn Store>,
     /// A store in a file that is told the same, in the cases that ask the fast functions of both.
     beside: Option<(tempfile::TempDir, Sqlite)>,
-    /// Each capture is in the view that the case names, and not in the one that the store recorded. The store does not
-    /// follow R1200 and R1213 before the switch (K61), and the fast functions read what it recorded, so they are not asked.
-    is_after_switch: bool,
+    /// A view that no case names. Once there is a view, DNA records nothing in none (R1214), so what a case records in none
+    /// is recorded here.
+    nowhere: Option<At>,
+    has_view: bool,
     pub model: model::World,
     pub ids: Vec<Id>,
     places: HashMap<Id, At>,
@@ -64,23 +77,13 @@ pub struct World {
     pub captures: usize,
     /// How many answers of the fast functions were compared.
     pub compared: Cell<usize>,
-    /// The role in which a view takes something out.
-    pub excludes: Id,
     pub ada: At,
 }
 
 impl World {
-    /// With one person, Ada, and the role in which a view takes something out.
+    /// With one person, Ada.
     pub fn new(store: Box<dyn Store>) -> World {
         World::with(store, None)
-    }
-
-    /// A world in which captures are recorded as they will be after the switch.
-    pub fn after_switch() -> World {
-        World {
-            is_after_switch: true,
-            ..World::new(Box::new(Memory::default()))
-        }
     }
 
     /// A world in memory, and in a file beside it.
@@ -94,29 +97,31 @@ impl World {
         let mut world = World {
             store,
             beside,
-            is_after_switch: false,
+            nowhere: None,
+            has_view: false,
             model: model::World::default(),
             ids: vec![],
             places: HashMap::new(),
             views: HashMap::new(),
             captures: 0,
             compared: Cell::default(),
-            excludes: v::WITHDRAWS,
             ada: 0,
         };
         for word in WORDS {
-            let kind = if word == v::VIEW { Kind::WordView } else { Kind::Word };
+            let kind = match word {
+                v::VIEW => Kind::WordView,
+                v::ERASURES => Kind::WordErasures,
+                _ => Kind::Word,
+            };
             world.put(word, kind, vec![], None);
         }
         let first = Capture {
-            datums: vec![NewDatum::saying("ada"), NewDatum::saying("excludes")],
+            datums: vec![NewDatum::saying("ada")],
             by: Some(Ref::New(0)),
             ..Capture::default()
         };
         let written = world.record(&first, START).expect("the first capture");
-        let made = world.take_in(&written, None);
-        world.ada = made[0];
-        world.excludes = world.ids[made[1]];
+        world.ada = world.take_in(&written)[0];
         world
     }
 
@@ -159,18 +164,13 @@ impl World {
             datums: written,
             recording,
         }: &Written,
-        asked: Option<At>,
     ) -> Vec<At> {
         // What is named can come later in the same capture.
         let first = self.ids.len();
         for (nth, datum) in written.iter().enumerate() {
             self.places.insert(datum.id, first + nth);
         }
-        // DNA records in the only view what names none.
-        let view = match self.is_after_switch {
-            true => asked,
-            false => recording.view.map(|view| self.places[&view]),
-        };
+        let view = recording.view.map(|view| self.places[&view]);
         for (nth, datum) in written.iter().enumerate() {
             let kind = match datum.content() {
                 _ if nth + 1 == written.len() => Kind::Recording,
@@ -215,13 +215,17 @@ impl World {
             v::FOLLOWS => Role::Follows,
             v::CLAIMED_IN => Role::ClaimedIn,
             v::TIMELINE => Role::Timeline,
-            _ if role == self.excludes => Role::Excludes,
+            v::EXCLUDES => Role::Excludes,
             _ => Role::Other,
         }
     }
 
     /// Captures these in a view. Gives the entries and then the recording, or `None` when DNA refuses the capture.
     pub fn try_capture(&mut self, view: Option<At>, by: At, entries: &[Entry]) -> Option<Vec<At>> {
+        let view = match view {
+            None if self.has_view => Some(self.nowhere()),
+            view => view,
+        };
         let named = |to: &To| match to {
             To::There(at) => Ref::Held(self.ids[*at]),
             To::New(nth) => Ref::New(*nth),
@@ -237,17 +241,19 @@ impl World {
         let capture = Capture {
             datums: datums.collect(),
             by: Some(Ref::Held(self.ids[by])),
-            // The first view is not there yet, and is recorded in itself.
-            view: view.and_then(|view| self.ids.get(view)).copied(),
+            view: view.map(|view| self.ids[view]),
             ..Capture::default()
         };
         let now = START + self.captures as i64;
         let written = match self.record(&capture, now) {
-            // A case that is left out for this would say nothing about what is recorded there.
-            Err(CaptureRefusal::Asking(Refusal::NotAView(id))) => panic!("R1252: {id} is no view of a capture"),
+            // A case that is left out for this would say nothing about what is recorded there. A datum that changes the view of
+            // erasures is refused for the same cause, and rightly (store#R1277).
+            Err(CaptureRefusal::Asking(Refusal::NotAView(id))) if capture.view == Some(id) => {
+                panic!("R1252: {id} is no view of a capture")
+            }
             written => written.ok()?,
         };
-        Some(self.take_in(&written, view))
+        Some(self.take_in(&written))
     }
 
     pub fn capture(&mut self, view: Option<At>, entries: &[Entry]) -> Vec<At> {
@@ -267,22 +273,32 @@ impl World {
         self.places[&word]
     }
 
-    /// A view that is recorded in this one, or in itself when it is the first. As in each view of today, its author is
-    /// included, or DNA would not let them remove it.
-    pub fn view(&mut self, within: Option<At>) -> At {
-        let within = within.unwrap_or(self.ids.len());
-        let entries = [
-            Entry::default(),
-            Entry {
-                date: None,
-                links: vec![(v::TYPED, To::New(0)), (v::TYPE, To::There(self.word(v::VIEW)))],
-            },
-            Entry {
-                date: None,
-                links: vec![(v::VIEW, To::New(0)), (v::INCLUDES, To::There(self.ada))],
-            },
-        ];
-        self.capture(Some(within), &entries)[0]
+    fn nowhere(&mut self) -> At {
+        match self.nowhere {
+            Some(view) => view,
+            None => {
+                let view = self.view();
+                *self.nowhere.insert(view)
+            }
+        }
+    }
+
+    /// A view, which is recorded in itself and includes Ada.
+    pub fn view(&mut self) -> At {
+        self.set_up(|world| vec![entry(&[]), typing(world), including(world)])[0]
+    }
+
+    /// A view that includes nothing. Gives all that is in it.
+    pub fn empty_view(&mut self) -> Vec<At> {
+        self.set_up(|world| vec![entry(&[]), typing(world)])
+    }
+
+    fn set_up(&mut self, entries: impl Fn(&World) -> Vec<Entry>) -> Vec<At> {
+        // It names no view, because it is recorded in itself (R1213).
+        self.has_view = false;
+        let made = self.capture(None, &entries(self));
+        self.has_view = true;
+        made
     }
 
     pub fn include(&mut self, view: At, what: At) -> At {
@@ -290,7 +306,7 @@ impl World {
     }
 
     pub fn exclude(&mut self, view: At, what: At) -> At {
-        self.say(Some(view), &[(v::VIEW, view), (self.excludes, what)])
+        self.say(Some(view), &[(v::VIEW, view), (v::EXCLUDES, what)])
     }
 
     pub fn fact(&mut self, view: Option<At>, thing: At, field: At) -> At {
@@ -324,12 +340,11 @@ impl World {
         let recording = self.model.all.iter().rposition(|one| one.capture <= moment.capture);
         let reader = |scope: Option<At>, world_time: Option<WorldTime>| {
             let settings = Settings {
-                view: None,
                 recorded_by: recording.map(|at| RecordedBy::Datum(self.ids[at])),
                 world_time,
                 scopes: vec![scope.map(|scope| self.ids[scope])],
-                whose: Whose::Every,
                 now: self.present(),
+                ..Settings::of_all(0)
             };
             Reader::new(store, &settings).expect("a question")
         };
@@ -369,7 +384,7 @@ impl World {
 
     fn inside_of<'s>(&self, store: &'s Held, view: At, moment: Moment) -> Inside<'s, dyn Store> {
         let (dates, scopes) = self.readers(store, moment);
-        let whole = AsOf::new(dates, scopes, Some(self.excludes));
+        let whole = AsOf::new(dates, scopes);
         Inside::new(whole, self.look(view, moment)).unwrap()
     }
 
@@ -386,15 +401,14 @@ impl World {
         let recording = self.model.all.iter().rposition(|one| one.capture <= moment.capture);
         let scopes = scopes.into_iter().map(|scope| scope.map(|scope| self.ids[scope]));
         let settings = Settings {
-            view: None,
             recorded_by: recording.map(|at| RecordedBy::Datum(self.ids[at])),
             world_time: Some(world_time),
             scopes: scopes.collect(),
-            whose: Whose::Every,
             now: self.present(),
+            ..Settings::of_all(0)
         };
         let reader = Reader::new(store, &settings).ok()?;
-        let mut inside = reader.inside(self.look(view, moment), Some(self.excludes)).unwrap();
+        let mut inside = reader.inside(self.look(view, moment)).unwrap();
         // So it goes the ways that it goes in a large store.
         inside.few = 0;
         Some(inside)
@@ -427,7 +441,7 @@ impl World {
 
     /// Asks the functions that find it fast the same, from the thing and from the view.
     fn check_fast(&self, moment: Moment, view: At, answers: &Answers, seen: &[bool], context: &str) {
-        for store in self.stores().filter(|_| !self.is_after_switch) {
+        for store in self.stores() {
             self.check_fast_of(store, moment, view, answers, seen, context);
         }
     }
@@ -629,14 +643,10 @@ impl Whole for Told<'_> {
         once(&self.known.naming_view, view, || self.attached(view, v::VIEW))
     }
 
-    fn holds(&self, id: Id) -> Result<bool, Refusal> {
+    fn holds(&self, id: Id, _: &BTreeSet<Id>) -> Result<bool, Refusal> {
         once(&self.known.holds, id, || {
             Ok(self.dates.stands(id)? && self.dates.holds_in_time(id, None)?)
         })
-    }
-
-    fn takes_out(&self) -> Id {
-        self.world.excludes
     }
 
     fn members(&self, list: Id) -> Result<Vec<Id>, Refusal> {
@@ -658,7 +668,7 @@ impl Whole for Told<'_> {
 
     fn is_view(&self, id: Id) -> Result<bool, Refusal> {
         once(&self.known.is_view, id, || {
-            Ok(self.dates.types(id, None)?.contains(&v::VIEW))
+            dna::ask::is_view(self.dates.network(), id, self.dates.moment_cut().later(1))
         })
     }
 }

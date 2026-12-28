@@ -38,10 +38,15 @@ fn new(place: &Path) -> (Sqlite, Id) {
     (store, me)
 }
 
+fn main_view(store: &Sqlite) -> Option<Id> {
+    views(store).unwrap().first().copied()
+}
+
 fn say(store: &mut Sqlite, text: &str, me: Id) -> Id {
     let capture = Capture {
         datums: vec![NewDatum::saying(text)],
         by: Some(me.into()),
+        view: main_view(store),
         ..Default::default()
     };
     store.capture(&capture, NOW).unwrap().ids()[0]
@@ -116,7 +121,6 @@ fn a_copy_holds_everything_up_to_its_record_and_nothing_later() {
     assert_eq!(copied.changes(BEGINNING, usize::MAX).unwrap(), upto, "R700, R702, R719");
     assert!(copied.find(later).unwrap().is_none(), "R700");
     assert_eq!(views(&copied).unwrap(), views(&store).unwrap(), "R715");
-    assert_eq!(runner(&copied).unwrap(), runner(&store).unwrap(), "R715");
 }
 
 #[test]
@@ -128,6 +132,7 @@ fn a_copy_answers_the_same_of_lines_and_removals() {
         let capture = Capture {
             datums: vec![datum],
             by: Some(me.into()),
+            view: main_view(&store),
             ..Default::default()
         };
         store.capture(&capture, NOW).unwrap().ids()[0]
@@ -203,7 +208,6 @@ fn what_was_erased_is_not_in_a_copy() {
                 why: None,
                 what: Default::default(),
                 view: None,
-                recorded_in: None,
             };
             assert!(store.erase(&request, NOW).unwrap().pending);
             copy(&mut store, &place, me);
@@ -455,9 +459,11 @@ fn an_erasure_names_the_copies_that_may_hold_the_content() {
         NewDatum::new().link(v::TYPED, secret).link(v::TYPE, v::COPIED),
         NewDatum::new().link(v::TYPED, held).link(v::TYPE, v::COPIED),
     ];
+    let view = main_view(&store);
     let capture = |datums: Vec<NewDatum>| Capture {
         datums,
         by: Some(me.into()),
+        view,
         ..Default::default()
     };
     store.capture(&capture(forged.into()), NOW).unwrap();
@@ -470,7 +476,6 @@ fn an_erasure_names_the_copies_that_may_hold_the_content() {
         why: None,
         what: Default::default(),
         view: None,
-        recorded_in: None,
     };
     assert_eq!(
         store.erase(&request(held), NOW),
@@ -550,6 +555,7 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
             NewDatum::fact(it, v::TEXT).with("said in the set"),
         ],
         by: Some(me.into()),
+        view: main_view(&store),
         ..Default::default()
     };
     let last = store.capture(&capture, NOW).unwrap().ids()[2];
@@ -560,7 +566,6 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
         why: None,
         what: Default::default(),
         view: None,
-        recorded_in: None,
     };
     store.erase(&erase, NOW).unwrap();
     assert_eq!(store.check().unwrap().problems, vec![]);
@@ -822,6 +827,12 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
     }
 }
 
+/// Whether a command needs a view and names none.
+fn needs_a_view(typed: &[&str]) -> bool {
+    let of_view = ["datum", "fact", "alias", "set", "thread", "inbox"];
+    typed.first().is_some_and(|first| of_view.contains(first))
+        && !typed.iter().any(|one| ["--view", "--all"].contains(one))
+}
 struct Place(tempfile::TempDir);
 
 impl Place {
@@ -837,6 +848,9 @@ impl Place {
         let mut command = program();
         command.current_dir(self.0.path()).env_remove("DNA_VIEW").arg("--store");
         command.arg(self.at(store)).args(as_json(typed)).args(typed);
+        if needs_a_view(typed) {
+            command.env("DNA_VIEW", "copying");
+        }
         command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -858,7 +872,7 @@ impl Place {
         let datums: Vec<Value> = (0..20_000)
             .map(|at| json!({ "content": format!("{at} {}", "x".repeat(2000)) }))
             .collect();
-        let request = json!({ "do": "capture", "by": me, "datums": datums }).to_string();
+        let request = json!({ "do": "capture", "by": me, "view": "copying", "datums": datums }).to_string();
         fs::write(self.at("request"), request).unwrap();
         let mut command = program();
         command.arg("--store").arg(self.at("a.dna")).args(["do", "-"]);
@@ -927,7 +941,7 @@ fn told(child: Child) -> Result<Value, Value> {
 fn a_person_copies_a_store_and_goes_on_from_either() {
     let place = Place::new();
     let me = place.me();
-    let capture = json!({ "do": "capture", "by": me, "datums": [{ "content": "secret" }] });
+    let capture = json!({ "do": "capture", "by": me, "view": "copying", "datums": [{ "content": "secret" }] });
     let secret = place.dna("a.dna", &["do", &capture.to_string()]).unwrap()["ids"][0].clone();
     let secret = secret.as_str().unwrap();
     let why = place
@@ -1189,7 +1203,7 @@ fn replaced<T>(before: impl FnOnce(&Place, &str) -> T) -> (Place, Value, T) {
             let datums: Vec<_> = (0..20)
                 .map(|one| json!({ "content": format!("{store} {at} {one} {}", "x".repeat(500)) }))
                 .collect();
-            let request = json!({ "do": "capture", "by": me, "datums": datums }).to_string();
+            let request = json!({ "do": "capture", "by": me, "view": "copying", "datums": datums }).to_string();
             fs::write(place.at("request"), request).unwrap();
             let mut command = program();
             command.arg("--store").arg(place.at(store)).args(["do", "-"]);
@@ -1337,7 +1351,7 @@ fn the_log_of_a_store_itself_is_no_leftover() {
 fn killed(names: [&str; 2]) -> (Place, [Value; 2]) {
     let place = Place::new();
     let held = names.map(|name| {
-        let me = place.dna(name, &["view", "add", name, "--by", "me"]).unwrap()["by"].clone();
+        let me = place.dna(name, &["view", "add", "copying", "--by", "me"]).unwrap()["by"].clone();
         place.dna(name, &["service", "stop"]).unwrap();
         for at in 0..30 {
             let text = format!("{name} {at} {}", "x".repeat(3000));

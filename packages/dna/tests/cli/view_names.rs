@@ -148,10 +148,11 @@ fn a_removed_view_is_not_found_by_its_name() {
         &["datum", "show", "mission"][..],
         &["fact", "show", "mission"],
         &["fact", "add", "mission", "current_date=0893-06-01"],
-        &["datum", "erase", "mission"],
     ] {
         assert_eq!(cause(&ada, typed), "removed-view", "{typed:?}");
     }
+    // What takes something away takes a removed view by its name (R1285).
+    assert!(ada.done(&["datum", "erase", "mission"]).contains(&other));
     assert_eq!(cause(&ada, &["datum", "remove", "mission"]), "already-removed");
     assert_eq!(ada.json(&["datum", "show", &other])["datum"], other.as_str());
     ada.done(&["fact", "add", &other, "current_date=0893-06-01"]);
@@ -186,7 +187,9 @@ fn datum_show_of_a_view_leads_to_view_show() {
 fn the_view_that_always_stays_is_neither_removed_nor_erased() {
     let ada = Ada::new();
     let chat = view(&ada, "chat");
-    for typed in ["chat", "Chat", &chat] {
+    assert_eq!(cause(&ada, &["datum", "remove", "Chat"]), "not-named", "R1285");
+    assert_eq!(cause(&ada, &["datum", "erase", "Chat"]), "not-named", "R1285");
+    for typed in ["chat", &chat] {
         assert_eq!(cause(&ada, &["datum", "remove", typed]), "view-stays");
         assert_eq!(cause(&ada, &["datum", "erase", typed]), "view-stays");
         assert_eq!(cause(&ada, &["datum", "erase", typed, "--yes"]), "view-stays");
@@ -260,7 +263,7 @@ fn a_name_that_no_longer_leads_to_a_thing_leads_to_the_view_of_that_name() {
     let ada = Ada::new();
     let chat = view(&ada, "chat");
     let thing = ada.add(&["chat"]);
-    ada.done(&["fact", "change", &thing, "name=Ben"]);
+    ada.done(&["fact", "change", &thing, "dna:name=Ben"]);
     wrote_on_the_view(&ada, &chat);
 
     // Its alias is taken off.
@@ -276,6 +279,12 @@ fn a_name_that_no_longer_leads_to_a_thing_leads_to_the_view_of_that_name() {
     let thing = ada.add(&["Ben", "--alias", "chat"]);
     ada.done(&["view", "add", "other", "--by", "Ada", "--include", "Cleo"]);
     assert_eq!(ada.json(&["datum", "show", "chat"])["datum"], thing.as_str());
+    // The alias is found in the whole store, and is read before the name of a view.
+    assert_eq!(
+        ada.json(&["datum", "show", "chat", "--view", "other"])["datum"],
+        thing.as_str()
+    );
+    ada.done(&["alias", "remove", "chat"]);
     assert_eq!(
         ada.json(&["datum", "show", "chat", "--view", "other"])["datum"],
         chat.as_str()
@@ -315,18 +324,18 @@ fn a_search_that_finds_nothing_for_the_name_of_a_removed_view_is_not_refused() {
 #[test]
 fn datum_show_of_what_is_no_view_is_not_refused_for_a_view_of_a_like_name() {
     let ada = Ada::new();
-    // A word of DNA, and the identity of a person, can each be the name of another view.
+    // The identity of a person can be the name of another view.
     let me = ada.me.clone();
     for name in ["text", &me] {
         second(&ada, name);
         ada.done(&["view", "remove", name, "--by", "Ada"]);
     }
-    for typed in ["text", "Ada", &me] {
+    for typed in ["Ada", &me] {
         let help = ada.run(&["datum", "show", typed]);
         assert_eq!(help.status, 0, "{typed} {} {}", help.out, help.err);
     }
-    second(&ada, "name");
-    let help = ada.run(&["datum", "show", "name"]).help();
+    second(&ada, "Name");
+    let help = ada.run(&["datum", "show", "dna:name"]).help();
     assert!(!help.iter().any(|one| one.contains("view show")), "{help:?}");
 }
 
@@ -380,8 +389,8 @@ fn a_thing_found_only_with_all_counts_beside_the_view() {
     // Named by one whom the view does not include.
     let ben = ada.content("Ben");
     let thing = ada.content(1);
-    let datums = json!([{ "connects": { "subject": thing, "field": "name" }, "content": "chat" }]);
-    let capture = json!({ "do": "capture", "by": ben, "datums": datums });
+    let datums = json!([{ "connects": { "subject": thing, "field": "dna:name" }, "content": "chat" }]);
+    let capture = json!({ "do": "capture", "view": "chat", "by": ben, "datums": datums });
     ada.done(&["do", &capture.to_string()]);
     assert_eq!(several(&ada, &["datum", "show", "chat", "--all"]).len(), 2);
 }

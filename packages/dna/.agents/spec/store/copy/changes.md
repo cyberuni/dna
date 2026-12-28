@@ -180,6 +180,8 @@ Written for the capability of copying a store, D70 to D72.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The switch, 2026-12-27 (decisions#D222): There is no runner any more, and a copy has in each view what the store had, also what store#R1255 worked out. Updated: text.
+
 ## R716
 
 Written for the capability of copying a store, D70 to D72.
@@ -275,6 +277,8 @@ Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cy
 Cold judge, 2026-12-27, first round: J9. Updated: text.
 
 Independent review, 2026-12-27, F293: the names of the views are kept to find a view by its name. Updated: text.
+
+The switch, 2026-12-27 (decisions#D224): A store from before keeps one more thing beside its datums. Updated: text.
 
 ## R726
 

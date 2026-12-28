@@ -233,7 +233,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     if self.scopes.contains(&Some(scope)) || found.contains(&scope) {
                         continue;
                     }
-                    match self.is_shown_and_holds(id, Some(scope)) {
+                    match self.is_given_and_holds(id, Some(scope)) {
                         Ok(true) => found.insert(scope),
                         // The moment that is asked about can be none of a story.
                         Ok(false) | Err(Refusal::NotOnTimeline { .. }) => continue,
@@ -245,7 +245,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(found.into_iter().collect())
     }
 
-    /// The facts of a field that are shown and that its state does not give: what was corrected, what was removed, what
+    /// The facts of a field that are given and that its state does not give: what was corrected, what was removed, what
     /// ended, and what starts later. The oldest first (R1033).
     pub fn others(&self, thing: Id, state: &FieldState) -> Result<Others, Refusal> {
         self.others_that(thing, state, Those::All)
@@ -267,6 +267,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     fn others_that(&self, thing: Id, state: &FieldState, those: Those<'_>) -> Result<Others, Refusal> {
         let (field, scope) = (state.field, state.scope);
+        if matches!(those, Those::All) {
+            self.for_history();
+        }
         let rule = self.schema.rule(field).0;
         let at = self.at(scope)?;
         let mut given: HashSet<Id> = state.summed.iter().copied().collect();
@@ -276,7 +279,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut ids = BTreeSet::new();
         for &thing in self.all_merged(thing)?.iter() {
             for id in self.facts(thing, v::SUBJECT, field)? {
-                if given.contains(&id) || !self.is_shown(id)? || !self.in_scope(id, scope)? {
+                if given.contains(&id) || !self.is_given(id)? || !self.in_scope(id, scope)? {
                     continue;
                 }
                 // What became of a fact takes longer to find than whether it is asked about.
@@ -400,7 +403,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             for (id, ended_by) in self.sift(&left.placed, &*self.lines(thing, field, scope)?, scope, at)? {
                 // What holds was worked out from every fact of the field, whether or not it is shown.
                 match ended_by {
-                    _ if !self.is_shown(id)? => {}
+                    _ if !self.is_given(id)? => {}
                     None => ids.push(id),
                     Some(by) => history_dropped |= self.held(by)?.is_dropped(),
                 }
@@ -408,7 +411,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         } else {
             let own_end = rule == v::SUM;
             for (id, span) in &left.placed {
-                if self.is_shown(*id)?
+                if self.is_given(*id)?
                     && span.started(at)
                     && !(own_end && span.over(at))
                     && !self.is_removed(*id, scope, at)?
@@ -436,7 +439,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         }
         let mut unplaced = vec![];
         for id in &left.unplaced {
-            if self.is_shown(*id)? {
+            if self.is_given(*id)? {
                 unplaced.push(*id);
             }
         }

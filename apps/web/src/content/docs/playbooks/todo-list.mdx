@@ -25,11 +25,11 @@ A todo is open as long as it has no fact `done`:
 
 ```sh
 dna fact add bread done=true
-dna set show groceries --field name --field due --without-field done
+dna set show groceries --field dna:name --field due --without-field done
 ```
 
 ```text
-members[1]{id,by,name,due}:
+members[1]{id,by,"dna:name",due}:
   xyqyn692/16,Ada (xyqyn692/3),Buy milk,2026-12-26
 ```
 
@@ -39,11 +39,11 @@ Remove the fact. Do not write `done false`, because the todo would then still ha
 
 ```sh
 dna fact remove bread done
-dna set show groceries --field name --field due --without-field done
+dna set show groceries --field dna:name --field due --without-field done
 ```
 
 ```text
-members[2]{id,by,name,due}:
+members[2]{id,by,"dna:name",due}:
   xyqyn692/16,Ada (xyqyn692/3),Buy milk,2026-12-26
   xyqyn692/22,Ada (xyqyn692/3),Buy bread,null
 ```

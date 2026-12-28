@@ -1,13 +1,13 @@
-//! Setting up a view: a way of using DNA, with a schema made of datums.
+//! Setting up a view and changing it: what is seen through it, and how it reads a field.
 
 use super::{Capture, CaptureRefusal, Meaning, NewDatum, Ref};
 use crate::{
-    ask::{person, to_exclude, Network, Reader, Refusal, Schema, Settings},
+    ask::{inside::can_take_out, person, view_made_by, Network, Reader, Refusal, Settings},
     datum::{vocabulary as v, Id},
 };
 use std::{collections::HashSet, rc::Rc};
 
-/// A person or program that the store holds, or a new one with this name.
+/// A datum that the store holds, or a new one with this name.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Who {
     Held(Id),
@@ -22,7 +22,6 @@ pub struct NewView {
     pub reads: Vec<(Id, Id)>,
     pub edits: Vec<(Id, Meaning)>,
     pub may_drop: Vec<Id>,
-    pub may_erase: Vec<Who>,
 }
 
 impl NewView {
@@ -30,12 +29,12 @@ impl NewView {
     /// (R1253).
     pub fn capture<N: Network + ?Sized>(&self, network: &N) -> Result<Capture, CaptureRefusal> {
         let by = self.by.as_ref().ok_or(CaptureRefusal::NoAuthor)?;
-        if self.include.is_empty() {
-            return Err(CaptureRefusal::NothingIncluded);
+        if let Who::Held(id) = by {
+            person(*id)?;
         }
-        for who in [by].into_iter().chain(&self.include).chain(&self.may_erase) {
+        for who in &self.include {
             if let Who::Held(id) = who {
-                person(*id)?;
+                to_include(*id)?;
             }
         }
         if let Some(view) = network.view_called(&self.name)? {
@@ -62,10 +61,6 @@ impl NewView {
             let one = who(one, &mut datums);
             datums.push(part().link(v::INCLUDES, one));
         }
-        for eraser in &self.may_erase {
-            let eraser = who(eraser, &mut datums);
-            datums.push(part().link(v::MAY_ERASE, eraser));
-        }
         for (field, rule) in &self.reads {
             datums.push(part().link(v::READS, *field).link(v::BY_RULE, *rule));
         }
@@ -87,7 +82,15 @@ impl NewView {
     }
 }
 
-/// A change of whom a view includes.
+/// No word can be named here, but the view of erasures (store#R27, R1278).
+fn to_include(id: Id) -> Result<Id, Refusal> {
+    if id == v::ERASURES {
+        return Ok(id);
+    }
+    person(id)
+}
+
+/// A change of what a view includes and takes out.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ChangeView {
     pub view: Id,
@@ -96,16 +99,18 @@ pub struct ChangeView {
     pub exclude: Vec<Id>,
 }
 
-/// Why whom a view includes is not changed. Nothing was captured.
+/// Why what a view includes is not changed. Nothing was captured.
 #[derive(Clone, Debug, PartialEq)]
 pub enum ChangeRefusal {
-    NobodyNamed,
-    /// The view does not include its author, or one that it is to exclude.
-    NotIncluded(Id),
+    NothingNamed,
+    /// It is to be taken out, and is not in the view.
+    NotInside(Id),
     Included(Id),
     Both(Id),
-    /// Nobody would be left.
-    Empty,
+    /// A single saying, such as a fact, is removed and not taken out (store#R1199).
+    Saying(Id),
+    /// It is to be taken out of itself.
+    Itself(Id),
     Capturing(CaptureRefusal),
 }
 
@@ -126,15 +131,13 @@ pub struct Changing {
 
 impl ChangeView {
     pub fn capture<N: Network + ?Sized>(&self, network: &N) -> Result<Changing, ChangeRefusal> {
-        let cut = network.last()?.map_or(self.view, |last| last.id);
-        let includes = Schema::read(network, self.view, cut)?.includes;
         if self.include.is_empty() && self.exclude.is_empty() {
-            return Err(ChangeRefusal::NobodyNamed);
+            return Err(ChangeRefusal::NothingNamed);
         }
         let (mut held, mut named) = (vec![], vec![]);
         for who in &self.include {
             match who {
-                Who::Held(id) if !held.contains(id) => held.push(person(*id)?),
+                Who::Held(id) if !held.contains(id) => held.push(to_include(*id)?),
                 Who::Named(name) if !named.contains(name) => named.push(name.clone()),
                 _ => {}
             }
@@ -142,15 +145,32 @@ impl ChangeView {
         if let Some(both) = held.iter().find(|one| self.exclude.contains(one)) {
             return Err(ChangeRefusal::Both(*both));
         }
-        let mut must_be_there = [self.by].into_iter().chain(self.exclude.iter().copied());
-        if let Some(one) = must_be_there.find(|one| !includes.contains(one)) {
-            return Err(ChangeRefusal::NotIncluded(one));
+        let now = network.last()?.map_or(0, |last| last.at);
+        let reader = Reader::new(network, &Settings::of(self.view, now))?;
+        let Some(inside) = reader.sees()? else {
+            return Err(Refusal::NoView.into());
+        };
+        for one in &held {
+            if inside.last_word(*one)? == Some(true) {
+                return Err(ChangeRefusal::Included(*one));
+            }
         }
-        if let Some(one) = held.iter().find(|one| includes.contains(one)) {
-            return Err(ChangeRefusal::Included(*one));
-        }
-        if held.is_empty() && named.is_empty() && includes.iter().all(|one| self.exclude.contains(one)) {
-            return Err(ChangeRefusal::Empty);
+        let mut withdraws = vec![];
+        for one in &self.exclude {
+            if *one == v::ERASURES && inside.last_word(*one)? == Some(true) {
+                withdraws = inside.included_by(*one)?;
+                continue;
+            }
+            person(*one)?;
+            if inside.is_itself(*one) {
+                return Err(ChangeRefusal::Itself(*one));
+            }
+            if !inside.is_seen(*one)? {
+                return Err(ChangeRefusal::NotInside(*one));
+            }
+            if !can_take_out(inside.whole(), self.view, *one)? {
+                return Err(ChangeRefusal::Saying(*one));
+            }
         }
         let include = |one: Ref| NewDatum::new().link(v::VIEW, self.view).link(v::INCLUDES, one);
         let (mut datums, mut new) = (vec![], vec![]);
@@ -163,22 +183,17 @@ impl ChangeView {
         }
         datums.extend(held.iter().map(|one| include(Ref::Held(*one))));
         let mut excluded: Vec<Id> = vec![];
-        let mut stay: Vec<Id> = vec![];
-        for one in &self.exclude {
-            if excluded.contains(one) {
-                continue;
+        for one in self.exclude.iter().filter(|one| !one.is_vocabulary()) {
+            if !excluded.contains(one) {
+                excluded.push(*one);
+                datums.push(NewDatum::new().link(v::VIEW, self.view).link(v::EXCLUDES, *one));
             }
-            excluded.push(*one);
-            let (goes, stays) = to_exclude(network, self.view, *one)?;
-            let withdraw = |exclusion: NewDatum, part| exclusion.link(v::WITHDRAWS, part);
-            datums.push(goes.into_iter().fold(NewDatum::new(), withdraw));
-            stay.extend(stays);
         }
-        // One datum can include several, and those that it included beside the excluded one stay.
-        stay.sort_unstable();
-        stay.dedup();
-        stay.retain(|one| !self.exclude.contains(one));
-        datums.extend(stay.into_iter().map(|one| include(Ref::Held(one))));
+        // To take out a word says nothing, so what includes this one is withdrawn (store#R1278).
+        if !withdraws.is_empty() {
+            let withdraw = |all: NewDatum, entry: Id| all.link(v::WITHDRAWS, entry);
+            datums.push(withdraws.into_iter().fold(NewDatum::new(), withdraw));
+        }
         Ok(Changing {
             capture: Capture {
                 datums,
@@ -194,30 +209,22 @@ impl ChangeView {
 
 /// Every view of the store, the first one set up first.
 pub fn views<N: Network + ?Sized>(network: &N) -> Result<Vec<Id>, Refusal> {
-    let mut found = vec![];
+    let (mut found, mut seen) = (vec![], HashSet::new());
     for (_, id) in network.attached(v::VIEW, Some(v::TYPE))? {
-        found.extend(network.find(id)?.and_then(|datum| datum.one(v::TYPED)));
+        if let Some(typing) = network.find(id)? {
+            found.extend(view_made_by(network, &typing)?.filter(|view| seen.insert(*view)));
+        }
     }
     Ok(found)
 }
 
-/// Whether a view was removed, by somebody whom it included itself at that point (R1147). One that never included anybody,
-/// which only a raw capture makes, is removed by its author (R1250).
+/// Whether a view was removed, by whomever (R1147).
 pub fn is_removed_view<N: Network + ?Sized>(network: &N, view: Id) -> Result<bool, Refusal> {
     if !network.roles(view)?.contains(&v::REMOVES) {
         return Ok(false);
     }
     let now = network.last()?.map_or(0, |last| last.at);
     Reader::of_view_itself(network, view, now)?.is_away(view)
-}
-
-/// What a view reads, to tell of the view. One that says nothing of itself, which only a raw capture makes, sets no rule
-/// and includes nobody. It is still listed and shown, and must not take that away from the others.
-pub fn as_it_reads<N: Network + ?Sized>(network: &N, view: Id, now: i64) -> Result<Reader<'_, N>, Refusal> {
-    match Reader::new(network, &Settings::of(view, now)) {
-        Err(Refusal::NotAView(_)) => Reader::of_view_itself(network, view, now),
-        reader => reader,
-    }
 }
 
 /// Whether a view that is there would be removed if some datums were, such as a removal of its removal.
@@ -260,15 +267,7 @@ pub fn views_there<N: Network + ?Sized>(network: &N) -> Result<Vec<Id>, Refusal>
 }
 
 pub fn is_view<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
-    for (_, typing) in network.attached(id, Some(v::TYPED))? {
-        if network
-            .find(typing)?
-            .is_some_and(|datum| datum.one(v::TYPE) == Some(v::VIEW))
-        {
-            return Ok(true);
-        }
-    }
-    Ok(false)
+    crate::ask::is_view(network, id, Id::AFTER_ALL)
 }
 
 /// The view that this is, or in whose place it stands because it replaced it, directly or through others (store#K69). It is
@@ -289,31 +288,21 @@ pub fn view_replaced_by<N: Network + ?Sized>(network: &N, id: Id) -> Result<Opti
     Ok(None)
 }
 
-/// The view in which DNA records something for a request that names this one (R1250, R1252): that one, or else the only one
-/// that is there. With none or several there it is `None`. This holds until the new views take effect. They take no view by
-/// default, and refuse what names none where there is one (`ask::inside::view_of_capture`).
-pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) -> Result<Option<Id>, Refusal> {
-    if let Some(named) = named {
-        return match view_replaced_by(network, named)? {
-            Some(_) => Ok(Some(named)),
-            None => Err(Refusal::NotAView(named)),
-        };
+/// The view that a request names to record in: one that is a view, or stands in the place of one (R1252). Only an erasure is
+/// recorded in the view of erasures (R1253).
+pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Id) -> Result<Id, Refusal> {
+    match view_replaced_by(network, named)? {
+        Some(_) if named != v::ERASURES => Ok(named),
+        _ => Err(Refusal::NotAView(named)),
     }
-    let (mut only, mut are_several) = (None, false);
-    network.go_through_views(&mut |view| {
-        if only != Some(view) && !is_removed_view(network, view)? {
-            are_several = only.is_some();
-            only = Some(view);
-        }
-        Ok(are_several)
-    })?;
-    Ok(only.filter(|_| !are_several))
 }
 
-/// The person who runs the store: the author of the first view (R20).
-pub fn runner<N: Network + ?Sized>(network: &N) -> Result<Option<Id>, Refusal> {
-    match views(network)?.first() {
-        Some(first) => Ok(network.recording(*first)?.map(|recording| recording.by)),
-        None => Ok(None),
-    }
+/// Whether some view is there that was not removed.
+pub fn has_view<N: Network + ?Sized>(network: &N) -> Result<bool, Refusal> {
+    let mut has = false;
+    network.go_through_views(&mut |view| {
+        has = !is_removed_view(network, view)?;
+        Ok(has)
+    })?;
+    Ok(has)
 }

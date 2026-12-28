@@ -28,11 +28,11 @@ This opens the dashboard of your store in the browser. It runs on your machine, 
 | A thread | The messages in order, with room for yours. New ones appear as they are recorded |
 | Changes | What was recorded, the newest first |
 | A datum | Its state, what was corrected, its members, and everything that connects it |
-| A view | Whose datums count, and how fields are read |
+| A view | What it includes, and how fields are read |
 
 ## Join a conversation
 
-Open a thread, write, and send. Choose **This is a direction** when agents are to act on it. Your message is recorded as said by the person you choose, and it counts once the view includes that person.
+Open a thread, write, and send. Choose **This is a direction** when agents are to act on it. Your message is recorded as said by the person you choose, in the view that the page shows. When a thread has messages that are not in the view, the page says so.
 
 <Image class="light:sl-hidden" src={threadDark} alt={threadShows} />
 <Image class="dark:sl-hidden" src={threadLight} alt={threadShows} />
@@ -50,7 +50,7 @@ Open **Inbox** and say who you are. Messages that wait for you come first, the o
 - **Dealt with, no answer needed** takes the message out of your inbox only. It still waits for anyone else it was meant for.
 - **Mark as read** remembers how far you have read. Nothing is marked by looking.
 
-To make your own message wait for someone, open **It waits for somebody** below the message in a thread. Agents and programs do the same with [`awaits`](/dna/commands/others/#ask-somebody). To answer with a direction, open the thread and choose **Answer this**.
+To make your own message wait for someone, open **It waits for somebody** below the message in a thread. Agents and programs do the same with [`dna:awaits`](/dna/commands/others/#ask-somebody). To answer with a direction, open the thread and choose **Answer this**.
 
 The inbox shows what holds now, outside every story or supposition. It looks at the 50 threads that gained a message last, and says when there are more.
 

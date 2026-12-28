@@ -20,7 +20,7 @@ Most agents take a configuration like this one:
 }
 ```
 
-`--by` is who the agent is: the name of one that the view includes, an [alias](/dna/concepts/identity/), or an identity. `dna mcp` reads it once, when it starts, and does not start when it leads to nobody or to several. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity, and [include](/dna/concepts/asking/#who-counts) it in the view, or nobody will see what it says. The agent uses your own store. For another one, such as the store of the tutorial, add `"--store", "/tmp/practice.dna"` to `args`.
+`--by` is who the agent is: the name of one that is in the view, an [alias](/dna/concepts/identity/), or an identity. `dna mcp` reads it once, when it starts, and does not start when it leads to nobody or to several. All it captures is recorded as said by this one, whatever the agent claims. Give each agent its own identity. What it records goes into the view after `--view`, and whoever uses that view sees it. The agent uses your own store. For another one, such as the store of the tutorial, add `"--store", "/tmp/practice.dna"` to `args`.
 
 In a new store, set up a view for you and one agent:
 
@@ -29,9 +29,9 @@ dna view add notebook --by Ada --include Ada --include helper
 dna view list
 ```
 
-The second command lists who the view includes, in that order.
+The second command lists what the view includes, in that order.
 
-When you have a view already, as after [the tutorial](/dna/start/), add the agent to it:
+When you have a view already, as after [the tutorial](/dna/start/), make the agent in it:
 
 ```sh
 dna view change main --include helper --by Ada

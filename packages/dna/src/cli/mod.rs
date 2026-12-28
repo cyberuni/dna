@@ -24,6 +24,7 @@ mod stale;
 mod steps;
 mod teach;
 mod views;
+mod word_beside;
 
 pub use run::run;
 
@@ -103,7 +104,7 @@ impl Only {
         let mut written = written.iter();
         let condition = |text: &String| match text.starts_with('{') {
             true => Ok(written.next().cloned().unwrap_or_default()),
-            false => Ok(json!({ "role": names.datum(text)? })),
+            false => Ok(json!({ "role": names.role(text)? })),
         };
         request["without"] = self
             .without
@@ -121,7 +122,7 @@ enum What {
     /// Things and notes: add one with its facts, and see all about it. Alone, it lists the newest
     #[command(args_conflicts_with_subcommands = true)]
     Datum {
-        /// The view in use, by name or identity. The only view of a store needs no name
+        /// The view in use, by name or identity
         #[arg(long, env = "DNA_VIEW")]
         view: Option<String>,
         /// Go on before this datum, to see the ones recorded earlier
@@ -184,7 +185,7 @@ enum What {
     },
     /// Make yourself and the first view of a store, `main`. Start here
     Init(init::Init),
-    /// Views: whom each includes, and how it reads what they recorded
+    /// Views: what each has in it, and how it reads that
     View {
         #[command(subcommand)]
         what: Option<ViewDo>,
@@ -196,7 +197,7 @@ enum What {
     },
     /// Give an agent this store, over MCP on standard input and output
     Mcp {
-        /// Who the agent is: the name of one that the view includes, an alias, or an identity. All it captures is recorded as said by this one
+        /// Who the agent is: a name, an alias, or an identity. All it captures is recorded as said by this one
         #[arg(long, env = "DNA_BY")]
         by: Option<String>,
         /// The view it uses when it names none
@@ -281,13 +282,13 @@ enum StoreDo {
 enum ViewDo {
     /// List the views of the store
     List,
-    /// Make another view. It starts from the view in use: whom that one includes, and how it reads
+    /// Make another view. It has nothing in it but what it includes, and is a part of the view in use
     Add(views::Add),
-    /// Include somebody in a view, or exclude somebody from it
+    /// Put something in a view, or take it out
     Change(views::Change),
     /// Take a view away. Nothing that was recorded is deleted
     Remove(views::Remove),
-    /// Show whom a view includes, since when, and how it reads
+    /// Show what a view includes, since when, and how it reads
     Show(views::Show),
     /// What `add` was called before it was released
     #[command(hide = true)]
@@ -312,8 +313,8 @@ enum DatumDo {
     Remove(remove::Remove),
     /// Erase all about a datum for good
     ///
-    /// That is its name, its aliases, and its facts, also old ones. Only the identity is left. Without `--yes` it erases
-    /// nothing, and says what it would erase. For one fact, name the fact.
+    /// That is its name, its aliases, and its facts, also old ones, whoever recorded them. Only the identity is left.
+    /// Without `--yes` it erases nothing, and says what it would erase. For one fact, name the fact.
     ///
     /// What is recorded about it between the two commands goes too, and the answer says what was erased. A fact about two
     /// things stays for the other one, until that one is erased too.
@@ -463,15 +464,28 @@ struct Asked {
     /// Ask in this scope, such as a story. `none` stands for facts in no scope
     #[arg(long = "scope")]
     scopes: Vec<String>,
-    /// Count only what these recorded, in place of what the view includes
+    /// Show only what these recorded
     #[arg(long)]
     only: Vec<String>,
-    /// Include what anyone recorded, whatever the view includes. It needs no view
-    #[arg(long, conflicts_with = "only")]
+    /// Show what is in the whole store, and not only what is in the view. It needs no view
+    #[arg(long)]
     all: bool,
 }
 
 impl Asked {
+    /// What `--only` names, as it was typed: `what Ann or Ben recorded`.
+    fn recorded_by_these(&self) -> Option<String> {
+        (!self.only.is_empty()).then(|| format!("what {} recorded", self.only.join(" or ")))
+    }
+
+    /// Says that nothing was found of these people, where `--only` names some (reach#R1291).
+    fn nothing(&self, words: String) -> String {
+        match self.recorded_by_these() {
+            Some(theirs) => format!("{words}, of {theirs}"),
+            None => words,
+        }
+    }
+
     fn json(&self) -> Value {
         let mut asked = Map::new();
         let mut put = |name: &str, value: Value| drop(asked.insert(name.into(), value));
@@ -487,8 +501,9 @@ impl Asked {
             put("scopes", json!(scopes));
         }
         if self.all {
-            put("only", json!("every"));
-        } else if !self.only.is_empty() {
+            put("all", true.into());
+        }
+        if !self.only.is_empty() {
             put("only", json!(self.only));
         }
         asked.into()
@@ -500,7 +515,6 @@ impl Asked {
         if !self.only.is_empty() {
             asked["only"] = names.people(&self.only)?.into();
         }
-        names.also_by(&asked["only"]);
         if !self.scopes.is_empty() {
             let scope = |scope: &String| match scope == "none" {
                 true => Ok(Value::Null),

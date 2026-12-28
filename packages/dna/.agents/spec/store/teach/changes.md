@@ -102,6 +102,10 @@ Renumbered through the command from R12 to R924.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Agents write most facts, and R929 does not find a plain `name`, because the command is understood. Updated: text.
+
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J121: Roles, reading rules, and what an edit means go without the prefix. Updated: text.
+
 ## R925
 
 Agent's choice, 2026-12-24 (decisions#D126). About 2,000 tokens, which an agent can read whole each time.

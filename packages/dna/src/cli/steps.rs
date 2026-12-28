@@ -96,6 +96,9 @@ const VALUED: [&str; 27] = [
     "--view",
 ];
 
+/// The view that every erasure is recorded in, and nothing else (store#R1277).
+pub const ERASURES: &str = "dna_log:erasures";
+
 #[derive(Clone, Copy)]
 pub struct Typed<'a> {
     /// The words after the name of the program.
@@ -169,6 +172,10 @@ impl<'a> Steps<'a> {
 
     /// A command, with the view it is to read in, when it takes one.
     pub fn offer(&mut self, words: &[&str], view: Option<&str>) {
+        // Only DNA records in this one, so it would be refused.
+        if view == Some(ERASURES) && records(words) {
+            return;
+        }
         if !words.iter().all(|word| can_be_written(word)) || names_no_field(words) {
             return;
         }
@@ -246,7 +253,30 @@ impl<'a> Steps<'a> {
 
     /// A command that was typed, in a view that nobody named.
     pub fn again_in(&mut self, words: Vec<String>, view: &str) {
+        self.again(unconfirmed(&words), Some(view));
+    }
+
+    /// The command that was typed, with some of its words written as they were meant.
+    pub fn again_with(&mut self, words: Vec<String>, view: Option<&str>) {
+        self.again(words, view);
+    }
+
+    /// The command that was typed, in another view than the one it named. What erases is offered without `--yes`.
+    pub fn again_within(&mut self, words: &[String], view: &str) {
+        let words = unconfirmed(&without_in_front(words, "--view"));
         self.again(words, Some(view));
+    }
+
+    /// The command that was typed, with an identity in place of a text.
+    pub fn again_as(&mut self, words: &[String], text: &str, id: &str) {
+        let words = unconfirmed(words).into_iter();
+        let words = words.map(|word| if word == text { id.to_owned() } else { word });
+        self.again(words.collect(), None);
+    }
+
+    /// The command that was typed, in the whole store.
+    pub fn again_of_all(&mut self, words: &[String]) {
+        self.again(with(words, "--all", &["--all"]), None);
     }
 
     /// The command that was typed, with everything of it shown.
@@ -312,6 +342,19 @@ fn with(words: &[String], flag: &str, set: &[&str]) -> Vec<String> {
     kept
 }
 
+/// The words without a flag and its value, but for what follows `--`.
+fn without_in_front(words: &[String], flag: &str) -> Vec<String> {
+    let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
+    [without(&words[..end], flag), words[end..].to_vec()].concat()
+}
+
+/// The words without `--yes`, so that a command that is offered never erases by itself.
+fn unconfirmed(words: &[String]) -> Vec<String> {
+    let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
+    let front = words[..end].iter().filter(|word| *word != "--yes");
+    front.chain(&words[end..]).cloned().collect()
+}
+
 /// Whether the words of a command name the view, before a `--`.
 pub fn names_a_view(words: &[String]) -> bool {
     let mut words = words.iter().take_while(|word| *word != "--");
@@ -324,6 +367,12 @@ pub fn names_a_view(words: &[String]) -> bool {
 /// A shell has no way to write a line break at the end of a word without breaking the line.
 fn can_be_written(word: &str) -> bool {
     !word.ends_with('\n')
+}
+
+/// Whether a command records something in the view in use.
+fn records(words: &[&str]) -> bool {
+    let verbs = ["add", "change", "correct", "remove", "move", "post"];
+    words.first() != Some(&"view") && words.get(1).is_some_and(|verb| verbs.contains(verb))
 }
 
 /// Whether a command names a field by an empty text, which is refused.

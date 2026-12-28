@@ -145,8 +145,8 @@ flowchart TD
 
 - **R714** (assumed) A question asked as recorded by a point that a copy and the store it was made from both hold, with every setting given, gets the same answer from both, apart from what an erasure or a drop done in only one of them changes in the answer (E707).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
-- **R715** (assumed) A copy has the views of the store it was made from, with their schemas, and the same runner (K20) (E707).
-  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
+- **R715** (assumed) A copy has the views of the store it was made from, with their schemas and what is in them (E707).
+  <!-- ail sdd.from: UC30; sdd.decided-by: decisions#{D70, D222, D224} -->
 - **R716** (assumed) No two datums ever recorded in a store, in copies of it, and in copies of those have the same identity, also when one copy was duplicated by hand before the first request to it and each duplicate was then captured to (E708).
   <!-- ail sdd.from: UC30; sdd.decided-by: decisions#D70 -->
 - **R717** (assumed) A change to a copy changes nothing in the store it was made from, and a change to that store changes nothing in the copy (E708).
@@ -184,8 +184,8 @@ flowchart TD
 
 ### UC32
 
-- **R725** (assumed) A check says that a store is whole when every part of its file can be read and what the store keeps to find datums agrees with the datums (what connects each one, the order and the newest members of sets, the aliases, the words as R946 says, what was dropped, what it keeps of what was recorded in each view, and the names of the views), every datum that a datum or a recording connects is in the store, as what is connected or as a role, also as one that was erased or dropped, and every datum of a confirmed capture has its recording. Otherwise it says that the store is not whole (E713, E714).
-  <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
+- **R725** (assumed) A check says that a store is whole when every part of its file can be read and what the store keeps to find datums agrees with the datums (what connects each one, the order and the newest members of sets, the aliases, the words as R946 says, what was dropped, what it keeps of what was recorded in each view and of what older entries are part of (store#R1255), and the names of the views), every datum that a datum or a recording connects is in the store, as what is connected or as a role, also as one that was erased or dropped, and every datum of a confirmed capture has its recording. Otherwise it says that the store is not whole (E713, E714).
+  <!-- ail sdd.from: UC32; sdd.decided-by: decisions#{D88, D224} -->
 - **R726** (assumed) A check of a store that is not whole names what is wrong, at most 100 things, and says when there may be more. It repairs nothing, and changes nothing in the store beyond the cleaning up that any request leads to (R711, R712) (E714).
   <!-- ail sdd.from: UC32; sdd.decided-by: decisions#D88 -->
 - **R727** (assumed) A check is of the store at one moment, and other requests are answered while it runs: on the reference machine (K13) at the expected scale (K12), in the store that R728 names, with one capture of one datum sent every 100 milliseconds, each is answered within 1 second (E713, E714).

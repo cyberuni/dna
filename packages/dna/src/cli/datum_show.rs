@@ -8,7 +8,7 @@ use super::{
     },
     links::{self, MOST_OFFERED},
     names::{is_identity, no_view, Names},
-    run::{identities, Cli, Stop, Told, LISTED, SHOWN},
+    run::{hides_members, identities, tell_outside, Cli, Stop, Told, LISTED, SHOWN},
     shown::{self, Shown},
     stale,
     steps::{self, Word, FIELD, IDENTITY, VALUE},
@@ -41,7 +41,7 @@ const HELD_BY: [&str; 25] = [
     "of",
     "reads",
     "recorded",
-    "recorded in view",
+    "recorded in",
     "removes",
     "starts at",
     "timeline",
@@ -114,6 +114,25 @@ struct Reading<'c, 'n> {
 }
 
 impl Reading<'_, '_> {
+    /// What the datum is called. That is told whoever said it, also where only what some people recorded is shown
+    /// (ask#R239).
+    fn called(&self, table: &facts::Table) -> Result<Vec<Value>, Stop> {
+        if self.asked["only"].is_null() {
+            let named = table.detail.iter();
+            let named = named.filter(|row| row["field"] == "dna:name" && row["became"] == "holds");
+            return Ok(named.map(|row| row["value"].clone()).collect());
+        }
+        let mut asked = self.asked.clone();
+        if let Some(asked) = asked.as_object_mut() {
+            asked.shift_remove("only");
+        }
+        let request = json!({ "do": "state", "thing": self.id, "field": "dna:name", "asked": asked });
+        let answer = self.names.ask(&request)?;
+        let states = answer["state"].as_array().into_iter().flatten();
+        let facts = states.flat_map(|state| state["facts"].as_array().into_iter().flatten());
+        Ok(facts.map(|fact| links::columns(fact).0).collect())
+    }
+
     /// The datums of some kinds that connect it in this role, the ones recorded last, and how many there are. What
     /// connects one that it was merged with connects it too.
     fn linking(&self, role: &str, kinds: Option<(&str, &str)>, most: usize) -> Result<Linking, Stop> {
@@ -381,7 +400,7 @@ impl Show {
         self.asked.at.is_some() || self.asked.recorded_by.is_some()
     }
 
-    /// This command on another datum, with the options that say whose datums are read, and in which scopes.
+    /// This command on another datum, with the options that say what is seen, and in which scopes.
     fn typed(&self, thing: &str, history: bool) -> Vec<Word> {
         let mut all = command(&["datum", "show"]);
         all.push(steps::written(thing));
@@ -417,7 +436,7 @@ impl Show {
         let Ok(view) = names.view_if_needed() else {
             return self.as_captured(cli);
         };
-        // Whose datums are read says how a name is read, so it comes first.
+        // The view says how a name is read, so it comes first.
         let mut asked = self.asked.resolved(&names)?;
         let id = names.datum(&self.thing)?;
         asked["view"] = view.into();
@@ -499,6 +518,8 @@ impl Show {
                 .filter(|members| members.count > 0 || !members.counted_all),
             false => None,
         };
+        let of_it = json!({ "do": "members", "set": id, "part": { "most": 1 }, "asked": reading.asked });
+        let hides_members = hides_members(&names.ask(&of_it)?);
         let derived = match reading.asked["at"].is_null() {
             true => {
                 let all = reading.derived(false)?;
@@ -524,6 +545,7 @@ impl Show {
             facts: table,
             tables,
             members,
+            hides_members,
             is_fact,
             derived,
         };
@@ -550,9 +572,7 @@ impl Show {
             }
         };
         put("datum", datum["id"].clone());
-        let named = table.detail.iter();
-        let named = named.filter(|row| row["field"] == "name" && row["became"] == "holds");
-        put("name", shown::together(named.map(|row| row["value"].clone()).collect()));
+        put("name", shown::together(reading.called(table)?));
         let request = json!({ "thing": reading.id, "asked": reading.asked });
         let aliases = names.aliases_of(&request)?;
         if !aliases.is_empty() {
@@ -614,7 +634,7 @@ impl Show {
             false => {
                 let mut rows = table.detail.iter();
                 let name = rows.find(|row| {
-                    let is_name = row["field"] == "name" && row["became"] == "holds";
+                    let is_name = row["field"] == "dna:name" && row["became"] == "holds";
                     is_name && row["fact"].as_str().is_some_and(|fact| table.stale.contains_key(fact))
                 });
                 name.and_then(|row| table.stale.get(row["fact"].as_str()?)).cloned()
@@ -635,6 +655,12 @@ impl Show {
                 head.insert(name.into(), value);
             }
         };
+        if !self.history {
+            put(
+                "note",
+                facts::left_out(names, &self.asked, &reading.asked, &reading.id, None)?.into(),
+            );
+        }
         if !datum["merged_with"].is_null() {
             match &datum["merged_into"] {
                 into if *into != reading.id => put("merged_into", into.clone()),
@@ -680,6 +706,7 @@ impl Show {
                 },
             );
         }
+        cli.tell_outside_of_view(names, &reading.id, &mut told)?;
         let typed = names.said(&reading.id);
         let mut is_cut = false;
         if let Some(count) = merged_count {
@@ -691,6 +718,7 @@ impl Show {
             true => format!("0 facts about {:?}", self.thing),
             false => format!("0 facts hold about {:?}", self.thing),
         };
+        let none = self.asked.nothing(none);
         if all.facts.shown.len() < count || !all.facts.counted_all {
             let counted = Linking {
                 datums: vec![],
@@ -704,7 +732,7 @@ impl Show {
             told.list("facts", all.facts.shown, &none);
         }
         if let Some(empty) = all.facts.empty {
-            told.put("holding", empty);
+            told.put("holding", self.asked.nothing(empty));
         }
         if all.facts.dropped {
             told.put("history_dropped", true);
@@ -742,10 +770,17 @@ impl Show {
                 }
             }
             let rows = shown::filled(rows, &["about", "field", "says", "scope"]);
-            told.list(table.name, rows, &format!("0 facts link to {:?}", self.thing));
+            told.list(
+                table.name,
+                rows,
+                &self.asked.nothing(format!("0 facts link to {:?}", self.thing)),
+            );
         }
         if let Some(members) = &all.members {
             told.put("members", members.told());
+        }
+        if all.hides_members {
+            tell_outside(reading.names, cli.out.words(), &reading.id, &reading.asked, &mut told)?;
         }
         let mut searches = vec![];
         if let Some([derived, stale]) = &all.derived {
@@ -793,6 +828,9 @@ impl Show {
             // Nothing more is said of what is removed.
             0 if all.head.get("became") == Some(&"removed".into()) => {}
             0 if !self.at_a_moment() => {
+                if !self.history && !self.asked.only.is_empty() {
+                    next.push(self.typed(&typed, true));
+                }
                 let mut words = [command(&["fact", "add"]), written(&[&typed])].concat();
                 words.push(format!("{FIELD}={VALUE}").into());
                 words.extend([Word::from("--by"), IDENTITY.into()]);
@@ -916,6 +954,8 @@ struct All {
     facts: facts::Table,
     tables: Vec<Table>,
     members: Option<Linking>,
+    /// Whether it has members that the view leaves out.
+    hides_members: bool,
     is_fact: bool,
     /// What was derived from it, and what of that is stale.
     derived: Option<[Linking; 2]>,
@@ -986,6 +1026,13 @@ impl All {
         );
         for (name, rows) in rows {
             answer.insert(name.into(), rows.into());
+        }
+        let outside = reading.names.not_in_view(std::slice::from_ref(&reading.id))?;
+        if !outside.is_empty() {
+            answer.insert("not_in_view".into(), outside.into());
+        }
+        if self.hides_members {
+            answer.insert("members_outside".into(), true.into());
         }
         let mut answer = Value::from(answer);
         let ids = identities(&answer);

@@ -93,7 +93,7 @@ fn is_listed(datum: &Value, change: &Value) -> bool {
         .any(|one| parts.iter().any(|role| connects(one, role, id)));
     let is_kept = beside
         .iter()
-        .any(|one| connects(one, "member", id) || connects(one, "subject", id) && connects(one, "field", "name"));
+        .any(|one| connects(one, "member", id) || connects(one, "subject", id) && connects(one, "field", "dna:name"));
     (is_empty || is_note) && !(is_part && !is_kept) && change["recording"]["why"] != id
 }
 
@@ -111,6 +111,9 @@ fn told(value: &Value, found: &mut BTreeSet<String>) {
         _ => {}
     }
 }
+
+/// The roles that name what a datum is about (capture#K62).
+const KEYS: [&str; 8] = ["subject", "field", "set", "member", "typed", "view", "of", "duplicate"];
 
 /// The roles in which what DNA holds itself is in no table (reach#R1046).
 const HELD_BY: [&str; 24] = [
@@ -214,8 +217,19 @@ fn nothing_is_lost(place: &Place, view: &str) {
     let views = place.json(&["view", "list"]);
     let mut views = views["views"].as_array().unwrap().iter();
     let of_view = views.find(|one| one["id"] == view || one["names"][0] == view || one["name"] == view);
-    let included = of_view.unwrap()["includes"].as_array().unwrap().clone();
-    let (mut every, mut wanted): (BTreeMap<String, Value>, Vec<String>) = Default::default();
+    let of_view = of_view.unwrap();
+    // What brings in the things of this view (capture#K64). A store of 0.1.0 named no view, and had who was included.
+    let included = of_view["includes"].as_array().unwrap().clone();
+    let is_entry = |recording: &Value| match &recording["view"] {
+        Value::Null => included.contains(&recording["by"]),
+        of => *of == of_view["id"],
+    };
+    let mut brought: Vec<String> = included
+        .iter()
+        .chain([&of_view["id"]])
+        .map(|one| one.as_str().unwrap().into())
+        .collect();
+    let (mut every, mut listable): (BTreeMap<String, Value>, Vec<String>) = Default::default();
     let mut roles: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
     let mut connected = |to: &Value, role: &str| {
         let to = to.as_str().unwrap().to_owned();
@@ -230,8 +244,11 @@ fn nothing_is_lost(place: &Place, view: &str) {
         }
         for datum in change["datums"].as_array().into_iter().flatten() {
             let id = datum["id"].as_str().unwrap().to_owned();
-            if is_listed(datum, change) && included.contains(&change["recording"]["by"]) {
-                wanted.push(id.clone());
+            if is_listed(datum, change) {
+                listable.push(id.clone());
+            }
+            if is_entry(&change["recording"]) {
+                brought.push(id.clone());
             }
             for (role, all) in datum["connects"].as_object().into_iter().flatten() {
                 all.as_array().unwrap().iter().for_each(|to| connected(to, role));
@@ -239,6 +256,22 @@ fn nothing_is_lost(place: &Place, view: &str) {
             every.insert(id, datum.clone());
         }
     }
+    let mut in_view: BTreeSet<String> = BTreeSet::new();
+    while let Some(id) = brought.pop() {
+        let keys = every
+            .get(&id)
+            .into_iter()
+            .flat_map(|one| one["connects"].as_object().into_iter().flatten());
+        let keys = keys.filter(|(role, _)| KEYS.contains(&role.as_str()));
+        let keys = keys
+            .flat_map(|(_, all)| all.as_array().unwrap())
+            .map(|one| one.as_str().unwrap().to_owned());
+        let keys: Vec<String> = keys.collect();
+        if in_view.insert(id) {
+            brought.extend(keys);
+        }
+    }
+    let wanted: Vec<String> = listable.into_iter().filter(|one| in_view.contains(one)).collect();
     let plain = Plain {
         place,
         view,
@@ -269,7 +302,8 @@ fn nothing_is_lost(place: &Place, view: &str) {
         let merged = plain.merged(id, &every);
         let of_those = merged.iter().filter(|one| known.contains(one)).count();
         // One that was corrected or removed is left out, and says so. Another of those that were merged can still be there.
-        let stands = wanted.contains(id) && shown["became"].is_null();
+        // What says something of a removed datum is only as much in the view as that is (capture#K64), and it says so.
+        let stands = wanted.contains(id) && shown["became"].is_null() && shown["not_in_view"].is_null();
         assert!(
             of_those == 1 || of_those == 0 && !stands,
             "R1055: of {merged:?} there are {of_those} in the list: {}\n{listed:?}\n{every:#?}",
@@ -342,8 +376,8 @@ fn any_capture(dice: &mut Dice, by: &str, there: &[String]) -> Value {
             for _ in 0..dice.below(4) {
                 let role = ROLES[dice.below(ROLES.len())];
                 links[role] = match (dice.below(3), role) {
-                    (_, "type") => "timeline".into(),
-                    (0, "field") => "name".into(),
+                    (_, "type") => "dna:timeline".into(),
+                    (0, "field") => "dna:name".into(),
                     (1, _) if at > 0 => format!("#{}", dice.below(at)).into(),
                     _ => there[dice.below(there.len())].clone().into(),
                 };

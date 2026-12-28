@@ -9,6 +9,7 @@ mod linking;
 mod names;
 mod newest;
 mod packed;
+mod raising;
 mod stating;
 mod stored;
 mod words;
@@ -21,7 +22,10 @@ use self::{
     stored::{restored, stored},
 };
 use crate::{
-    ask::{words::caseless, Is, Linking, Network, Place, Proposed, Refusal, Telling, Toward, Which, Words},
+    ask::{
+        inside::EntriesOf, words::caseless, Is, Linking, Network, Place, Proposed, Refusal, Telling, Toward, Which,
+        Words,
+    },
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -37,7 +41,7 @@ use rusqlite::{
     Connection, OpenFlags, OptionalExtension, Row,
 };
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{BTreeSet, HashSet},
     fs::File,
     io::Read,
@@ -47,7 +51,7 @@ use std::{
 };
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
-pub const FORM: i64 = 7;
+pub const FORM: i64 = 8;
 /// The oldest form that is read. Every form before 5 was written only before the first release. Form 4 is given the newest
 /// one, and forms 1 to 3 are refused (R26, D117).
 const EARLIEST_FORM: i64 = 4;
@@ -67,6 +71,8 @@ create table copying (token text primary key, place text not null, device intege
 
 /// The form that brought the view of a recording, and what each entry brings into it.
 const VIEWS_FORM: i64 = 7;
+/// The form in which a view is what is seen, and no more a list of authors.
+const SEEN_FORM: i64 = 8;
 
 /// Holds only the few datums that connect something in the role `derived from`. SQLite keeps it up by itself, also for an
 /// older DNA that does not know it, so it needs no later form.
@@ -138,6 +144,8 @@ pub struct Sqlite {
     pub few: usize,
     /// What something bears on, as it was read last.
     bearing: RefCell<Option<Arc<linking::Bearing>>>,
+    /// The last recording of an older DNA, once it was looked up. It never changes while the store is open.
+    last_before: Cell<Option<Option<Id>>>,
 }
 
 /// Opens a file that may be written. What SQLite flushes then is on the disk itself, and not only in the memory of the
@@ -353,13 +361,19 @@ impl Sqlite {
             file.execute_batch(bringing::COLUMN)?;
             file.execute_batch(bringing::TABLES)?;
         }
+        if form < SEEN_FORM && newest >= SEEN_FORM {
+            file.execute_batch(raising::TABLES)?;
+        }
         if form < newest {
-            // A store of an earlier form lacks the words that came later. A word is never changed.
+            // A store of an earlier form lacks the words that came later, and has older names for the others. A word keeps its
+            // identity, whatever its name.
             for (id, name) in v::ALL {
                 file.execute(
-                    "insert or ignore into datum values (?, ?, ?, x'')",
+                    "insert into datum values (?, ?, ?, x'') on conflict (id) do update set content = excluded.content",
                     params![stored(*id), TEXT, name],
                 )?;
+                // A word that is somebody's alias is found by its name of today.
+                file.execute("update handle set text = ? where datum = ?", params![name, stored(*id)])?;
             }
         }
         file.execute_batch(folding::TABLE)?;
@@ -382,9 +396,10 @@ impl Sqlite {
             gate: Arc::default(),
             few: 1000,
             bearing: RefCell::default(),
+            last_before: Cell::default(),
         };
-        if form > 0 && form < VIEWS_FORM {
-            store.name_views()?;
+        if form > 0 && form < SEEN_FORM && newest >= SEEN_FORM {
+            store.raise_views()?;
         }
         if form < newest {
             store.file.pragma_update(None, "user_version", newest)?;
@@ -1259,16 +1274,52 @@ impl Network for Sqlite {
         self.find_newest(before, most)
     }
 
-    fn sources(&self, view: Id, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.find_sources(view, thing, for_history, before, most)
+    fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_newest_apart(before, most)
     }
 
-    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.find_views_of(thing, most)
+    fn last_before_views(&self) -> Result<Option<Id>, Refusal> {
+        self.find_last_before()
     }
 
-    fn newest_in(&self, view: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.find_newest_in(view, for_history, before, most)
+    fn included_before(&self, view: Id, at: Id) -> Result<Vec<Id>, Refusal> {
+        self.find_included_before(view, at)
+    }
+
+    fn without_effect(&self, view: Id) -> Result<Vec<Id>, Refusal> {
+        self.find_without_effect(view)
+    }
+
+    fn entries_of(&self, recording: &Recording) -> Result<Option<EntriesOf>, Refusal> {
+        if let Some(view) = recording.view {
+            return Ok(Some(EntriesOf::View(view)));
+        }
+        if self.find_last_before()?.is_none_or(|last| last < recording.id) {
+            return Ok(None);
+        }
+        Ok(Some(match self.is_old_erasure(recording)? {
+            true => EntriesOf::View(v::ERASURES),
+            false => EntriesOf::Author(recording.by),
+        }))
+    }
+
+    fn sources(
+        &self,
+        of: EntriesOf,
+        thing: Id,
+        for_history: bool,
+        before: Id,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        self.find_sources(of, thing, for_history, before, most)
+    }
+
+    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<EntriesOf>, Refusal> {
+        self.find_brought_into(thing, most)
+    }
+
+    fn newest_in(&self, of: EntriesOf, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_newest_in(of, for_history, before, most)
     }
 
     fn ever_on(&self, list: Id) -> Result<Vec<(Id, Id)>, Refusal> {
@@ -1447,6 +1498,7 @@ mod tests {
         let capture = Capture {
             datums,
             by: Some(new_view.recording.by.into()),
+            view: new_view.recording.view,
             ..Default::default()
         };
         let written = store.capture(&capture, 2).unwrap();
@@ -1462,6 +1514,7 @@ mod tests {
         let capture = Capture {
             datums: vec![NewDatum::saying("京都と東京"); 500],
             by: Some(by.into()),
+            view: Some(view),
             ..Default::default()
         };
         store.capture(&capture, 3).unwrap();

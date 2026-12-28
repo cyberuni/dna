@@ -15,7 +15,7 @@ description: Add a person, a note or any other thing, look at it, find it again,
 | See the newest things | [`dna datum`](#the-newest) |
 | Change what is said about a thing | [`dna fact`](/dna/commands/fact/) |
 
-The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-who-counts).
+The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-in-which-view).
 
 ## Add
 
@@ -29,20 +29,20 @@ dna datum add Ann job=nurse city=Rome friend=@Ben --alias ann-lee
 The second command answers:
 
 ```text
-datum: 42r4rq4b/15
+datum: 42r4rq4b/14
 name: Ann
 aliases: ann-lee
 facts[3]{field,value,links_to,fact}:
-  job,nurse,null,42r4rq4b/19
-  city,Rome,null,42r4rq4b/23
-  friend,null,Ben (42r4rq4b/8),42r4rq4b/27
-point: 42r4rq4b/28
-recorded_at: "2026-12-27T05:43:55.824983Z"
+  job,nurse,null,42r4rq4b/18
+  city,Rome,null,42r4rq4b/22
+  friend,null,Ben (42r4rq4b/7),42r4rq4b/26
+point: 42r4rq4b/27
+recorded_at: "2026-12-28T12:59:03.657718Z"
 help[1]:
   dna datum show ann-lee --view notebook
 ```
 
-- **`42r4rq4b/15` is the [identity](/dna/concepts/identity/) of Ann.** It never changes, also when the name does. An alias, such as `ann-lee`, is easier to type.
+- **`42r4rq4b/14` is the [identity](/dna/concepts/identity/) of Ann.** It never changes, also when the name does. An alias, such as `ann-lee`, is easier to type.
 - **`friend=@Ben` is a link** to Ben. Without `@` it would be the text "Ben". [Write a fact](/dna/using/command-line/#write-a-fact) has the other forms.
 - **`add` always makes a new thing.** A second `dna datum add Ann` makes a second Ann, and the answer names the first one under `name_is_also_of`. To say more about the first, use [`dna fact add`](/dna/commands/fact/#add).
 
@@ -53,7 +53,7 @@ help[1]:
 | `--alias <alias>` | A text that finds the datum again, such as `acme/shop#12` |
 | `--derived-from <datum>` | A source: a datum that the text was derived from, which means worked out from. DNA says when the text is stale. Name the one fact that you used: after a whole thing, each new fact about it makes the text stale |
 
-It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}
 
@@ -64,16 +64,16 @@ dna datum show ann-lee
 ```
 
 ```text
-datum: 42r4rq4b/15
+datum: 42r4rq4b/14
 name: Ann
 aliases: ann-lee
 by: Ada (42r4rq4b/3)
-recorded_at: "2026-12-27T05:43:55.824983Z"
+recorded_at: "2026-12-28T12:59:03.657718Z"
 facts[4]{field,value,links_to,by,fact}:
-  name,Ann,null,Ada (42r4rq4b/3),42r4rq4b/16
-  job (42r4rq4b/10),nurse,null,Ada (42r4rq4b/3),42r4rq4b/19
-  city (42r4rq4b/20),Rome,null,Ada (42r4rq4b/3),42r4rq4b/23
-  friend (42r4rq4b/24),null,Ben (42r4rq4b/8),Ada (42r4rq4b/3),42r4rq4b/27
+  "dna:name",Ann,null,Ada (42r4rq4b/3),42r4rq4b/15
+  job (42r4rq4b/9),nurse,null,Ada (42r4rq4b/3),42r4rq4b/18
+  city (42r4rq4b/19),Rome,null,Ada (42r4rq4b/3),42r4rq4b/22
+  friend (42r4rq4b/23),null,Ben (42r4rq4b/7),Ada (42r4rq4b/3),42r4rq4b/26
 linked_by: "0 facts link to \"ann-lee\""
 help[2]:
   dna alias show ann-lee --view notebook
@@ -88,7 +88,7 @@ help[2]:
 | --- | --- |
 | `--history` | Also the facts about it that no longer hold, newest first, and what became of each |
 
-It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do. It also takes the [settings of a question](/dna/using/command-line/#choose-what-counts).
+It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do. It also takes the [settings of a question](/dna/using/command-line/#choose-what-is-shown).
 
 {/* end of options */}
 
@@ -103,9 +103,9 @@ The first answers:
 
 ```text
 found[1]{datum,name,field,value}:
-  42r4rq4b/15,Ann,job (42r4rq4b/10),nurse
+  42r4rq4b/14,Ann,job (42r4rq4b/9),nurse
 help[1]:
-  dna datum show 42r4rq4b/15 --view notebook
+  dna datum show 42r4rq4b/14 --view notebook
 ```
 
 A search finds each thing and note that fits all that you give: those that are called so first, and then the newest. A word also finds longer words that begin with it. [By words](/dna/concepts/asking/#by-words) says how words match.
@@ -120,9 +120,9 @@ dna datum search --stale
 
 ```text
 found[1]{datum,name,field,stale}:
-  42r4rq4b/29,Ann likes strong tea,name,"Ann: city was Rome, now Oslo"
+  42r4rq4b/28,Ann likes strong tea,"dna:name","Ann: city was Rome, now Oslo"
 help[1]:
-  dna datum show 42r4rq4b/29 --view notebook
+  dna datum show 42r4rq4b/28 --view notebook
 ```
 
 Name the one fact that you used as the source, and not all of Ann, and only a change of that fact makes the text stale. Texts of which DNA cannot tell follow in the table `unsure`.
@@ -135,7 +135,7 @@ Name the one fact that you used as the source, and not all of Ann, and only a ch
 | `--derived-from <datum>` | Only what was derived from this datum. Given several times, from each of them |
 | `--history` | Also find by what no longer holds, or does not hold yet, and tell what became of it |
 
-It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do. It also takes the [settings of a question](/dna/using/command-line/#choose-what-counts).
+It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do. It also takes the [settings of a question](/dna/using/command-line/#choose-what-is-shown).
 
 {/* end of options */}
 
@@ -157,14 +157,14 @@ dna datum remove Ben
 ```
 
 ```text
-removed: Ben (42r4rq4b/8)
-removal: 42r4rq4b/38
+removed: Ben (42r4rq4b/7)
+removal: 42r4rq4b/33
 linked_by_count: 1
-point: 42r4rq4b/39
-recorded_at: "2026-12-27T05:43:58.201776Z"
+point: 42r4rq4b/34
+recorded_at: "2026-12-28T12:59:03.833328Z"
 help[2]:
-  dna datum remove 42r4rq4b/38 --by Ada --view notebook
-  dna datum show 42r4rq4b/8 --view notebook
+  dna datum remove 42r4rq4b/33 --by Ada --view notebook
+  dna datum show 42r4rq4b/7 --view notebook
 ```
 
 To bring Ben back, remove the removal: the first `help` line is the command. `linked_by_count` says that one fact links to Ben, which is Ann's `friend`. It stays, and shows `Ben (removed)`.
@@ -173,7 +173,7 @@ When another datum took an alias of Ben meanwhile, bringing Ben back lists it un
 
 {/* options of dna datum remove */}
 
-It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}
 
@@ -186,24 +186,24 @@ dna datum erase Ann
 This erases nothing yet. It says what would go, and what would be left:
 
 ```text
-would_erase[1]: Ann (42r4rq4b/15)
+would_erase[1]: Ann (42r4rq4b/14)
 parts[4]{what,count}:
   names,1
   aliases,1
   current facts,3
   old facts,1
 left[1]{datum,what,field,by}:
-  Ann likes strong tea (42r4rq4b/30),links to it as derived from,name,Ada (42r4rq4b/3)
+  Ann likes strong tea (42r4rq4b/29),links to it as derived from,"dna:name",Ada (42r4rq4b/3)
 copies: 0 copies are known
 note: DNA cannot tell whether other texts say the same
 help[1]:
-  dna datum erase 42r4rq4b/15 --yes --by Ada --view notebook
+  dna datum erase 42r4rq4b/14 --by Ada --yes --view notebook
 ```
 
 With `--yes` it is erased, and only the identity is left. That cannot be undone. To erase one fact, give the identity of that fact.
 
 - **Look at what stays.** `left` names each datum that is attached and can still be read, up to 100. The column `what` says what it is to Ann. Here, the note about tea stays.
-- **What others recorded stays,** unless you may erase it. A fact about two things stays for the other one, which `also_about` names. It goes when that one is erased too. To erase it before, name the fact itself.
+- **It does not matter who recorded it.** What others said about Ann goes too, so look at what would go before you add `--yes`. A fact about two things stays for the other one, which `also_about` names. It goes when that one is erased too. To erase it before, name the fact itself.
 - **What is recorded between the two commands goes too.** The answer says what was erased.
 - **A [copy](/dna/using/copies/) is a store of its own.** Erase there too.
 - **The first view of a store is a built-in view and cannot be erased.**
@@ -212,10 +212,10 @@ With `--yes` it is erased, and only the identity is left. That cannot be undone.
 
 | Option | What it does |
 | --- | --- |
-| `--field <fields>` | Erase only the facts about the datums in this field, in every version, such as `--field text` for the words of a message |
+| `--field <fields>` | Erase only the facts about the datums in this field, in every version, such as `--field dna:text` for the words of a message |
 | `--yes` | Erase it. Without this, the command only says what would be erased |
 
-It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}
 
@@ -229,6 +229,6 @@ It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/
 | --- | --- |
 | `--before <datum>` | Go on before this datum, to see the ones recorded earlier |
 
-It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}

@@ -37,7 +37,7 @@ impl<N: Network + ?Sized> Judge<'_, N> {
     pub fn derived(&mut self, wanted: &Wanted) -> Result<Derived, FreshRefusal> {
         for id in wanted.from.iter().flatten().chain(&wanted.after) {
             // What was dropped can still be what a change is about.
-            match self.now().named(*id) {
+            match self.in_view().named(*id) {
                 Err(Refusal::Dropped(_)) => {}
                 held => drop(held?),
             }
@@ -45,11 +45,11 @@ impl<N: Network + ?Sized> Judge<'_, N> {
         // One more than are looked at shows whether there is more.
         let mut found = match &wanted.from {
             None => self
-                .now()
+                .in_view()
                 .network()
                 .derivations(wanted.after, Toward::End, LOOKED_AT + 1)?,
             Some(from) => {
-                let mut found: Vec<Id> = reached(self.now(), from)?.into_iter().collect();
+                let mut found: Vec<Id> = reached(self.in_view(), from)?.into_iter().collect();
                 found.retain(|id| wanted.after.is_none_or(|after| *id > after));
                 found
             }
@@ -61,9 +61,9 @@ impl<N: Network + ?Sized> Judge<'_, N> {
         let mut given = 0;
         for named_by in found {
             let mut reports = vec![];
-            for version in versions(self.now(), named_by)? {
+            for version in versions(self.in_view(), named_by)? {
                 if self.is_given(version, wanted.from.as_deref().unwrap_or_default())? {
-                    if self.now().held(version)?.is_dropped() {
+                    if self.in_view().held(version)?.is_dropped() {
                         derived.history_dropped = true;
                         continue;
                     }
@@ -91,13 +91,13 @@ impl<N: Network + ?Sized> Judge<'_, N> {
     pub fn from_each(&self, from: &[Id]) -> Result<BTreeSet<Id>, Refusal> {
         let mut all: Option<BTreeSet<Id>> = None;
         for id in from {
-            match self.now().named(*id) {
+            match self.in_view().named(*id) {
                 Err(Refusal::Dropped(_)) => {}
                 held => drop(held?),
             }
             let mut found = BTreeSet::new();
-            for named_by in worked_out(self.now(), *id)? {
-                found.extend(versions(self.now(), named_by)?);
+            for named_by in worked_out(self.in_view(), *id)? {
+                found.extend(versions(self.in_view(), named_by)?);
             }
             all = Some(match all {
                 Some(all) => &all & &found,
@@ -109,15 +109,15 @@ impl<N: Network + ?Sized> Judge<'_, N> {
 
     /// The kept answers that were recorded last, the newest first, and whether that is all of them.
     pub fn newest(&self, most: usize) -> Result<(Vec<Id>, bool), Refusal> {
-        let after = self.now().moment_cut().later(1);
+        let after = self.in_view().moment_cut().later(1);
         let named_by = self
-            .now()
+            .in_view()
             .network()
             .derivations(Some(after), Toward::Start, most.saturating_add(1))?;
         let is_all = named_by.len() <= most;
         let mut found = BTreeSet::new();
         for one in named_by.into_iter().take(most) {
-            found.extend(versions(self.now(), one)?);
+            found.extend(versions(self.in_view(), one)?);
         }
         Ok((found.into_iter().rev().collect(), is_all))
     }
@@ -125,7 +125,7 @@ impl<N: Network + ?Sized> Judge<'_, N> {
     /// Shown, neither corrected nor removed, and of a scope that the question asks about. What only tells of something
     /// removed is not given, unless the question names that (R1153).
     fn is_given(&self, id: Id, named: &[Id]) -> Result<bool, Refusal> {
-        let now = self.now();
+        let now = self.in_view();
         let mut is_about = false;
         for scope in now.scopes() {
             is_about = is_about || (now.is_about(id, *scope)? && now.what_removed(id, *scope)?.is_empty());

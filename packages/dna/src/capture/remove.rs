@@ -21,8 +21,6 @@ pub enum RemoveRefusal {
     /// It was erased as a whole, and cannot come back.
     Erased(Id),
     ViewInUse(Id),
-    /// Only somebody whom this view includes can remove it, or its author, when it never included anybody.
-    ViewOfOthers(Id),
     /// Its scope counts no time in dates, so it cannot end now.
     NoEnd(Id),
     Capturing(CaptureRefusal),
@@ -51,9 +49,11 @@ pub struct Removing {
 }
 
 impl Removing {
+    /// `fixed` is the view that is only fixed for the way into DNA, which gives way to the one that the settings name.
     pub fn of<N: Network + ?Sized>(
         network: &N,
         settings: &Settings,
+        fixed: Option<Id>,
         id: Id,
         by: Id,
         why: Option<Id>,
@@ -61,18 +61,15 @@ impl Removing {
         if id.is_vocabulary() {
             return Err(RemoveRefusal::OfDna(id));
         }
-        let reader = match Reader::new(network, settings) {
-            // The view in use is the one to remove, and says nothing that could be read.
-            Err(Refusal::NotAView(view)) if view == id => {
-                return Err(match lasting_among(network, &[id])? {
-                    Some(view) => CaptureRefusal::Stays(view).into(),
-                    None => RemoveRefusal::ViewInUse(id),
-                });
-            }
-            reader => reader?,
+        // What is said of a view says itself where it belongs, so it needs no view in use (store#R1200).
+        let named = settings.view;
+        let settings = &Settings {
+            view: named.or(fixed),
+            is_whole: settings.is_whole || named.or(fixed).is_none(),
+            ..settings.clone()
         };
+        let reader = Reader::new(network, settings)?;
         let datum = reader.named(id)?;
-        // Of a view, the view itself says what counts, whatever view is in use (R1137).
         let about = match datum.is_removal() {
             true => reader.removes_in_the_end(id)?,
             false => vec![id],
@@ -81,6 +78,7 @@ impl Removing {
         let of_views: Vec<Id> = about.into_iter().filter(|one| all.contains(one)).collect();
         let reader = match of_views.first() {
             Some(view) => Reader::of_view_itself(network, *view, settings.now)?,
+            None if settings.view.is_none() => return Err(Refusal::NoView.into()),
             None => reader,
         };
         let removes = match datum.is_removal() {
@@ -88,7 +86,11 @@ impl Removing {
             false => what_goes(&reader, &datum)?,
         };
         can_go(&reader, &datum)?;
-        can_views_change(network, settings, (&of_views, &removes), by)?;
+        can_views_change(
+            network,
+            (settings.now, fixed.filter(|_| named.is_none())),
+            (&of_views, &removes),
+        )?;
         let about = match datum.is_removal() {
             true => reader.removes_in_the_end(id)?,
             false => removes.clone(),
@@ -101,7 +103,9 @@ impl Removing {
             datums: vec![removal.link(v::STARTS_AT, Ref::Recording)],
             by: Some(by.into()),
             why: why.map(Ref::Held),
-            view: settings.view,
+            view: named,
+            fixed_view: fixed,
+            changes: of_views.iter().min().copied(),
             ..Capture::default()
         };
         Ok(Removing {
@@ -199,15 +203,12 @@ fn is_field_in_use<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Resul
     Ok(false)
 }
 
-/// Whether somebody can remove some views, or a removal of them: one whom each view includes, or its author when it
-/// never included anybody (R1250). The one that always stays
-/// does not go then, and neither does the one in use. `removes` is what the removal names, with the views that were
-/// merged.
+/// Whether some views can be removed, or a removal of them. The one that always stays does not go then, and neither does the
+/// one that is fixed for the way into DNA, when the request names no other (R1137). `removes` is what the removal names, with the views that were merged.
 fn can_views_change<N: Network + ?Sized>(
     network: &N,
-    settings: &Settings,
+    (now, fixed): (i64, Option<Id>),
     (views, removes): (&[Id], &[Id]),
-    by: Id,
 ) -> Result<(), RemoveRefusal> {
     if views.is_empty() {
         return Ok(());
@@ -216,18 +217,15 @@ fn can_views_change<N: Network + ?Sized>(
         return Err(CaptureRefusal::Stays(view).into());
     }
     for view in views {
-        if settings.view == Some(*view) && removes.contains(view) {
+        if fixed == Some(*view) && removes.contains(view) {
             return Err(RemoveRefusal::ViewInUse(*view));
         }
-        let its_own = Reader::of_view_itself(network, *view, settings.now)?;
-        if !its_own.is_decided_by(by) {
-            return Err(RemoveRefusal::ViewOfOthers(*view));
-        }
+        let its_own = Reader::of_view_itself(network, *view, now)?;
         if removes.contains(view) && is_removed_view(network, *view)? {
             return Err(RemoveRefusal::Already(*view, its_own.thing_removed_by(*view)?));
         }
     }
-    match settings.view.filter(|used| views.contains(used)) {
+    match fixed.filter(|used| views.contains(used)) {
         Some(used) if would_be_removed(network, used, removes)? => Err(RemoveRefusal::ViewInUse(used)),
         _ => Ok(()),
     }

@@ -45,6 +45,8 @@ pub enum Kind {
     Word,
     /// The word that is the type of each view.
     WordView,
+    /// The view of erasures, which is there before everything (R1277).
+    WordErasures,
     /// What somebody recorded.
     Entry,
     /// The datum that says who recorded some entries, and when.
@@ -149,7 +151,7 @@ impl World {
     }
 
     fn is_word(&self, at: At) -> bool {
-        matches!(self.all[at].kind, Kind::Word | Kind::WordView)
+        matches!(self.all[at].kind, Kind::Word | Kind::WordView | Kind::WordErasures)
     }
 
     /// K62. The keys, and whether they are of the first kind.
@@ -728,11 +730,12 @@ impl Answers<'_> {
         self.changes[view][of]
     }
 
+    /// R1275. It was typed so in the capture that recorded it, whatever became of that typing.
     fn is_view(&self, at: At) -> bool {
-        let holds = |entry: &At| self.is_of(*entry, None) && self.holds(*entry);
-        self.recorded().filter(holds).any(|entry| {
+        self.recorded().any(|entry| {
             let types = self.world.named(entry, Role::Type);
-            self.world.named(entry, Role::Typed).contains(&at)
+            self.world.all[entry].capture == self.world.all[at].capture
+                && self.world.named(entry, Role::Typed).contains(&at)
                 && types.iter().any(|to| self.world.all[*to].kind == Kind::WordView)
         })
     }
@@ -744,6 +747,9 @@ impl Answers<'_> {
         if next.is_copy {
             return Ok(None);
         }
+        if next.erases {
+            return Ok(self.world.all.iter().position(|one| one.kind == Kind::WordErasures));
+        }
         if let Some(view) = next.named {
             return Ok(Some(view));
         }
@@ -752,9 +758,6 @@ impl Answers<'_> {
         }
         if let Some(view) = next.changes {
             return Ok(Some(view));
-        }
-        if next.erases {
-            return Ok(None);
         }
         if let Some(view) = next.fixed {
             return Ok(Some(view));

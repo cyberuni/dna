@@ -13,21 +13,21 @@ People write coarse datums first and refine them later. A "Travel" note grows in
 DNA does both by attaching datums. Nothing is moved and nothing is deleted:
 
 ```sh
-dna datum add Travel text="Four days in Rome in May. Fly at 10. Hotel near the station."
-dna datum add Bookings text="Fly at 10. Hotel near the station." "part of"=@Travel
+dna datum add Travel dna:text="Four days in Rome in May. Fly at 10. Hotel near the station."
+dna datum add Bookings dna:text="Fly at 10. Hotel near the station." "part of"=@Travel
 dna datum show Travel
 ```
 
 ```text
-datum: v4n4nrjz/8
+datum: v4n4nrjz/7
 name: Travel
 by: Ada (v4n4nrjz/3)
-recorded_at: "2026-12-27T03:46:49.712296Z"
+recorded_at: "2026-12-28T12:59:15.425015Z"
 facts[2]{field,value,by,fact}:
-  name,Travel,Ada (v4n4nrjz/3),v4n4nrjz/9
-  text,Four days in Rome in May. Fly at 10. Hotel near the station.,Ada (v4n4nrjz/3),v4n4nrjz/10
+  "dna:name",Travel,Ada (v4n4nrjz/3),v4n4nrjz/8
+  "dna:text",Four days in Rome in May. Fly at 10. Hotel near the station.,Ada (v4n4nrjz/3),v4n4nrjz/9
 linked_by[1]{from,field,by,fact}:
-  Bookings (v4n4nrjz/12),part of (v4n4nrjz/15),Ada (v4n4nrjz/3),v4n4nrjz/18
+  Bookings (v4n4nrjz/11),part of (v4n4nrjz/14),Ada (v4n4nrjz/3),v4n4nrjz/17
 help[1]:
   dna datum show Travel --history --view notebook
 ```

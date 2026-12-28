@@ -12,7 +12,7 @@ Most commands are a group and then what to do, such as `dna datum add`. Find you
 | [`dna datum`](/dna/commands/datum/) | Things and notes | `add`, `show`, `search`, `remove`, `erase` |
 | [`dna fact`](/dna/commands/fact/) | What you know about a thing | `add`, `change`, `correct`, `remove`, `show` |
 | [`dna alias`](/dna/commands/alias/) | Short texts that find a thing again | `add`, `change`, `remove`, `show`, `list` |
-| [`dna view`](/dna/commands/view/) | Whose datums you see | `add`, `change`, `remove`, `show`, `list` |
+| [`dna view`](/dna/commands/view/) | What you see, and where you record | `add`, `change`, `remove`, `show`, `list` |
 | [`dna set`](/dna/commands/others/#lists) | Lists and outlines | `show`, `add`, `move` |
 | [`dna thread`, `dna inbox`](/dna/commands/others/#ask-somebody) | Messages, and those that wait for you | `list`, `read`, `post` |
 | [`dna change`](/dna/commands/others/#what-changed) | What was recorded, and when | `recent`, `list` |
@@ -39,15 +39,15 @@ dna datum show ann-lee
 ```
 
 ```text
-datum: cqz3y5bs/15
+datum: cqz3y5bs/14
 name: Ann
 aliases: ann-lee
 by: Ada (cqz3y5bs/3)
-recorded_at: "2026-12-27T05:44:46.587565Z"
+recorded_at: "2026-12-28T12:59:27.188694Z"
 facts[3]{field,value,links_to,by,fact}:
-  name,Ann,null,Ada (cqz3y5bs/3),cqz3y5bs/16
-  job (cqz3y5bs/10),nurse,null,Ada (cqz3y5bs/3),cqz3y5bs/19
-  friend (cqz3y5bs/20),null,Ben (cqz3y5bs/8),Ada (cqz3y5bs/3),cqz3y5bs/23
+  "dna:name",Ann,null,Ada (cqz3y5bs/3),cqz3y5bs/15
+  job (cqz3y5bs/9),nurse,null,Ada (cqz3y5bs/3),cqz3y5bs/18
+  friend (cqz3y5bs/19),null,Ben (cqz3y5bs/7),Ada (cqz3y5bs/3),cqz3y5bs/22
 linked_by: "0 facts link to \"ann-lee\""
 help[2]:
   dna alias show ann-lee --view notebook
@@ -94,23 +94,23 @@ Where a command takes a datum, give one of these. The first that fits counts:
 
 | | Such as | Good to know |
 | --- | --- | --- |
-| Its identity | `cqz3y5bs/15` | Never changes. Every answer shows it |
+| Its identity | `cqz3y5bs/14` | Never changes. Every answer shows it |
 | Its alias | `ann-lee` | You [give it](/dna/commands/alias/), and it leads to that one thing |
 | Its name | `Ann` | Refused when two things are called so |
 
 An exact match wins over one that differs by letter case. A text that leads to nothing, or to several datums, is refused, and nothing is written. [What a command takes](/dna/concepts/identity/#what-a-command-takes) has the details.
 
-- **A person,** as in `--by`, `--awaits` and `--only`, is one that the view includes. Otherwise the refusal offers `dna view change`.
+- **A person,** as in `--by`, `--awaits` and `--only`, is found by name in the view that you use. Otherwise the refusal offers what may help.
 - **A field** is found by its name, such as `job`. The name of a thing is never taken for a field.
-- **A new person** is made only by `dna init`, `dna view add` and `dna view change`. The answer lists each new one under `new`.
+- **A new person** is made by `dna init`, or by `--include` with `dna view add` and `dna view change`, which list each new one under `new`. `dna datum add Ben` makes one too.
 - **`dna do`** takes identities, as its JSON has them.
 
-## Say who speaks, and who counts
+## Say who speaks, and in which view
 
-DNA records who says each thing, and a [view](/dna/concepts/views/) says whose datums count. Set both once, and no command has to repeat them:
+DNA records who says each thing, and in which [view](/dna/concepts/views/). The view also decides what you see. Set both once, and no command has to repeat them:
 
 ```sh
-export DNA_VIEW=notebook   # whose datums count
+export DNA_VIEW=notebook   # where you record, and what you see
 export DNA_BY=Ada          # who is speaking
 ```
 
@@ -121,16 +121,16 @@ These options go with nearly every command. A command that records something nee
 | Option | What it does |
 | --- | --- |
 | `--by <by>` | Who says it |
-| `--view <view>` | The view in use, by name or identity. The only view of a store needs no name |
+| `--view <view>` | The view in use, by name or identity |
 | `--store <store>` | The file of the store. Without it, your own store is used |
 | `--format <format>` | How the answer is written. TOON without it, and text for `open`, `update`, and `service` |
 | `--full` | Show every part of each item, cut no text, and do not stop at 30 items |
 
 {/* end of options */}
 
-## Choose what counts
+## Choose what is shown
 
-A command that answers a question shows what holds now, for the people whom the view includes. To see the past, or what others said, add an option:
+A command that answers a question shows what holds now, and is in the view. To see the past, or the whole store, add an option:
 
 ```sh
 dna fact change Ann job=doctor --since 2026-09-01
@@ -139,7 +139,7 @@ dna fact show Ann job --at 2026-03-01
 
 ```text
 facts[1]{value,by,fact}:
-  nurse,Ada (cqz3y5bs/3),cqz3y5bs/19
+  nurse,Ada (cqz3y5bs/3),cqz3y5bs/18
 help[1]:
   dna fact show Ann job --history --view notebook
 ```
@@ -151,8 +151,8 @@ help[1]:
 | `--history` | Also what no longer holds, newest first, and what became of each |
 | `--at <at>` | As it was in the world at a date, or at a point on a timeline |
 | `--recorded-by <recorded-by>` | As recorded by a time, or by a point |
-| `--only <only>` | Count only what these recorded, in place of what the view includes |
-| `--all` | Include what anyone recorded, whatever the view includes. It needs no view |
+| `--only <only>` | Show only what these recorded |
+| `--all` | Show what is in the whole store, and not only what is in the view. It needs no view |
 | `--scope <scopes>` | Ask in this scope, such as a story. `none` stands for facts in no scope |
 
 {/* end of options */}
@@ -187,7 +187,7 @@ In an answer, the name of a part has `_` between its words, so that a program ca
 | Variable | What it sets |
 | --- | --- |
 | `DNA_STORE` | The file of the store, as `--store` does. Without it, your own store in `$XDG_DATA_HOME/dna/store.dna`, which is `~/.local/share/dna/store.dna` unless you changed it. See [How many stores](/dna/using/stores/) |
-| `DNA_VIEW` | The view, for each command that uses one. The only view of a store needs no name. An empty text counts as not set. `dna view change`, `show` and `remove` have you name the view |
+| `DNA_VIEW` | The view, for each command that uses one. No view is taken for you, also when the store has only one. An empty text counts as not set. `dna view change`, `show` and `remove` have you name the view |
 | `DNA_BY` | Who is speaking, for every command that takes `--by`, and for `dna mcp` |
 
 An option wins over its variable.

@@ -108,34 +108,34 @@ fn a_field_is_read_by_the_rule_that_has_effect() {
     let view = done(json!({ "do": "views" }))["views"][0]["id"].clone();
     let [ann, cy] = ["Ann", "Cy"].map(|one| ada.add(&[one]));
     let cost = ada.captured_alias(&["cost"], "field:cost");
-    // Cy is not included yet, so this rule never has effect, also when Cy is included later.
+    // A rule has effect whoever recorded it (store#R1204).
     let says = |by: &str, connects: Value| {
-        done(json!({ "do": "capture", "by": by, "datums": [{ "connects": connects }] }));
+        done(json!({ "do": "capture", "view": "chat", "by": by, "datums": [{ "connects": connects }] }));
     };
-    says(&cy, json!({ "view": view, "reads": cost, "by rule": "every" }));
-    says(&ada.me, json!({ "view": view, "includes": cy }));
+    says(&cy, json!({ "view": view, "reads": cost, "by rule": "dna:every" }));
     ada.done(&["fact", "add", &ann, "cost=1"]);
     ada.done(&["fact", "add", &ann, "cost=2"]);
     let told = ada.json(&["fact", "show", &ann, "cost"]);
     let state = &told["state"][0];
     assert_eq!(
         (&state["rule"], &state["rule_set"], &state["disagree"]),
-        (&json!("current"), &json!(false), &json!(true)),
+        (&json!("every"), &json!(true), &json!(false)),
         "R1018: {told}"
     );
     let shown = ada.done(&["fact", "show", &ann, "cost", "--full"]);
     assert!(!shown.contains("disagree"), "R1018: {shown}");
     // One value holds at a time, so the one that starts later comes first in the history, though it was recorded first.
     let bob = ada.add(&["Bob"]);
+    let pay = ada.captured_alias(&["pay"], "field:pay");
     let mut facts = vec![];
     for (value, since) in [(5, "2026-02-01"), (4, "2026-01-01")] {
-        let made = done(json!({ "do": "capture", "by": ada.me, "datums": [
+        let made = done(json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [
             { "key": "since", "content": since },
-            { "key": "fact", "content": value, "connects": { "subject": bob, "field": cost, "starts at": "#since" } },
+            { "key": "fact", "content": value, "connects": { "subject": bob, "field": pay, "starts at": "#since" } },
         ]}));
         facts.push(made["keys"]["fact"].clone());
     }
-    let history = ada.json(&["fact", "show", &bob, "cost", "--history"]);
+    let history = ada.json(&["fact", "show", &bob, "pay", "--history"]);
     let listed: Vec<_> = history["facts"]
         .as_array()
         .unwrap()
@@ -234,13 +234,11 @@ fn a_fact_is_changed_by_thing_and_field_or_by_itself() {
     ada.not_understood(&["fact", "change", one, "job", "x"]);
 }
 
-/// R1026: who removed a fact is told also when it had changed or was corrected before that. Somebody comes to it by
-/// a view that does not include who changed the fact.
+/// R1026: who removed a fact is told also when it had changed or was corrected before that. A program can ask for that.
 #[test]
 fn who_removed_a_fact_is_told_whatever_became_of_it() {
     let ada = Ada::new();
     ada.done(&["view", "change", "chat", "--include", "Bo"]);
-    ada.done(&["view", "add", "team", "--include", "Ada"]);
     let todo = ada.add(&["Ship"]);
     let removed_by = |value: &str| {
         let rows = ada.json(&["fact", "show", &todo, "size", "--history"])["facts"].clone();
@@ -252,27 +250,27 @@ fn who_removed_a_fact_is_told_whatever_became_of_it() {
             .unwrap();
         (row["became"].as_str().unwrap().to_owned(), row["removed_by"].clone())
     };
-    for (how, value, became) in [("change", "small", "changed"), ("correct", "smal", "corrected")] {
-        let added = ada.json(&["fact", "add", &todo, &format!("size={value}")]);
-        let fact = added["keys"]["fact"].as_str().unwrap().to_owned();
-        match how {
-            "change" => ada.done(&["fact", "change", &fact, "medium", "--by", "Bo"]),
-            _ => ada.done(&["fact", "correct", &fact, "tiny", "--by", "Bo"]),
-        };
-        assert_eq!(removed_by(value), (became.into(), Value::Null));
-        let removal = ada.json(&["fact", "remove", &fact, "--view", "team"])["removal"].clone();
-        assert_eq!(removed_by(value), (became.into(), json!(ada.me)));
-        let out = ada.done(&["fact", "show", &todo, "size", "--history"]);
-        assert!(out.contains("removed_by"), "{out}");
-        // Nobody has once the removal is taken back.
-        ada.done(&["datum", "remove", removal.as_str().unwrap()]);
-        assert_eq!(removed_by(value), (became.into(), Value::Null));
-    }
-    // Who removed a fact removed what had replaced it too.
+    let remove = |fact: &str| {
+        let request = json!({ "do": "remove", "datum": fact, "by": ada.me, "view": "chat" });
+        ada.json(&["do", &request.to_string()])["removal"].clone()
+    };
+    let (value, became) = ("small", "changed");
+    let added = ada.json(&["fact", "add", &todo, &format!("size={value}")]);
+    let fact = added["keys"]["fact"].as_str().unwrap().to_owned();
+    ada.done(&["fact", "change", &fact, "medium", "--by", "Bo"]);
+    assert_eq!(removed_by(value), (became.into(), Value::Null));
+    let removal = remove(&fact);
+    assert_eq!(removed_by(value), (became.into(), json!(ada.me)));
+    let out = ada.done(&["fact", "show", &todo, "size", "--history"]);
+    assert!(out.contains("removed_by"), "{out}");
+    // Nobody has once the removal is taken back.
+    ada.done(&["datum", "remove", removal.as_str().unwrap()]);
+    assert_eq!(removed_by(value), (became.into(), Value::Null));
+    // One that was corrected gave way, and what took its place is removed.
     let first = ada.json(&["fact", "add", &todo, "size=larg"])["keys"]["fact"].clone();
     let second = ada.json(&["fact", "correct", first.as_str().unwrap(), "large", "--by", "Bo"])["fact"].clone();
     ada.done(&["fact", "change", second.as_str().unwrap(), "huge", "--by", "Bo"]);
-    ada.done(&["fact", "remove", first.as_str().unwrap(), "--view", "team"]);
+    remove(second.as_str().unwrap());
     assert_eq!(removed_by("large"), ("changed".into(), json!(ada.me)));
 }
 
@@ -303,7 +301,7 @@ fn a_fact_that_changed_and_was_removed_is_told_by_what_came_first() {
     );
     // A removal with no start is in effect from the beginning (ask#R1032).
     let datums = json!([{ "connects": { "removes": first } }]);
-    let capture = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
+    let capture = json!({ "do": "capture", "view": "chat", "by": ada.me, "view": "chat", "datums": datums });
     ada.done(&["do", &capture.to_string()]);
     assert_eq!(became(), ("removed".into(), ada.me.clone()));
 }
@@ -370,7 +368,7 @@ fn the_history_of_a_field_is_listed_newest_first() {
         ada.me
     );
     ada.done(&["do", &captured(&earlier)]);
-    // A fact that starts in the future is there as a plan, and one of somebody who is not included does not count.
+    // A fact that starts in the future is there as a plan, and one counts whoever recorded it.
     let later = earlier
         .replace("2020-01-01", "2999-01-01")
         .replace("student", "retired");
@@ -382,6 +380,7 @@ fn the_history_of_a_field_is_listed_newest_first() {
     assert_eq!(
         values,
         [
+            json!("pirate"),
             json!("retired"),
             json!("surgeon"),
             json!("student"),
@@ -391,6 +390,12 @@ fn the_history_of_a_field_is_listed_newest_first() {
         "R891"
     );
 
+    let fact = |value: &str| {
+        let told = ada.json(&["fact", "show", &ann, "job", "--history"])["facts"].clone();
+        let of_it = told.as_array().unwrap().iter().find(|one| one["value"] == value);
+        of_it.unwrap()["fact"].as_str().unwrap().to_owned()
+    };
+    ada.done(&["fact", "remove", &fact("pirate")]);
     ada.done(&["fact", "remove", &ann, "job"]);
     let answer = ada.json(&["fact", "show", &ann, "job", "--history"]);
     let facts = answer["facts"].as_array().unwrap();
@@ -402,7 +407,8 @@ fn the_history_of_a_field_is_listed_newest_first() {
     );
     // What was removed still ends the student.
     assert!(held(&ada, &ann, "job").is_empty(), "R1016");
-    assert_eq!(facts[0]["became"], "not-yet", "R891: {answer}");
+    let retired = facts.iter().find(|one| one["value"] == "retired").unwrap();
+    assert_eq!(retired["became"], "not-yet", "R891: {answer}");
     assert_eq!(answer["history_dropped"], false);
     assert!(
         ada.done(&["fact", "show", &ann, "job", "--history"])
@@ -442,7 +448,7 @@ fn a_long_history_stops_at_30_and_says_what_was_dropped() {
         .as_str()
         .unwrap()
         .to_owned();
-    let new_view = json!({ "do": "new-view", "name": "tidy", "by": ada.me, "include": [ada.me], "may_drop": [field] });
+    let new_view = json!({ "do": "new-view", "name": "tidy", "by": ada.me, "include": ["chat"], "may_drop": [field] });
     ada.done(&["do", &new_view.to_string()]);
     let drop = json!({ "do": "drop", "view": "tidy", "by": ada.me });
     let dropped = ada.json(&["do", &drop.to_string()]);
@@ -573,8 +579,9 @@ fn one_fact_takes_a_new_value_after_it() {
     ada.refused(&["fact", "change", &ann, "x"], "not-a-fact");
 }
 
+/// store#R1204: whoever recorded a fact, anyone changes it.
 #[test]
-fn a_fact_of_somebody_who_is_not_counted_is_not_edited_by_its_identity() {
+fn a_fact_of_anybody_is_edited_by_its_identity() {
     let ada = Ada::new();
     let ann = ada.add(&["Ann"]);
     let stranger = ada.add(&["stranger"]);
@@ -582,13 +589,10 @@ fn a_fact_of_somebody_who_is_not_counted_is_not_edited_by_its_identity() {
         .as_str()
         .unwrap()
         .to_owned();
-    for typed in [["fact", "correct", &fact, "x"].as_slice(), &["fact", "remove", &fact]] {
-        let refused = ada.refused(typed, "not-holding");
-        assert!(
-            refused["message"].as_str().unwrap().contains("does not count"),
-            "R1013: {refused}"
-        );
-    }
+    let now = ada.json(&["fact", "correct", &fact, "pilot"])["fact"].clone();
+    assert_eq!(held(&ada, &ann, "job"), [json!("pilot")], "R1013");
+    ada.done(&["fact", "remove", now.as_str().unwrap()]);
+    assert!(held(&ada, &ann, "job").is_empty(), "R1016");
 }
 
 #[test]
@@ -717,10 +721,10 @@ fn a_removal_holds_for_a_fact_of_another_a_rival_and_a_merged_thing() {
 fn a_removal_holds_in_a_field_that_keeps_what_has_ended() {
     let ada = Ada::new();
     let ann = ada.add(&["Ann"]);
-    ada.done(&["fact", "add", &ann, "mentions=bo"]);
-    ada.done(&["fact", "correct", &ann, "mentions=cy"]);
-    ada.done(&["fact", "remove", &ann, "mentions"]);
-    assert!(held(&ada, &ann, "mentions").is_empty(), "R1016");
+    ada.done(&["fact", "add", &ann, "dna:mentions=bo"]);
+    ada.done(&["fact", "correct", &ann, "dna:mentions=cy"]);
+    ada.done(&["fact", "remove", &ann, "dna:mentions"]);
+    assert!(held(&ada, &ann, "dna:mentions").is_empty(), "R1016");
 }
 
 #[test]

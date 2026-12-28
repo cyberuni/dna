@@ -8,13 +8,13 @@ use crate::{
     store::Store,
 };
 use serde_json::{Map, Value};
-use std::{cell::OnceCell, rc::Rc};
+use std::rc::Rc;
 
 /// The most of a text that is shown as the name of a datum.
 const LONGEST_NAME: usize = 80;
 
 /// What holds for the name of a datum (D56). When several do, all of them.
-fn names_of<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Vec<Content> {
+pub(super) fn names_of<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Vec<Content> {
     // An answer can mention thousands, and most of what it mentions is a fact or a recording, which has no name.
     if !reader.may_be_named(id).unwrap_or(false) {
         return vec![];
@@ -26,33 +26,6 @@ fn names_of<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Vec<Content>
         _ => &[],
     });
     facts.filter_map(|one| one.fact.content().cloned()).collect()
-}
-
-/// What everybody recorded, read only when somebody has no name in a view, and once for all of them.
-pub struct Everybody<'r, 'n, N: Network + ?Sized> {
-    reader: &'r Reader<'n, N>,
-    all: OnceCell<Reader<'n, N>>,
-}
-
-impl<'r, 'n, N: Network + ?Sized> Everybody<'r, 'n, N> {
-    pub fn beside(reader: &'r Reader<'n, N>) -> Self {
-        Everybody {
-            reader,
-            all: OnceCell::new(),
-        }
-    }
-
-    /// What anybody called this one, whom nobody named that the view counts (reach#R1102).
-    fn names_of(&self, id: Id) -> Result<Vec<Content>, Failure> {
-        let all = match self.all.get() {
-            Some(all) => all,
-            None => {
-                let all = self.reader.of_everybody()?;
-                self.all.get_or_init(|| all)
-            }
-        };
-        Ok(names_of(all, id))
-    }
 }
 
 fn joined(names: &[Content]) -> Option<String> {
@@ -79,6 +52,16 @@ fn as_text(content: &Content) -> Option<String> {
 /// Words of the vocabulary may be written with hyphens, which is easier in a shell.
 pub fn word(text: &str) -> Option<Id> {
     v::named(text).or_else(|| v::named(&text.replace('-', " ")))
+}
+
+/// A word where only words of DNA can stand: a role, a reading rule, or what an edit means.
+fn plain_word(text: &str) -> Option<Id> {
+    v::plainly(text).or_else(|| v::plainly(&text.replace('-', " ")))
+}
+
+/// What an edit means.
+pub(super) fn meaning(text: &str) -> Option<Id> {
+    plain_word(text)
 }
 
 pub struct Names<'s> {
@@ -121,6 +104,37 @@ impl<'s> Names<'s> {
         }
     }
 
+    /// A role or a reading rule, where a word of DNA has no prefix (K74).
+    pub fn role_text(&self, id: Id) -> String {
+        match id.kind() {
+            Kind::Word(_) => v::plain(id).into(),
+            Kind::Minted(_) => self.text(id),
+        }
+    }
+
+    pub fn role_texts(&self, ids: &[Id]) -> Vec<String> {
+        ids.iter().map(|id| self.role_text(*id)).collect()
+    }
+
+    /// The same as a request gives it.
+    pub fn role(&self, text: &str) -> Result<Id, Failure> {
+        if let Some(id) = plain_word(text) {
+            return Ok(id);
+        }
+        if let Some(new) = renamed::role(text) {
+            let message = format!("{text:?} is not an identity: the word is now {new:?}");
+            return Err(Failure::new("not-an-identity", message));
+        }
+        match self.id(text)? {
+            id if id.is_vocabulary() => {
+                let plain = v::plain(id);
+                let message = format!("{text:?} is a datum, and here its word is given without the prefix: {plain:?}");
+                Err(Failure::new("not-an-identity", message))
+            }
+            id => Ok(id),
+        }
+    }
+
     pub fn texts(&self, ids: &[Id]) -> Vec<String> {
         ids.iter().map(|id| self.text(*id)).collect()
     }
@@ -144,8 +158,8 @@ impl<'s> Names<'s> {
         })
     }
 
-    /// A view by its identity or its name, whose schema is to be read. What replaced a view says nothing of its own before
-    /// the new views take effect, so it is refused, and the refusal names the view.
+    /// A view by its identity or its name, whose schema is to be read. What replaced a view says nothing of its own, so it is
+    /// refused, and the refusal names the view.
     pub fn view(&self, text: Option<&str>) -> Result<Option<Id>, Failure> {
         let found = self.view_to_record_in(text)?;
         if let (Some(id), Some(text)) = (found, text) {
@@ -161,6 +175,10 @@ impl<'s> Names<'s> {
     /// The view in which a request only records something, by its identity or its name (capture#R1252).
     pub fn view_to_record_in(&self, text: Option<&str>) -> Result<Option<Id>, Failure> {
         let Some(text) = text else { return Ok(None) };
+        // As every word it is read before a view of the same name.
+        if text == v::named_as(v::ERASURES) {
+            return Ok(Some(v::ERASURES));
+        }
         if let Some(id) = self.given(text) {
             if view_replaced_by(self.store, id)?.is_some() {
                 return Ok(Some(id));
@@ -185,27 +203,6 @@ impl<'s> Names<'s> {
         }))
     }
 
-    /// Every text that is a name of somebody in a view (store#R31).
-    pub fn called<N: Network + ?Sized>(
-        &self,
-        reader: &Reader<'_, N>,
-        everybody: &Everybody<'_, '_, N>,
-        id: Id,
-    ) -> Result<Vec<String>, Failure> {
-        let mut names = names_of(reader, id);
-        if names.is_empty() {
-            names.extend(reader.datum(id)?.and_then(|datum| datum.content().cloned()));
-        }
-        if names.is_empty() {
-            names = everybody.names_of(id)?;
-        }
-        let text = |name| match name {
-            Content::Text(text) => Some(text),
-            _ => None,
-        };
-        Ok(names.into_iter().filter_map(text).collect())
-    }
-
     /// Adds the short texts of the datums an answer mentions, so a reader need not ask for each one. In an answer that
     /// tells what holds, `holds_only`, a fact that is mentioned only as one that another took the place of, or stands
     /// beside, has none, since nothing beside the text would say that it may not hold.
@@ -225,7 +222,9 @@ impl<'s> Names<'s> {
         mentioned.sort_unstable();
         mentioned.dedup();
         let (mut names, mut removed) = (Map::new(), Map::new());
-        let everybody = reader.map(Everybody::beside);
+        // What something is called is told whoever said it, and wherever (reach#R1102).
+        let whole = reader.map(Reader::of_everybody).transpose()?;
+        let reader = whole.as_ref();
         for id in mentioned {
             if let Some(reader) = reader {
                 let by = reader.thing_removed_by(id)?;
@@ -240,11 +239,6 @@ impl<'s> Names<'s> {
                     None => self.store.find(id)?.map(Rc::new),
                 };
                 name = known.and_then(|datum| as_text(datum.content()?));
-            }
-            if let (None, Some(everybody)) = (&name, &everybody) {
-                if everybody.reader.schema().includes.contains(&id) {
-                    name = joined(&everybody.names_of(id)?);
-                }
             }
             if let Some(name) = name {
                 names.insert(self.text(id), name.into());

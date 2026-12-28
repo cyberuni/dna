@@ -1,7 +1,7 @@
 //! What is kept to find datums by their words: an index in SQLite that keeps no text, fed with the words as DNA splits
 //! them. It only proposes. A store whose datums were captured before it had one is prepared in steps.
 
-use super::{number, number_if_any, stored::stored, Sqlite, DROPPED, TEXT};
+use super::{number, stored::stored, Sqlite, DROPPED, TEXT};
 use crate::{
     ask::{
         words::{self, form, split},
@@ -33,6 +33,8 @@ const ONE_BY_ONE: usize = 400;
 
 /// More of them would make an expression that SQLite refuses. The text is looked at anyway.
 const MOST_TERMS: usize = 32;
+/// The most characters of a beginning that the index keeps apart, as `INDEX` says.
+const LONGEST_BEGINNING: usize = 3;
 /// The most characters of a word that the index is given and asked for. A longer word is looked at in its text.
 const LONGEST_TERM: usize = 256;
 
@@ -91,7 +93,8 @@ pub(super) fn terms(text: &str) -> Vec<String> {
 }
 
 /// The question to the index. Every word it gives may be asked for, so none has a sign that means something to it.
-fn expression(words: &Words) -> String {
+/// `goes_on` says whether the index has a longer word that begins with one.
+fn expression(words: &Words, goes_on: impl Fn(&str) -> Result<bool, Refusal>) -> Result<String, Refusal> {
     let mut terms = vec![];
     for word in words.iter() {
         let chars: Vec<char> = word.text.chars().take(LONGEST_TERM).collect();
@@ -102,13 +105,20 @@ fn expression(words: &Words) -> String {
                     .map(|pair| format!("\"{}\"", pair.iter().collect::<String>())),
             );
         } else {
-            terms.push(format!("\"{}\" *", chars.iter().collect::<String>()));
+            // The index first gathers all that a beginning stands for, unless it is so short that this is kept. A whole word it
+            // can give one by one, so a word that no other begins with is asked for as a whole.
+            let whole = chars.len() > LONGEST_BEGINNING && !goes_on(&word_of(&chars))?;
+            terms.push(format!("\"{}\"{}", word_of(&chars), if whole { "" } else { " *" }));
         }
     }
     // The longest say the most.
     terms.sort_by_key(|term| std::cmp::Reverse(term.len()));
     terms.truncate(MOST_TERMS);
-    terms.join(" ")
+    Ok(terms.join(" "))
+}
+
+fn word_of(chars: &[char]) -> String {
+    chars.iter().collect()
 }
 
 /// Whether whatever the index gives for these words holds them. Pairs of characters need not stand in a row, and the
@@ -341,17 +351,13 @@ impl Sqlite {
         if missing == 0 {
             return Ok(());
         }
-        // Who recorded each comes with it, which costs far less than to ask for it one datum at a time.
-        let sql = format!(
-            "select rowid, (select \"by\" from recording where recording.id >= words.rowid order by recording.id limit 1)
-             from words where words match ?1 and {range} limit ?4"
-        );
+        let sql = format!("select rowid from words where words match ?1 and {range} limit ?4");
         let mut find = self.file.prepare_cached(&sql)?;
         let certain = is_exact(words);
-        let proposed = find.query_map(params![expression(words), from, to, missing], |row| {
+        let asked = expression(words, |word| self.goes_on(word))?;
+        let proposed = find.query_map(params![asked, from, to, missing], |row| {
             Ok(Proposed {
                 datum: number(row, 0)?,
-                by: number_if_any(row, 1)?,
                 certain,
             })
         })?;
@@ -359,6 +365,20 @@ impl Sqlite {
             found.push(one?);
         }
         Ok(())
+    }
+
+    /// Whether the index has a word that begins with this one and is longer.
+    fn goes_on(&self, word: &str) -> Result<bool, Refusal> {
+        self.file
+            .execute_batch("create virtual table if not exists temp.said using fts5vocab(main, words, instance)")?;
+        let mut find = self
+            .file
+            .prepare_cached("select term from temp.said where term >= ? limit 1")?;
+        // No character of a word comes before this one.
+        let next = find.query_row([format!("{word}\u{1}")], |row| {
+            Ok(row.get_ref(0)?.as_bytes()?.starts_with(word.as_bytes()))
+        });
+        Ok(next.optional()?.unwrap_or(false))
     }
 
     fn in_texts(
@@ -381,7 +401,6 @@ impl Sqlite {
             if words.held_by(&row.get::<_, String>(1)?) {
                 found.push(Proposed {
                     datum: number(row, 0)?,
-                    by: None,
                     certain: true,
                 });
             }

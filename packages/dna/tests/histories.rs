@@ -108,6 +108,7 @@ impl World {
         let capture = Capture {
             datums: vec![datum],
             by: Some(self.people[by].into()),
+            view: Some(self.view),
             ..Default::default()
         };
         self.kept.push(self.store.capture(&capture, self.now).unwrap().ids()[0]);

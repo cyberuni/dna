@@ -47,6 +47,11 @@ const ACTIONS: &[&str] = &[
     "drop",
 ];
 
+/// Whether a tool takes content away for good.
+pub fn cannot_be_undone(action: &str) -> bool {
+    matches!(action, "erase" | "drop")
+}
+
 pub fn has_author(action: &str) -> bool {
     matches!(
         action,
@@ -67,7 +72,7 @@ pub fn place_of_view(action: &str) -> Place {
 
 /// Whether the request says apart which view is only fixed for the agent.
 pub fn tells_what_is_fixed(action: &str) -> bool {
-    ["capture", "erase"].contains(&action)
+    ["capture", "erase", "remove"].contains(&action)
 }
 
 /// Whether the request is done in a store that has no view.
@@ -107,7 +112,7 @@ fn asked() -> Value {
                 "description": "Scopes to read, such as a story. null stands for facts in no scope, which is the default"
             },
             "only": {
-                "description": "Count only these: \"every\", or a list of identities. Without it, those that the view includes",
+                "description": "Give only what these recorded: a list of identities. Without it, or with \"every\", what anybody recorded",
                 "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
             }
         }
@@ -213,11 +218,11 @@ pub fn all() -> Vec<Value> {
     let by = || text("Who says it: an identity. Not needed when this connection already knows who you are");
     vec![
         tool("dna_about", "About this store", "Show the store and the last thing recorded.", &[], json!({}), reads()),
-        tool("dna_views", "List views", "List the views: whose records each includes.", &[], json!({}), reads()),
+        tool("dna_views", "List views", "List the views, with what each includes.", &[], json!({}), reads()),
         tool(
             "dna_view",
             "Show a view",
-            "Show one view: whom it includes, since when and by whom, who was excluded, and how it reads each field.",
+            "Show one view: what it includes, since when and by whom, what was taken out, and how it reads each field.",
             &["view"],
             json!({ "view": text("The view, by name or identity") }),
             reads(),
@@ -225,14 +230,14 @@ pub fn all() -> Vec<Value> {
         tool(
             "dna_new_view",
             "Set up a view",
-            "Set up a new view. A store needs one before anything can be asked. A name or an alias that a view of the \
-             store has for somebody means that one, and any other name makes a new person.",
+            "Set up a new view. It shows what is recorded in it and what it includes. A store needs one before anything can \
+             be recorded or asked. A name or an alias that a view of the store has for something means that, and any \
+             other name makes a new datum.",
             &["name"],
             json!({
                 "name": text("What to call it"),
                 "by": text("Who sets it up: an identity, a name or an alias, or a name for a new person"),
-                "include": texts("Whose records the view includes: identities, names or aliases, or names for new people. What each recorded comes in, not the datum itself"),
-                "may_erase": texts("Who else may erase"),
+                "include": texts("What the view includes from the start, such as another view, a list, a thing or a person: identities, names or aliases, or names for new ones"),
                 "reads": { "type": "object", "description": "Field to reading rule: current, every, or sum" },
                 "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded wrongly" },
                 "may_drop": texts("Fields whose replaced facts may be dropped"),
@@ -243,14 +248,14 @@ pub fn all() -> Vec<Value> {
         ),
         tool(
             "dna_change_view",
-            "Change whom a view includes",
-            "Include and exclude, all or nothing. The view no longer includes what an excluded one recorded. It stays in the store.",
+            "Change what a view includes",
+            "Include and exclude, all or nothing. What is included is seen in the view, with what is said about it. What is excluded is not seen there any more. It stays in the store, and in other views.",
             &["view"],
             json!({
                 "view": text("The view to change, by name or identity"),
-                "by": text("Who changes it, whom the view must include"),
-                "include": texts("Whose records are to come in: identities, names or aliases. A name that nobody has makes a new person"),
-                "exclude": texts("Whose records the view is to include no longer: identities, names or aliases of those that the view includes"),
+                "by": text("Who changes it: an identity, a name or an alias"),
+                "include": texts("What is to come in: identities, names or aliases. A name that nothing has makes a new datum"),
+                "exclude": texts("What is to be seen there no longer: identities, names or aliases"),
                 "any_case": any_case()
             }),
             adds(),
@@ -283,7 +288,7 @@ pub fn all() -> Vec<Value> {
                             "content": content("What it says"),
                             "connects": {
                                 "type": "object",
-                                "description": "Role to an identity, `#key`, or a list of them. A role is a word such as subject, or an identity",
+                                "description": "Role to an identity, `#key`, or a list of them. A role is a word such as subject, without a prefix, or an identity. Elsewhere a word of DNA has its prefix, such as `dna:name`",
                                 "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] }
                             }
                         }
@@ -384,7 +389,7 @@ pub fn all() -> Vec<Value> {
         tool(
             "dna_named",
             "Find by name",
-            "Find the datums whose field `name` holds exactly this text, letter case included unless `any_case` is true.",
+            "Find the datums whose field `dna:name` holds exactly this text, letter case included unless `any_case` is true.",
             &["name"],
             json!({ "name": text("The name, exactly"), "any_case": any_case(), "asked": asked() }),
             reads(),
@@ -408,7 +413,7 @@ pub fn all() -> Vec<Value> {
                 "words": text("Words, such as: nurse rome. Each has to fit, in any order. A word also finds longer words that begin with it, and a number finds that number"),
                 "facts": { "type": "array", "description": "Facts that have to hold", "items": {
                     "type": "object",
-                    "properties": { "field": text("The identity of the field, or `alias`"), "content": content("What it holds"), "value": text("What it holds when it is a datum: its identity") },
+                    "properties": { "field": text("The identity of the field, or `dna:alias`"), "content": content("What it holds"), "value": text("What it holds when it is a datum: its identity") },
                     "required": ["field"],
                     "additionalProperties": false
                 } },
@@ -535,7 +540,7 @@ pub fn all() -> Vec<Value> {
             json!({
                 "before": text("Go on before this one: the `next` of the part before"),
                 "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" },
-                "fields": texts("Fields to give the state of for each, such as `name` and `text`"),
+                "fields": texts("Fields to give the state of for each, such as `dna:name` and `dna:text`"),
                 "asked": asked_now()
             }),
             reads(),
@@ -585,26 +590,29 @@ pub fn all() -> Vec<Value> {
         tool(
             "dna_erase",
             "Erase for good",
-            "Erase the content of datums for good. It cannot be undone. Use it only when a person asks for it; to correct something, use dna_edit, and to take something away, dna_remove. With `what` as `whole`, all about each datum goes: its name, its aliases, and its facts, also old ones. Give `only_tell` first, and tell the person what would go. Without `what`, what is attached stays, and the answer names under `left` what can still be read. The words of a message are attached to it: give `fields` as [\"text\"] to erase them too. When the answer names `copies`, or says `copied_from_another`, tell the person: those stores may still hold the content.",
+            "Erase the content of datums for good. It cannot be undone. Use it only when a person asks for it; to correct something, use dna_edit, and to take something away, dna_remove. With `what` as `whole`, all about each datum goes: its name, its aliases, and its facts, also old ones. Without `yes`, nothing is erased, and the answer tells what would go: tell the person that first. Without `what`, what is attached stays, and the answer names under `left` what can still be read. The words of a message are attached to it: give `fields` as [\"dna:text\"] to erase them too. When the answer names `copies`, or says `copied_from_another`, tell the person: those stores may still hold the content.",
             &["datums"],
             json!({
                 "datums": texts("Identities to erase"),
-                "fields": texts("Erase the facts about the datums in these fields too, in every version, such as `text`"),
+                "fields": texts("Erase the facts about the datums in these fields too, in every version, such as `dna:text`"),
                 "what": { "type": "string", "enum": ["whole", "only-fields"], "description": "`whole`: all about each datum. `only-fields`: only the facts in `fields`" },
-                "only_tell": { "type": "boolean", "description": "Erase nothing, and answer what would be erased" },
+                "yes": { "type": "boolean", "description": "Erase it. Without this, the answer only tells what would be erased" },
                 "by": by(),
                 "why": text("Why: an identity"),
-                "view": text("The view that allows you to erase what others captured")
+                "view": text("The view in use, in which each datum to erase has to be, unless it is named by its identity. The record of an erasure is in the view of erasures, `dna_log:erasures`")
             }),
             destroys(),
         ),
         tool(
             "dna_drop",
             "Drop replaced facts",
-            "Drop the content of replaced facts that nothing depends on, for good. Only the person who runs the store may, \
-             and only for fields whose schema allows it. Use it only when a person asks for it.",
+            "Drop the content of replaced facts that nothing depends on, for good. Only for fields whose schema allows it. Use it only when a person asks for it. Without `yes`, nothing is dropped, and the answer tells what would go: tell the person that first.",
             &[],
-            json!({ "by": by(), "view": text("The view in use") }),
+            json!({
+                "yes": { "type": "boolean", "description": "Drop it. Without this, the answer only tells what would be dropped" },
+                "by": by(),
+                "view": text("The view in use")
+            }),
             destroys(),
         ),
     ]

@@ -1,76 +1,80 @@
 ---
 title: Views
-description: A view includes what was recorded by the datums you choose, and says how to read it. Its schema says whose datums count, how fields are read, and what an edit means.
+description: You record in a view, and you see what is in it. A view can include people, lists and other views, and says how its fields are read.
 ---
 
-A view decides whose datums count when you ask. Everybody can record in a store, and you see what the view includes:
+A view decides what you see. You record in one, and an answer shows what is in it:
 
 ```sh
-dna view add notebook --by Ada --include Ada --include helper
+dna view add notebook --by Ada
+dna datum add Mara job=nurse --by Ada --view notebook
 dna view list
 ```
 
 ```text
 views[1]{id,name,includes}:
-  0frshajj/1,notebook,Ada (0frshajj/3); helper (0frshajj/5)
+  0frshajj/1,notebook,""
 help[1]:
   dna view show notebook
 ```
 
-This view includes Ada and an agent called `helper`. Name it with `--view notebook`, or once for all commands with `DNA_VIEW`.
+Name the view with `--view notebook`, or once for all commands with `DNA_VIEW`. DNA never picks one for you, also when the store has only one.
 
 Three words go together:
 
 - **Store:** the file that holds all the datums.
-- **View:** it includes what was recorded by the datums you choose, and says how to read it.
-- **Include:** to make what one datum recorded count in a view. The datum can be any datum: a person, an agent, a program.
+- **View:** a part of the store that you look at and record in.
+- **Include:** to bring something that is recorded elsewhere into a view.
 
 There is a view for each way of using DNA, such as fiction writing or agent communication. One view serves every story a writer writes. One store can hold several views. [How many stores](/dna/using/stores/) says when to make another store.
 
-Its **schema** answers the questions that a reader should not have to ask each time.
+## What is in a view
 
-| It says | Example | On the command line or in a capture |
-| --- | --- | --- |
-| Whose datums it includes | Ada and her two agents | `dna view add notebook --by Ada --include Ada --include helper` |
-| How a field is read | Job has one value at a time. Notes are all kept. | `reads`, `by rule` |
-| What an ordinary edit means | An edit of an age is a birthday. An edit of a text is a fix. | `edits as` |
-| What may be dropped | Replaced drafts | `may drop` |
-| Who else may erase | The person who looks after the store | `may erase` |
+- **What was recorded in it.** Who recorded it makes no difference.
+- **What something recorded in it is about.** When you add a fact about Mara in `notebook`, Mara is in `notebook`, also when she was first recorded in another view.
+- **What it includes.** Of a list, that is what is on the list. Of another view, it is all that is in that view, and in those that it includes.
 
-A schema is made of datums too. To include more later, someone the view already includes changes it. Give `--include` once for each:
+What says something about a thing, such as a fact, is shown when all that it is about is in the view. It makes no difference in which view it was recorded. So when two views both know Mara and the field `job`, each shows her job as anybody last recorded it. A fact in a field that only the other view has is not shown.
 
-```sh
-dna view change notebook --include reviewer --by Ada
-```
+When a thing that you ask for by its identity is not in the view, the answer says so under `not_in_view`, and shows it for that question. To see the whole store, add `--all`.
 
-`--include` takes an identity, an alias, or a name. A name that one datum has includes that datum, and only a name that nobody has makes a new person or agent. The answer tells which were there before and which are new.
+A view hides nothing. It only decides what an answer shows. Whoever can reach the store can read all of it.
 
-When several datums have a name, the command is refused and lists them. Name the one you mean by its identity or its [alias](/dna/concepts/identity/).
+## What holds is the same in every view
 
-The command sets only who the view includes. To set the rest at the start, send the request itself:
+A correction or a removal counts for everybody, whoever made it, and in whichever view. No view can show a value as holding that was corrected in another one. The same is so for things that were merged.
+
+## Include and take out
+
+Give `--include` once for each person, list or view:
 
 ```sh
-dna do '{ "do": "new-view", "name": "family", "by": "Ada", "include": ["Ada"],
-  "reads": { "name": "every" }, "edits": { "text": "recorded wrongly" }, "may_drop": ["text"], "may_erase": ["keeper"] }'
+dna view add family --by Ada
+dna view change notebook --include family --by Ada
 ```
 
-## Another view for the same people
+`--include` takes an identity, an alias, or a name, also of a view. A name that nothing has makes a new datum, such as a person or an agent. The answer tells which were there before and which are new. When a name leads to several, the command is refused and lists them.
 
-`dna view add` starts from the view in use: whom it includes, and how it reads. The two are apart from then on:
+`--exclude` takes something out, with what came only through it. It stays in the store. Anybody who uses the store can change a view.
+
+## How a view reads
+
+The **schema** of a view answers the questions that a reader should not have to ask each time.
+
+| It says | Example | In a request | In a capture |
+| --- | --- | --- | --- |
+| How a field is read | Job has one value at a time. Notes are all kept. | `reads` | `reads`, `by rule` |
+| What an ordinary edit means | An edit of an age is a birthday. An edit of a text is a fix. | `edits` | `edits as` |
+| What may be dropped | Replaced drafts | `may_drop` | `may drop` |
+
+A schema is made of datums too. To set it at the start, send the request itself:
 
 ```sh
-dna view add home --by Ada
+dna do '{ "do": "new-view", "name": "home", "by": "Ada", "include": ["Ada"],
+  "reads": { "dna:name": "every" }, "edits": { "dna:text": "recorded wrongly" }, "may_drop": ["dna:text"] }'
 ```
 
-From the second view on, name the one you mean with `--view` or `DNA_VIEW`. A command that needs a view and names none is refused, and shows a few of your views to choose from.
-
-With `--include` it starts with only those that you name. A name stands for the same person in each view, so Ada and `helper` are the same ones in the new view:
-
-```sh
-dna view add plans --by Ada --include Ada --include helper
-```
-
-The answer lists each new person under `new`. When two people have one name in different views, the command is refused and names both. Give the identity of the one you mean. The request above reads a name in the same way, and there letter case matters unless you add `"any_case": true`.
+There, letter case matters in a name unless you add `"any_case": true`.
 
 ## A schema guides, it does not fence
 

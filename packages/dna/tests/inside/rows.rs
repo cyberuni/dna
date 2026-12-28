@@ -347,8 +347,8 @@ fn the_rows_are_right_where_many_replace_several() {
                 .wrapping_add(1_442_695_040_888_963_407);
             (state >> 33) as usize % most
         };
-        let main = world.view(None);
-        let views = [main, world.view(Some(main))];
+        let main = world.view();
+        let views = [main, world.view()];
         let mut said = vec![];
         let mut others: Vec<usize> = (0..4).map(|_| world.thing(Some(views[0]))).collect();
         // Two that are only about each other lead nowhere.

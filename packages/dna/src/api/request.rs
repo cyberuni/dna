@@ -124,9 +124,9 @@ pub enum Request {
         /// Letter case is not regarded.
         #[serde(default)]
         any_case: bool,
-        /// Looks only among these, who then also have the names that they are shown with when the view counts none: their
-        /// content, or else what anybody called them.
-        among: Option<Among>,
+        /// Gives a thing without a name too, when its own content is this text.
+        #[serde(default)]
+        or_content: bool,
         #[serde(default)]
         asked: Asked,
     },
@@ -263,8 +263,9 @@ impl Request {
         use Request::{Capture, ChangeView, Copy, Drop, Edit, Erase, NewView, Post, Remove};
         match self {
             Erase(asked) => !asked.only_tell,
+            Drop(asked) => !asked.only_tell,
             Remove(asked) => !asked.only_tell,
-            NewView(_) | ChangeView(_) | Capture(_) | Post(_) | Edit(_) | Drop(_) | Copy(_) => true,
+            NewView(_) | ChangeView(_) | Capture(_) | Post(_) | Edit(_) | Copy(_) => true,
             _ => false,
         }
     }
@@ -352,7 +353,10 @@ pub struct Asked {
     pub at: Option<String>,
     /// `null` in the list stands for the facts that belong to no scope.
     pub scopes: Option<Vec<Option<String>>>,
-    /// `"every"`, or the identities of those whose datums count, in place of what the view includes.
+    /// Everything in the store is seen, and the view only says how a field is read.
+    #[serde(default)]
+    pub all: bool,
+    /// The identities of those of whom only what they recorded is given. `"every"` alone is another way to say `all`.
     pub only: Option<OneOrMany>,
 }
 
@@ -371,28 +375,16 @@ pub struct AskedView {
     pub edits: BTreeMap<String, String>,
     #[serde(default)]
     pub may_drop: Vec<String>,
-    #[serde(default)]
-    pub may_erase: Vec<String>,
     /// The view in use, which has to be there. It changes nothing: a new view is recorded in itself.
     pub view: Option<String>,
+    /// The view that the new one becomes a part of. That is a second recording, in this one, and both are kept or none.
+    pub part_of: Option<String>,
+    /// Gives each new datum its name in the field `name` too, by a recording of its own in the new view.
+    #[serde(default)]
+    pub name_new: bool,
     /// A name that nobody has exactly is looked for again without regard to letter case.
     #[serde(default)]
     pub any_case: bool,
-}
-
-/// Those among whom a name is looked for.
-#[derive(Clone, Debug, Deserialize)]
-#[serde(untagged)]
-pub enum Among {
-    Included(AskedIncluded),
-    These(Vec<String>),
-}
-
-/// Whom the view includes.
-#[derive(Clone, Copy, Debug, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum AskedIncluded {
-    Included,
 }
 
 /// Which views to list. Without any of these, all of them, the one that was set up first first.
@@ -403,10 +395,6 @@ pub struct AskedViews {
     pub most: Option<NonZeroUsize>,
     #[serde(default)]
     pub newest_first: bool,
-    /// Gives only the views that include the one of this identity or name. Names are read in any letter case when nobody
-    /// has it exactly. When it is nobody that some view includes, it gives the views as if this was not asked. When it is
-    /// several, it gives the views that include any of them.
-    pub including: Option<String>,
 }
 
 /// A change of whom a view includes.
@@ -613,6 +601,8 @@ pub struct AskedRemove {
     pub by: Option<String>,
     pub why: Option<String>,
     pub view: Option<String>,
+    /// The view that is only fixed for the way into DNA (R24, R1200). It is not removed (capture#R1137).
+    pub fixed_view: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -630,8 +620,7 @@ pub struct AskedErase {
     pub by: Option<String>,
     pub why: Option<String>,
     pub view: Option<String>,
-    /// The view that is only fixed for the way into DNA (R24, R1200). It allows what it allows, and the
-    /// erasure is not recorded in it.
+    /// The view that is only fixed for the way into DNA (R24, R1200). The erasure is not recorded in it.
     pub fixed_view: Option<String>,
 }
 
@@ -647,6 +636,9 @@ pub enum AskedWhat {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AskedDrop {
+    /// Drops nothing, and answers what would be dropped.
+    #[serde(default)]
+    pub only_tell: bool,
     pub view: Option<String>,
     pub by: Option<String>,
 }

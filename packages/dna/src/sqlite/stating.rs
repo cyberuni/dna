@@ -12,7 +12,7 @@ use crate::{
     ask::{
         search::{as_whole, is_equal},
         words::caseless,
-        Is, Linking, Network, Proposed, Refusal, Telling,
+        Is, Network, Proposed, Refusal, Telling,
     },
     datum::{vocabulary as v, Content, Id, Link},
 };
@@ -184,11 +184,7 @@ impl Sqlite {
         found.sort_unstable_by_key(|one| std::cmp::Reverse(*one));
         found.dedup_by_key(|(id, _)| *id);
         found.truncate(most);
-        let proposed = found.into_iter().map(|(datum, certain)| Proposed {
-            datum,
-            by: None,
-            certain,
-        });
+        let proposed = found.into_iter().map(|(datum, certain)| Proposed { datum, certain });
         Ok(proposed.collect())
     }
 
@@ -287,7 +283,6 @@ impl Sqlite {
 
     /// Tells of each datum at once what `Telling` says, as far as a few questions for all of them show it.
     pub(super) fn tell_of(&self, datums: &[Proposed]) -> Result<Vec<Telling>, Refusal> {
-        let mut told: Vec<Linking> = vec![];
         let mut plain: Vec<Option<(Id, bool)>> = vec![];
         // Of each that is a fact, its place, its thing and its field.
         let mut facts: Vec<(usize, i64, i64)> = vec![];
@@ -305,11 +300,6 @@ impl Sqlite {
         let mut things: HashMap<i64, bool> = HashMap::new();
         for (at, one) in datums.iter().enumerate() {
             let id = stored(one.datum);
-            told.push(Linking {
-                datum: one.datum,
-                by: one.by,
-                is_plain: false,
-            });
             plain.push(None);
             let Some((links, _)) = row_of(id)?.filter(|(_, kind)| *kind != DROPPED) else {
                 continue;
@@ -340,11 +330,7 @@ impl Sqlite {
         for at in self.beside_others(&facts)? {
             plain[at] = None;
         }
-        if told.iter().any(|one| one.by.is_none()) {
-            self.tell_authors(&mut told)?;
-        }
-        let told = told.into_iter().zip(plain);
-        Ok(told.map(|(one, plain)| Telling { by: one.by, plain }).collect())
+        Ok(plain.into_iter().map(|plain| Telling { plain }).collect())
     }
 }
 

@@ -18,8 +18,8 @@ fn reads(place: &Place, store: &str) -> Connection {
 }
 
 fn by(place: &Place, store: &str) -> String {
-    let found = place.dna(store, &["view", "list"]).unwrap();
-    found["views"][0]["includes"][0].as_str().unwrap().into()
+    let found = place.dna(store, &["view", "show", "home"]).unwrap();
+    found["recording"]["by"].as_str().unwrap().into()
 }
 
 fn touches(place: &Place, store: &str) {
@@ -33,7 +33,7 @@ fn fills(place: &Place, store: &str, many: usize, long: usize) {
     let datums: Vec<_> = (0..many)
         .map(|at| json!({ "content": format!("{at} {long}") }))
         .collect();
-    let request = json!({ "do": "capture", "by": by(place, store), "datums": datums }).to_string();
+    let request = json!({ "do": "capture", "by": by(place, store), "view": "home", "datums": datums }).to_string();
     fs::write(place.at("request"), request).unwrap();
     let mut fill = Command::new(env!("CARGO_BIN_EXE_dna"));
     fill.arg("--store").arg(place.at(store)).args(["do", "-"]);
@@ -280,9 +280,11 @@ fn questions_do_not_wait_for_a_slow_one() {
     place.stop();
     let mut store = Sqlite::open_alone(&place.at("a/x.dna"), &|| true, false).unwrap();
     let by = store.changes_before(None, 1).unwrap()[0].recording.by;
+    let home = store.view_called("home").unwrap();
     let capture = |text: String| Capture {
         datums: vec![NewDatum::saying(&*text)],
         by: Some(by.into()),
+        view: home,
         ..Default::default()
     };
     let gone = store.capture(&capture("gone".into()), 1).unwrap().datums[0].id;
@@ -314,7 +316,6 @@ fn questions_do_not_wait_for_a_slow_one() {
             why: None,
             fields: vec![],
             view: None,
-            recorded_in: None,
             what: What::Content,
         };
         assert!(

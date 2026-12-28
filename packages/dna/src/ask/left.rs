@@ -119,7 +119,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             if authors.is_some() && !self.recording(by)?.as_ref().is_some_and(is_by) {
                 continue;
             }
-            self.matches_of(by, &named, false, scope, &mut found)?;
+            self.whoever_matches(by, &named, false, scope, &mut found)?;
             if !found.is_empty() {
                 return Ok(true);
             }

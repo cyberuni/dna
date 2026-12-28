@@ -50,20 +50,22 @@ export async function open(screen) {
 		const answer = await ask({
 			do: 'members',
 			set: screen.id,
-			fields: ['text', 'awaits'],
+			fields: ['dna:text', 'dna:awaits'],
 			part: { from: 'last', most },
 			asked: asked(screen.settings),
 		})
+		// The inbox reads in the view, so the mark names a message that is seen there.
+		const inView = screen.settings.only === 'every' && (await seenInView(screen, most))
 		// Few messages wait for anyone, and only of those is it asked whether they still do.
 		for (const { members } of answer.sets) {
 			for (const message of members) {
-				if (!message.state.some((state) => state.field === 'awaits' && state.facts?.length)) continue
+				if (!message.state.some((state) => state.field === 'dna:awaits' && state.facts?.length)) continue
 				message.waits = await waitingFor(message.id, asked(screen.settings))
 			}
 		}
 		if (!screen.isCurrent()) return
 		know(answer)
-		const named = await ask({ do: 'state', thing: screen.id, field: 'name', asked: asked(screen.settings) })
+		const named = await ask({ do: 'state', thing: screen.id, field: 'dna:name', asked: asked(screen.settings) })
 		if (!screen.isCurrent()) return
 		know(named)
 		// A name in a scope that has none changes nothing, so only the names themselves count.
@@ -82,7 +84,7 @@ export async function open(screen) {
 			parts,
 			answer.sets.map((one) => [
 				one.scope ?? 'none',
-				scopes.length,
+				[scopes.length, one.members_outside],
 				() =>
 					el(
 						'section',
@@ -90,11 +92,14 @@ export async function open(screen) {
 						scopes.length > 1 && el('h2', {}, one.scope ? link(one.scope) : 'In no scope'),
 						el('ol', { class: 'plain', 'aria-label': 'Messages, the newest last' }),
 						el('p', {}, 'This thread has no message on this page.'),
+						one.members_outside &&
+							note('', 'This thread has messages that are not in the view, so they are not shown.'),
 					),
 			]),
 		)
 		answer.sets.forEach((one, at) => {
-			const [items, none] = [...parts.children[at].children].slice(-2)
+			const items = parts.children[at].querySelector('ol')
+			const none = items.nextElementSibling
 			const members = one.members.toReversed()
 			fill(
 				items,
@@ -107,10 +112,7 @@ export async function open(screen) {
 			none.hidden = members.length > 0
 		})
 		if (isFirst) screen.main.replaceChildren(title, missing, earlier, parts, post.node)
-		// The inbox counts those that the view includes and the person, so the mark names a message that it knows.
-		const me = whoIs(screen)?.by
-		const isCounted = ({ recording }) => recording.by === me || screen.includes.includes(recording.by)
-		post.shown(answer.sets[0]?.members.find(isCounted)?.id)
+		post.shown(answer.sets[0]?.members.find(({ id }) => !inView || inView.has(id))?.id)
 		const newest = answer.sets.map((one) => one.members[0]?.id).join()
 		if (last !== undefined && newest !== last) say('A new message')
 		if (isFirst || (atEnd && newest !== last)) scrollTo(0, document.documentElement.scrollHeight)
@@ -118,6 +120,17 @@ export async function open(screen) {
 	}
 	await refresh()
 	return { refresh, state: () => seen, followsTime: !screen.settings.at }
+}
+
+/** The newest messages of the thread that are seen in the view, on a page that shows the whole store. */
+async function seenInView(screen, most) {
+	const { sets } = await ask({
+		do: 'members',
+		set: screen.id,
+		part: { from: 'last', most },
+		asked: { ...asked(screen.settings), only: undefined },
+	})
+	return new Set(sets.flatMap((one) => one.members.map(({ id }) => id)))
 }
 
 const gone = (messages) =>
@@ -146,7 +159,7 @@ function item(screen, message, who, reply, mark) {
 			fact.recording.id !== message.recording.id && moments(screen, fact.recording),
 		)
 	}
-	const isDirection = message.types.includes('direction')
+	const isDirection = message.types.includes('dna:direction')
 	return el(
 		'li',
 		{ class: `card${isDirection ? ' direction' : ''}` },
@@ -209,10 +222,15 @@ function compose(screen, scopes, posted) {
 	const what = el('div', { role: 'alert' })
 	const to = el('p', { hidden: true })
 
-	const everyone = () => screen.settings.only === 'every'
+	// What is posted here is recorded in the view, so it is seen in it, whoever says it.
+	const { only } = screen.settings
 	const counted = (id) =>
-		everyone() ||
-		(screen.settings.only ? screen.settings.only.split(',').map((one) => one.trim()) : screen.includes).includes(id)
+		!only ||
+		only === 'every' ||
+		only
+			.split(',')
+			.map((one) => one.trim())
+			.includes(id)
 	const who = chooser(screen, {
 		as: 'You are',
 		changed(isChosen) {
@@ -225,8 +243,12 @@ function compose(screen, scopes, posted) {
 				: [
 						note(
 							'',
-							'This page does not count what this person says, so it will not show the message. ',
-							el('a', { href: write({ ...screen, settings: { ...given, only: 'every' } }) }, 'Count everyone'),
+							'This page does not show what this person says, so it will not show the message. ',
+							el(
+								'a',
+								{ href: write({ ...screen, settings: { ...given, only: undefined } }) },
+								'Show what everybody recorded',
+							),
 						),
 					],
 	})

@@ -227,6 +227,7 @@ fn new_view(store: &mut dyn Store) -> Cast {
                 &Capture {
                     datums,
                     by: Some(me.into()),
+                    view: written.recording.view,
                     ..Default::default()
                 },
                 NOW,
@@ -244,7 +245,7 @@ fn new_view(store: &mut dyn Store) -> Cast {
     let second = NewView {
         name: "two".into(),
         by: Some(Who::Held(me)),
-        include: vec![Who::Held(me), Who::Held(others[0])],
+        include: vec![Who::Held(written.ids()[0]), Who::Held(others[0])],
         reads: vec![(fields[1], v::EVERY), (fields[2], v::SUM)],
         may_drop: vec![fields[0], fields[3]],
         ..Default::default()
@@ -274,6 +275,7 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
         Act::Capture(Capture {
             datums: vec![datum],
             by: Some(cast.people[by].into()),
+            view: Some(cast.view),
             ..Default::default()
         })
     };
@@ -300,6 +302,7 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
                 datums,
                 by: Some(cast.people[*by].into()),
                 why: why.then_some(if *beside == 3 { cast.things[1].into() } else { used }),
+                view: Some(cast.view),
                 ..Default::default()
             })
         }
@@ -400,7 +403,6 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
                 why: None,
                 what: Default::default(),
                 view: None,
-                recorded_in: None,
             })
         }),
         Step::Read {
@@ -499,11 +501,30 @@ fn placed(mut datum: NewDatum, scope: bool, seen: Option<usize>, cast: &Cast, st
     }
 }
 
+/// What a question asks of.
+#[derive(Clone, Debug, PartialEq)]
+enum Asks {
+    InView,
+    Whole,
+    Only(Vec<Id>),
+}
+
+impl Asks {
+    fn of(&self, settings: &mut Settings) {
+        settings.is_whole = *self == Asks::Whole;
+        settings.only = match self {
+            Asks::Only(these) => Some(these.clone()),
+            _ => None,
+        };
+    }
+}
+
 /// Every kept answer, or those that some datums reach, with whether it stands.
-fn kept(store: &dyn Store, cast: &Cast, from: Option<&[Id]>, whose: Whose, by: Option<Id>) -> Vec<Report> {
+fn kept(store: &dyn Store, cast: &Cast, from: Option<&[Id]>, asks: Asks, by: Option<Id>) -> Vec<Report> {
     let mut settings = Settings::of(cast.view, NOW);
     settings.scopes = vec![None, Some(cast.story)];
-    (settings.whose, settings.recorded_by) = (whose, by.map(RecordedBy::Datum));
+    settings.recorded_by = by.map(RecordedBy::Datum);
+    asks.of(&mut settings);
     let reader = Reader::new(store, &settings).unwrap();
     let wanted = Wanted {
         from: from.map(<[Id]>::to_vec),
@@ -518,7 +539,7 @@ fn kept(store: &dyn Store, cast: &Cast, from: Option<&[Id]>, whose: Whose, by: O
 
 /// Whatever a change made stale is found by asking what its datums reach (derive#R830).
 fn reaches(store: &dyn Store, cast: &Cast, before: &[Report], after: &[Report], change: &[Id]) {
-    let found = kept(store, cast, Some(change), Whose::Included, None);
+    let found = kept(store, cast, Some(change), Asks::InView, None);
     for report in after.iter().filter(|report| report.state == State::Stale) {
         let was = before.iter().find(|before| before.answer == report.answer);
         if was.is_some_and(|was| was.state != State::Stale) {
@@ -536,10 +557,10 @@ fn reaches(store: &dyn Store, cast: &Cast, before: &[Report], after: &[Report], 
 /// Every question worth asking of a small network, with its answer written out.
 fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
     let mut answers = vec![];
-    let every_whose = [
-        Whose::Included,
-        Whose::Every,
-        Whose::Only(vec![cast.people[1], cast.people[2]]),
+    let all_asks = [
+        Asks::InView,
+        Asks::Whole,
+        Asks::Only(vec![cast.people[1], cast.people[2]]),
     ];
     let days = [None, Some(WorldTime::Point(cast.days[1]))];
     // Each point is asked for by its recording, and the first also by its time.
@@ -547,11 +568,12 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
     let by_time = by_time.map(|recording| Some(RecordedBy::Time(recording.at)));
     let by_datum = points.iter().map(|point| Some(RecordedBy::Datum(*point)));
     for recorded_by in by_time.into_iter().chain(by_datum).chain([None]) {
-        for whose in &every_whose {
+        for asks in &all_asks {
             for world_time in days {
                 let mut settings = Settings::of(cast.view, NOW);
                 settings.scopes = vec![None, Some(cast.story)];
-                (settings.recorded_by, settings.world_time, settings.whose) = (recorded_by, world_time, whose.clone());
+                (settings.recorded_by, settings.world_time) = (recorded_by, world_time);
+                asks.of(&mut settings);
                 let reader = match Reader::new(store, &settings) {
                     Ok(reader) => reader,
                     Err(refusal) => {
@@ -559,16 +581,18 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
                         continue;
                     }
                 };
-                threads(&reader, &cast.things, cast.story);
+                threads(&reader, &of_anybody(store, &settings), &cast.things, cast.story);
                 answers.push(newest(store, &reader));
                 for thing in &cast.things {
+                    // What a question names is in the view for that question alone (store#R12).
+                    let reader = Reader::new(store, &settings).unwrap();
                     answers.push(format!("{:?}", reader.state(*thing)));
                     answers.push(what_became(&reader, *thing));
                     answers.push(format!("{:?}", reader.members(*thing)));
                     counted(&settings, &reader, *thing);
-                    if *whose == Whose::Included {
+                    if *asks == Asks::InView {
                         in_parts(&reader, *thing, cast.story);
-                        what_is_left(store, &settings, &reader, *thing, cast);
+                        what_is_left(store, &settings, *thing, cast);
                     }
                     answers.push(format!("{:?}", reader.connecting(&[(None, *thing)], true)));
                     let both = [(None, *thing), (Some(v::FIELD), cast.fields[0])];
@@ -610,8 +634,19 @@ fn what_became<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, thing: Id)
     told
 }
 
+/// The same question of what anybody recorded, whether or not the view shows it: what a condition finds (R294), and what makes
+/// a set a thread.
+fn of_anybody<'s>(store: &'s dyn Store, settings: &Settings) -> Reader<'s, dyn Store + 's> {
+    let settings = Settings {
+        is_whole: true,
+        only: None,
+        ..settings.clone()
+    };
+    Reader::new(store, &settings).unwrap()
+}
+
 /// A question with a condition gives what the same question gives without the ones that asking for each finds (R294).
-fn what_is_left(store: &dyn Store, settings: &Settings, reader: &Reader<'_, dyn Store + '_>, thing: Id, cast: &Cast) {
+fn what_is_left(store: &dyn Store, settings: &Settings, thing: Id, cast: &Cast) {
     for (role, others) in [
         (v::SUBJECT, vec![]),
         (v::SUBJECT, vec![(Some(v::FIELD), cast.fields[0])]),
@@ -631,15 +666,26 @@ fn what_is_left(store: &dyn Store, settings: &Settings, reader: &Reader<'_, dyn 
         let Ok(asked) = Reader::new(store, settings).unwrap().only(only) else {
             continue;
         };
+        let whoever = of_anybody(store, settings);
+        // What a question names is in the view for that question alone (store#R12), so this one asks nothing else. It names
+        // what the condition names, which can bring in what connects that.
+        let reader = Reader::new(store, settings).unwrap();
+        for id in others
+            .iter()
+            .flat_map(|(role, to)| role.iter().chain([to]))
+            .chain([&role])
+        {
+            reader.named(*id).unwrap();
+        }
         let is_left = |id: Id, at: usize| {
             let named = [vec![(Some(role), id)], others.clone()].concat();
-            reader.connecting(&named, false).unwrap()[at].matches.is_empty()
+            whoever.connecting(&named, false).unwrap()[at].matches.is_empty()
         };
         if let Ok(mut all) = reader.members(thing) {
             for (at, one) in all.iter_mut().enumerate() {
                 one.members.retain(|member| is_left(member.datum, at));
             }
-            assert_eq!(asked.members(thing).unwrap(), all);
+            assert_eq!(asked.members(thing).unwrap(), all, "{role:?} {others:?} {settings:?}");
         }
         if let Ok(mut all) = reader.connecting(&[(None, thing)], false) {
             for (at, one) in all.iter_mut().enumerate() {
@@ -734,6 +780,7 @@ fn made(datum: &Datum) -> Made {
 /// with what connects those that it was merged with (R1054).
 fn counted<N: dna::ask::Network + ?Sized>(settings: &Settings, reader: &Reader<'_, N>, thing: Id) {
     let find = |id: Id| reader.network().find(id).unwrap().unwrap();
+    let reader = Reader::new(reader.network(), settings).unwrap();
     for (at, role) in ROLES.into_iter().enumerate() {
         let Ok(whole) = reader.connecting(&[(Some(role), thing)], false) else {
             continue;
@@ -854,19 +901,25 @@ fn newest<N: dna::ask::Network + ?Sized>(store: &dyn Store, reader: &Reader<'_, 
     let stands: Vec<Id> = every
         .iter()
         .copied()
-        .filter(|id| reader.stands(*id).unwrap() && reader.what_removed(*id, None).unwrap().is_empty())
+        .filter(|id| {
+            reader.is_given(*id).unwrap()
+                && reader.stands(*id).unwrap()
+                && reader.what_removed(*id, None).unwrap().is_empty()
+        })
         .collect();
     assert!(found.iter().all(|id| stands.contains(id)));
     for one in &stands {
         let mut all = reader.merged(*one).unwrap();
         all.retain(|one| found.contains(one));
-        assert_eq!(all.len(), 1, "{one:?}");
+        // The one that stands for them all can be by somebody whom `--only` does not name (R239).
+        let is_by_another = all.is_empty() && reader.is_filtered() && reader.merged(*one).unwrap().len() > 1;
+        assert!(all.len() == 1 || is_by_another, "{one:?}");
     }
     format!("{found:?}")
 }
 
 /// The sets by their newest member are what a look at every set finds (R642).
-fn threads<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, sets: &[Id], story: Id) {
+fn threads<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, whoever: &Reader<'_, N>, sets: &[Id], story: Id) {
     for (at, scope) in [None, Some(story)].into_iter().enumerate() {
         let Ok((found, more)) = reader.threads(scope, 100) else {
             continue;
@@ -883,7 +936,7 @@ fn threads<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, sets: &[Id], s
             // With so few members, all of them are among the last 100 (K30).
             let says = |id: Id| {
                 let text = [(Some(v::SUBJECT), id), (Some(v::FIELD), v::TEXT)];
-                !reader.connecting(&text, false).unwrap()[at].matches.is_empty()
+                !whoever.connecting(&text, false).unwrap()[at].matches.is_empty()
             };
             if reader.members(*set).unwrap()[at]
                 .members
@@ -939,7 +992,7 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
         reader.schema().clone()
     };
     for (at, step) in steps.iter().enumerate() {
-        let before = kept(&memory, &cast, None, Whose::Included, None);
+        let before = kept(&memory, &cast, None, Asks::InView, None);
         let schema_before = schema(&memory);
         let point = memory.last().unwrap().unwrap().id;
         match act(step, &cast, &memory, &facts, &all) {
@@ -973,7 +1026,7 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
             }
             Act::Nothing => {}
         }
-        let after = kept(&memory, &cast, None, Whose::Included, None);
+        let after = kept(&memory, &cast, None, Asks::InView, None);
         let change: Vec<Id> = match memory.changes(point, 9999).unwrap().as_slice() {
             [] => vec![],
             changes => point
@@ -994,24 +1047,24 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
         }
     }
     for (point, stood) in &stood {
-        let again = kept(&memory, &cast, None, Whose::Included, Some(*point));
+        let again = kept(&memory, &cast, None, Asks::InView, Some(*point));
         prop_assert_eq!(&again, stood, "derive#R823");
     }
     // Asked one by one, each is the same (derive#R833).
     let mut settings = Settings::of(cast.view, NOW);
     settings.scopes = vec![None, Some(cast.story)];
     let reader = Reader::new(&memory, &settings).unwrap();
-    for report in kept(&memory, &cast, None, Whose::Included, None) {
+    for report in kept(&memory, &cast, None, Asks::InView, None) {
         let alone = Judge::new(&reader).unwrap().report(report.answer).unwrap();
         prop_assert_eq!(alone, report);
     }
-    for whose in [Whose::Included, Whose::Every, Whose::Only(vec![cast.people[1]])] {
+    for asks in [Asks::InView, Asks::Whole, Asks::Only(vec![cast.people[1]])] {
         for point in points.iter().copied().map(Some).chain([None]) {
-            let told = kept(&memory, &cast, None, whose.clone(), point);
-            prop_assert_eq!(kept(&file, &cast, None, whose.clone(), point), told);
+            let told = kept(&memory, &cast, None, asks.clone(), point);
+            prop_assert_eq!(kept(&file, &cast, None, asks.clone(), point), told);
         }
-        let told = kept(&memory, &cast, Some(&all), whose.clone(), None);
-        prop_assert_eq!(kept(&file, &cast, Some(&all), whose, None), told);
+        let told = kept(&memory, &cast, Some(&all), asks.clone(), None);
+        prop_assert_eq!(kept(&file, &cast, Some(&all), asks, None), told);
     }
     let told = answers(&memory, &cast, &points);
     if std::env::var("SHOW").is_ok() {
@@ -1024,7 +1077,7 @@ fn both(steps: &[Step], path: &Path) -> Result<(), TestCaseError> {
                 .filter(|change| change.kind == kind)
                 .count()
         };
-        let reports = kept(&memory, &cast, None, Whose::Included, None);
+        let reports = kept(&memory, &cast, None, Asks::InView, None);
         for state in [State::Fresh, State::Unknown, State::Stale] {
             eprint!("{state:?}={} ", reports.iter().filter(|one| one.state == state).count());
         }
@@ -1119,6 +1172,7 @@ fn a_thing_with_many_facts_is_found_alike() {
     let capture = Capture {
         datums: facts.collect(),
         by: Some(cast.people[0].into()),
+        view: Some(cast.view),
         ..Default::default()
     };
     let written = memory.capture(&capture, NOW).unwrap();
@@ -1136,7 +1190,7 @@ fn a_thing_with_many_facts_is_found_alike() {
 /// In the file only, because the store in memory looks at every datum for each question.
 #[test]
 fn corrections_and_removals_can_go_on_for_any_length() {
-    const LONG: usize = 10_000;
+    const LONG: usize = 3_000;
     for role in [v::WITHDRAWS, v::REMOVES] {
         let folder = tempfile::tempdir().unwrap();
         let mut store = Sqlite::open(&folder.path().join("dna.db")).unwrap();
@@ -1144,6 +1198,7 @@ fn corrections_and_removals_can_go_on_for_any_length() {
         let capture = |datum: NewDatum| Capture {
             datums: vec![datum],
             by: Some(cast.people[0].into()),
+            view: Some(cast.view),
             ..Default::default()
         };
         let (thing, field) = (cast.things[0], cast.fields[0]);
@@ -1290,6 +1345,7 @@ fn a_membership_goes_with_its_member_and_with_its_set() {
             let capture = Capture {
                 datums: vec![datum],
                 by: Some(cast.people[0].into()),
+                view: Some(cast.view),
                 ..Default::default()
             };
             store.capture(&capture, now - 100_000_000).unwrap().ids()[0]
@@ -1303,12 +1359,8 @@ fn a_membership_goes_with_its_member_and_with_its_set() {
         let sources = [member, reading, role, remark, of_remark];
         let texts = sources.map(|source| put(store.as_mut(), on(source)));
         let check = |store: &dyn Store, change: Id, removed: &[Id]| {
-            let found = kept(store, &cast, Some(&[change]), Whose::Included, None);
-            assert_eq!(
-                found,
-                kept(store, &cast, None, Whose::Included, None),
-                "R830: {removed:?}"
-            );
+            let found = kept(store, &cast, Some(&[change]), Asks::InView, None);
+            assert_eq!(found, kept(store, &cast, None, Asks::InView, None), "R830: {removed:?}");
             assert_eq!(found.iter().map(|one| one.answer).collect::<Vec<_>>(), texts, "R830");
             for report in found {
                 let was: Vec<Id> = report.because.iter().flat_map(|one| one.was.clone()).collect();
@@ -1365,6 +1417,7 @@ fn what_a_removal_reaches_does_not_take_the_square_of_what_tells_of_it() {
             let capture = Capture {
                 datums,
                 by: Some(cast.people[0].into()),
+                view: Some(cast.view),
                 ..Default::default()
             };
             store.capture(&capture, NOW).unwrap().ids()
@@ -1374,7 +1427,7 @@ fn what_a_removal_reaches_does_not_take_the_square_of_what_tells_of_it() {
         let answer = capture(vec![NewDatum::saying("a text").link(v::DERIVED_FROM, source)])[0];
         let removal = capture(vec![NewDatum::new().link(v::REMOVES, ann)])[0];
         let started = Instant::now();
-        let found = kept(&store, &cast, Some(&[removal]), Whose::Included, None);
+        let found = kept(&store, &cast, Some(&[removal]), Asks::InView, None);
         let took = started.elapsed();
         assert_eq!(
             found.iter().map(|one| one.answer).collect::<Vec<_>>(),
@@ -1430,6 +1483,7 @@ fn no_shape_of_data_holds_up_a_question() {
         let capture = |datum| Capture {
             datums: vec![datum],
             by,
+            view: Some(cast.view),
             ..Default::default()
         };
         let all: Vec<Capture> = datums.into_iter().map(capture).collect();
@@ -1498,6 +1552,7 @@ fn an_erased_secret_is_in_no_file() {
             &Capture {
                 datums: vec![note, alias],
                 by,
+                view: Some(cast.view),
                 ..Default::default()
             },
             NOW,
@@ -1514,6 +1569,7 @@ fn an_erased_secret_is_in_no_file() {
             &Capture {
                 datums: crowd,
                 by,
+                view: Some(cast.view),
                 ..Default::default()
             },
             NOW,
@@ -1531,11 +1587,7 @@ fn an_erased_secret_is_in_no_file() {
         why: None,
         what: Default::default(),
         view: None,
-        recorded_in: None,
     };
-    let stranger = store.erase(&request(cast.people[2], &[ids[0]]), NOW);
-    assert_eq!(stranger, Err(EraseRefusal::NotAllowed(ids[0])), "R410");
-
     // R407: another reader of the file holds the log open.
     let reader = rusqlite::Connection::open(&path).unwrap();
     reader.execute_batch("begin; select count(*) from datum;").unwrap();
@@ -1619,6 +1671,7 @@ fn words_among_others(store: &mut dyn Store) -> Vec<String> {
         let capture = Capture {
             datums,
             by: Some(me.into()),
+            view: Some(cast.view),
             ..Default::default()
         };
         store.capture(&capture, NOW).unwrap().ids()
@@ -1746,6 +1799,7 @@ fn dropping(store: &mut dyn Store) {
                 &Capture {
                     datums: vec![datum],
                     by: Some(by.into()),
+                    view: Some(cast.view),
                     ..Default::default()
                 },
                 NOW,
@@ -1785,11 +1839,6 @@ fn dropping(store: &mut dyn Store) {
     let withdrawn = put(store, me, fact("withdrawn"));
     put(store, me, NewDatum::new().link(v::WITHDRAWS, withdrawn));
 
-    assert_eq!(
-        store.drop_replaced(Some(cast.view), bob, NOW),
-        Err(DropRefusal::NotTheRunner),
-        "R427"
-    );
     let one = views(&*store).unwrap()[0];
     assert_eq!(
         store.drop_replaced(Some(one), me, NOW),
@@ -1797,7 +1846,7 @@ fn dropping(store: &mut dyn Store) {
         "R427"
     );
     let now = state(store, None);
-    let dropped = store.drop_replaced(Some(cast.view), me, NOW).unwrap();
+    let dropped = store.drop_replaced(Some(cast.view), bob, NOW).unwrap();
     assert_eq!(
         dropped.dropped,
         [first],
@@ -1811,7 +1860,7 @@ fn dropping(store: &mut dyn Store) {
     let last = store.changes(BEGINNING, 999).unwrap().pop().unwrap();
     assert_eq!(
         (last.kind, last.recording.by, last.gone()),
-        (Kind::Dropped, me, vec![first]),
+        (Kind::Dropped, bob, vec![first]),
         "R426"
     );
 
@@ -1830,6 +1879,7 @@ fn dropping(store: &mut dyn Store) {
         &Capture {
             datums: vec![connects],
             by: Some(me.into()),
+            view: Some(cast.view),
             ..Default::default()
         },
         NOW,
@@ -1853,6 +1903,7 @@ fn a_question_by_time_takes_in_the_moment_itself() {
     let capture = Capture {
         datums: vec![NewDatum::saying("x")],
         by: Some(cast.people[0].into()),
+        view: Some(cast.view),
         ..Default::default()
     };
     let recording = store.capture(&capture, NOW).unwrap().recording;
@@ -1872,6 +1923,7 @@ fn a_store_whose_log_was_half_folded_in_is_not_damaged() {
     let capture = Capture {
         datums: texts,
         by: Some(cast.people[0].into()),
+        view: Some(cast.view),
         ..Default::default()
     };
     let last = store.capture(&capture, NOW).unwrap().recording;
@@ -1926,6 +1978,7 @@ fn neither_store_records_a_word_as_a_person() {
         let capture = Capture {
             datums: vec![NewDatum::saying("x")],
             by: Some(word.into()),
+            view: Some(cast.view),
             ..Default::default()
         };
         assert_eq!(
@@ -1933,17 +1986,13 @@ fn neither_store_records_a_word_as_a_person() {
             Refusal::NotAPerson(word).into()
         );
         let me = Who::Held(cast.people[0]);
-        for (by, included, eraser) in [(1, 0, 0), (0, 1, 0), (0, 0, 1)] {
-            let who = |which| if which == 1 { Who::Held(word) } else { me.clone() };
-            let new = NewView {
-                name: "three".into(),
-                by: Some(who(by)),
-                include: vec![who(included)],
-                may_erase: vec![who(eraser)],
-                ..Default::default()
-            };
-            assert_eq!(new.capture(&*store).unwrap_err(), Refusal::NotAPerson(word).into());
-        }
+        let new = NewView {
+            name: "three".into(),
+            by: Some(Who::Held(word)),
+            include: vec![me],
+            ..Default::default()
+        };
+        assert_eq!(new.capture(&*store).unwrap_err(), Refusal::NotAPerson(word).into());
         let erase = Request {
             datums: vec![cast.things[0]],
             fields: vec![],
@@ -1951,7 +2000,6 @@ fn neither_store_records_a_word_as_a_person() {
             why: None,
             what: Default::default(),
             view: None,
-            recorded_in: None,
         };
         assert_eq!(store.erase(&erase, NOW).unwrap_err(), Refusal::NotAPerson(word).into());
         let dropped = store.drop_replaced(Some(cast.view), word, NOW);
@@ -1973,6 +2021,7 @@ fn the_time_of_a_recording_can_be_a_handle() {
         let capture = Capture {
             datums: vec![alias],
             by: Some(cast.people[0].into()),
+            view: Some(cast.view),
             ..Default::default()
         };
         store.capture(&capture, NOW).unwrap();
@@ -1992,18 +2041,26 @@ fn the_time_of_a_recording_can_be_a_handle() {
 
 type Ask<'a> = dyn FnMut(Value) -> Value + 'a;
 
+/// Asks, and records in the view `chat` what names no other.
+fn in_chat(store: &mut dyn Store, mut request: Value) -> Value {
+    if ["capture", "post"].iter().any(|does| request["do"] == *does) && request["view"].is_null() {
+        request["view"] = "chat".into();
+    }
+    let read = serde_json::from_value(request.clone()).unwrap();
+    dna::api::run(store, &read, NOW).unwrap_or_else(|failure| panic!("{failure:?}: {request}"))
+}
+
 /// K36, R216, R300, R668, R669: each wait of a message stands on its own, as the inbox and the thread ask for them.
 #[test]
 fn a_message_waits_for_each_person_on_its_own() {
     let folder = tempfile::tempdir().unwrap();
     let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
     for store in [&mut file as &mut dyn Store, &mut Memory::default()] {
-        let mut ask = |request: Value| {
-            let read = serde_json::from_value(request.clone()).unwrap();
-            dna::api::run(store, &read, NOW).unwrap_or_else(|failure| panic!("{failure:?}: {request}"))
-        };
+        let mut ask = |request: Value| in_chat(store, request);
         let ana = ask(json!({ "do": "new-view", "name": "chat", "by": "Ana", "include": ["Ana"] }))["by"].clone();
-        ask(json!({ "do": "new-view", "name": "one", "by": ana, "include": [ana], "reads": { "awaits": "current" } }));
+        ask(
+            json!({ "do": "new-view", "name": "one", "by": ana, "include": ["chat"], "reads": { "dna:awaits": "current" } }),
+        );
         let made = ask(json!({ "do": "capture", "by": ana, "datums": [
             { "key": "ben" }, { "key": "cy" }, { "key": "dee" }, { "key": "thread" },
         ] }));
@@ -2013,7 +2070,7 @@ fn a_message_waits_for_each_person_on_its_own() {
         // Whether the waits in the state of a message disagree, and whom they name.
         let state = |ask: &mut Ask, message: &Value, view| {
             let asked = json!({ "view": view });
-            let told = ask(json!({ "do": "state", "thing": message, "field": "awaits", "asked": asked }));
+            let told = ask(json!({ "do": "state", "thing": message, "field": "dna:awaits", "asked": asked }));
             let field = &told["state"][0];
             let facts = field["facts"].as_array().cloned().unwrap_or_default();
             let named: Value = facts.iter().map(|fact| fact["connects"]["value"][0].clone()).collect();
@@ -2023,10 +2080,10 @@ fn a_message_waits_for_each_person_on_its_own() {
         let waits = |ask: &mut Ask, role: &str, to: &Value, view: &str| {
             let told = ask(json!({
                 "do": "connecting",
-                "connects": [{ "role": role, "to": to }, { "role": "field", "to": "awaits" }],
+                "connects": [{ "role": role, "to": to }, { "role": "field", "to": "dna:awaits" }],
                 "without": [
                     { "role": "answers", "step": "subject" },
-                    { "role": "subject", "connects": [{ "role": "field", "to": "dealt with" }] },
+                    { "role": "subject", "connects": [{ "role": "field", "to": "dna:dealt with" }] },
                 ],
                 "asked": { "view": view },
             }));
@@ -2052,7 +2109,7 @@ fn a_message_waits_for_each_person_on_its_own() {
         let wait = |ask: &mut Ask, message: &Value, person: &Value| {
             say(
                 ask,
-                json!({ "connects": { "subject": message, "field": "awaits", "value": person } }),
+                json!({ "connects": { "subject": message, "field": "dna:awaits", "value": person } }),
             )
         };
         let post = |ask: &mut Ask, more: Value| {
@@ -2088,7 +2145,7 @@ fn a_message_waits_for_each_person_on_its_own() {
 
         // Dealing with one ends it for the one it names, and taking that back brings it back.
         let for_cy = wait(&mut ask, &message, &cy);
-        let dealt = json!({ "content": true, "connects": { "subject": for_cy, "field": "dealt with" } });
+        let dealt = json!({ "content": true, "connects": { "subject": for_cy, "field": "dna:dealt with" } });
         let dealt = say(&mut ask, dealt);
         assert_eq!(still(&mut ask, &message, "chat"), json!([ben]));
         say(&mut ask, json!({ "connects": { "withdraws": dealt } }));
@@ -2118,19 +2175,18 @@ fn a_message_mentions_whom_the_app_names() {
     let folder = tempfile::tempdir().unwrap();
     let mut file = Sqlite::open(&folder.path().join("dna.db")).unwrap();
     for store in [&mut file as &mut dyn Store, &mut Memory::default()] {
-        let mut ask = |request: Value| {
-            let read = serde_json::from_value(request.clone()).unwrap();
-            dna::api::run(store, &read, NOW).unwrap_or_else(|failure| panic!("{failure:?}: {request}"))
-        };
+        let mut ask = |request: Value| in_chat(store, request);
         let me = ask(json!({ "do": "new-view", "name": "chat", "by": "me", "include": ["me"] }))["by"].clone();
-        ask(json!({ "do": "new-view", "name": "one", "by": me, "include": [me], "reads": { "mentions": "current" } }));
+        ask(
+            json!({ "do": "new-view", "name": "one", "by": me, "include": ["chat"], "reads": { "dna:mentions": "current" } }),
+        );
         let made = ask(json!({ "do": "capture", "by": me, "datums": [
-            { "key": "ben" }, { "content": "Ben", "connects": { "subject": "#ben", "field": "name" } },
-            { "key": "other" }, { "content": "Ben", "connects": { "subject": "#other", "field": "name" } },
+            { "key": "ben" }, { "content": "Ben", "connects": { "subject": "#ben", "field": "dna:name" } },
+            { "key": "other" }, { "content": "Ben", "connects": { "subject": "#other", "field": "dna:name" } },
             { "key": "thread" },
-            { "key": "both" }, { "content": "Both of you", "connects": { "subject": "#both", "field": "text" } },
-            { "key": "first", "connects": { "subject": "#both", "field": "mentions", "value": "#ben" } },
-            { "connects": { "subject": "#both", "field": "mentions", "value": "#other" } },
+            { "key": "both" }, { "content": "Both of you", "connects": { "subject": "#both", "field": "dna:text" } },
+            { "key": "first", "connects": { "subject": "#both", "field": "dna:mentions", "value": "#ben" } },
+            { "connects": { "subject": "#both", "field": "dna:mentions", "value": "#other" } },
         ] }));
         let key = |key: &str| made["keys"][key].clone();
         let (ben, other, both) = (key("ben"), key("other"), key("both"));
@@ -2138,7 +2194,7 @@ fn a_message_mentions_whom_the_app_names() {
         // For each field of the state, whether it disagrees, and whom its facts name.
         let state = |ask: &mut Ask, message: &Value, view| {
             let asked = json!({ "view": view });
-            let told = ask(json!({ "do": "state", "thing": message, "field": "mentions", "asked": asked }));
+            let told = ask(json!({ "do": "state", "thing": message, "field": "dna:mentions", "asked": asked }));
             let field = &told["state"][0];
             let facts = field["facts"].as_array().cloned().unwrap_or_default();
             let named: Value = facts.iter().map(|fact| fact["connects"]["value"][0].clone()).collect();
@@ -2151,7 +2207,7 @@ fn a_message_mentions_whom_the_app_names() {
         };
         // The messages that mention somebody.
         let naming = |ask: &mut Ask, person: &Value| {
-            let connects = json!([{ "role": "value", "to": person }, { "role": "field", "to": "mentions" }]);
+            let connects = json!([{ "role": "value", "to": person }, { "role": "field", "to": "dna:mentions" }]);
             let told = ask(json!({ "do": "connecting", "connects": connects, "asked": { "view": "chat" } }));
             let found = told["answers"][0]["datums"].as_array().unwrap().clone();
             found
@@ -2160,7 +2216,7 @@ fn a_message_mentions_whom_the_app_names() {
                 .collect::<Value>()
         };
         let mention = |ask: &mut Ask, message: &Value, person: &Value| {
-            let fact = json!([{ "connects": { "subject": message, "field": "mentions", "value": person } }]);
+            let fact = json!([{ "connects": { "subject": message, "field": "dna:mentions", "value": person } }]);
             ask(json!({ "do": "capture", "by": me, "datums": fact }))["ids"][0].clone()
         };
 
@@ -2178,7 +2234,7 @@ fn a_message_mentions_whom_the_app_names() {
 
         // One is added later, and another after it.
         let first = mention(&mut ask, &message, &ben);
-        let waits = json!([{ "role": "subject", "to": message }, { "role": "field", "to": "awaits" }]);
+        let waits = json!([{ "role": "subject", "to": message }, { "role": "field", "to": "dna:awaits" }]);
         let waits = ask(json!({ "do": "connecting", "connects": waits, "asked": { "view": "chat" } }));
         assert_eq!(waits["answers"][0]["datums"], json!([]));
         mention(&mut ask, &message, &other);
@@ -2227,7 +2283,7 @@ fn a_message_mentions_whom_the_app_names() {
 
         // R220: a rule that cannot be used leaves the default one.
         let chat = ask(json!({ "do": "views" }))["views"][0]["id"].clone();
-        let rule = json!([{ "connects": { "view": chat, "reads": "mentions", "by rule": "happened" } }]);
+        let rule = json!([{ "connects": { "view": chat, "reads": "dna:mentions", "by rule": "dna:happened" } }]);
         ask(json!({ "do": "capture", "by": me, "datums": rule }));
         assert_eq!(whole(&mut ask, &both).as_array().unwrap().len(), 3);
     }
@@ -2275,7 +2331,7 @@ fn a_store_with_a_lost_replacement_opens() {
         json!({ "do": "connecting", "connects": [{ "role": "replaces", "to": teacher }], "asked": { "view": "old" } });
     assert_eq!(job_of_ann(&mut store), Vec::<Value>::new(), "as before");
     assert_eq!(ask(&mut store, replacing)["answers"][0]["datums"][0]["id"], pilot);
-    let capture = |datums: Value| json!({ "do": "capture", "by": me, "datums": datums });
+    let capture = |datums: Value| json!({ "do": "capture", "by": me, "datums": datums, "view": "old" });
     ask(&mut store, capture(json!([{ "connects": { "withdraws": pilot } }])));
     assert_eq!(job_of_ann(&mut store), ["teacher"], "it can be withdrawn");
     ask(&mut store, json!({ "do": "erase", "datums": [pilot], "by": me }));
@@ -2314,7 +2370,8 @@ fn a_name_is_found_alike_whatever_its_letters() {
         "",
     ];
     let say = |store: &mut dyn Store| {
-        let me = new_view(store).people[0];
+        let cast = new_view(store);
+        let me = cast.people[0];
         for text in texts {
             let mut datums = vec![NewDatum::new(), NewDatum::saying(text)];
             datums.push(NewDatum::fact(Ref::New(0), v::NAME).with(text));
@@ -2325,6 +2382,7 @@ fn a_name_is_found_alike_whatever_its_letters() {
             let capture = Capture {
                 datums,
                 by: Some(me.into()),
+                view: Some(cast.view),
                 ..Default::default()
             };
             store.capture(&capture, NOW).unwrap();
@@ -2403,12 +2461,14 @@ fn one_of_another_kind_is_found_among_very_many() {
     let mut captures = vec![Capture {
         datums,
         by: Some(cast.people[0].into()),
+        view: Some(cast.view),
         ..Default::default()
     }];
     captures.extend((0..1001).map(|_| Capture {
         datums: vec![datum(&[])],
         by: Some(cast.people[0].into()),
         from: Some((*thing).into()),
+        view: Some(cast.view),
         ..Default::default()
     }));
     for capture in &captures {

@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 fn capture(ada: &Ada, by: &str, datums: &Value) -> Value {
     ada.json(&[
         "do",
-        &json!({ "do": "capture", "by": by, "datums": datums }).to_string(),
+        &json!({ "do": "capture", "view": "chat", "by": by, "datums": datums }).to_string(),
     ])
 }
 
@@ -47,7 +47,8 @@ fn an_alias_is_erased_with_its_text_whichever_part_is_named() {
             .iter()
             .map(|one| text(&one["id"]))
             .collect();
-        assert_eq!(ids, [bb.clone(), ada.me.clone()], "R1160: {part}: {newest}");
+        assert_eq!(ids[..2], [bb.clone(), ada.me.clone()], "R1160: {part}: {newest}");
+        assert_eq!(ids.len(), 3, "the view is one too, and nothing else is: {newest}");
         let shown = ada.run(&["datum", "show", &bb]);
         assert!(!shown.out.contains("connected_by"), "R1047: {part}: {}", shown.out);
         ada.follow_all(&shown);
@@ -84,7 +85,7 @@ fn the_text_of_an_alias_that_may_not_go_is_left_and_is_no_thing() {
         &ada,
         &bot,
         &json!([
-            { "key": "it" }, { "content": "Its", "connects": { "subject": "#it", "field": "name" } },
+            { "key": "it" }, { "content": "Its", "connects": { "subject": "#it", "field": "dna:name" } },
             { "connects": { "alias": words, "of": "#it" } },
         ]),
     );
@@ -118,18 +119,18 @@ fn a_fact_about_two_things_stays_for_the_other_one() {
         &ada,
         &ada.me,
         &json!([
-            { "content": "married in 1990", "connects": { "subject": [a, b], "field": "text" } },
+            { "content": "married in 1990", "connects": { "subject": [a, b], "field": "dna:text" } },
         ]),
     );
     let fact = text(&fact["ids"][0]);
     capture(
         &ada,
         &ada.me,
-        &json!([{ "content": "a remark", "connects": { "subject": fact, "field": "text" } }]),
+        &json!([{ "content": "a remark", "connects": { "subject": fact, "field": "dna:text" } }]),
     );
     // The remark about it stays with it.
     let whole = (&["datum", "erase", &a][..], 2);
-    for (typed, count) in [whole, (&["datum", "erase", &a, "--field", "text"], 1)] {
+    for (typed, count) in [whole, (&["datum", "erase", &a, "--field", "dna:text"], 1)] {
         let told = ada.run(typed);
         assert!(
             told.out
@@ -139,7 +140,7 @@ fn a_fact_about_two_things_stays_for_the_other_one() {
         );
         assert!(
             told.out
-                .contains(&format!(",a fact about it,text,Ada ({}),Bb ({b})", ada.me)),
+                .contains(&format!(",a fact about it,\"dna:text\",Ada ({}),Bb ({b})", ada.me)),
             "R1175: {}",
             told.out
         );
@@ -168,7 +169,7 @@ fn a_fact_about_two_things_stays_for_the_other_one() {
         &ada,
         &ada.me,
         &json!([
-            { "content": "of both", "connects": { "subject": both, "field": "text" } },
+            { "content": "of both", "connects": { "subject": both, "field": "dna:text" } },
             { "key": "t", "content": "cd" }, { "connects": { "alias": "#t", "of": both } },
         ]),
     );
@@ -183,7 +184,7 @@ fn a_reason_is_named_also_when_its_words_are_in_facts() {
     let ada = Ada::new();
     let why = ada.add(&["She asked for it"]);
     let made = ada.json(&["do", &json!({
-        "do": "capture", "by": ada.me, "why": why, "datums": [{ "key": "it" }, { "content": "Eve", "connects": { "subject": "#it", "field": "name" } }],
+        "do": "capture", "view": "chat", "by": ada.me, "why": why, "datums": [{ "key": "it" }, { "content": "Eve", "connects": { "subject": "#it", "field": "dna:name" } }],
     }).to_string()]);
     let told = ada.done(&["datum", "erase", &text(&made["ids"][0])]);
     assert!(
@@ -201,7 +202,7 @@ fn what_is_attached_is_named_also_when_its_words_are_in_facts() {
         &ada,
         &ada.me,
         &json!([
-            { "key": "m", "connects": { "answers": eve } }, { "content": "Eve said so", "connects": { "subject": "#m", "field": "text" } },
+            { "key": "m", "connects": { "answers": eve } }, { "content": "Eve said so", "connects": { "subject": "#m", "field": "dna:text" } },
         ]),
     );
     let told = ada.done(&["datum", "erase", &eve]);
@@ -220,7 +221,10 @@ fn it_says_that_not_everything_was_looked_at() {
         let datums: Vec<Value> = (0..3500)
             .map(|at| json!({ "content": at, "connects": { "member": ada.me, "set": list } }))
             .collect();
-        capture_long(&ada, &json!({ "do": "capture", "by": ada.me, "datums": datums }));
+        capture_long(
+            &ada,
+            &json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": datums }),
+        );
     }
     let told = ada.done(&["datum", "erase", &list]);
     assert!(
@@ -281,7 +285,7 @@ fn what_was_erased_along_with_another_datum_has_no_row() {
     let (a, b) = (ada.add(&["Aa", "job=nurse"]), ada.add(&["Bb"]));
     let merge = json!([
         { "connects": { "duplicate": a, "of": b } },
-        { "content": "x", "connects": { "subject": a, "field": "text", "because": b } },
+        { "content": "x", "connects": { "subject": a, "field": "dna:text", "because": b } },
     ]);
     capture(&ada, &ada.me, &merge);
     ada.done(&["datum", "erase", &a, "--yes"]);
@@ -292,14 +296,14 @@ fn what_was_erased_along_with_another_datum_has_no_row() {
         ada.follow_all(&shown);
     }
     // One that was erased by itself is told, because Bb is still there.
-    let done = ada.json(&["fact", "add", &b, "text=secret"]);
+    let done = ada.json(&["fact", "add", &b, "dna:text=secret"]);
     let fact = text(&done["ids"][0]);
     ada.done(&["datum", "erase", &fact, "--yes"]);
     let shown = ada.done(&["datum", "show", &b]);
     assert!(shown.contains(&format!("{fact},erased")), "R1056: {shown}");
     // So is one about two things, also when the other one is erased later.
     let c = ada.add(&["Cc"]);
-    let both = json!([{ "content": "of both", "connects": { "subject": [b, c], "field": "text" } }]);
+    let both = json!([{ "content": "of both", "connects": { "subject": [b, c], "field": "dna:text" } }]);
     let both = text(&capture(&ada, &ada.me, &both)["ids"][0]);
     ada.done(&["datum", "erase", &both, "--yes"]);
     ada.done(&["datum", "erase", &c, "--yes"]);
@@ -316,7 +320,7 @@ fn the_link_that_an_older_dna_left_is_told_and_goes() {
         &ada,
         &ada.me,
         &json!([
-            { "connects": { "subject": eve, "field": "text", "value": bob } },
+            { "connects": { "subject": eve, "field": "dna:text", "value": bob } },
         ]),
     );
     let fact = text(&fact["ids"][0]);
@@ -385,8 +389,8 @@ fn a_thing_that_was_erased_as_a_whole_holds_nothing_back() {
     let ada = Ada::new();
     let (a, b) = (ada.add(&["Aa"]), ada.add(&["Bb"]));
     let datums = json!([
-        { "key": "f", "content": "fact-of-both", "connects": { "subject": [a, b], "field": "text" } },
-        { "content": "remark-on-it", "connects": { "subject": "#f", "field": "text" } },
+        { "key": "f", "content": "fact-of-both", "connects": { "subject": [a, b], "field": "dna:text" } },
+        { "content": "remark-on-it", "connects": { "subject": "#f", "field": "dna:text" } },
         { "key": "t", "content": "alias-of-both" }, { "connects": { "alias": "#t", "of": [a, b] } },
         { "content": "note-of-both", "connects": { "subject": [a, b], "field": "note" } },
     ]);
@@ -416,10 +420,13 @@ fn an_alias_that_stays_is_told_by_its_word() {
     let bot = bot(&ada);
     let its = capture(&ada, &bot, &json!([{ "content": "Its" }]));
     let its = text(&its["ids"][0]);
-    let made = ada.json(&["alias", "add", &its, "adaword"]);
+    // It leads to another too, so it does not go with this one (forget#R1161).
+    let other = ada.add(&["Other"]);
+    let alias = json!([{ "key": "a", "content": "adaword" }, { "connects": { "alias": "#a", "of": [its, other] } }]);
+    let made = capture(&ada, &ada.me, &alias);
     let told = ada.done(&["datum", "erase", &its, "--by", "Bot"]);
-    let row = format!("adaword ({}),an alias of it,Ada ({})", text(&made["ids"][1]), ada.me);
-    assert!(told.contains("left[1]{datum,what,by}:"), "R1175: {told}");
+    let row = format!("adaword ({}),an alias of it,", text(&made["ids"][1]));
+    assert!(told.contains("left[1]{datum,what,"), "R1175: {told}");
     assert!(told.contains(&row), "R1175: {told}");
     let told = ada.json(&["datum", "erase", &its, "--by", "Bot"]);
     assert_eq!(told["left"][0]["alias"], "adaword", "R1175: {told}");
@@ -444,8 +451,8 @@ fn what_is_left_is_told_in_plain_words() {
         &ada,
         &ada.me,
         &json!([
-            { "content": "said by Ada", "connects": { "subject": its, "field": "text" } },
-            { "connects": { "subject": other, "field": "text", "value": its } },
+            { "content": "of both", "connects": { "subject": [its, other], "field": "dna:text" } },
+            { "connects": { "subject": other, "field": "dna:text", "value": its } },
             { "content": "a summary", "connects": { "derived from": its } },
             { "content": "an answer", "connects": { "answers": its } },
             { "connects": { "duplicate": its, "of": other } },
@@ -476,7 +483,7 @@ fn the_first_command_takes_all_that_the_second_would() {
     capture(
         &ada,
         &ada.me,
-        &json!([{ "connects": { "subject": bb, "field": "text", "value": word } }]),
+        &json!([{ "connects": { "subject": bb, "field": "dna:text", "value": word } }]),
     );
     let told = ada.done(&["datum", "erase", &bb, "--yes"]);
     assert!(told.contains("left: 0 datums"), "R1160: {told}");
@@ -492,9 +499,12 @@ fn many_facts_that_go_do_not_hide_what_stays() {
     let many = ada.add(&["Many"]);
     for _ in 0..3 {
         let facts: Vec<Value> = (0..3500)
-            .map(|at| json!({ "content": at, "connects": { "subject": many, "field": "text" } }))
+            .map(|at| json!({ "content": at, "connects": { "subject": many, "field": "dna:text" } }))
             .collect();
-        capture_long(&ada, &json!({ "do": "capture", "by": ada.me, "datums": facts }));
+        capture_long(
+            &ada,
+            &json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": facts }),
+        );
     }
     let note = capture(
         &ada,
@@ -518,12 +528,13 @@ fn what_a_fact_is_also_about_leaves_out_what_was_erased() {
     let gone = ada.add(&["Gone"]);
     let its = capture(&ada, &bot, &json!([{ "content": "Its" }]));
     let its = text(&its["ids"][0]);
-    let about = json!([{ "content": "of both", "connects": { "subject": [gone, its], "field": "text" } }]);
+    let about = json!([{ "content": "of both", "connects": { "subject": [gone, its], "field": "dna:text" } }]);
     capture(&ada, &ada.me, &about);
     let also = |by: &str| ada.json(&["datum", "erase", &its, "--by", by])["left"][0]["also_about"].clone();
     assert_eq!(also("Bot"), json!([gone]), "R432");
     ada.done(&["datum", "erase", &gone, "--yes"]);
-    assert_eq!(also("Bot"), json!([]), "R432");
+    // Now the fact is about nothing but this one, so it goes with it (forget#R1161).
+    assert_eq!(also("Bot"), Value::Null, "R432");
 }
 
 /// R1164, R1165: an alias whose word goes in the same erasure is not named, before it as after it.

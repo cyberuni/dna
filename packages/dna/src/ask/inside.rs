@@ -1,7 +1,7 @@
 //! What is in a view and what is seen in it, as the new views have it (K61 to K73, D165). It is the definition in code,
 //! written to be read and not to be fast.
 //!
-//! DNA does not use it yet: no answer, request or command changes by it. What a view includes today is in `schema`.
+//! The answers use `within`, which finds the same fast. The tests hold the two against each other.
 
 use super::Refusal;
 use crate::datum::{vocabulary as v, Datum, Id, Link};
@@ -28,11 +28,9 @@ pub trait Whole {
     fn recorded_in(&self, view: Id) -> Result<Vec<Id>, Refusal>;
     /// What was recorded by the moment and names this view in the role `view`.
     fn naming_view(&self, view: Id) -> Result<Vec<Id>, Refusal>;
-    /// Whether something that a view says holds, whatever its scope. Something of no scope that follows it ends it, as it
-    /// ends an alias (R972).
-    fn holds(&self, id: Id) -> Result<bool, Refusal>;
-    /// The role in which a view takes something out. DNA has no word for it yet.
-    fn takes_out(&self) -> Id;
+    /// Whether something that these views, which are one, say holds, whatever its scope. Something of no scope that follows
+    /// it ends it, as it ends an alias (R972). What an older DNA recorded can have no effect in one of them (R1273).
+    fn holds(&self, id: Id, views: &BTreeSet<Id>) -> Result<bool, Refusal>;
     /// What a membership that holds puts on this list. It is of no scope, and is read by dates, or it is of a scope that the
     /// question asks about, and is read on the timeline of that one. What follows it in the same scope ends it (R972).
     fn members(&self, list: Id) -> Result<Vec<Id>, Refusal>;
@@ -64,8 +62,12 @@ impl Keys {
         Keys::among(&datum.links)
     }
 
-    /// The same, by the connections alone.
+    /// The same, by the connections alone. The record of an erasure is a thing, also when it removes what was erased, so
+    /// that it is seen in the view of erasures (R1278).
     pub fn among(links: &[Link]) -> Keys {
+        if links.iter().any(|link| link.role == v::ERASED) {
+            return Keys::None;
+        }
         let leads = links.iter().any(|link| [v::ALIAS, v::DUPLICATE].contains(&link.role));
         let named = |is_key: &dyn Fn(Id) -> bool| -> Vec<Id> {
             let keys: BTreeSet<Id> = links
@@ -124,6 +126,7 @@ impl Keys {
             v::CONFIRMS,
             v::WITHDRAWS,
             v::REMOVES,
+            v::ERASED,
         ]
         .contains(&role)
     }
@@ -315,9 +318,25 @@ fn add(all: &mut Bringing, things: impl IntoIterator<Item = (Id, bool)>) {
     }
 }
 
+/// What a datum says by its connections. What the record of an erasure names is only named (R1278).
+fn told_by(links: &[Link]) -> impl Iterator<Item = Link> + '_ {
+    let is_erasure = links.iter().any(|link| link.role == v::ERASED);
+    let is_told = move |link: &&Link| !is_erasure || ![v::ERASED, v::REMOVES].contains(&link.role);
+    links.iter().filter(is_told).copied()
+}
+
 /// The entries that an entry replaces. It is in every view that they are in.
 pub fn replaced_in(links: &[Link]) -> impl Iterator<Item = Id> + '_ {
     links.iter().filter(|link| link.role == v::REPLACES).map(|link| link.to)
+}
+
+/// Under what a store finds an entry again.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum EntriesOf {
+    /// The view that its recording names.
+    View(Id),
+    /// Its author, when an older DNA recorded it. It is in each view that included this one at the moment (R1255).
+    Author(Id),
 }
 
 /// What an entry says in each view that it is in: the one that it was recorded in, and those of each entry that it replaced,
@@ -326,19 +345,19 @@ pub fn replaced_in(links: &[Link]) -> impl Iterator<Item = Id> + '_ {
 #[derive(Clone, Debug)]
 pub struct Said {
     whole: Ways,
-    in_views: BTreeMap<Id, Ways>,
+    in_views: BTreeMap<EntriesOf, Ways>,
 }
 
 impl Said {
-    /// `own` is the view in which it was recorded, and `before` is this of each that it replaces.
+    /// `own` is the view in which it was recorded, or who recorded it with an older DNA, and `before` is this of each that it replaces.
     pub fn of(
         id: Id,
         links: &[Link],
-        own: Option<Id>,
+        own: Option<EntriesOf>,
         before: &[&Said],
         rests: &mut Rests<'_>,
     ) -> Result<Said, Refusal> {
-        let links: Vec<Link> = links.iter().filter(|link| Keys::looks_at(link.role)).copied().collect();
+        let links: Vec<Link> = told_by(links).filter(|link| Keys::looks_at(link.role)).collect();
         if replaced_in(&links).next().is_none() {
             let itself = Link {
                 role: v::REPLACES,
@@ -351,13 +370,13 @@ impl Said {
         }
         let links: Vec<Link> = links.into_iter().filter(|link| link.role != v::REPLACES).collect();
         let whole = says_after(&links, before.iter().flat_map(|one| &one.whole).collect(), rests)?;
-        let mut there: BTreeMap<Id, Vec<&Vec<Link>>> = BTreeMap::new();
+        let mut there: BTreeMap<EntriesOf, Vec<&Vec<Link>>> = BTreeMap::new();
         for (view, ways) in before.iter().flat_map(|one| &one.in_views) {
             if Some(*view) != own {
                 there.entry(*view).or_default().extend(ways);
             }
         }
-        let mut in_views: BTreeMap<Id, Ways> = BTreeMap::new();
+        let mut in_views: BTreeMap<EntriesOf, Ways> = BTreeMap::new();
         for (view, ways) in there {
             in_views.insert(view, says_after(&links, ways, rests)?);
         }
@@ -366,7 +385,7 @@ impl Said {
     }
 
     /// The keys of what it says in each view, for `brought_by`.
-    pub fn keys(&self) -> impl Iterator<Item = (Id, Vec<Keys>)> + '_ {
+    pub fn keys(&self) -> impl Iterator<Item = (EntriesOf, Vec<Keys>)> + '_ {
         let keys = |ways: &Ways| ways.iter().map(|links| Keys::among(links)).collect();
         self.in_views.iter().map(move |(view, ways)| (*view, keys(ways)))
     }
@@ -617,7 +636,7 @@ fn said_by(whole: &impl Whole, views: &BTreeSet<Id>) -> Result<Vec<(BTreeSet<Id>
     let mut changes = vec![];
     // A correction can leave out the view that it is about.
     for entry in reached_from(&naming, |id| whole.replaced_by(id))? {
-        if whole.holds(entry)? {
+        if whole.holds(entry, views)? {
             for (place, what, includes) in changes_by(whole, entry, views)? {
                 changes.push(((place, entry, !includes), Change { what, includes }));
             }
@@ -660,7 +679,7 @@ pub(super) fn changes_by(
     views: &BTreeSet<Id>,
 ) -> Result<BTreeSet<(Id, Id, bool)>, Refusal> {
     let is_here = |(_, [of, ..]): &Word| of.iter().any(|view| views.contains(view));
-    let roles = [v::VIEW, v::INCLUDES, whole.takes_out()];
+    let roles = [v::VIEW, v::INCLUDES, v::EXCLUDES];
     let mut said: HashMap<Id, BTreeSet<Word>> = HashMap::new();
     // What replaces something is recorded after it, and has the greater identity.
     for id in reached(entry, |id| replaced(whole, id))? {
@@ -793,8 +812,7 @@ fn says(whole: &impl Whole, id: Id, said: &HashMap<Id, Ways>) -> Result<Ways, Re
     let Some(datum) = whole.find(id)? else {
         return Ok(vec![]);
     };
-    let own = datum.links.iter().filter(|link| link.role != v::REPLACES).copied();
-    let mut own: Vec<Link> = own.collect();
+    let mut own: Vec<Link> = told_by(&datum.links).filter(|link| link.role != v::REPLACES).collect();
     if datum.one(v::REPLACES).is_none() {
         let role = v::REPLACES;
         own.extend((!Keys::of(&datum).is_saying()).then_some(Link { role, to: id }));
@@ -929,6 +947,7 @@ pub struct Recorded<'c> {
     pub sets_up: &'c [Id],
     /// The view that a request to change a view is about.
     pub changes: Option<Id>,
+    /// It is the record of an erasure.
     pub erases: bool,
     /// The view that is fixed for the way into DNA.
     pub fixed: Option<Id>,
@@ -942,12 +961,14 @@ pub fn view_of_capture(capture: Recorded) -> Result<Option<Id>, Refusal> {
     if capture.is_copy {
         return Ok(None);
     }
+    if capture.erases {
+        return Ok(Some(v::ERASURES));
+    }
     let first = capture.sets_up.first().copied();
     if let Some(view) = capture.named.or(first).or(capture.changes) {
         return Ok(Some(view));
     }
     match capture.fixed {
-        _ if capture.erases => Ok(None),
         None if capture.has_view => Err(Refusal::NoView),
         fixed => Ok(fixed),
     }

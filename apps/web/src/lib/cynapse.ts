@@ -502,7 +502,7 @@ export const useCases: UseCase[] = [
 		extensions: [
 			'A message is only in the wrong thread: it is taken out, and nothing is erased.',
 			'A copy of the store still holds the words: the copy is named.',
-			'Someone else wrote it, and the view does not let this person erase: refused.',
+			'Someone else wrote it: it is erased all the same, and the record says who asked.',
 		],
 		criteria: [
 			['R19', 'When a message is said to be erased, its words are gone.'],

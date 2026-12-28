@@ -1,12 +1,13 @@
 //! `init`: the first view of a store, and the person who makes it (reach#R1177).
 
 use super::{
+    facts,
     links::MOST_OFFERED,
     names::Names,
-    run::{Cli, Stop, Told},
+    run::{Cli, SomeViews, Stop, Told},
     shown::Shown,
-    steps::{self, called, written, IDENTITY, NAME, YOU},
-    views::{as_typed, cause, held_or_new, included_as, name_the_new},
+    steps::{self, called, written, IDENTITY, NAME, VIEW, YOU},
+    views::{as_typed, cause},
 };
 use clap::Args;
 use serde_json::{json, Value};
@@ -62,96 +63,37 @@ impl Init {
         if names.word(by)?.is_some() {
             return Err(Names::not_a_person(by));
         }
-        // Only the views that can include this person are read, however many there are.
-        let ask = |request: Value| names.ask(&request);
-        let mut views = ask(json!({ "do": "views", "most": 1, "including": by }))?;
-        if views["count"] == 0 {
-            let request = json!({
-                "do": "new-view", "name": FIRST, "by": by, "include": [by], "any_case": true,
-            });
+        let mut some = SomeViews::of(&names)?;
+        if some.count == 0 {
+            // The person is in the view because the view recorded who they are.
+            let request = json!({ "do": "new-view", "name": FIRST, "by": by, "any_case": true, "name_new": true });
             match names.ask(&request) {
-                Ok(answer) => {
-                    name_the_new(cli, &answer)?;
-                }
                 // Somebody else made it at the same time, or it was removed.
                 Err(stop) if cause(&stop) == "name-in-use" => {}
-                Err(stop) => return Err(each_person(cli, &names, by, stop)),
+                Err(stop) => return Err(each_person(cli, &names.of_all(), by, stop)),
+                Ok(_) => {}
             }
-            views = ask(json!({ "do": "views", "most": 1, "including": by }))?;
+            some = SomeViews::of(&cli.names(None))?;
         }
-        let listed = views["views"].as_array().map(Vec::as_slice).unwrap_or_default();
-        let Some(first) = listed.first() else {
+        if some.count == 0 {
             let refused =
                 json!({ "cause": "name-in-use", "message": "the view main was removed, and its name stays taken" });
-            let words = vec![
-                "view".into(),
-                "add".into(),
-                NAME.into(),
-                "--by".into(),
-                by.to_owned().into(),
-            ];
+            let words = command_as("view", by, vec!["add".into(), NAME.into()]);
             return Err(Stop::offered(refused, Told::Commands(vec![words], None)));
-        };
-        // The service says whom the text names, and gives the views that include them, the one set up first at the front.
-        let its_own = cli.names(first["id"].as_str());
-        let person = match views["several"].is_array() {
-            false => views["including"].as_str().map(Into::into),
-            true => {
-                let includes = first["includes"].as_array().into_iter().flatten();
-                let includes: Vec<&str> = includes.filter_map(Value::as_str).collect();
-                let found = included_as(&names, first["id"].as_str().unwrap_or_default(), &includes, by)?;
-                its_own
-                    .only_one(by, found)
-                    .map_err(|stop| each_person(cli, &its_own, by, stop))?
-            }
-        };
-        if let Some(person) = person {
-            return self.told(cli, store, &its_own, first, &person, views["count"] != 1);
         }
-        if names.word_in_any_case(by)?.is_some() {
-            return Err(Names::not_a_person(by));
-        }
-        let view = called(first).unwrap_or_default();
-        let mut message = format!("no view of this store includes {by:?}. Somebody whom it includes can include you");
-        // The text can stand for something there already, which may not be this person.
-        let held: Vec<Value> = match held_or_new(&its_own, by, false) {
-            Ok(text) if text == by => vec![],
-            Ok(id) => vec![id.into()],
-            Err(Stop::Refused(refused) | Stop::Offered(refused, _)) if refused["cause"] == "several-named" => {
-                refused["found"].as_array().cloned().unwrap_or_default()
-            }
-            Err(stop) => return Err(stop),
+        let view = match used(cli)? {
+            Some(view) => Some(view),
+            None => some.only.clone(),
         };
-        let shown = &held[..held.len().min(MOST_OFFERED)];
-        if !shown.is_empty() {
-            let all = cli.named(&its_own, shown)?;
-            let mut all: Vec<&str> = all.iter().filter_map(Value::as_str).collect();
-            if shown.len() < held.len() {
-                all.push("others");
-            }
-            let all = all.join(" and ");
-            message += &format!(". In the view {view}, {by:?} stands for {all}. If that is not you, use another name");
-        }
-        let mut refused = json!({ "cause": "not-included", "message": message });
-        if !held.is_empty() {
-            refused["found"] = held.clone().into();
-        }
-        let include = |who: &str| -> Vec<steps::Word> {
-            vec![
-                "view".into(),
-                "change".into(),
-                written(view),
-                "--include".into(),
-                who.to_owned().into(),
-                "--by".into(),
-                IDENTITY.into(),
-            ]
+        let its_own = match &view {
+            Some(view) => cli.names(view["id"].as_str()),
+            None => cli.names(None).of_all(),
         };
-        let commands = match shown.is_empty() {
-            true => vec![include(by)],
-            false => shown.iter().filter_map(Value::as_str).map(include).collect(),
+        let person = match its_own.person(by) {
+            Err(stop) if cause(&stop) == "not-named" => return Err(nobody(by, view.as_ref())),
+            person => person.map_err(|stop| each_person(cli, &its_own, by, stop))?,
         };
-        Err(Stop::offered(refused, Told::Commands(commands, None)))
+        self.told(cli, store, &its_own, (view.as_ref(), &some), &person)
     }
 
     fn told(
@@ -159,34 +101,43 @@ impl Init {
         cli: &Cli<'_>,
         store: &std::path::Path,
         names: &Names<'_>,
-        view: &Value,
+        (view, some): (Option<&Value>, &SomeViews),
         person: &str,
-        has_others: bool,
     ) -> Result<(), Stop> {
         let by = self.understood()?;
         let place = store.display().to_string();
         if cli.out.is_json() {
-            cli.out
-                .json(&json!({ "store": place, "view": view["id"], "name": view["name"], "by": person }));
+            let mut told = json!({ "store": place, "by": person });
+            match view {
+                Some(view) => {
+                    told["view"] = view["id"].clone();
+                    told["name"] = view["name"].clone();
+                }
+                None => some.put(&mut told),
+            }
+            cli.out.json(&told);
             return Ok(());
         }
-        let name = called(view).unwrap_or_default();
         let home = std::env::var("HOME").unwrap_or_default();
         let short = match place.strip_prefix(&home) {
             Some(rest) if !home.is_empty() && rest.starts_with('/') => format!("~{rest}"),
             _ => place,
         };
-        let id = view["id"].as_str().unwrap_or_default();
         let mut told = Shown::new(cli.out.steps());
         told.put("store", short);
-        told.put(
-            "view",
-            if name == id {
-                id.into()
-            } else {
-                format!("{name} ({id})")
-            },
-        );
+        let name = view.and_then(called);
+        let id = view.and_then(|view| view["id"].as_str());
+        match (name, id) {
+            (Some(name), Some(id)) if name != id => told.put("view", format!("{name} ({id})")),
+            (_, Some(id)) => told.put("view", id),
+            _ => {
+                let mut named = json!({});
+                some.put(&mut named);
+                for (part, all) in named.as_object().into_iter().flatten() {
+                    told.put(part, all.clone());
+                }
+            }
+        }
         told.put(
             "by",
             cli.named(names, &[person.into()])?
@@ -194,27 +145,49 @@ impl Init {
                 .next()
                 .unwrap_or_default(),
         );
-        // Another view would be in use for the next command.
         let set = std::env::var("DNA_VIEW").ok();
-        let names_it = has_others || set.is_some_and(|set| set != name && set != id);
-        let used = names_it.then_some(name);
-        // The other commands read an alias first, so the text can mean another one there.
+        let is_set = set.is_some_and(|set| Some(set.as_str()) == name || Some(set.as_str()) == id);
         let by = &as_typed(cli, id, by, person);
+        told.steps.export("DNA_VIEW", name.unwrap_or(VIEW));
         told.steps.export("DNA_BY", by);
+        let used = (!is_set).then_some(name.unwrap_or(VIEW));
         told.steps.offer(&["datum", "add", "Buy milk", "--by", by], used);
-        let include = vec![
-            "view".into(),
-            "change".into(),
-            written(name),
-            "--include".into(),
-            NAME.into(),
-            "--by".into(),
-            by.to_owned().into(),
-        ];
-        told.steps.command(&include, None);
         cli.out.shown(told);
         Ok(())
     }
+}
+
+/// The view that DNA_VIEW names, when the store holds it and it is not removed.
+fn used(cli: &Cli<'_>) -> Result<Option<Value>, Stop> {
+    let Ok(named) = std::env::var("DNA_VIEW") else {
+        return Ok(None);
+    };
+    match cli.names(Some(&named)).view_entry() {
+        Ok(view) => Ok(Some(view)),
+        Err(stop) if ["not-a-view", "removed-view"].contains(&cause(&stop)) => Ok(None),
+        Err(stop) => Err(stop),
+    }
+}
+
+/// A command of a group, as said by somebody.
+fn command_as(group: &'static str, by: &str, words: Vec<steps::Word>) -> Vec<steps::Word> {
+    facts::with_by([vec![group.into()], words].concat(), by)
+}
+
+/// The store holds nobody whom the text names. Somebody whom it holds can add them.
+fn nobody(by: &str, view: Option<&Value>) -> Stop {
+    let message = format!("nothing in this store has the name {by:?}. Somebody whom it holds can add you");
+    let refused = json!({ "cause": "not-named", "message": message });
+    let words = vec![
+        "datum".into(),
+        "add".into(),
+        written(by),
+        "--by".into(),
+        IDENTITY.into(),
+        "--view".into(),
+        view.and_then(called).map_or(VIEW.into(), |view| view.to_owned().into()),
+    ];
+    Stop::offered(refused, Told::Commands(vec![words], None))
 }
 
 /// The command that leads out of a store without a view.

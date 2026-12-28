@@ -9,15 +9,15 @@ pub mod renamed;
 mod request;
 mod shape;
 
-pub use failure::Failure;
+pub use failure::{reserved, Failure};
 pub use reading::for_a_reader;
 pub use request::Request;
 
 use crate::{
     ask::{
         moment, newest, person, Aliased, Condition, FoundIn, Is, Listing, Made, Match, Member, Network, Only, Others,
-        Place, Reader, Reading, Refusal, Said, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
-        MOST_SCOPES, TAKEN_OVER,
+        Place, Reader, Reading, Refusal, Said, Search, Settings, Toward, Way, Which, Words, WorldTime, MOST_SCOPES,
+        TAKEN_OVER,
     },
     capture::{
         is_removed_view, views, views_there, Capture, Edit, Edited, Meaning, NewDatum, Question, Ref, RemoveRefusal,
@@ -33,7 +33,7 @@ use crate::{
 use names::Names;
 use part::{After, Part};
 use request::{
-    Among, Asked, AskedCopy, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat,
+    Asked, AskedCopy, AskedDrop, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat,
     AskedWithout, OneOrMany,
 };
 use serde_json::{json, Map, Value};
@@ -132,6 +132,18 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     also.value = one.value.as_deref().map(|value| names.id(value)).transpose()?;
                     edits.push(also);
                 }
+                for edit in &edits {
+                    let Some(Content::Text(text)) = &edit.content else {
+                        continue;
+                    };
+                    if store.find(edit.fact)?.is_some_and(|fact| {
+                        fact.links
+                            .iter()
+                            .any(|link| link.role == v::FIELD && link.to == v::NAME)
+                    }) {
+                        Failure::unless_free(text)?;
+                    }
+                }
                 (
                     edits,
                     Settings {
@@ -172,15 +184,18 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
         }
         Request::Remove(asked) if !asked.only_tell => remove(store, asked, now),
         Request::NewView(asked) => {
-            let capture = people::to_new_view(store, asked, now)?;
-            let capture = capture
-                .capture(store)
-                .map_err(|refusal| people::name_taken(store, refusal))?;
-            let written = store.capture(&capture, now)?;
+            let captures = people::to_new_view(store, asked, now)?;
+            // Nothing comes between these, so what the first one is written as is known, and the others name it.
+            let mut done = store.capture_all(&captures, now).into_iter();
+            let written = done.next().ok_or_else(Failure::no_author)??;
+            for more in done {
+                more?;
+            }
+            let capture = &captures[0];
             let names = Names::of(store)?;
             let (view, by) = (names.text(written.ids()[0]), names.text(written.recording.by));
             let mut told = json!({ "view": view, "by": by, "point": names.text(written.recording.id) });
-            let made = people::new_ones(&written, &capture);
+            let made = people::new_ones(&written, capture);
             if !made.is_empty() {
                 told["new"] = names.texts(&made).into();
             }
@@ -192,18 +207,27 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             let erased = store.erase(&request, now)?;
             told_of_erasure(store, asked, &erased)
         }
-        Request::Drop(asked) => {
-            let (view, by) = {
-                let names = Names::of(store)?;
-                let by = names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?;
-                (names.view(asked.view.as_deref())?, by)
-            };
+        Request::Drop(asked) if !asked.only_tell => {
+            let (view, by) = to_drop(&Names::of(store)?, asked)?;
             let dropped = store.drop_replaced(view, by, now)?;
-            let names = Names::of(store)?;
-            Ok(json!({ "dropped": names.texts(&dropped.dropped), "record": dropped.record.map(|id| names.text(id)) }))
+            Ok(told_of_drop(&Names::of(store)?, asked, &dropped))
         }
         _ => answer(store, request, now),
     }
+}
+
+fn to_drop(names: &Names<'_>, asked: &AskedDrop) -> Result<(Option<Id>, Id), Failure> {
+    let by = names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?;
+    Ok((names.view(asked.view.as_deref())?, by))
+}
+
+/// What was dropped, or would be.
+fn told_of_drop(names: &Names<'_>, asked: &AskedDrop, dropped: &forget::Dropped) -> Value {
+    json!({
+        "dropped": names.texts(&dropped.dropped),
+        "record": dropped.record.map(|id| names.text(id)),
+        "only_told": asked.only_tell,
+    })
 }
 
 /// How many facts are looked at that link to what is removed.
@@ -220,7 +244,7 @@ fn removed_by_capture(names: &Names<'_>, capture: &Capture) -> Vec<String> {
 
 /// What a removal is going to capture, or why it is refused. The store has to be in one state meanwhile.
 fn to_remove(store: &dyn Store, asked: &request::AskedRemove, now: i64) -> Result<(Removing, Settings), Failure> {
-    let (id, by, why, settings) = {
+    let (id, by, why, settings, fixed) = {
         let names = Names::of(store)?;
         let by = person(names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?)?;
         let why = asked.why.as_deref().map(|why| names.id(why)).transpose()?;
@@ -233,9 +257,10 @@ fn to_remove(store: &dyn Store, asked: &request::AskedRemove, now: i64) -> Resul
                 view,
                 ..Settings::of(Id::BEFORE_MINTED, now)
             },
+            names.view(asked.fixed_view.as_deref())?,
         )
     };
-    let removing = match Removing::of(store, &settings, id, by, why) {
+    let removing = match Removing::of(store, &settings, fixed, id, by, why) {
         Err(RemoveRefusal::Already(id, by)) => {
             let names = Names::of(store)?;
             let mut each = vec![];
@@ -266,6 +291,10 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
     let (removing, settings) = planned?;
     let written = store.capture(&removing.capture, now)?;
     let names = Names::of(store)?;
+    let settings = Settings {
+        is_whole: settings.view.is_none(),
+        ..settings
+    };
     let reader = Reader::new(&*store, &settings)?;
     let removal = written.ids()[0];
     let (mut gone, mut back, mut still, mut leads) = (vec![], vec![], Map::new(), vec![]);
@@ -303,19 +332,15 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
         links += count;
         is_all &= all;
     }
-    // Whether it holds, not whether it is shown. Whom a view includes decides about the view, whatever view is in use.
-    let is_of_views = !removing.about.is_empty() && removing.about.iter().all(|one| all.contains(one));
-    let counts = is_of_views || reader.stands(removal)?;
     let told = json!({
         "removal": names.text(removal),
         "removes": removed_by_capture(&names, &removing.capture),
         "taken_away": names.texts(&gone),
-        "brought_back": names.texts(if removing.is_undo && counts { &back } else { &[] }),
+        "brought_back": names.texts(if removing.is_undo { &back } else { &[] }),
         "still_removed_by": still,
         "also_leads_to": leads,
         "linked_by_count": links,
         "linked_by_counted_all": is_all,
-        "counts_here": counts,
         "point": names.text(written.recording.id),
         "at": moment::format(written.recording.at),
     });
@@ -339,16 +364,15 @@ pub fn to_copy(store: &dyn Store, asked: &AskedCopy) -> Result<copy::Request, Fa
 
 /// What an erasure is asked to take.
 fn to_erasure(names: &Names<'_>, asked: &AskedErase) -> Result<forget::Request, Failure> {
-    // What is fixed is looked up also when the request names another view, as for a capture (capture#R1252).
     let named = names.view(asked.view.as_deref())?;
-    let fixed = names.view(asked.fixed_view.as_deref())?;
+    // The fixed one decides nothing here, so it need not be a view (capture#R1253).
+    let fixed = names.view(asked.fixed_view.as_deref()).ok().flatten();
     Ok(forget::Request {
         datums: asked.datums.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
         fields: asked.fields.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
         by: names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?,
         why: asked.why.as_deref().map(|why| names.id(why)).transpose()?,
         view: named.or(fixed),
-        recorded_in: named,
         what: match asked.what {
             None => What::Content,
             Some(AskedWhat::OnlyFields) => What::OnlyFields,
@@ -380,7 +404,10 @@ fn told_of_erasure(store: &dyn Store, asked: &AskedErase, erased: &forget::Erase
             "id": names.text(one.id),
             "what": what_it_is(one.how),
             "alias": alias,
-            "role": names.said(one.role)?,
+            "role": match one.role.is_vocabulary() {
+                true => Some(names.role_text(one.role)),
+                false => names.said(one.role)?,
+            },
             "field": one.field.map(|field| names.said(field)).transpose()?.flatten(),
             "by": store.recording(one.id)?.map(|recording| names.text(recording.by)),
             "also_about": names.texts(&one.also_about),
@@ -435,9 +462,9 @@ pub fn copied(store: &dyn Store, record: Id, recording: &Recording) -> Answer {
 /// The roles in which a question wants to know what is taken over.
 fn to_taken(names: &Names<'_>, roles: &[String]) -> Result<Vec<Id>, Failure> {
     let known = |role: &String| {
-        let id = names.id(role)?;
+        let id = names.role(role)?;
         TAKEN_OVER.contains(&id).then_some(id).ok_or_else(|| {
-            let known = names.texts(&TAKEN_OVER).join(", ");
+            let known = names.role_texts(&TAKEN_OVER).join(", ");
             Failure::new(
                 "not-understood",
                 format!("`takes_over` takes some of these roles: {known}"),
@@ -455,7 +482,6 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         Request::About {} => json!({
             "store": names.mark(),
             "last": store.last()?.map(|recording| shape::recording(&names, &recording)),
-            "runner": crate::capture::runner(store)?.map(|id| names.text(id)),
         }),
         Request::Check {} => {
             let checked = store.check()?;
@@ -495,8 +521,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     store,
                     &Settings {
                         view: names.view(view.as_deref())?,
-                        whose: Whose::Every,
-                        ..Settings::of(Id::BEFORE_MINTED, now)
+                        ..Settings::of_all(now)
                     },
                 )?),
             };
@@ -520,13 +545,18 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 let datum = store.find(id)?.ok_or_else(|| Failure::not_held(id))?;
                 let mut shown = shape::datum(&names, &datum);
                 shown["recording"] = store.recording(id)?.map(|by| shape::recording(&names, &by)).into();
-                shown["connected_as"] = names.texts(&store.roles(id)?).into();
+                shown["connected_as"] = names.role_texts(&store.roles(id)?).into();
                 shown["erasure"] = match store.erasure(id)? {
                     Some(Erasure::Pending) => "pending".into(),
                     Some(Erasure::Finished) => "finished".into(),
                     None => Value::Null,
                 };
                 if let Some(reader) = &used {
+                    match reader.named(id) {
+                        // What was dropped is still there with who recorded it.
+                        Ok(_) | Err(Refusal::Dropped(_)) => {}
+                        Err(refusal) => return Err(refusal.into()),
+                    }
                     let corrected_by = reader.corrected_by(id)?;
                     if !corrected_by.is_empty() {
                         shown["corrected_by"] = names.texts(&corrected_by).into();
@@ -550,7 +580,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                         roles.dedup();
                         shown["merged_with"] = names.texts(&merged).into();
                         shown["merged_into"] = names.text(reader.merged_into(id)?).into();
-                        shown["merged_connected_as"] = names.texts(&roles).into();
+                        shown["merged_connected_as"] = names.role_texts(&roles).into();
                     }
                     shape::put_takes_over(&names, reader, id, &taken, &mut shown)?;
                 }
@@ -772,7 +802,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 for member in &members {
                     shown.push(shape::member(&names, &reader, member, scope, &fields)?);
                 }
-                sets.push(json!({ "scope": scope.map(|id| names.text(id)), "members": shown }));
+                sets.push(json!({
+                    "scope": scope.map(|id| names.text(id)),
+                    "members": shown,
+                    // Whether the view leaves some out only because it does not have them, or what says that they are members.
+                    "members_outside": reader.hides_members(set, scope)?,
+                }));
                 Ok(())
             };
             if let Some(part) = part {
@@ -922,19 +957,17 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         Request::Named {
             name,
             any_case,
-            among,
+            or_content,
             asked,
         } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
-            let text = (name.as_str(), *any_case);
-            let found = match among {
-                None => reader.by_name_as(name, *any_case)?,
-                Some(Among::Included(_)) => people::named_among(&names, store, &reader, None, text)?,
-                Some(Among::These(these)) => {
-                    let these: Vec<Id> = these.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?;
-                    people::named_among(&names, store, &reader, Some(&these), text)?
-                }
-            };
+            let mut found = reader.by_name_as(name, *any_case)?;
+            if *or_content {
+                let whole = Reader::new(store, &Settings::of_all(now))?;
+                found.extend(people::things_saying(store, &reader, &whole, name, *any_case)?);
+                found.sort_unstable();
+                found.dedup();
+            }
             let told = json!({ "datums": names.texts(&found) });
             used = Some(reader);
             told
@@ -1055,8 +1088,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     let datum = store.find(one.datum)?.ok_or_else(|| Failure::not_held(one.datum))?;
                     let mut datum = shape::datum(&names, &datum);
                     // One role of each, for programs that were written for DNA 0.1.0 (D142).
-                    datum["roles"] = one.roles.iter().map(|roles| names.text(roles[0])).collect::<Value>();
-                    datum["all_roles"] = one.roles.iter().map(|roles| names.texts(roles)).collect::<Value>();
+                    datum["roles"] = one
+                        .roles
+                        .iter()
+                        .map(|roles| names.role_text(roles[0]))
+                        .collect::<Value>();
+                    datum["all_roles"] = one.roles.iter().map(|roles| names.role_texts(roles)).collect::<Value>();
                     datum["corrected"] = one.corrected.into();
                     datum["corrected_by"] = names.texts(&reader.corrected_by(one.datum)?).into();
                     if !one.removed_by.is_empty() {
@@ -1120,7 +1157,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             most,
             asked,
         } => {
-            let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            let settings = to_settings(&names, asked, now)?;
+            if settings.only.is_some() {
+                let why = "a question that follows connections takes no names in `only`";
+                return Err(Failure::new("not-understood", why));
+            }
+            let reader = Reader::new(store, &settings)?;
             let ways = ways
                 .iter()
                 .map(|way| to_way(&names, way))
@@ -1316,8 +1358,21 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             told.record = None;
             return told_of_erasure(store, asked, &told);
         }
+        Request::Drop(asked) if asked.only_tell => {
+            let (view, by) = to_drop(&names, asked)?;
+            let (mut told, _) = forget::plan_drop(store, Id::BEFORE_MINTED, now, view, by)?;
+            told.record = None;
+            return Ok(told_of_drop(&names, asked, &told));
+        }
         _ => return Err(Failure::new("needs-writing", "this request changes the store")),
     };
+    let mut told = told;
+    if let Some(reader) = &used {
+        let outside = reader.named_from_outside()?;
+        if !outside.is_empty() {
+            told["not_in_view"] = names.texts(&outside).into();
+        }
+    }
     let holds_only = matches!(request, Request::State { .. } | Request::Members { .. });
     names.with_names(told, used.as_ref(), holds_only)
 }
@@ -1359,9 +1414,13 @@ fn to_made(kind: AskedKind) -> Made {
 /// A person as a request names one: by identity, or, as `None`, by a name that makes a new datum. What looks like an
 /// identity is never taken for a name.
 fn held_or_named(names: &Names<'_>, text: &str) -> Result<Option<Id>, Failure> {
+    if text.trim().is_empty() {
+        return Err(Failure::new("not-a-name", "an empty text names nothing"));
+    }
     match names.id(text) {
         Ok(id) => Ok(Some(id)),
-        Err(failure) if text.contains('/') || text.trim().is_empty() => Err(failure),
+        // It has the form of an identity, which is never a name.
+        Err(failure) if failure.cause == "another-store" => Err(failure),
         Err(_) => Ok(None),
     }
 }
@@ -1412,6 +1471,7 @@ fn to_post(store: &dyn Store, asked: &request::NewPost, now: i64) -> Result<Capt
         Some(by) => match held_or_named(&names, by)? {
             Some(id) => Ref::Held(id),
             None => {
+                Failure::unless_free(by)?;
                 datums.push(NewDatum::saying(by));
                 Ref::New(datums.len() - 1)
             }
@@ -1425,6 +1485,7 @@ fn to_post(store: &dyn Store, asked: &request::NewPost, now: i64) -> Result<Capt
         why: held(&asked.why)?,
         view: names.view_to_record_in(asked.view.as_deref())?,
         fixed_view: None,
+        changes: None,
         unless: to_unless(&names, &asked.unless, now)?,
     })
 }
@@ -1460,7 +1521,10 @@ pub fn to_capture(store: &dyn Store, asked: &request::NewCapture, now: i64) -> R
             links: vec![],
         };
         for (role, to) in &datum.connects {
-            let role = to_ref(role)?;
+            let role = match role.starts_with('#') {
+                true => to_ref(role)?,
+                false => names.role(role).map(Ref::Held)?,
+            };
             let all = match to {
                 OneOrMany::One(to) => std::slice::from_ref(to),
                 OneOrMany::Many(all) => all,
@@ -1479,13 +1543,14 @@ pub fn to_capture(store: &dyn Store, asked: &request::NewCapture, now: i64) -> R
         why: named(&asked.why)?,
         view: names.view_to_record_in(asked.view.as_deref())?,
         fixed_view: names.view_to_record_in(asked.fixed_view.as_deref())?,
+        changes: None,
         unless: to_unless(&names, &asked.unless, now)?,
     })
 }
 
 fn to_named(names: &Names<'_>, connects: &[request::Connects]) -> Result<Vec<(Option<Id>, Id)>, Failure> {
     let one = |one: &request::Connects| {
-        let role = one.role.as_deref().map(|role| names.id(role)).transpose()?;
+        let role = one.role.as_deref().map(|role| names.role(role)).transpose()?;
         Ok((role, names.id(&one.to)?))
     };
     connects.iter().map(one).collect()
@@ -1503,10 +1568,10 @@ fn to_only(
     }
     let condition = |one: &AskedWithout| {
         Ok(Condition {
-            role: names.id(&one.role)?,
+            role: names.role(&one.role)?,
             others: to_named(names, &one.connects)?,
-            step: one.step.as_deref().map(|step| names.id(step)).transpose()?,
-            author: one.author.as_deref().map(|author| names.id(author)).transpose()?,
+            step: one.step.as_deref().map(|step| names.role(step)).transpose()?,
+            author: one.author.as_deref().map(|author| names.role(author)).transpose()?,
         })
     };
     Ok(Only {
@@ -1586,11 +1651,11 @@ fn to_settings(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, F
         }
     };
     let one_of_them = |text: &String| Ok::<_, Failure>(person(names.id(text)?)?);
-    let whose = match &asked.only {
-        None => Whose::Included,
-        Some(OneOrMany::One(every)) if every == "every" => Whose::Every,
-        Some(OneOrMany::One(one)) => Whose::Only(vec![one_of_them(one)?]),
-        Some(OneOrMany::Many(only)) => Whose::Only(only.iter().map(one_of_them).collect::<Result<_, _>>()?),
+    let only = match &asked.only {
+        None => None,
+        Some(OneOrMany::One(every)) if every == "every" => None,
+        Some(OneOrMany::One(one)) => Some(vec![one_of_them(one)?]),
+        Some(OneOrMany::Many(only)) => Some(only.iter().map(one_of_them).collect::<Result<_, _>>()?),
     };
     let recorded_by = match asked.recorded_by.as_deref() {
         None => None,
@@ -1611,7 +1676,8 @@ fn to_settings(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, F
         recorded_by,
         world_time,
         scopes,
-        whose,
+        is_whole: asked.all || matches!(&asked.only, Some(OneOrMany::One(every)) if every == "every"),
+        only,
         now,
     })
 }
@@ -1640,14 +1706,14 @@ fn names_in<'s>(
 
 fn to_way(names: &Names<'_>, way: &request::AskedWay) -> Result<Way, Failure> {
     Ok(match way {
-        request::AskedWay::Role(role) => Way::Role(names.id(role)?),
+        request::AskedWay::Role(role) => Way::Role(names.role(role)?),
         request::AskedWay::Field(field) => Way::Field(names.id(field)?),
-        request::AskedWay::Pair(one, other) => Way::Pair(names.id(one)?, names.id(other)?),
+        request::AskedWay::Pair(one, other) => Way::Pair(names.role(one)?, names.role(other)?),
     })
 }
 
 fn to_meaning(text: &str) -> Result<Meaning, Failure> {
-    match v::named(&text.replace('-', " ")) {
+    match names::meaning(text) {
         Some(v::HAPPENED) => Ok(Meaning::Happened),
         Some(v::RECORDED_WRONGLY) => Ok(Meaning::RecordedWrongly),
         _ => Err(Failure::new(

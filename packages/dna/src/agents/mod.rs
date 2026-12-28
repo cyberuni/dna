@@ -255,6 +255,12 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
         .and_then(|request| request.remove("wait_seconds"));
     let wait = Duration::from_secs(seconds.and_then(|seconds| seconds.as_u64()).unwrap_or(0));
     request["do"] = action.into();
+    let is_sure = request.as_object_mut().and_then(|request| request.remove("yes"));
+    // What cannot be undone is only told, until the call says that it is meant (reach#R1283).
+    let only_tells = tools::cannot_be_undone(action) && is_sure != Some(true.into());
+    if only_tells {
+        request["only_tell"] = true.into();
+    }
     if let Some(by) = agent.by.as_ref().filter(|_| tools::has_author(action)) {
         request["by"] = by.as_str().into();
     }
@@ -293,7 +299,13 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
         }
     }
     Ok(match told {
-        Ok(told) => result(&for_a_reader(told), false),
+        Ok(mut told) => {
+            if only_tells {
+                let does = if action == "drop" { "dropped" } else { "erased" };
+                told["note"] = format!("Nothing was {does}. Call {name} again with `yes` as true to do it").into();
+            }
+            result(&for_a_reader(told), false)
+        }
         Err(refusal) => result(&for_an_agent(refusal), true),
     })
 }

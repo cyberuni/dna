@@ -1,15 +1,13 @@
 use super::record;
 use crate::{
     ask::{person, Network, Reader, Refusal, Settings},
-    capture::{as_it_reads, runner, views, Written},
+    capture::Written,
     datum::{vocabulary as v, Id, Recording},
 };
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum DropRefusal {
-    /// Only the person who runs the store may.
-    NotTheRunner,
     /// The schema allows no field to be dropped.
     NotAllowed(Id),
     Asking(Refusal),
@@ -28,6 +26,26 @@ pub struct Dropped {
     pub dropped: Vec<Id>,
 }
 
+/// Whether who recorded a fact also recorded a correction of it, and did not take that back (R418). So what somebody said is
+/// still found when only others replaced it.
+fn is_corrected_by_its_author<N: Network + ?Sized>(reader: &Reader<'_, N>, fact: Id) -> Result<bool, Refusal> {
+    let author = |id: Id| Ok::<_, Refusal>(reader.recording(id)?.map(|recording| recording.by));
+    let by = author(fact)?;
+    for correction in reader.correctors(fact)? {
+        if author(correction)? != by {
+            continue;
+        }
+        let mut is_taken_back = false;
+        for (_, back) in reader.network().attached(correction, Some(v::WITHDRAWS))? {
+            is_taken_back |= author(back)? == by && reader.stands(back)?;
+        }
+        if !is_taken_back {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Finds the replaced facts that nothing depends on, and writes the record of dropping them.
 pub fn plan_drop<N: Network + ?Sized>(
     network: &N,
@@ -42,23 +60,9 @@ pub fn plan_drop<N: Network + ?Sized>(
     if network.find(by)?.is_none() {
         return Err(Refusal::NotHeld(by).into());
     }
-    if runner(network)? != Some(by) {
-        return Err(DropRefusal::NotTheRunner);
-    }
     if reader.schema().may_drop.is_empty() {
         return Err(DropRefusal::NotAllowed(view));
     }
-    // One view must not drop what still holds for another (R418).
-    let every: Vec<Reader<'_, N>> = views(network)?
-        .into_iter()
-        .map(|view| as_it_reads(network, view, now))
-        // Nothing holds in one that includes nobody.
-        .filter(|reader| {
-            reader
-                .as_ref()
-                .map_or(true, |reader| !reader.schema().includes.is_empty())
-        })
-        .collect::<Result<_, _>>()?;
     let mut dropped = BTreeSet::new();
     for field in &reader.schema().may_drop {
         for (_, id) in network.attached(*field, Some(v::FIELD))? {
@@ -70,11 +74,8 @@ pub fn plan_drop<N: Network + ?Sized>(
             {
                 continue;
             }
-            let mut corrected = true;
-            for reader in &every {
-                corrected = corrected && reader.is_corrected(id)?;
-            }
-            if corrected {
+            // What only another view sees is not for this one to take (R416).
+            if reader.is_corrected(id)? && reader.is_shown(id)? && is_corrected_by_its_author(&reader, id)? {
                 dropped.insert(id);
             }
         }

@@ -6,7 +6,7 @@ import { checkName } from './person.js'
 /** A wait ends when the one who is waited for answers, or it is dealt with. An answer by anyone else leaves it. */
 const OVER = [
 	{ role: 'answers', step: 'subject', author: 'value' },
-	{ role: 'subject', connects: [{ role: 'field', to: 'dealt with' }] },
+	{ role: 'subject', connects: [{ role: 'field', to: 'dna:dealt with' }] },
 ]
 export const MOST = 50
 const COUNTED = 100
@@ -15,7 +15,7 @@ const COUNTED = 100
 export async function waitingFor(message, asked) {
 	const connects = [
 		{ role: 'subject', to: message },
-		{ role: 'field', to: 'awaits' },
+		{ role: 'field', to: 'dna:awaits' },
 	]
 	const { answers } = await ask({ do: 'connecting', connects, without: OVER, asked })
 	return [...new Set(answers.flatMap((one) => one.datums.flatMap((wait) => wait.connects.value ?? [])))]
@@ -25,7 +25,7 @@ export async function waitingFor(message, asked) {
 export async function waiting(person, asked) {
 	const connects = [
 		{ role: 'value', to: person },
-		{ role: 'field', to: 'awaits' },
+		{ role: 'field', to: 'dna:awaits' },
 	]
 	const messages = new Set()
 	let from
@@ -42,7 +42,7 @@ export async function waiting(person, asked) {
 export async function whole(id, asked) {
 	const [got, state, places] = await Promise.all([
 		ask({ do: 'get', ids: [id], view: asked.view }),
-		ask({ do: 'state', thing: id, field: 'text', asked }),
+		ask({ do: 'state', thing: id, field: 'dna:text', asked }),
 		ask({ do: 'connecting', connects: [{ role: 'member', to: id }], asked }),
 	])
 	const sets = [...new Set(places.answers[0].datums.flatMap((place) => place.connects.set ?? []))]
@@ -60,7 +60,7 @@ export async function whole(id, asked) {
 
 /** Whether a message with a text is among its last hundred members. */
 async function isThread(set, asked) {
-	const { sets } = await ask({ do: 'members', set, fields: ['text'], part: { from: 'last', most: 100 }, asked })
+	const { sets } = await ask({ do: 'members', set, fields: ['dna:text'], part: { from: 'last', most: 100 }, asked })
 	return sets[0].members.some((one) => one.state.some((state) => state.facts?.length))
 }
 
@@ -69,7 +69,7 @@ async function markOf(thread, person, asked) {
 	const { state } = await ask({
 		do: 'state',
 		thing: thread,
-		field: 'read to',
+		field: 'dna:read to',
 		asked: { ...asked, only: [person] },
 	})
 	const number = (fact) => Number(fact.id.split('/').at(-1))
@@ -109,7 +109,7 @@ const isNow = (who, told) => (who.by.includes('/') ? who : { ...who, by: told.ke
 export async function markRead(thread, last, who, asked) {
 	const mark = who.by.includes('/') && (await markOf(thread, who.by, asked))
 	if (!mark) {
-		const datums = [{ connects: { subject: thread, field: 'read to', value: last } }]
+		const datums = [{ connects: { subject: thread, field: 'dna:read to', value: last } }]
 		return isNow(who, await capture(who, datums, asked.view))
 	}
 	await ask({ do: 'edit', fact: mark.id, value: last, meaning: 'happened', by: who.by, view: asked.view })
@@ -121,12 +121,12 @@ export async function dealWith(message, who, asked) {
 	const connects = [
 		{ role: 'subject', to: message },
 		{ role: 'value', to: who.by },
-		{ role: 'field', to: 'awaits' },
+		{ role: 'field', to: 'dna:awaits' },
 	]
 	const { answers } = await ask({ do: 'connecting', connects, without: OVER, asked })
 	const datums = answers[0].datums.map((wait) => ({
 		content: true,
-		connects: { subject: wait.id, field: 'dealt with' },
+		connects: { subject: wait.id, field: 'dna:dealt with' },
 	}))
 	if (datums.length) await capture(who, datums, asked.view)
 }
@@ -136,7 +136,7 @@ export async function answer(message, thread, text, who, { view }) {
 	// It waits in no thread, so its answer is in none.
 	const datums = [
 		{ key: 'it', connects: { answers: message } },
-		{ content: text, connects: { subject: '#it', field: 'text' } },
+		{ content: text, connects: { subject: '#it', field: 'dna:text' } },
 	]
 	return capture(who, datums, view)
 }

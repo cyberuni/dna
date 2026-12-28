@@ -1,6 +1,6 @@
 //! What an answer shows as TOON and as text: the few parts of each item, or all of them with `--full`.
 
-use super::steps::{called, written, Steps, IDENTITY, NAME, TEXT};
+use super::steps::{called, written, Steps, IDENTITY, NAME, TEXT, VIEW};
 use crate::service::{for_a_reader, has_word};
 use serde_json::{json, Map, Value};
 
@@ -19,6 +19,16 @@ pub struct How<'a> {
     pub typed: &'a dyn Fn(&str) -> String,
     /// The members are read as a thread.
     pub thread: bool,
+}
+
+/// Says that nothing was found of these people, where the question names some (reach#R1291).
+pub fn nothing_of(asked: &Value, typed: &dyn Fn(&str) -> String, words: String) -> String {
+    let these = asked["only"].as_array().into_iter().flatten().filter_map(Value::as_str);
+    let these: Vec<String> = these.map(typed).collect();
+    match these.is_empty() {
+        true => words,
+        false => format!("{words}, of what {} recorded", these.join(" or ")),
+    }
 }
 
 /// What is shown, and what may be typed next.
@@ -326,7 +336,6 @@ fn about(answer: &Value, shown: &mut Shown<'_>) {
             json!({ "point": last["id"], "recorded_at": last["recorded_at"], "by": who(answer, &last["by"]) }),
         ),
     }
-    shown.put("runner", who(answer, &answer["runner"]));
     shown.steps.offer(&["view", "list"], None);
     shown.steps.offer(&["change", "recent"], None);
 }
@@ -403,9 +412,11 @@ fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
             shown.steps.offer(&["thread", "read", &first], view);
             shown
                 .steps
-                .offer(&["thread", "post", &first, TEXT, "--by", IDENTITY], view);
+                .offer(&["thread", "post", &first, TEXT, "--by", IDENTITY], view.or(Some(VIEW)));
         }
-        None => shown.steps.offer(&["datum", "add", NAME, "--by", IDENTITY], view),
+        None => shown
+            .steps
+            .offer(&["datum", "add", NAME, "--by", IDENTITY], view.or(Some(VIEW))),
     }
 }
 
@@ -526,7 +537,11 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let mut may_go: Vec<&str> = vec!["marks", "content"];
     let labels: Vec<String> = fields.iter().map(|field| column((how.typed)(field))).collect();
     may_go.extend(labels.iter().map(String::as_str));
-    shown.list("members", filled(items, &may_go), &format!("0 members of {set}"));
+    shown.list(
+        "members",
+        filled(items, &may_go),
+        &nothing_of(&how.request["asked"], how.typed, format!("0 members of {set}")),
+    );
     if more {
         shown.put("more", true);
         for next in nexts {
@@ -917,7 +932,7 @@ fn newest(answer: &Value, shown: &mut Shown<'_>, how: &How<'_>) {
     let items: Vec<_> = each(answer, "datums")
         .map(|one| {
             let content = one["content"].clone();
-            let name = field_of(answer, one, "name", how.full);
+            let name = field_of(answer, one, "dna:name", how.full);
             let content = if how.full { content } else { cut(content) };
             // A person is made with the name as the content too.
             let content = if content == name { Value::Null } else { content };
@@ -931,7 +946,7 @@ fn newest(answer: &Value, shown: &mut Shown<'_>, how: &How<'_>) {
                 (
                     "says",
                     if content.is_null() {
-                        field_of(answer, one, "text", how.full)
+                        field_of(answer, one, "dna:text", how.full)
                     } else {
                         content
                     },

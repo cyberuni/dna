@@ -5,6 +5,12 @@
 
 ## Readiness
 
-| Spec | Sections | Judge | Date | Commit | Inputs |
-| --- | --- | --- | --- | --- | --- |
-| README.md | all | claude-opus-5-6 | 2026-12-25 | c324722 | README.md@dafe43a90dc6 |
+| Spec | Sections | Statements | Judge | Date | Commit | Inputs |
+| --- | --- | --- | --- | --- | --- | --- |
+| README.md | all |  | claude-opus-5-6 | 2026-12-25 | c324722 | README.md@dafe43a90dc6 |
+
+## Review rounds
+
+| Spec | Findings | Left | Judge | Assumption | Showed | Found | Sorted | Council | Graded | Date | Commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| README.md | 0 |  | claude-sonnet-5-6 |  |  |  |  |  | 4ff7df95c1f4 | 2026-12-28 | fa4ea591 |

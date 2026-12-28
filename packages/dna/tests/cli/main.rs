@@ -1,7 +1,7 @@
 //! What the `dna` command prints: groups, forms, refusals, lists, cuts, and the commands it offers next.
 
 use serde_json::{json, Value};
-use std::{fs, path::PathBuf, process::Command};
+use std::{fs, path::PathBuf, process::Command, sync::OnceLock};
 
 mod alias;
 mod answers;
@@ -13,11 +13,13 @@ mod lines;
 mod links;
 mod names;
 mod nothing_lost;
+mod prefix;
 mod recorded;
 mod removed;
 mod renamed;
 mod reviewed;
 mod search;
+mod seen;
 mod sets;
 mod show;
 mod things;
@@ -27,16 +29,21 @@ mod words;
 
 const DNA: &str = env!("CARGO_BIN_EXE_dna");
 
-/// A capture as the request that `do` sends.
+/// A capture as the request that `do` sends, in the view `chat` when it names none.
 fn captured(capture: &(impl AsRef<str> + ?Sized)) -> String {
     let mut request: Value = serde_json::from_str(capture.as_ref()).unwrap();
     request["do"] = "capture".into();
+    if request["view"].is_null() {
+        request["view"] = "chat".into();
+    }
     request.to_string()
 }
 
 /// A store of its own, with a view, the one who set it up, and a thread.
 struct Place {
     folder: tempfile::TempDir,
+    /// The view that the environment names, once there is one.
+    view: OnceLock<&'static str>,
 }
 
 struct Told {
@@ -62,6 +69,7 @@ impl Place {
     fn new() -> Self {
         Place {
             folder: tempfile::tempdir().unwrap(),
+            view: OnceLock::new(),
         }
     }
 
@@ -79,6 +87,7 @@ impl Place {
     fn run(&self, typed: &[&str]) -> Told {
         let mut command = Command::new(DNA);
         Self::set(&mut command, self.folder.path());
+        command.envs(self.view.get().map(|view| ("DNA_VIEW", view)));
         command.arg("--store").arg(self.store()).args(typed);
         Self::told(command)
     }
@@ -94,6 +103,11 @@ impl Place {
 
     /// Runs a command as it was offered, in a shell, with a value for each placeholder.
     fn follow(&self, offered: &str, me: &str) -> Told {
+        self.follow_in("", offered, me)
+    }
+
+    /// The same, where the environment names a view, as it does in the shell of who typed the first command.
+    fn follow_in(&self, view: &str, offered: &str, me: &str) -> Told {
         if offered.starts_with("export ") {
             // It sets a variable of the shell, and asks nothing of DNA.
             let mut command = Command::new("sh");
@@ -103,14 +117,14 @@ impl Place {
         let typed = offered.strip_prefix("dna ").unwrap();
         let file = self.folder.path().join(format!("copy-{}.dna", typed.len()));
         // Any view that is there stands for the placeholder.
-        let view = match typed.contains("<view>") {
+        let any = match typed.contains("<view>") {
             true => self.json(&["view", "list"])["views"][0]["id"].as_str().map(Into::into),
             false => None,
         };
         let typed = typed
             .replace("<your-identity>", me)
             .replace("<you>", "Somebody")
-            .replace("<view>", &view.unwrap_or("main".to_owned()))
+            .replace("<view>", &any.unwrap_or("main".to_owned()))
             .replace("<text>", "more")
             .replace("<name>", "other")
             .replace("<alias>", "other-alias")
@@ -121,6 +135,7 @@ impl Place {
             .replace("<file>", &file.display().to_string());
         let mut command = Command::new("sh");
         Self::set(&mut command, self.folder.path());
+        command.env("DNA_VIEW", view);
         command.args(["-c", &format!("\"{DNA}\" {typed}")]);
         Self::told(command)
     }
@@ -139,9 +154,15 @@ impl Place {
         serde_json::from_str(&self.run(&typed).done()).unwrap()
     }
 
+    fn json_in(&self, view: &str, typed: &[&str]) -> Value {
+        let typed = [typed, &["--format", "json"]].concat();
+        serde_json::from_str(&self.run_in(view, &typed).done()).unwrap()
+    }
+
     fn chat(&self) -> (String, String) {
         let new_view = self.json(&["view", "add", "chat", "--by", "me"]);
         let me = new_view["by"].as_str().unwrap().to_owned();
+        self.view.set("chat").unwrap();
         let added = self.json(&["datum", "add", "Launch", "--by", &me]);
         (me, added["ids"][0].as_str().unwrap().to_owned())
     }
@@ -296,7 +317,8 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     let message = place.post(&thread, "We launch, on Friday.", &me);
 
     let members = place.run(&["thread", "read", &thread, "--view", "chat"]).done();
-    let table = format!("members[1]{{id,by,text}}:\n  {message},me ({me}),\"We launch, on Friday.\"\nhelp[2]:\n");
+    let table =
+        format!("members[1]{{id,by,\"dna:text\"}}:\n  {message},me ({me}),\"We launch, on Friday.\"\nhelp[2]:\n");
     assert!(members.starts_with(&table), "R577, R578: {members}");
     let text = place
         .run(&["set", "show", &thread, "--view", "chat", "--format", "text"])
@@ -358,7 +380,7 @@ fn rule_of(place: &Place, me: &str, view: &str, field: &str) {
     let id = all.iter().find(|one| one["name"] == view).unwrap()["id"]
         .as_str()
         .unwrap();
-    let says = serde_json::json!({ "view": id, "reads": field, "by rule": "current" });
+    let says = serde_json::json!({ "view": id, "reads": field, "by rule": "dna:current" });
     let capture = serde_json::json!({ "by": me, "datums": [{ "connects": says }] });
     place.run(&["do", &captured(&capture.to_string())]).done();
 }
@@ -368,13 +390,13 @@ fn a_fact_that_disagrees_is_marked() {
     let place = Place::new();
     let (me, thing) = place.chat();
     let facts = format!(
-        r##"{{"by":"{me}","datums":[{{"content":"red","connects":{{"subject":"{thing}","field":"name"}}}},{{"content":"blue","connects":{{"subject":"{thing}","field":"name"}}}}]}}"##
+        r##"{{"by":"{me}","datums":[{{"content":"red","connects":{{"subject":"{thing}","field":"dna:name"}}}},{{"content":"blue","connects":{{"subject":"{thing}","field":"dna:name"}}}}]}}"##
     );
     place.run(&["do", &captured(&facts)]).done();
     // With no rule for the field, DNA cannot know that the two are one value, and says nothing of it.
     let state = place.run(&["datum", "show", &thing, "--view", "chat"]).done();
     assert!(state.contains("\nfacts[2]{field,value,by,fact}:\n"), "R1018: {state}");
-    rule_of(&place, &me, "chat", "name");
+    rule_of(&place, &me, "chat", "dna:name");
     let state = place.run(&["datum", "show", &thing, "--view", "chat"]).done();
     assert!(
         state.contains("\nfacts[2]{field,value,by,fact,marks}:\n"),
@@ -530,16 +552,17 @@ fn a_group_alone_shows_data_and_its_own_commands() {
     }
     let service = place.run(&["service"]).done();
     assert!(service.contains("running: true"), "R584: {service}");
-    // The only view is used, and several are offered.
+    // Without a view in use, the views are offered, also the only one.
     assert!(place.run(&["thread"]).out.starts_with("threads[1]"), "R585");
+    assert!(place.run_in("", &["thread"]).out.starts_with("views[1]"), "R585");
     place.run(&["view", "add", "second", "--by", &me]).done();
-    let told = place.run(&["thread"]);
+    let told = place.run_in("", &["thread"]);
     assert!(
         told.status == 0 && told.out.starts_with("views[2]"),
         "R585: {}",
         told.out
     );
-    assert!(told.help()[0].ends_with("thread --view chat"), "R585: {}", told.out);
+    assert!(told.help()[0].ends_with("thread --view <view>"), "R585: {}", told.out);
     assert!(place.run(&["datum"]).out.starts_with("datums["), "R584");
 }
 
@@ -613,13 +636,15 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
         .run(&["view", "add", "both", "--by", &me, "--include", &me, "--include", &ben])
         .done();
     let other = format!(
-        r##"{{"by":"{ben}","datums":[{{"content":"other","connects":{{"subject":"{message}","field":"text"}}}}]}}"##
+        r##"{{"by":"{ben}","datums":[{{"content":"other","connects":{{"subject":"{message}","field":"dna:text"}}}}]}}"##
     );
     place.run(&["do", &captured(&other)]).done();
-    rule_of(&place, &me, "both", "text");
+    rule_of(&place, &me, "both", "dna:text");
     let got = place.run(&["datum", "show", &message, "--view", "both"]).done();
     assert!(
-        got.matches(",disagree").count() == 2 && got.contains("(600 characters") && got.contains("\n  text,other,"),
+        got.matches(",disagree").count() == 2
+            && got.contains("(600 characters")
+            && got.contains("\n  \"dna:text\",other,"),
         "R578: {got}"
     );
 }
@@ -690,7 +715,7 @@ fn every_command_that_is_offered_is_done() {
         .flat_map(|n| {
             let member = json!({ "content": n, "connects": { "member": format!("#thing{n}"), "set": thread } });
             let fact =
-                json!({ "content": n, "connects": { "subject": thread, "field": "text", "added beside": "text" } });
+                json!({ "content": n, "connects": { "subject": thread, "field": "dna:text", "added beside": "dna:text" } });
             [
                 json!({ "key": format!("thing{n}"), "content": format!("many {n}") }),
                 member,
@@ -698,7 +723,7 @@ fn every_command_that_is_offered_is_done() {
             ]
         })
         .collect();
-    let many = json!({ "do": "capture", "by": me, "datums": facts });
+    let many = json!({ "do": "capture", "view": "chat", "by": me, "datums": facts });
     place.run(&["do", &many.to_string()]).done();
     let asked: &[&[&str]] = &[
         &["fact", "show", &thread],
@@ -747,5 +772,5 @@ fn help_lists_what_is_used_every_day_first_and_keeps_erase_short() {
         .unwrap();
     assert!(line.ends_with("Erase all about a datum for good"), "{line}");
     let whole = place.run(&["datum", "erase", "--help"]).done();
-    assert!(whole.contains("--field text"), "{whole}");
+    assert!(whole.contains("--field dna:text"), "{whole}");
 }

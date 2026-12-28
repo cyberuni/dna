@@ -27,7 +27,7 @@ An answer is kept by capturing it (UC3) with its sources (K39). This spec says w
 - **Trigger:** an actor is about to rely on an answer that was worked out earlier, such as a summary.
 - **Entry node:** `Q` for the question, `S` for each source, and `A` for the kept answer.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** one or more kept answers (K38); the view in use; and, of the settings of a question, what it is recorded by and whose datums count.
+- **Inputs:** one or more kept answers (K38); the view in use; and what the question is recorded by.
 - **Success:** each is reported fresh, stale, or unknown, with each source that makes it so, and what that source gave then and gives now.
 - **Extensions:**
   - **UC34.1** (induced) A source gives something else now: the answer is stale, and the source is named (E801 to E804).
@@ -61,7 +61,7 @@ An answer is kept by capturing it (UC3) with its sources (K39). This spec says w
 - **Trigger:** an actor is about to say again what was worked out from a datum, or to name a source, and the datum may have ended.
 - **Entry node:** `H` for the question.
 - **Entry points:** the local service (primary). The command line asks it for `--derived-from` (reach#R1080) and has no command for it.
-- **Inputs:** one or more datums; the view in use; and, of the settings of a question, what it is recorded by and whose datums count.
+- **Inputs:** one or more datums; the view in use; and what the question is recorded by.
 - **Success:** for each datum, what holds now in its place, which can be the datum itself.
 - **Extensions:**
   - **UC50.1** (assumed) Nothing holds in its place: the answer says so, and why (E905).
@@ -135,14 +135,12 @@ flowchart TD
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D94 -->
 - **R812** (assumed) For a source that is a thing or a set and no reading, two kinds of facts about it change nothing: those in the fields `awaits`, `read to`, and `dealt with`, and those that are themselves derived from it, from a reading of it, or from a fact about it (E800).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D94 -->
-- **R813** (induced) A correction or a fact whose author counts at neither moment, and that is no source itself (R816), changes no report. Those that the question names count for what a source gave and for what it gives. Without any, those count that the schema of the view in use included at each of the two moments (ask#R286), or that it includes now when it was set up after the moment read. So one that was included since makes an answer stale when what it recorded, however early, changes what a source gives (E800, E802).
-  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D93 -->
+- **R813** (assumed) What a source gave, and what it gives, is worked out in the whole store, and the view in use only says how a field is read (store#R12). So an answer goes stale by what was recorded in another view (E800, E802).
+  <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#{D93, D221, D233} -->
 - **R814** (assumed) A source is read in the scopes that it names, and one that names none in the scopes of the kept answer, or in none when that has none either. A thing or a set that names a scope is read in the scopes of the kept answer too, or in none. A reading that names a start is read as of that point in world time, then and now, so an answer about Ann at chapter 10 stays fresh when something happens to her at chapter 12 (E800, E802).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D97 -->
 - **R815** (assumed) A replacement of a kept answer that names no source of its own has the sources and the moment read of the one it replaced, so an edited wording does not hide that the answer is stale. This stays so after the replaced answer was dropped (E800, E807).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D95 -->
-- **R816** (assumed) A kept answer is unknown, when nothing makes it stale, for each source that is a datum whose author the question does not count, except a datum that connects nothing (E806, E808).
-  <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D96 -->
 - **R817** (induced) A kept answer is unknown, when nothing makes it stale, for each source that has no content and connects nothing, and of which nothing is recorded then or now, such as a file that DNA only has an alias for (E806, E808).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D96 -->
 - **R818** (assumed) A kept answer is unknown, when nothing makes it stale, for each reading of a part that gives nothing then or now, unless the part is a word of the starting vocabulary or a field in which the store holds a fact (E806, E808).
@@ -201,10 +199,10 @@ flowchart TD
 
 ### UC50
 
-- **R1086** (assumed) What holds in the place of a datum, for a view and the present, is found so. The datum itself does when it was not erased and one of these is true: it is a reading (K39); it connects nothing and was neither corrected nor removed; or it counts, was not corrected, and holds now, or is still to come and will hold when it starts, as recorded so far. A fact in a field that is read as `every` or as a sum holds while it counts there. Otherwise, each datum that took its place directly is looked at in the same way, through any number of steps: one that replaced it, one that follows it, and the fact of its line (ask#R1019) that ended it by ask#R213, also when it was removed before. A datum of several scopes is looked at in each of them, so it can hold itself beside what took its place in another scope. A question `holding` gives this for each datum that it names, as `datum`, with the list `now`. When nothing holds in its place, `now` is empty, and `why` says what became of those that were looked at and that nothing took the place of: `erased` when one of them was; else `removed` when one was removed or withdrawn; else `ended` when one reached its end; and else `not-counted`, since the view does not count who recorded them. Of one that took a place and that the view does not count, `not-counted` is not said. What became of the datum that was asked about is told instead: `erased`, `not-counted`, `removed` also when it was corrected, or else `ended` (E904, E905).
-  <!-- ail sdd.from: UC50, UC34; sdd.decided-by: decisions#D150 -->
-- **R1090** (assumed) A question `holding` that names a datum which the store does not hold or has dropped, or a world time, is refused, saying why. It takes the view in use, what it is recorded by, and whose datums count, and it changes nothing in the store. When it is recorded by an earlier point or moment, the time of that is the present, as in R823 (E904, E905, E906).
-  <!-- ail sdd.from: UC50; sdd.decided-by: decisions#D150 -->
+- **R1086** (assumed) What holds in the place of a datum, for the present, is found so. The whole store is asked, and the view in use only says how a field is read (store#R12). The datum itself does when it was not erased and one of these is true: it is a reading (K39); it connects nothing and was neither corrected nor removed; or it counts, was not corrected, and holds now, or is still to come and will hold when it starts, as recorded so far. A fact in a field that is read as `every` or as a sum holds while it counts there. Otherwise, each datum that took its place directly is looked at in the same way, through any number of steps: one that replaced it, one that follows it, and the fact of its line (ask#R1019) that ended it by ask#R213, also when it was removed before. A datum of several scopes is looked at in each of them, so it can hold itself beside what took its place in another scope. A question `holding` gives this for each datum that it names, as `datum`, with the list `now`. When nothing holds in its place, `now` is empty, and `why` says what became of those that were looked at and that nothing took the place of: `erased` when one of them was; else `removed` when one was removed or withdrawn; and else `ended` when one reached its end. It is not said of one that took a place. What became of the datum that was asked about is told instead: `erased`, `removed` also when it was corrected, or else `ended` (E904, E905).
+  <!-- ail sdd.from: UC50, UC34; sdd.decided-by: decisions#{D150, D221, D233} -->
+- **R1090** (assumed) A question `holding` that names a datum which the store does not hold or has dropped, or a world time, is refused, saying why. It takes the view in use and what it is recorded by, and it changes nothing in the store. When it is recorded by an earlier point or moment, the time of that is the present, as in R823 (E904, E905, E906).
+  <!-- ail sdd.from: UC50; sdd.decided-by: decisions#{D150, D233} -->
 
 ## Open questions
 

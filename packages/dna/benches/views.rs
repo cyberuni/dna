@@ -1,5 +1,5 @@
-//! Measures how long it takes to tell what is in a view (decisions#D165, D190), in a store of some 940,000 datums. It asks what
-//! `ask::within` finds, and no command does yet. It only runs by hand:
+//! Measures how long it takes to tell what is in a view (ask#R1270, decisions#D165, D190), in a store of some 940,000
+//! datums. It asks what `ask::within` finds. It only runs by hand:
 //!
 //! ```text
 //! cargo bench --bench views -- load <folder>
@@ -9,8 +9,8 @@
 //! cargo bench --bench views -- adopted <folder> [rounds]
 //! ```
 //!
-//! `adopt` takes a store of any DNA before the views and gives each of its recordings a view: half are in one view, and the
-//! others are spread over a hundred. It changes the store in that folder, so give it a copy. `adopted` asks of such a store.
+//! `adopt` opens a store of an older DNA, which raises it, and adds views on what it has. It changes the store in that folder,
+//! so give it a copy. `adopted` asks of such a store.
 //!
 //! `main` has 93,000 things. A thousand channels have entries about 100 of them each. Other views include 5 channels through 4
 //! levels, 100 channels, all of them, and a list of 10,000 things. One status in thirty was corrected or removed. Beside these
@@ -18,10 +18,7 @@
 //! that share one list.
 
 use dna::{
-    ask::{
-        inside::{brought_by, replaced_in, rests, Keys, Looked, Said},
-        *,
-    },
+    ask::{inside::Looked, *},
     capture::*,
     datum::{vocabulary as v, *},
     sqlite::{read_ahead, Sqlite},
@@ -29,7 +26,7 @@ use dna::{
 };
 use rusqlite::{params, Connection};
 use std::{
-    collections::{HashMap, HashSet},
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
     time::Instant,
@@ -47,8 +44,6 @@ const LONG_LIST: usize = 10_000;
 /// Entries about one thing.
 const WORN: usize = 5000;
 const BATCH: usize = 200_000;
-/// The role in which a view takes something out here. DNA has no word for that yet, so it is one that no view uses.
-const TAKES_OUT: Id = v::PART;
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).filter(|arg| arg != "--bench").collect();
@@ -113,13 +108,17 @@ struct Loader {
 
 impl Loader {
     fn put(&mut self, view: Id, datums: Vec<NewDatum>) -> Id {
+        self.wait(Some(view), datums)
+    }
+
+    fn wait(&mut self, view: Option<Id>, datums: Vec<NewDatum>) -> Id {
         let first = self.next;
         self.next = first.later(datums.len() + 1);
         self.count += datums.len() + 1;
         self.waiting.push(Capture {
             datums,
             by: Some(self.me.into()),
-            view: Some(view),
+            view,
             ..Capture::default()
         });
         if self.count >= BATCH {
@@ -144,8 +143,8 @@ impl Loader {
         self.put(view, vec![NewDatum::saying(name)])
     }
 
-    /// A view that includes these. It is written at once, because a capture that names a view needs it to be there.
-    fn view(&mut self, within: Id, includes: &[Id]) -> Id {
+    /// A view that includes these, recorded in itself. It is written at once, because a capture that names a view needs it to be there.
+    fn view(&mut self, includes: &[Id]) -> Id {
         let mut datums = vec![
             NewDatum::default(),
             NewDatum::default().link(v::TYPED, Ref::New(0)).link(v::TYPE, v::VIEW),
@@ -156,7 +155,7 @@ impl Loader {
                 .iter()
                 .map(|what| NewDatum::default().link(v::VIEW, Ref::New(0)).link(v::INCLUDES, *what)),
         );
-        let view = self.put(within, datums);
+        let view = self.wait(None, datums);
         self.flush();
         view
     }
@@ -229,25 +228,25 @@ fn load(folder: &Path) {
     }
     loader.flush();
 
-    let channels: Vec<Id> = (0..CHANNELS).map(|_| loader.view(main, &[])).collect();
+    let channels: Vec<Id> = (0..CHANNELS).map(|_| loader.view(&[])).collect();
     let long_list = loader.named(main, "a long list");
     // Two channels at the lowest level, and one more at each other one.
-    let mut deep = loader.view(main, &channels[..2]);
+    let mut deep = loader.view(&channels[..2]);
     for channel in &channels[2..5] {
-        deep = loader.view(main, &[deep, *channel]);
+        deep = loader.view(&[deep, *channel]);
     }
-    let hundred = loader.view(main, &channels[100..200]);
-    let thousand = loader.view(main, &channels);
+    let hundred = loader.view(&channels[100..200]);
+    let thousand = loader.view(&channels);
     // The same hundred, without one of them, and without some things that others of them have.
-    let less = loader.view(main, &[hundred]);
+    let less = loader.view(&[hundred]);
     let out = [&[channels[100]], &things[..20]].concat();
     let out = out
         .iter()
-        .map(|what| NewDatum::default().link(v::VIEW, less).link(TAKES_OUT, *what));
+        .map(|what| NewDatum::default().link(v::VIEW, less).link(v::EXCLUDES, *what));
     loader.put(main, out.collect());
-    let with_list = loader.view(main, &[long_list]);
-    let sharing: Vec<Id> = (0..100).map(|_| loader.view(main, &[long_list])).collect();
-    let shared = loader.view(main, &sharing);
+    let with_list = loader.view(&[long_list]);
+    let sharing: Vec<Id> = (0..100).map(|_| loader.view(&[long_list])).collect();
+    let shared = loader.view(&sharing);
 
     let known = loader.named(main, "known everywhere");
     let mut halfway = known;
@@ -282,7 +281,7 @@ fn load(folder: &Path) {
     loader.fill(long_list, main, &long);
 
     // One thing each, with an entry that holds and then thousands that no longer do, or none that does.
-    let worn_view = loader.view(main, &[]);
+    let worn_view = loader.view(&[]);
     let mut worn = vec![];
     for (how, first_holds) in [(0, true), (1, true), (2, true), (1, false)] {
         let thing = loader.named(main, "worn");
@@ -317,7 +316,7 @@ fn load(folder: &Path) {
         worn.push(thing);
     }
     // A view whose newest things were all removed at once.
-    let emptied = loader.view(main, &[]);
+    let emptied = loader.view(&[]);
     let here: Vec<Id> = (0..40).map(|_| loader.named(emptied, "still here")).collect();
     let gone: Vec<Id> = (0..20_000).map(|_| loader.named(emptied, "gone")).collect();
     let removal = gone
@@ -384,7 +383,8 @@ fn settings(asked: Asked) -> Settings {
         recorded_by: asked.recorded_by,
         world_time: asked.world_time,
         scopes: vec![asked.scope],
-        whose: Whose::Every,
+        is_whole: true,
+        only: None,
         now: START + 1_000_000_000,
     }
 }
@@ -495,13 +495,7 @@ fn ask(folder: &Path, rounds: usize) {
     println!("\nhard cases, each a question of its own");
     let is_in = |store: &Sqlite, view: Id, thing: Id| {
         let reader = Reader::new(store, &settings(now)).unwrap();
-        usize::from(
-            reader
-                .inside(looked(view), Some(TAKES_OUT))
-                .unwrap()
-                .is_in(thing)
-                .unwrap(),
-        )
+        usize::from(reader.inside(looked(view)).unwrap().is_in(thing).unwrap())
     };
     let worn = &names["worn"];
     for (at, what) in [
@@ -525,12 +519,12 @@ fn ask(folder: &Path, rounds: usize) {
     }
     time(&store, "newest 30, past 20,000 that are gone", 10, |store, _| {
         let reader = Reader::new(store, &settings(now)).unwrap();
-        let inside = reader.inside(looked(one("emptied")), Some(TAKES_OUT)).unwrap();
+        let inside = reader.inside(looked(one("emptied"))).unwrap();
         inside.newest(None, 30, usize::MAX).unwrap().found.len()
     });
     time(&store, "the same, looking at 10,000", 10, |store, _| {
         let reader = Reader::new(store, &settings(now)).unwrap();
-        let inside = reader.inside(looked(one("emptied")), Some(TAKES_OUT)).unwrap();
+        let inside = reader.inside(looked(one("emptied"))).unwrap();
         inside.newest(None, 30, 10_000).unwrap().found.len()
     });
     println!("{last}, load after: {}", load_now());
@@ -545,22 +539,19 @@ fn questions(store: &Sqlite, name: &str, view: &dyn Fn(usize) -> Id, asked: Aske
     let within: Vec<Vec<Id>> = (0..rounds + 3)
         .map(|round| {
             let reader = Reader::new(store, &settings).unwrap();
-            let newest = reader
-                .inside(looked(view(round)), Some(TAKES_OUT))
-                .unwrap()
-                .newest(None, 100, 10_000);
+            let newest = reader.inside(looked(view(round))).unwrap().newest(None, 100, 10_000);
             newest.unwrap().found
         })
         .collect();
     time(store, "what the view reaches", rounds, |store, round| {
         let reader = Reader::new(store, &settings).unwrap();
-        reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+        reader.inside(looked(view(round))).unwrap();
         1
     });
     time(store, "one thing, and its facts that hold", rounds, |store, round| {
         let thing = within[round][(round * 7) % within[round].len()];
         let reader = Reader::new(store, &settings).unwrap();
-        let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+        let inside = reader.inside(looked(view(round))).unwrap();
         let mut seen = usize::from(inside.is_in(thing).unwrap());
         for (_, fact) in store.attached(thing, Some(v::SUBJECT)).unwrap().into_iter().take(100) {
             let holds = reader.stands(fact).unwrap() && reader.holds_in_time(fact, None).unwrap();
@@ -571,7 +562,7 @@ fn questions(store: &Sqlite, name: &str, view: &dyn Fn(usize) -> Id, asked: Aske
     let of_lists: Vec<Id> = (0..rounds + 3).map(|_| lists[dice.below(lists.len())]).collect();
     time(store, "60 members of a list", rounds, |store, round| {
         let reader = Reader::new(store, &settings).unwrap();
-        let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+        let inside = reader.inside(looked(view(round))).unwrap();
         let places = store.placed(of_lists[round], None, Toward::End, MEMBERS).unwrap();
         let mut seen = 0;
         for place in places {
@@ -592,19 +583,19 @@ fn questions(store: &Sqlite, name: &str, view: &dyn Fn(usize) -> Id, asked: Aske
         .collect();
     time(store, "100 things, each asked if it is in", rounds, |store, round| {
         let reader = Reader::new(store, &settings).unwrap();
-        let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+        let inside = reader.inside(looked(view(round))).unwrap();
         let is_in = |thing: &&Id| inside.is_in(**thing).unwrap();
         some[round].iter().filter(is_in).count()
     });
     time(store, "newest 30", rounds, |store, round| {
         let reader = Reader::new(store, &settings).unwrap();
-        let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+        let inside = reader.inside(looked(view(round))).unwrap();
         inside.newest(None, 30, usize::MAX).unwrap().found.len()
     });
     for most in [2000, 10_000] {
         time(store, &format!("newest {most}"), rounds.min(20), |store, round| {
             let reader = Reader::new(store, &settings).unwrap();
-            let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+            let inside = reader.inside(looked(view(round))).unwrap();
             inside.newest(None, most, usize::MAX).unwrap().found.len()
         });
     }
@@ -612,7 +603,7 @@ fn questions(store: &Sqlite, name: &str, view: &dyn Fn(usize) -> Id, asked: Aske
         let what = format!("status=open, looking at {looking_at} things");
         time(store, &what, rounds.min(20), |store, round| {
             let reader = Reader::new(store, &settings).unwrap();
-            let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+            let inside = reader.inside(looked(view(round))).unwrap();
             let all = inside.newest(None, usize::MAX, looking_at).unwrap().found;
             let mut open = 0;
             for thing in all {
@@ -653,15 +644,14 @@ fn capture(folder: &Path, count: usize) {
     }
 }
 
-/// Half of the recordings in one view, and the others spread over a hundred.
-const SPREAD: usize = 100;
-
+/// Opens a store of an older DNA, which raises it, and adds views on what it has.
 fn adopt(folder: &Path) {
     let began = Instant::now();
     let store = Sqlite::open(&file(folder)).unwrap();
     println!("raised in {:.1} s", began.elapsed().as_secs_f64());
     sizes(folder);
     let last = store.last().unwrap().unwrap();
+    let main = *views(&store).unwrap().first().expect("a store with a view");
     let mut loader = Loader {
         next: last.id.later(1),
         store,
@@ -669,19 +659,6 @@ fn adopt(folder: &Path) {
         count: 0,
         me: last.by,
     };
-    let me = loader.me;
-    let first = NewView {
-        name: "all that is said".into(),
-        by: Some(Who::Held(me)),
-        include: vec![Who::Held(me)],
-        ..Default::default()
-    };
-    let made = first.capture(&loader.store).unwrap();
-    let made = loader.store.capture(&made, START).unwrap();
-    loader.next = made.recording.id.later(1);
-    let main = made.ids()[0];
-    let channels: Vec<Id> = (0..SPREAD).map(|_| loader.view(main, &[])).collect();
-
     let sql = Connection::open(file(folder)).unwrap();
     let ranked = |role: Id, most: usize| -> Vec<Id> {
         let mut find = sql
@@ -700,115 +677,19 @@ fn adopt(folder: &Path) {
     };
     let (lists, fields) = (ranked(v::SET, 50), ranked(v::FIELD, 5));
     let things = ranked(v::SUBJECT, 20_000);
-    let hundred = loader.view(main, &channels);
-    let less = loader.view(main, &[hundred]);
-    let out = [&channels[..1], &things[1000..1020]].concat();
-    let out = out
-        .iter()
-        .map(|what| NewDatum::default().link(v::VIEW, less).link(TAKES_OUT, *what));
+    let mut names = vec![("main", vec![main]), ("fields", fields)];
+    let less = loader.view(&[main]);
+    let out = things.iter().skip(1000).take(21);
+    let out = out.map(|what| NewDatum::default().link(v::VIEW, less).link(v::EXCLUDES, *what));
     loader.put(main, out.collect());
-    let with_list = loader.view(main, &lists[..1]);
-    let with_lists = loader.view(main, &lists[1..]);
-    loader.flush();
-
-    let began = Instant::now();
-    sql.execute_batch("pragma synchronous = off; pragma journal_mode = wal; pragma cache_size = -400000; begin")
-        .unwrap();
-    let mut dice = Dice(3);
-    let upto = last.id.to_string().parse::<i64>().unwrap();
-    let runs: Vec<(i64, i64)> = {
-        let mut find = sql
-            .prepare("select first, id from recording where id <= ? order by id")
-            .unwrap();
-        let found = find.query_map([upto], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
-        found.collect::<Result<_, _>>().unwrap()
-    };
-    let replaced: HashSet<i64> = {
-        let mut find = sql
-            .prepare("select distinct target from attached where role = ?")
-            .unwrap();
-        let role = -i64::from(30_u16);
-        let found = find.query_map([role], |row| row.get(0)).unwrap();
-        found.collect::<Result<_, _>>().unwrap()
-    };
-    let store = &loader.store;
-    let number = |id: Id| id.to_string().parse::<i64>().unwrap();
-    let mut said: HashMap<Id, Said> = HashMap::new();
-    let mut rows = 0;
-    {
-        let mut in_view = sql.prepare("update recording set view = ? where id = ?").unwrap();
-        let mut keep = sql.prepare("insert into brought values (?, ?, ?, ?)").unwrap();
-        let mut way_back = sql
-            .prepare("insert or ignore into brought_other values (?, ?)")
-            .unwrap();
-        for runs in runs.chunks(20_000) {
-            let mut known: HashMap<Id, Option<Keys>> = HashMap::new();
-            let mut keys_of = |id: Id| {
-                if id.is_vocabulary() {
-                    return Ok(Some(Keys::None));
-                }
-                if let Some(keys) = known.get(&id) {
-                    return Ok(keys.clone());
-                }
-                let keys = store.find(id)?.map(|datum| Keys::of(&datum));
-                known.insert(id, keys.clone());
-                Ok(keys)
-            };
-            let (mut views, mut entries) = (vec![], vec![]);
-            for (first, last) in runs {
-                let view = if dice.below(2) == 0 {
-                    main
-                } else {
-                    channels[dice.below(SPREAD)]
-                };
-                in_view.execute([number(view), *last]).unwrap();
-                for id in *first..*last {
-                    let id = Id::minted(id as u64).unwrap();
-                    let Some(datum) = store.find(id).unwrap() else { continue };
-                    if datum.one(v::REPLACES).is_none() && !replaced.contains(&number(id)) {
-                        views.push(view);
-                        entries.push((id, vec![Keys::of(&datum)]));
-                        continue;
-                    }
-                    let before: Vec<&Said> = replaced_in(&datum.links).filter_map(|old| said.get(&old)).collect();
-                    let does = &mut |id| rests(id, &mut keys_of);
-                    let says = Said::of(id, &datum.links, Some(view), &before, does).unwrap();
-                    for (view, keys) in says.keys() {
-                        views.push(view);
-                        entries.push((id, keys));
-                    }
-                    said.insert(id, says);
-                }
-            }
-            let brought = brought_by(&entries, &mut keys_of).unwrap();
-            for ((view, (entry, _)), things) in views.iter().zip(&entries).zip(brought) {
-                for (thing, only) in things.into_iter().filter(|(thing, _)| !thing.is_vocabulary()) {
-                    let row = [number(*view), number(thing), number(*entry), only.into()];
-                    rows += keep.execute(row).unwrap();
-                    way_back.execute([number(thing), number(*view)]).unwrap();
-                }
-            }
-        }
+    names.push(("less", vec![less]));
+    if let [longest, next @ ..] = &lists[..] {
+        names.push(("with_list", vec![loader.view(&[*longest])]));
+        names.push(("with_lists", vec![loader.view(next)]));
     }
-    sql.execute_batch("commit").unwrap();
-    println!(
-        "{rows} rows of {} recordings, in {:.1} s",
-        runs.len(),
-        began.elapsed().as_secs_f64()
-    );
-    let names = [
-        ("main", vec![main]),
-        ("fields", fields),
-        ("things", things),
-        ("channels", channels),
-        ("lists", lists),
-        ("hundred", vec![hundred]),
-        ("less", vec![less]),
-        ("with_list", vec![with_list]),
-        ("with_lists", vec![with_lists]),
-    ];
+    loader.flush();
+    names.push(("things", things));
     keep(folder, &names);
-    sizes(folder);
 }
 
 fn adopted(folder: &Path, rounds: usize) {
@@ -824,13 +705,14 @@ fn adopted(folder: &Path, rounds: usize) {
     let settings = settings(now);
     let mut dice = Dice(5);
     for (what, name) in [
-        ("half of all", "main"),
-        ("a channel", "channels"),
-        ("100 channels", "hundred"),
-        ("100 channels, 21 taken out", "less"),
+        ("the first view", "main"),
+        ("that view, 21 taken out", "less"),
         ("the longest list", "with_list"),
         ("the 49 next lists", "with_lists"),
     ] {
+        if !names.contains_key(name) {
+            continue;
+        }
         println!("\n{what}");
         let view = |round: usize| names[name][(round * 37) % names[name].len()];
         let some: Vec<Id> = (0..100 * (rounds + 3))
@@ -839,14 +721,14 @@ fn adopted(folder: &Path, rounds: usize) {
         for count in [1, 100] {
             time(&store, &format!("is it in, {count} things"), rounds, |store, round| {
                 let reader = Reader::new(store, &settings).unwrap();
-                let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+                let inside = reader.inside(looked(view(round))).unwrap();
                 let asked = &some[round * 100..][..count];
                 asked.iter().filter(|thing| inside.is_in(**thing).unwrap()).count()
             });
         }
         time(&store, "is it in, the 5 most used fields", rounds, |store, round| {
             let reader = Reader::new(store, &settings).unwrap();
-            let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+            let inside = reader.inside(looked(view(round))).unwrap();
             names["fields"]
                 .iter()
                 .filter(|field| inside.is_in(**field).unwrap())
@@ -859,7 +741,7 @@ fn adopted(folder: &Path, rounds: usize) {
                 rounds.min(40),
                 |store, round| {
                     let reader = Reader::new(store, &settings).unwrap();
-                    let inside = reader.inside(looked(view(round)), Some(TAKES_OUT)).unwrap();
+                    let inside = reader.inside(looked(view(round))).unwrap();
                     inside.newest(None, most, usize::MAX).unwrap().found.len()
                 },
             );

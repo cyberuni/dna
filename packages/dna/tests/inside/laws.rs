@@ -110,11 +110,11 @@ struct Told {
 /// `None` when DNA refuses a capture.
 fn play_by(story: &Story, author: Option<Key>) -> Option<Told> {
     let mut world = World::new(Box::new(Memory::default()));
-    let main = world.view(None);
+    world.view();
     let (mut at, mut captures) = (BTreeMap::new(), HashMap::new());
     for one in story {
         let made = if one.is_view {
-            world.view(Some(main))
+            world.view()
         } else {
             let mut links = vec![];
             for (rel, to) in &one.links {
@@ -126,7 +126,7 @@ fn play_by(story: &Story, author: Option<Key>) -> Option<Told> {
                     Member => v::MEMBER,
                     View => v::VIEW,
                     Includes => v::INCLUDES,
-                    TakesOut => world.excludes,
+                    TakesOut => v::EXCLUDES,
                     Replaces => v::REPLACES,
                     Withdraws => v::WITHDRAWS,
                     Removes => v::REMOVES,

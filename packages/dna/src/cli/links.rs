@@ -74,7 +74,7 @@ pub fn meant(names: &Names<'_>, field: Option<&str>, text: &str) -> Result<Resul
             several: vec![],
         }))
     };
-    if let Some(field @ ("name" | "text")) = field {
+    if let Some(field @ ("dna:name" | "dna:text")) = field {
         return no_link(format!("the field `{field}` holds words, so it links to nothing"));
     }
     if to.trim().is_empty() {
@@ -235,7 +235,7 @@ fn is_plain(kept: &Kept<'_>) -> bool {
     let text = kept.typed;
     let is_text = matches!(kept.meant, Meant::Holds(held) if held == text);
     is_text
-        && !matches!(kept.field_id, Some("name" | "text"))
+        && !matches!(kept.field_id, Some("dna:name" | "dna:text"))
         && !text.starts_with('@')
         && !text.trim().is_empty()
         && !text.chars().any(char::is_control)
@@ -265,13 +265,12 @@ pub fn shown(cli: &Cli<'_>, names: &Names<'_>, rows: &[Value]) -> Result<Vec<Val
     Ok(rows.into_iter().map(Value::Object).collect())
 }
 
-/// Tells to whom each new value links, and which plain word could link (reach#R1043). `by` is the author as typed, and
-/// `counts` tells whether what this one says holds in the view.
+/// Tells to whom each new value links, and which plain word could link (reach#R1043). `by` is the author as typed.
 pub fn tell(
     cli: &Cli<'_>,
     names: &Names<'_>,
     all: &[Kept<'_>],
-    by: (&str, bool),
+    by: &str,
     lead: &mut Vec<(&str, Value)>,
     answer: &mut Value,
     steps: &mut Steps<'_>,
@@ -291,7 +290,7 @@ pub fn tell_could(
     cli: &Cli<'_>,
     names: &Names<'_>,
     all: &[Kept<'_>],
-    (by, counts): (&str, bool),
+    by: &str,
     lead: &mut Vec<(&str, Value)>,
     answer: &mut Value,
     steps: &mut Steps<'_>,
@@ -302,7 +301,7 @@ pub fn tell_could(
         let found = names.could_be(kept.typed).unwrap_or_default();
         for (at, one) in found.iter().enumerate() {
             rows.push(json!({ "field": kept.field, "value": kept.typed, "datum": one, "fact": kept.fact }));
-            if !counts || at >= MOST_OFFERED {
+            if at >= MOST_OFFERED {
                 continue;
             }
             // The word itself where it leads to one, and the identity of each where it leads to several.

@@ -222,7 +222,7 @@ fn skill_prints_the_instructions() {
     for told in [
         "Before you say that you do not know",
         "is a datum already. Never add it again",
-        "name one that the view includes by name or identity",
+        "When the view does not know you yet, include yourself",
         "dna datum search",
         "dna init",
         "DNA_BY",

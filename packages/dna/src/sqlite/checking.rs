@@ -10,8 +10,10 @@ use super::{
 };
 use crate::{
     ask::{
-        inside::{brought_by, replaced_in, Keys, Said},
-        moment, Network, Place, Refusal,
+        inside::{brought_by, replaced_in, EntriesOf, Keys, Said},
+        moment,
+        newest::{can_list_apart, listed_apart},
+        Before, Network, Place, Refusal,
     },
     check::{Checked, MOST_PROBLEMS},
     datum::{vocabulary as v, Id, Kind, Link},
@@ -23,7 +25,7 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-const TABLES_IN_WORDS: [(&str, &str); 16] = [
+const TABLES_IN_WORDS: [(&str, &str); 22] = [
     ("datum", "the table of the datums"),
     ("recording", "the table of the recordings"),
     ("attached", "the table of what connects each datum"),
@@ -32,6 +34,21 @@ const TABLES_IN_WORDS: [(&str, &str); 16] = [
     ("brought", "the table of what is brought into each view"),
     ("brought_other", "the table of the views of each datum"),
     ("view_name", "the table of the names of the views"),
+    ("before", "the mark of the last recording of an older DNA"),
+    (
+        "brought_before",
+        "the table of what older recordings bring into each view",
+    ),
+    (
+        "brought_before_other",
+        "the table of the authors who brought in each datum",
+    ),
+    (
+        "included_before",
+        "the table of whom each view included in an older DNA",
+    ),
+    ("without_effect", "the table of what has no effect in a view"),
+    ("apart", "the table of what is listed apart from what is brought in"),
     ("handle", "the table of the aliases"),
     ("erasing", "the table of what is being erased"),
     ("copying", "the table of the copies that are being made"),
@@ -44,7 +61,7 @@ const TABLES_IN_WORDS: [(&str, &str); 16] = [
 
 /// A set of identities, one bit for each. A store of 30 million datums needs 4 MB.
 #[derive(Default)]
-struct Marked {
+pub(super) struct Marked {
     words: Vec<u64>,
     minted: Vec<u64>,
     /// What lies past the bits. Only a damaged store has such a number, and it can be of any size.
@@ -53,7 +70,7 @@ struct Marked {
 
 impl Marked {
     /// Room for every word, and for so many minted identities.
-    fn with_room(minted: usize) -> Self {
+    pub(super) fn with_room(minted: usize) -> Self {
         let words = v::ALL.iter().map(|(word, _)| Marked::at(*word).1).max();
         Marked {
             words: vec![0; words.map_or(0, |most| most / 64 + 1)],
@@ -133,6 +150,31 @@ fn place_row((set, unplaced, position, datum): (i64, bool, f64, i64)) -> [i64; 4
     [set, unplaced.into(), (position + 0.0).to_bits() as i64, datum]
 }
 
+/// Which datums say something of others, and of which something is said.
+#[derive(Default)]
+pub(super) struct Keyed {
+    /// What names something in a key role, so it is no thing.
+    pub sayings: Marked,
+    /// What takes the place of an entry.
+    pub replacing: Marked,
+    /// What something names in a role that can be a key.
+    pub named: Marked,
+}
+
+impl Keyed {
+    pub fn note(&mut self, id: Id, links: &[Link]) {
+        if Keys::among(links).is_saying() {
+            self.sayings.mark(id);
+        }
+        if replaced_in(links).next().is_some() {
+            self.replacing.mark(id);
+        }
+        for link in links.iter().filter(|link| Keys::looks_at(link.role)) {
+            self.named.mark(link.to);
+        }
+    }
+}
+
 /// What the file should hold beside the datums, by the datums themselves.
 #[derive(Default)]
 struct Expected {
@@ -141,12 +183,8 @@ struct Expected {
     /// The newest membership of each set, and whether some member says something.
     newest: HashMap<Id, (Id, bool)>,
     saying: Marked,
-    /// What names something in a key role, so it is no thing.
-    sayings: Marked,
-    /// What takes the place of an entry.
-    replacing: Marked,
-    /// What something names in a role that can be a key.
-    named: Marked,
+    keyed: Keyed,
+    apart: HashSet<Id>,
     /// The datums up to this number are not in the index of the words yet.
     upto: i64,
     words: Rows,
@@ -264,9 +302,11 @@ impl Sqlite {
         let (mut held, mut texts, mut aliases) = (marked(), marked(), marked());
         let mut expected = Expected {
             saying: marked(),
-            sayings: marked(),
-            replacing: marked(),
-            named: marked(),
+            keyed: Keyed {
+                sayings: marked(),
+                replacing: marked(),
+                named: marked(),
+            },
             upto: self.unprepared()?,
             ..Expected::default()
         };
@@ -380,7 +420,7 @@ impl Sqlite {
             if links.is_empty() {
                 continue;
             }
-            let Some(links) = packed::unpack(links) else {
+            let Some(mut links) = packed::unpack(links) else {
                 checked.note("the connections of {} cannot be read", &[id]);
                 continue;
             };
@@ -395,17 +435,10 @@ impl Sqlite {
                 }
             }
             expected.attach(id, &links);
-            if Keys::among(&links).is_saying() {
-                expected.sayings.mark(id);
-            }
-            if replaced_in(&links).next().is_some() {
-                expected.replacing.mark(id);
-            }
-            for link in links
-                .iter()
-                .filter(|link| Keys::looks_at(link.role) && held.has(link.to))
-            {
-                expected.named.mark(link.to);
+            links.retain(|link| held.has(link.to));
+            expected.keyed.note(id, &links);
+            if can_list_apart(&links) {
+                expected.apart.extend(self.find(id)?.iter().flat_map(listed_apart));
             }
             if links.iter().any(|link| link.role == v::SET) {
                 let position = match (row.get::<_, i64>(1)?, row.get_ref(2)?) {
@@ -419,99 +452,182 @@ impl Sqlite {
         self.check_found_by(checked, &expected, &attached, aliases.shared(&texts))?;
         // Runs that overlap could make this read the store many times over, and they are named already.
         match are_apart {
-            true => self.check_brought(checked, &expected),
+            true => self.check_views(checked, &expected),
             false => Ok(()),
         }
     }
 
-    /// The tables that say what each entry can bring into a view. They are worked out again as they were at the capture,
-    /// from the datums and the recordings alone.
-    fn check_brought(&self, checked: &mut Checked, expected: &Expected) -> Result<(), Refusal> {
-        let mut brought = Rows::default();
-        // What others replace or are about is kept, so that a long chain of them is followed one step at a time.
-        let (mut said, mut leads_to): (HashMap<Id, Said>, HashMap<Id, Keys>) = (HashMap::new(), HashMap::new());
-        let mut find = self.file.prepare("select id, first, view from recording order by id")?;
+    /// The tables that say what is in each view. They are worked out again as they were at the capture, from the datums and
+    /// the recordings alone.
+    fn check_views(&self, checked: &mut Checked, expected: &Expected) -> Result<(), Refusal> {
+        let (mut brought, mut before) = (Rows::default(), Rows::default());
+        self.every_row(&expected.keyed, &mut |of, thing, entry, only_for_history| {
+            let rows = match of {
+                EntriesOf::View(_) => &mut brought,
+                EntriesOf::Author(_) => &mut before,
+            };
+            rows.add(&row_of(of, thing, entry, only_for_history));
+            Ok(())
+        })?;
+        for (sql, way_back, expected, what, what_back) in [
+            (
+                "select view, datum, source, history from brought order by view, datum, source",
+                "select datum, view from brought_other",
+                brought,
+                "the table of what is brought into each view does not agree with the datums",
+                "the table of the views of each datum does not agree with what is brought into them",
+            ),
+            (
+                "select author, datum, source, history from brought_before order by author, datum, source",
+                "select datum, author from brought_before_other",
+                before,
+                "the table of what older recordings bring into each view does not agree with the datums",
+                "the table of the authors who brought in each datum does not agree with what they brought in",
+            ),
+        ] {
+            let (mut kept, mut ways_back) = (Rows::default(), Rows::default());
+            // The key has this order, so what one view has of one datum comes together.
+            let mut find = self.file.prepare(sql)?;
+            let mut rows = find.query([])?;
+            let mut last = None;
+            while let Some(row) = rows.next()? {
+                let [of, datum, source, history] = [row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?];
+                kept.add(&[of, datum, source, history]);
+                if last != Some([datum, of]) {
+                    last = Some([datum, of]);
+                    ways_back.add(&[datum, of]);
+                }
+            }
+            if kept != expected {
+                checked.note(what, &[]);
+            }
+            if self.rows_of(way_back, 2)? != ways_back {
+                checked.note(what_back, &[]);
+            }
+        }
+        self.check_before(checked)?;
+        let mut find = self.file.prepare("select datum from apart")?;
+        let kept: HashSet<Id> = find.query_map([], |row| number(row, 0))?.collect::<Result<_, _>>()?;
+        // One that lost its content since is no note any more, and stays in the table.
+        let is_gone = |id: &Id| Ok::<_, Refusal>(self.find(*id)?.is_some_and(|datum| datum.is_gone()));
+        let mut agrees = expected.apart.is_subset(&kept);
+        for more in kept.difference(&expected.apart) {
+            agrees &= is_gone(more)?;
+        }
+        if !agrees {
+            checked.note("the table of what is listed apart does not agree with the datums", &[]);
+        }
+        Ok(())
+    }
+
+    /// What the views were in the older DNA, worked out again.
+    fn check_before(&self, checked: &mut Checked) -> Result<(), Refusal> {
+        let (mut included, mut without_effect) = (Rows::default(), Rows::default());
+        let mut marks = self.file.prepare("select last from before")?;
+        let marks: Vec<Id> = marks.query_map([], |row| number(row, 0))?.collect::<Result<_, _>>()?;
+        let is_recording = |id: Id| Ok::<_, Refusal>(self.recording(id)?.is_some_and(|recording| recording.id == id));
+        if marks.len() > 1 || !marks.first().copied().map(is_recording).transpose()?.unwrap_or(true) {
+            checked.note("the mark of the last recording of an older DNA names no recording", &[]);
+            return Ok(());
+        }
+        if let Some(last) = marks.first() {
+            for view in self.old_views()? {
+                let before = Before::of(self, view, *last)?;
+                // Of two that begin at once, the table has one.
+                let mut had = HashSet::new();
+                for one in before.included.iter().filter(|one| had.insert((one.datum, one.since))) {
+                    let until = one.until.map_or(0, stored);
+                    included.add(&[stored(view), stored(one.datum), stored(one.since), until]);
+                }
+                for id in before.without_effect {
+                    without_effect.add(&[stored(view), stored(id)]);
+                }
+            }
+        }
+        let kept = "select view, author, since, ifnull(until, 0) from included_before";
+        if self.rows_of(kept, 4)? != included {
+            checked.note(
+                "the table of whom each view included in an older DNA does not agree with the datums",
+                &[],
+            );
+        }
+        if self.rows_of("select view, datum from without_effect", 2)? != without_effect {
+            checked.note(
+                "the table of what has no effect in a view does not agree with the datums",
+                &[],
+            );
+        }
+        Ok(())
+    }
+
+    /// The rows that a question gives, each of so many numbers.
+    fn rows_of(&self, sql: &str, width: usize) -> Result<Rows, Refusal> {
+        let mut all = Rows::default();
+        let mut find = self.file.prepare(sql)?;
         let mut rows = find.query([])?;
         while let Some(row) = rows.next()? {
-            let (id, first, own) = (number(row, 0)?, number(row, 1)?, number_if_any(row, 2)?);
-            let mut keys_of = |id: Id| match (leads_to.get(&id), expected.sayings.has(id)) {
+            let numbers = (0..width).map(|at| row.get(at)).collect::<Result<Vec<i64>, _>>()?;
+            all.add(&numbers);
+        }
+        Ok(all)
+    }
+
+    /// Everything that each entry can bring into a view, in the order in which it was recorded: under what it is found, the
+    /// thing, the entry, and whether it does so only for history.
+    pub(super) fn every_row(
+        &self,
+        keyed: &Keyed,
+        each: &mut dyn FnMut(EntriesOf, Id, Id, bool) -> Result<(), Refusal>,
+    ) -> Result<(), Refusal> {
+        // What others replace or are about is kept, so that a long chain of them is followed one step at a time.
+        let (mut said, mut leads_to): (HashMap<Id, Said>, HashMap<Id, Keys>) = (HashMap::new(), HashMap::new());
+        let mut find = self.file.prepare("select id, first from recording order by id")?;
+        let mut rows = find.query([])?;
+        while let Some(row) = rows.next()? {
+            let (id, first) = (number(row, 0)?, number(row, 1)?);
+            let own = self.recording(id)?.map(|recording| self.entries_of(&recording));
+            let own = own.transpose()?.flatten();
+            let mut keys_of = |id: Id| match (leads_to.get(&id), keyed.sayings.has(id)) {
                 (Some(keys), _) => Ok(Some(keys.clone())),
                 (None, true) => self.keys(id),
                 (None, false) => Ok(Some(Keys::None)),
             };
-            let (mut views, mut entries) = (vec![], vec![]);
+            let (mut found_under, mut entries) = (vec![], vec![]);
             for entry in first.until(id) {
-                let is_named = expected.named.has(entry);
-                if expected.replacing.has(entry) {
+                let is_named = keyed.named.has(entry);
+                if keyed.replacing.has(entry) {
                     let found = self.said(entry, &mut said, &mut keys_of)?;
-                    for (view, says) in found.into_iter().flat_map(Said::keys) {
-                        views.push(Some(view));
+                    for (of, says) in found.into_iter().flat_map(Said::keys) {
+                        found_under.push(Some(of));
                         entries.push((entry, says));
                     }
                     if !is_named {
                         said.remove(&entry);
                     }
                 } else if own.is_some() {
-                    views.push(own);
+                    found_under.push(own);
                     entries.push((entry, keys_of(entry)?.into_iter().collect()));
                     continue;
                 }
-                if is_named && expected.sayings.has(entry) {
-                    views.push(None);
+                if is_named && keyed.sayings.has(entry) {
+                    found_under.push(None);
                     entries.push((entry, keys_of(entry)?.into_iter().collect()));
                 }
             }
             let all = brought_by(&entries, &mut keys_of)?;
-            for ((view, (entry, says)), things) in views.into_iter().zip(entries).zip(all) {
-                let is_plain = !expected.replacing.has(entry) || view.is_none();
+            for ((of, (entry, says)), things) in found_under.into_iter().zip(entries).zip(all) {
+                let is_plain = !keyed.replacing.has(entry) || of.is_none();
                 if is_plain
-                    && expected.named.has(entry)
-                    && says.iter().flat_map(Keys::all).any(|key| expected.sayings.has(key))
+                    && keyed.named.has(entry)
+                    && says.iter().flat_map(Keys::all).any(|key| keyed.sayings.has(key))
                 {
                     leads_to.insert(entry, Keys::to(&things));
                 }
-                let Some(view) = view else { continue };
+                let Some(of) = of else { continue };
                 for (thing, only_for_history) in things.into_iter().filter(|(thing, _)| !thing.is_vocabulary()) {
-                    brought.add(&row_of(view, thing, entry, only_for_history));
+                    each(of, thing, entry, only_for_history)?;
                 }
             }
-        }
-
-        let (mut kept, mut ways_back) = (Rows::default(), Rows::default());
-        // The key has this order, so what one view has of one datum comes together.
-        let mut find = self
-            .file
-            .prepare("select view, datum, source, history from brought order by view, datum, source")?;
-        let mut rows = find.query([])?;
-        let mut last = None;
-        while let Some(row) = rows.next()? {
-            let [view, datum, source, history] = [row.get(0)?, row.get(1)?, row.get(2)?, row.get(3)?];
-            kept.add(&[view, datum, source, history]);
-            if last != Some([datum, view]) {
-                last = Some([datum, view]);
-                ways_back.add(&[datum, view]);
-            }
-        }
-        let read = |sql: &str| -> Result<Rows, Refusal> {
-            let mut all = Rows::default();
-            let mut find = self.file.prepare(sql)?;
-            let mut rows = find.query([])?;
-            while let Some(row) = rows.next()? {
-                all.add(&[row.get(0)?, row.get(1)?]);
-            }
-            Ok(all)
-        };
-        if kept != brought {
-            checked.note(
-                "the table of what is brought into each view does not agree with the datums",
-                &[],
-            );
-        }
-        if read("select datum, view from brought_other")? != ways_back {
-            checked.note(
-                "the table of the views of each datum does not agree with what is brought into them",
-                &[],
-            );
         }
         Ok(())
     }
@@ -592,7 +708,7 @@ impl Sqlite {
         let mut named = vec![];
         for (_, entry) in self.attached(v::VIEW, Some(v::TYPE))? {
             if let Some(entry) = self.find(entry)? {
-                let made = self.view_made_by(&entry)?;
+                let made = self.named_by(&entry)?;
                 named.extend(made.map(|(view, text)| (stored(entry.id), stored(view), text)));
             }
         }

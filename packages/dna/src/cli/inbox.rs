@@ -23,19 +23,15 @@ impl Inbox {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.view.as_deref());
         let view = names.view()?.to_owned();
-        let person = names.person(&self.by)?;
-        let mut only = names.included()?;
-        if !only.contains(&person) {
-            only.push(person.clone());
-        }
-        let asked = json!({ "view": view, "only": only });
+        let person = names.who(&self.by)?;
+        let asked = json!({ "view": view });
         // A wait ends when the one who is waited for answers, or it is dealt with. An answer by anyone else leaves it.
         let waits = names.ask(&json!({
             "do": "connecting",
-            "connects": [{ "role": "value", "to": person }, { "role": "field", "to": "awaits" }],
+            "connects": [{ "role": "value", "to": person }, { "role": "field", "to": "dna:awaits" }],
             "without": [
                 { "role": "answers", "step": "subject", "author": "value" },
-                { "role": "subject", "connects": [{ "role": "field", "to": "dealt with" }] },
+                { "role": "subject", "connects": [{ "role": "field", "to": "dna:dealt with" }] },
             ],
             "asked": asked,
         }))?;
@@ -57,7 +53,7 @@ impl Inbox {
         for message in &messages[..shown] {
             let got = names.ask(&json!({ "do": "get", "ids": [message], "view": view }))?;
             let datum = &got["datums"][0];
-            let state = names.ask(&json!({ "do": "state", "thing": message, "field": "text", "asked": asked }))?;
+            let state = names.ask(&json!({ "do": "state", "thing": message, "field": "dna:text", "asked": asked }))?;
             let mut facts = state["state"][0]["facts"].as_array().cloned().unwrap_or_default();
             facts.retain(|fact| fact["content"].is_string());
             for fact in &mut facts {
@@ -170,7 +166,7 @@ fn threads(
             Some(known) => *known,
             None => {
                 let members = names.ask(&json!({
-                    "do": "members", "set": set, "fields": ["text"], "part": { "from": "last", "most": 100 },
+                    "do": "members", "set": set, "fields": ["dna:text"], "part": { "from": "last", "most": 100 },
                     "asked": asked,
                 }))?;
                 let all = members["sets"][0]["members"].as_array().into_iter().flatten();

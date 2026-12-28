@@ -114,12 +114,12 @@ fn made(words: &str, only: &[&str]) -> String {
     let mut also = match takes.is_empty() {
         true => String::new(),
         false => format!(
-            "It {}, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.",
+            "It {}, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.",
             takes.join(" and ")
         ),
     };
     if has_settings {
-        also += " It also takes the [settings of a question](/dna/using/command-line/#choose-what-counts).";
+        also += " It also takes the [settings of a question](/dna/using/command-line/#choose-what-is-shown).";
     }
     match (own.is_empty(), also.is_empty()) {
         (true, true) => "It has no options of its own.\n".into(),

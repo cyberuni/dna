@@ -9,15 +9,16 @@ use dna::{
         inside::{about, can_take_out, is_in, members_seen, view_of_capture, Keys, Recorded},
         Refusal,
     },
+    capture::{Capture, CaptureRefusal, NewDatum, Ref},
     datum::{vocabulary as v, Id},
 };
 use std::collections::BTreeSet;
 
-/// A store with the view `main`, and one more view that is recorded there.
+/// A store with the view `main`, and one more view.
 fn two_views() -> (World, usize, usize) {
     let mut world = World::in_both();
-    let main = world.view(None);
-    let mission = world.view(Some(main));
+    let main = world.view();
+    let mission = world.view();
     (world, main, mission)
 }
 
@@ -131,7 +132,7 @@ fn a_saying_brings_in_what_it_is_about_and_only_names_the_rest() {
     let other = world.fact(Some(main), tom, other);
     assert!(!world.sees(mission, other), "its field is not in the mission");
     // A remark on the fact, made in a third view, brings in what the fact is about.
-    let third = world.view(Some(main));
+    let third = world.view();
     let remark = world.fact(Some(third), fact, job);
     assert!(world.sees(third, tom) && world.sees(third, fact) && world.sees(third, remark));
     // An answer is a thing of its own.
@@ -174,7 +175,7 @@ fn a_fact_about_an_import_brings_in_none_of_its_rows() {
     assert!(world.sees(mission, fact) && world.sees(mission, import[3]));
     assert!(import[..3].iter().all(|row| !world.sees(mission, *row)));
     // Neither does including the recording.
-    let (other, import) = (world.view(Some(main)), world.capture(Some(main), &rows));
+    let (other, import) = (world.view(), world.capture(Some(main), &rows));
     world.include(other, import[3]);
     assert!(world.sees(other, import[3]));
     assert!(import[..3].iter().all(|row| !world.sees(other, *row)));
@@ -267,8 +268,8 @@ fn history(world: &World) -> Moment {
 #[test]
 fn a_view_that_is_included_gives_all_that_is_in_it() {
     let (mut world, main, mission) = two_views();
-    let crew = world.view(Some(main));
-    let team = world.view(Some(main));
+    let crew = world.view();
+    let team = world.view();
     let mara = world.thing(Some(team));
     world.include(crew, team);
     let inclusion = world.include(mission, crew);
@@ -302,7 +303,7 @@ fn a_list_gives_its_members_and_not_theirs() {
         world.thing(Some(main)),
         world.thing(Some(main)),
     );
-    let other = world.view(Some(main));
+    let other = world.view();
     let kept = world.thing(Some(other));
     world.include(mission, teams);
     world.say(Some(main), &[(v::SET, crew), (v::MEMBER, mara)]);
@@ -334,7 +335,7 @@ fn what_a_view_takes_out_stays_out_until_it_is_included_again() {
     assert!(!world.sees(mission, tom) && !world.sees(mission, fact) && world.sees(mission, job));
     let note = world.fact(Some(mission), tom, job);
     assert!(!world.sees(mission, note), "a new note does not bring it back");
-    let (list, other) = (world.thing(Some(main)), world.view(Some(main)));
+    let (list, other) = (world.thing(Some(main)), world.view());
     world.say(Some(main), &[(v::SET, list), (v::MEMBER, tom)]);
     world.include(mission, list);
     world.fact(Some(other), tom, job);
@@ -342,7 +343,7 @@ fn what_a_view_takes_out_stays_out_until_it_is_included_again() {
     world.include(mission, fact);
     assert!(!world.sees(mission, tom), "nor does a list, a view or a saying");
     // Another view includes both: what one takes out can come through the other.
-    let both = world.view(Some(main));
+    let both = world.view();
     world.include(both, mission);
     assert!(!world.sees(both, tom));
     world.include(both, other);
@@ -354,7 +355,7 @@ fn what_a_view_takes_out_stays_out_until_it_is_included_again() {
     assert!(!world.sees(mission, tom));
     world.say(Some(mission), &[(v::WITHDRAWS, out)]);
     assert!(world.sees(mission, tom));
-    let at_once = [(v::VIEW, mission), (v::INCLUDES, tom), (world.excludes, tom)];
+    let at_once = [(v::VIEW, mission), (v::INCLUDES, tom), (v::EXCLUDES, tom)];
     world.say(Some(mission), &at_once);
     assert!(!world.sees(mission, tom), "one entry that says both takes it out");
 }
@@ -443,22 +444,24 @@ fn the_first_line_that_fits_says_where_a_capture_is_recorded() {
         };
         assert_eq!(recorded_in(&world, has_view, &next), Ok(None), "a copy");
         next.is_copy = false;
+        let erasures = world.word(v::ERASURES);
+        assert_eq!(recorded_in(&world, has_view, &next), Ok(Some(erasures)), "an erasure");
+        next.erases = false;
         assert_eq!(recorded_in(&world, has_view, &next), Ok(Some(named)));
         next.named = None;
         assert_eq!(recorded_in(&world, has_view, &next), Ok(Some(new)));
         next.sets_up.clear();
         assert_eq!(recorded_in(&world, has_view, &next), Ok(Some(changed)));
         next.changes = None;
-        assert_eq!(recorded_in(&world, has_view, &next), Ok(None), "an erasure");
-        next.erases = false;
         assert_eq!(recorded_in(&world, has_view, &next), Ok(Some(fixed)));
-        world.view(None);
+        world.view();
     }
 }
 
-/// R1200 (F352, F354): a copy and an erasure that name no view are in none, and are not refused, however many views are there.
+/// R1200, R1277 (F352, F354): a copy is in no view and an erasure in the view of erasures, and neither is refused when it names
+/// no view, however many views are there.
 #[test]
-fn a_copy_and_an_erasure_are_in_no_view() {
+fn a_copy_is_in_no_view_and_an_erasure_in_that_of_erasures() {
     let mut world = World::in_both();
     for has_view in [false, true, true] {
         for (is_copy, erases) in [(true, false), (false, true)] {
@@ -467,21 +470,22 @@ fn a_copy_and_an_erasure_are_in_no_view() {
                 erases,
                 ..Next::default()
             };
-            assert_eq!(recorded_in(&world, has_view, &next), Ok(None));
+            let view = erases.then(|| world.word(v::ERASURES));
+            assert_eq!(recorded_in(&world, has_view, &next), Ok(view));
         }
-        world.view(None);
+        world.view();
     }
 }
 
-/// R1200, R1214 (G8): the last lines. No view is taken by itself, also not the only one.
+/// R1200, R1214 (G8): the last lines. No view is taken by itself, also not the only one, and DNA records nothing then.
 #[test]
 fn a_capture_that_names_no_view_is_refused_when_there_is_one() {
-    let mut world = World::after_switch();
+    let mut world = World::in_both();
     let plain = Next::default();
     assert_eq!(recorded_in(&world, false, &plain), Ok(None));
-    let main = world.view(None);
+    world.view();
     assert_eq!(recorded_in(&world, true, &plain), Err(()));
-    let mission = world.view(Some(main));
+    let mission = world.view();
     assert_eq!(recorded_in(&world, true, &plain), Err(()));
     // One that is removed is not taken by itself either. When it is named, it is taken.
     world.say(None, &[(v::REMOVES, mission)]);
@@ -491,29 +495,28 @@ fn a_capture_that_names_no_view_is_refused_when_there_is_one() {
         ..plain
     };
     assert_eq!(recorded_in(&world, true, &named), Ok(Some(mission)));
-    // What was recorded in no view is in none, until somebody includes it or says something of it there.
-    let loose = world.thing(None);
-    for view in (0..world.ids.len()).filter(|view| *view != loose) {
-        assert!(!world.sees(view, loose));
-    }
+    let loose = NewDatum::saying("a note");
+    let capture = |view: Option<usize>| Capture {
+        datums: vec![loose.clone()],
+        by: Some(Ref::Held(world.ids[world.ada])),
+        view: view.map(|view| world.ids[view]),
+        ..Capture::default()
+    };
+    let refused = world.store.capture(&capture(None), 0);
+    assert_eq!(refused, Err(CaptureRefusal::Asking(Refusal::NoView)));
+    let made = world.store.capture(&capture(Some(mission)), 0);
+    assert_eq!(made.unwrap().recording.view, Some(world.ids[mission]));
 }
 
 /// R1200, R1213: a new view that becomes a part of the mission. It is recorded in itself, and the mission says apart from that
 /// that it includes the view.
 #[test]
 fn a_new_view_that_is_a_part_of_another_one_is_empty() {
-    let mut world = World::after_switch();
-    let main = world.view(None);
-    let mission = world.view(Some(main));
+    let (mut world, main, mission) = two_views();
     let ben = world.thing(Some(mission));
     world.include(mission, ben);
-    let scratch = world.ids.len();
-    let typing = Entry {
-        date: None,
-        links: vec![(v::TYPED, To::New(0)), (v::TYPE, To::There(world.word(v::VIEW)))],
-    };
-    let made = world.capture(Some(scratch), &[Entry::default(), typing]);
-    assert_eq!(made[0], scratch);
+    let made = world.empty_view();
+    let scratch = made[0];
     let inclusion = world.include(mission, scratch);
 
     // Beside the words of DNA, which are in every view, it has itself, its type, and its recording.
@@ -603,7 +606,7 @@ fn a_question_for_history_finds_what_was_removed() {
         }
     }
     // Through a view that includes the mission too, but who left a list is not on it.
-    let (over, list, ben) = (world.view(Some(main)), world.thing(Some(main)), world.thing(Some(main)));
+    let (over, list, ben) = (world.view(), world.thing(Some(main)), world.thing(Some(main)));
     world.include(over, mission);
     world.include(over, list);
     let membership = world.say(Some(main), &[(v::SET, list), (v::MEMBER, ben)]);
@@ -830,7 +833,7 @@ fn what_one_view_takes_out_can_come_through_another() {
     for takes_out in [0, 1] {
         let (mut world, main, mission) = two_views();
         let tom = world.thing(Some(main));
-        let crews = [(); 2].map(|()| world.view(Some(main)));
+        let crews = [(); 2].map(|()| world.view());
         for crew in crews {
             world.include(crew, tom);
             world.include(mission, crew);
@@ -844,7 +847,7 @@ fn what_one_view_takes_out_can_come_through_another() {
 #[test]
 fn a_saying_can_be_taken_out_of_a_view_that_is_merged_with_the_one_that_includes_it() {
     let (mut world, main, mission) = two_views();
-    let other = world.view(Some(main));
+    let other = world.view();
     let [tom, job] = [(); 2].map(|()| world.thing(Some(main)));
     let fact = world.fact(Some(main), tom, job);
     world.include(other, fact);
@@ -938,7 +941,7 @@ fn a_correction_of_what_a_view_said_keeps_its_place() {
     for is_out in [true, false] {
         let (mut world, main, mission) = two_views();
         let [tom, ben, date] = [(); 3].map(|()| world.thing(Some(main)));
-        let excludes = world.excludes;
+        let excludes = v::EXCLUDES;
         let (old, new) = if is_out {
             (v::INCLUDES, excludes)
         } else {
@@ -1074,7 +1077,7 @@ fn one_thing_in_place_of_two_has_the_last_place_of_them() {
 #[test]
 fn a_moved_inclusion_has_its_first_place_once_the_views_are_one() {
     let (mut world, _, mission) = two_views();
-    let (crew, tom) = (world.view(None), world.thing(None));
+    let (crew, tom) = (world.view(), world.thing(None));
     let first = world.include(crew, tom);
     world.exclude(mission, tom);
     world.say(None, &[(v::REPLACES, first), (v::VIEW, mission)]);
@@ -1088,7 +1091,7 @@ fn a_moved_inclusion_has_its_first_place_once_the_views_are_one() {
 fn each_thing_that_a_correction_says_keeps_its_own_place() {
     for (is_turned, is_one_view) in [(true, true), (true, false), (false, true), (false, false)] {
         let (mut world, _, mission) = two_views();
-        let crew = if is_one_view { mission } else { world.view(None) };
+        let crew = if is_one_view { mission } else { world.view() };
         let [tom, ben, reason] = [(); 3].map(|()| world.thing(None));
         let first = world.include(mission, tom);
         world.exclude(mission, tom);
@@ -1108,7 +1111,7 @@ fn each_thing_that_a_correction_says_keeps_its_own_place() {
 #[test]
 fn of_what_a_correction_brings_together_only_what_was_moved_is_new() {
     let (mut world, _, mission) = two_views();
-    let crew = world.view(None);
+    let crew = world.view();
     let [tom, ann] = [(); 2].map(|()| world.thing(None));
     let of_crew = world.include(crew, tom);
     let of_mission = world.include(mission, ann);
@@ -1206,7 +1209,7 @@ fn an_included_removal_brings_in_what_it_removed() {
 fn a_clean_up_keeps_nothing_in_a_view_that_includes_the_cleaned_one() {
     for role in [v::REMOVES, v::WITHDRAWS] {
         let (mut world, main, mission) = two_views();
-        let over = world.view(Some(main));
+        let over = world.view();
         world.include(over, mission);
         let [tom, job] = [(); 2].map(|()| world.thing(Some(main)));
         let fact = world.fact(Some(mission), tom, job);
@@ -1225,7 +1228,7 @@ fn a_clean_up_keeps_nothing_in_a_view_that_includes_the_cleaned_one() {
 #[test]
 fn a_correction_under_the_name_of_a_merged_view_keeps_its_place() {
     let (mut world, main, mission) = two_views();
-    let (other, tom) = (world.view(Some(main)), world.thing(Some(main)));
+    let (other, tom) = (world.view(), world.thing(Some(main)));
     world.say(Some(main), &[(v::DUPLICATE, other), (v::OF, mission)]);
     let inclusion = world.include(mission, tom);
     world.exclude(mission, tom);

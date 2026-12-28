@@ -1,5 +1,6 @@
 //! Learn what holds, of any moment. Every answer is a pure function of the network and the question.
 
+pub mod before;
 mod connect;
 mod holding;
 pub mod inside;
@@ -10,6 +11,7 @@ pub mod newest;
 mod reader;
 mod removed;
 mod replaced;
+mod says;
 mod schema;
 pub mod search;
 mod sets;
@@ -17,6 +19,7 @@ mod state;
 pub mod within;
 pub mod words;
 
+pub use before::{Before, Inclusion};
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
@@ -24,7 +27,8 @@ pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};
 pub use removed::{Removal, TELLS_OF};
 pub use replaced::TAKEN_OVER;
-pub use schema::{inclusions, left_empty, to_exclude, Inclusion, Schema};
+pub use says::{said_by_view, Said as SaidByView};
+pub use schema::{is_view, name_of_view, view_made_by, Schema};
 pub use search::{Found, FoundIn, Is, Kept, Search, MOST_SCOPES};
 pub use sets::Aliased;
 pub use sets::{Member, Members, MembersPart, Thread};
@@ -34,6 +38,7 @@ pub use within::{AsOf, Inside, Newest};
 pub use words::Words;
 
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
+use inside::EntriesOf;
 use std::cmp::Ordering;
 use std::collections::{BTreeSet, HashSet};
 
@@ -120,8 +125,6 @@ pub struct Linking {
 /// What a store can tell at once of a datum and of what it tells of.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Telling {
-    /// Who recorded it, when that is at hand.
-    pub by: Option<Id>,
     /// The one thing that the datum tells of, and whether it says what that is called. It is given only when nothing in the
     /// store bears on whether either of them holds, but who recorded the datum and when. Either the datum is a plain fact
     /// (`Linking::is_plain`) about a datum that connects nothing, or it connects nothing itself, and nothing connects it as
@@ -290,11 +293,7 @@ pub trait Network {
                 Is::Datum(to) => one.connects(Some(v::VALUE), *to),
             });
             if fits {
-                found.push(Proposed {
-                    datum,
-                    by: None,
-                    certain: false,
-                });
+                found.push(Proposed { datum, certain: false });
             }
         }
         Ok(found)
@@ -306,15 +305,35 @@ pub trait Network {
     /// The datums that are for themselves by their own words (`newest::is_for_itself`), the newest first, beginning before
     /// one. Gives none only when there are no more.
     fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
-    /// The entries by which a thing can be in a view (K64), the newest first, before one. One that only withdraws or removes on
+    /// What a list of the newest can give though no entry brings it into a view by itself (`newest::listed_apart`), the newest
+    /// first, before one. Gives fewer than `most` only when there are no more.
+    fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// The last recording of an older DNA, for which a view was a list of authors (R1255). `None` when there is none.
+    fn last_before_views(&self) -> Result<Option<Id>, Refusal> {
+        Ok(None)
+    }
+    /// Whose old entries a view has, as recorded up to this recording: those whom it included at that point.
+    fn included_before(&self, _view: Id, _at: Id) -> Result<Vec<Id>, Refusal> {
+        Ok(vec![])
+    }
+    /// What an older DNA recorded about a view and has no effect there, because of who recorded it (R1273).
+    fn without_effect(&self, _view: Id) -> Result<Vec<Id>, Refusal> {
+        Ok(vec![])
+    }
+    /// Under what the entries of a recording are found. `None` for one that is in no view.
+    fn entries_of(&self, recording: &Recording) -> Result<Option<EntriesOf>, Refusal> {
+        Ok(recording.view.map(EntriesOf::View))
+    }
+    /// Those of some entries by which a thing can be in a view (K64), the newest first, before one. One that only withdraws or removes on
     /// the way to the thing has it there only `for_history` (R1202), so it is given only then. Gives fewer than `most` only
     /// when there are no more. That a recording is in its own view is told by the recording, and a word is in every view, so
     /// nothing is told of these.
-    fn sources(&self, view: Id, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
-    /// The views that some entry can bring a thing into, in any order. Gives fewer than `most` only when there are no more.
-    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal>;
-    /// The things that can be in a view by its entries, each once, the newest thing first, before one, by the same rules.
-    fn newest_in(&self, view: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    fn sources(&self, of: EntriesOf, thing: Id, for_history: bool, before: Id, most: usize)
+        -> Result<Vec<Id>, Refusal>;
+    /// Under what the entries are found that can bring a thing into a view, in any order. Gives fewer than `most` only when there are no more.
+    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<EntriesOf>, Refusal>;
+    /// The things that can be in a view by these entries, each once, the newest thing first, before one, by the same rules.
+    fn newest_in(&self, of: EntriesOf, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
     /// Each member that some membership ever put on a list, with that membership, in recorded order.
     fn ever_on(&self, list: Id) -> Result<Vec<(Id, Id)>, Refusal> {
         let mut found = vec![];
@@ -393,15 +412,6 @@ pub enum WorldTime {
     Point(Id),
 }
 
-#[derive(Clone, Debug, PartialEq, Default)]
-pub enum Whose {
-    /// What the view includes.
-    #[default]
-    Included,
-    Only(Vec<Id>),
-    Every,
-}
-
 /// The view in use and the four settings, each with its default.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -410,7 +420,10 @@ pub struct Settings {
     pub world_time: Option<WorldTime>,
     /// Each scope is answered apart. `None` stands for the facts that belong to no scope.
     pub scopes: Vec<Option<Id>>,
-    pub whose: Whose,
+    /// Everything that was recorded is seen (R240). The view then says only how each field is read.
+    pub is_whole: bool,
+    /// Gives only what these recorded (R239).
+    pub only: Option<Vec<Id>>,
     /// The clock of the machine. It is part of the question, so the answer depends on nothing hidden.
     pub now: i64,
 }
@@ -422,8 +435,18 @@ impl Settings {
             recorded_by: None,
             world_time: None,
             scopes: vec![None],
-            whose: Whose::Included,
+            is_whole: false,
+            only: None,
             now,
+        }
+    }
+
+    /// Asks the whole store.
+    pub fn of_all(now: i64) -> Self {
+        Settings {
+            view: None,
+            is_whole: true,
+            ..Settings::of(Id::BEFORE_MINTED, now)
         }
     }
 }

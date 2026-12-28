@@ -28,7 +28,7 @@ impl Dice {
 struct World {
     store: Box<dyn Store>,
     now: i64,
-    /// The first view includes ann and bob, the second only ann, and nobody includes eve.
+    /// What ann records is in the second view, which the first one includes. What bob and eve record is in the first.
     views: [String; 2],
     people: Vec<String>,
     things: Vec<String>,
@@ -64,8 +64,12 @@ impl World {
     }
 
     fn capture(&mut self, by: usize, datums: Value) -> Vec<String> {
+        let view = match (by, self.views[1].is_empty()) {
+            (0, false) => self.views[1].clone(),
+            _ => self.views[0].clone(),
+        };
         let by = self.people[by].clone();
-        let request = json!({ "do": "capture", "by": by, "datums": datums });
+        let request = json!({ "do": "capture", "by": by, "datums": datums, "view": view });
         let told = self.change(&request).unwrap_or_else(|why| panic!("{request}: {why:?}"));
         told["ids"].as_array().unwrap().iter().map(text).collect()
     }
@@ -91,11 +95,8 @@ impl World {
         let others = world.capture(0, json!([{ "content": "bob" }, { "content": "eve" }]));
         world.people.extend(others);
         let ann = world.people[0].clone();
-        world.capture(
-            0,
-            json!([{ "connects": { "view": world.views[0], "includes": world.people[1] } }]),
-        );
-        let made = world.change(&json!({ "do": "new-view", "name": "own", "by": ann, "include": [ann] }));
+        let made = json!({ "do": "new-view", "name": "own", "by": ann, "include": [ann], "part_of": world.views[0] });
+        let made = world.change(&made);
         world.views[1] = text(&made.unwrap()["view"]);
         world.about = world.capture(0, json!([{ "content": "about" }])).remove(0);
         let story = world.capture(
@@ -104,7 +105,7 @@ impl World {
                 { "content": "story" }, { "content": "line" }, { "content": "dawn" }, { "content": "dusk" },
                 { "key": "a", "content": 1, "connects": { "member": "#d", "set": "#l" } },
                 { "key": "b", "content": 2, "connects": { "member": "#e", "set": "#l" } },
-                { "connects": { "subject": "#s", "field": "name", "timeline": "#l" } },
+                { "connects": { "subject": "#s", "field": "dna:name", "timeline": "#l" } },
                 { "key": "s", "content": "saga" }, { "key": "l", "content": "points" },
                 { "key": "d", "content": "noon" }, { "key": "e", "content": "night" },
             ]),
@@ -135,7 +136,7 @@ impl World {
                 let made = self.capture(
                     by,
                     json!([
-                        { "key": "x" }, { "content": word, "connects": { "subject": "#x", "field": "name" } },
+                        { "key": "x" }, { "content": word, "connects": { "subject": "#x", "field": "dna:name" } },
                     ]),
                 );
                 self.things.push(made[0].clone());
@@ -148,7 +149,7 @@ impl World {
             }
             3 => self.capture(
                 by,
-                json!([{ "content": word, "connects": { "subject": thing, "field": "text" } }]),
+                json!([{ "content": word, "connects": { "subject": thing, "field": "dna:text" } }]),
             ),
             4 => self.capture(
                 by,
@@ -187,7 +188,7 @@ impl World {
                 match dice.roll(4) {
                     0 => self.capture(
                         by,
-                        json!([{ "content": word, "connects": { "subject": fact, "field": "text" } }]),
+                        json!([{ "content": word, "connects": { "subject": fact, "field": "dna:text" } }]),
                     ),
                     1 => self.capture(by, json!([{ "connects": { "withdraws": fact } }]))[..0].to_vec(),
                     _ => {
@@ -209,14 +210,14 @@ impl World {
                 } else {
                     dice.one(&self.facts).to_owned()
                 };
-                let connects = json!({ "subject": other, "field": "text", "derived from": source });
+                let connects = json!({ "subject": other, "field": "dna:text", "derived from": source });
                 self.capture(
                     by,
                     json!([{ "content": format!("{word} summary"), "connects": connects }]),
                 )
             }
             12 => {
-                let mut connects = json!({ "subject": thing, "field": "text", "claimed in": self.story });
+                let mut connects = json!({ "subject": thing, "field": "dna:text", "claimed in": self.story });
                 if dice.roll(2) == 0 {
                     connects["starts at"] = self.points[dice.roll(2)].clone().into();
                 }
@@ -226,8 +227,8 @@ impl World {
                 by,
                 json!([
                     { "key": "m", "connects": { "answers": thing } },
-                    { "content": word, "connects": { "subject": "#m", "field": "text" } },
-                    { "connects": { "subject": "#m", "field": "awaits", "value": self.people[1] } },
+                    { "content": word, "connects": { "subject": "#m", "field": "dna:text" } },
+                    { "connects": { "subject": "#m", "field": "dna:awaits", "value": self.people[1] } },
                 ]),
             )[1..]
                 .to_vec(),
@@ -238,7 +239,7 @@ impl World {
     /// Every question about what holds, in a view and at a moment.
     fn questions(&self, asked: &Value) -> Vec<Value> {
         let mut all = vec![
-            json!({ "do": "newest", "fields": ["name", "text"], "asked": asked }),
+            json!({ "do": "newest", "fields": ["dna:name", "dna:text"], "asked": asked }),
             json!({ "do": "threads", "asked": asked }),
             json!({ "do": "aliases", "asked": asked }),
         ];
@@ -250,7 +251,7 @@ impl World {
             all.push(json!({ "do": "words", "words": word, "corrected_too": true, "asked": asked }));
             all.push(json!({ "do": "search", "words": word, "asked": asked }));
             all.push(json!({ "do": "search", "words": word, "history_too": true, "asked": asked }));
-            all.push(json!({ "do": "search", "facts": [{ "field": "text", "content": word }], "asked": asked }));
+            all.push(json!({ "do": "search", "facts": [{ "field": "dna:text", "content": word }], "asked": asked }));
             all.push(json!({ "do": "alias", "alias": word, "asked": asked }));
             all.push(json!({ "do": "named", "name": word, "asked": asked }));
         }
@@ -269,10 +270,10 @@ impl World {
         // Who awaits: the inbox asks so.
         all.push(json!({
             "do": "connecting", "asked": asked,
-            "connects": [{ "role": "field", "to": "awaits" }, { "role": "value", "to": self.people[1] }],
+            "connects": [{ "role": "field", "to": "dna:awaits" }, { "role": "value", "to": self.people[1] }],
         }));
         for set in &self.lists {
-            all.push(json!({ "do": "members", "set": set, "fields": ["name"], "asked": asked }));
+            all.push(json!({ "do": "members", "set": set, "fields": ["dna:name"], "asked": asked }));
             all.push(json!({ "do": "members", "set": set, "part": { "from": "last", "most": 2 }, "asked": asked }));
             all.push(json!({
                 "do": "connecting", "connects": [{ "role": "set", "to": set }], "part": {}, "count_to": 1000, "asked": asked,
@@ -455,10 +456,10 @@ fn check_world(seed: u64, store: Box<dyn Store>) {
         let view = world.views[0].clone();
         let remove = json!({ "do": "remove", "datum": target, "by": world.people[by], "view": view });
         let context = format!("seed {seed}, round {round}, {remove}");
+        // A removal holds in every view, whoever recorded it and in whichever view (store#R12).
         let gone_in = |world: &World, view: usize, removes: &[String]| -> BTreeMap<String, BTreeSet<String>> {
-            let is_included = by < [2, 1][view];
             let mut gone = BTreeMap::new();
-            for one in removes.iter().filter(|_| is_included) {
+            for one in removes {
                 let merged = world.merged(one, view);
                 if merged.iter().all(|one| removes.contains(one)) {
                     gone.extend(merged.iter().map(|one| (one.clone(), merged.clone())));
@@ -477,11 +478,11 @@ fn check_world(seed: u64, store: Box<dyn Store>) {
             }
         };
         let removes: Vec<String> = told["removes"].as_array().unwrap().iter().map(text).collect();
-        for view in 0..2 {
+        for (view, before) in before.iter().enumerate() {
             let gone = gone_in(&world, view, &removes);
-            let is_partly = removes.iter().any(|one| !gone.contains_key(one)) && by < [2, 1][view];
+            let is_partly = removes.iter().any(|one| !gone.contains_key(one));
             for (question, now) in world.answers(view) {
-                let was = &before[view][&question];
+                let was = &before[&question];
                 let asked: Value = serde_json::from_str(&question).unwrap();
                 let context = format!("{context}\nview {view}: {question}{}", short(was, &now));
                 if gone.is_empty() && !is_partly {
@@ -527,10 +528,25 @@ fn check_world(seed: u64, store: Box<dyn Store>) {
                                 .iter()
                                 .flat_map(|set| listed(&members, &json!({ "sets": [set] })));
                             for member in texts {
-                                let says =
-                                    json!({ "do": "state", "thing": member, "field": "text", "asked": asked["asked"] });
-                                let state = world.told(&says)["state"].to_string();
-                                assert!(!state.contains("\"facts\":[{"), "R1140: {member} {context}");
+                                let says = json!({ "do": "state", "thing": member, "field": "dna:text", "asked": asked["asked"] });
+                                // A thread is one in the scope in which it is listed.
+                                let answers = was["answers"].as_array().unwrap().iter();
+                                let had = answers.filter(|one| {
+                                    one["threads"].as_array().unwrap().iter().any(|one| one["id"] == *set)
+                                });
+                                let scopes: Vec<&Value> = had.map(|one| &one["scope"]).collect();
+                                let state = world.told(&says)["state"].clone();
+                                for state in state.as_array().unwrap() {
+                                    // What is said of another one that it was merged with makes it no message.
+                                    let is_said = scopes.contains(&&state["scope"])
+                                        && state["facts"].as_array().into_iter().flatten().any(|fact| {
+                                            fact["connects"]["subject"]
+                                                .as_array()
+                                                .unwrap()
+                                                .contains(&member.as_str().into())
+                                        });
+                                    assert!(!is_said, "R1140: {member} {state} {context}");
+                                }
                             }
                         }
                         assert!(found.iter().all(|one| expected.contains(one)), "R1140: {context}");
@@ -542,6 +558,16 @@ fn check_world(seed: u64, store: Box<dyn Store>) {
                         continue;
                     }
                     "search" if is_history => {
+                        // Of those that were merged and are all removed, the first recorded is given (R1064).
+                        let number = |id: &String| id.rsplit('/').next().and_then(|one| one.parse::<u64>().ok());
+                        for one in expected.iter_mut().chain(&mut found) {
+                            if let Some(first) = gone
+                                .get(one)
+                                .and_then(|merged| merged.iter().min_by_key(|id| number(id)))
+                            {
+                                *one = first.clone();
+                            }
+                        }
                         expected.sort();
                         found.sort();
                     }
@@ -637,15 +663,15 @@ fn it_is_so_in_a_file_too() {
     std::fs::remove_dir_all(&folder).unwrap();
 }
 
-/// Every history of up to four removals of two things and of earlier removals, by two authors of whom one view counts one.
+/// Every history of up to four removals of two things and of earlier removals, by two authors, as two views see them.
 #[test]
 fn every_short_history_of_removals_ends_as_the_words_say() {
     // Each step names a target, 0 or 1 for a thing and more for an earlier step, and who does it.
-    fn plain(steps: &[(usize, usize)], target: usize, authors: usize) -> bool {
+    fn plain(steps: &[(usize, usize)], target: usize) -> bool {
         steps
             .iter()
             .enumerate()
-            .any(|(at, (of, by))| *of == target && *by < authors && !plain(steps, at + 2, authors))
+            .any(|(at, (of, _))| *of == target && !plain(steps, at + 2))
     }
     fn go(steps: &mut Vec<(usize, usize)>, count: &mut usize) {
         if !steps.is_empty() {
@@ -657,11 +683,11 @@ fn every_short_history_of_removals_ends_as_the_words_say() {
                 let removal = json!([{ "connects": { "removes": made[*of], "starts at": "#recording" } }]);
                 made.extend(world.capture(*by, removal));
             }
-            for (view, authors) in [(0, 2), (1, 1)] {
+            for view in 0..2 {
                 let newest = json!({ "do": "newest", "asked": { "view": world.views[view] } });
                 let newest = listed(&newest, &world.told(&newest));
                 for (at, thing) in things.iter().enumerate() {
-                    let is_gone = plain(steps, at, authors);
+                    let is_gone = plain(steps, at);
                     assert_eq!(!is_gone, newest.contains(thing), "K60: {steps:?} {at}");
                 }
                 let removed = world.told(&json!({ "do": "removed", "asked": { "view": world.views[view] } }));
@@ -672,7 +698,7 @@ fn every_short_history_of_removals_ends_as_the_words_say() {
                     .flat_map(|one| one["removes"].as_array().unwrap().iter().map(text))
                     .collect();
                 let expected: BTreeSet<String> = (0..2)
-                    .filter(|at| plain(steps, *at, authors))
+                    .filter(|at| plain(steps, *at))
                     .map(|at| things[at].clone())
                     .collect();
                 assert_eq!(removed, expected, "R1150: {steps:?}");

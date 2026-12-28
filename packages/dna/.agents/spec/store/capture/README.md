@@ -41,8 +41,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.decided-by: decisions#D86 -->
   - **UC3.7** (assumed) A question that must find nothing cannot be answered, or its answer cannot tell: refused (E113).
     <!-- ail sdd.decided-by: decisions#D86 -->
-  - **UC3.8** (assumed) The capture would remove the view that always stays, or leave a view that includes nobody: refused (E925).
-    <!-- ail sdd.decided-by: decisions#D162 -->
+  - **UC3.8** (assumed) The capture would remove the view that always stays: refused (E925).
+    <!-- ail sdd.decided-by: decisions#{D162, D221} -->
   - **UC3.9** (assumed) The capture names as its view a datum that is no view and replaced none: refused (E926).
     <!-- ail sdd.decided-by: decisions#D180 -->
 
@@ -91,8 +91,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC51.2** (assumed) It is removed already, or is back already: refused (E912).
     <!-- ail -->
-  - **UC51.3** (assumed) The datum is a view that does not include who asks, the view in use, or the one that always stays: refused (E913).
-    <!-- ail -->
+  - **UC51.3** (assumed) The datum is the view that is fixed for the way into DNA, and the request names none, or it is the view that always stays: refused (E913).
+    <!-- ail sdd.decided-by: decisions#{D222, D229} -->
 
 ## Decision graph
 
@@ -108,7 +108,7 @@ flowchart TD
   C -->|E105: the store cannot take it| full[Refused, and none of it held]
   C -->|E106: DNA or the machine stops before confirming| cut[Kept whole or not at all]
   C -->|E112: a question that must find nothing finds something| there[Refused, naming what was found]
-  C -->|E925: it would remove the view that always stays, or leave a view with nobody| lasting[Refused, saying why]
+  C -->|E925: it would remove the view that always stays| lasting[Refused, saying why]
   C -->|E926: what it names as its view is no view, and replaced none| noview[Refused, naming what it named]
   C -->|E113: such a question cannot be answered, or cannot tell| unsure[Refused, saying why]
   X([An edit of a fact])
@@ -121,7 +121,7 @@ flowchart TD
   Z -->|E910: it can be removed| z1[A removal of it]
   Z -->|E911: it is a word, a field in use, or something that a removal does not end| z2[Refused, saying why]
   Z -->|E912: it is removed already, or is a removal that is itself removed| z3[Refused, naming what removed it]
-  Z -->|E913: it is the view in use, the view that always stays, or a view that does not include who asks| z4[Refused, saying why]
+  Z -->|E913: it is the view that is fixed for the way into DNA, and the request names none, or the view that always stays| z4[Refused, saying why]
 ```
 
 ## Criteria
@@ -186,23 +186,21 @@ flowchart TD
   <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D117 -->
 - **R139** (assumed) DNA adds no mention (K49 of the parent) that a request does not give as a fact of its own: none for a post, and none for a text that names a participant (E100).
   <!-- ail sdd.from: UC3, store#K49; sdd.decided-by: decisions#D119 -->
-- **R1142** (assumed) A capture after which a view that includes somebody would include nobody is refused, and nothing is recorded, because nothing that anybody records would then have effect in the view, not even what includes somebody again. It is so for every view, also one that was removed, and in whatever way the capture corrects what says whom the view includes, or a correction of that: by withdrawing it or by replacing it. A capture that also includes somebody else in the view is kept. So is one that has no effect on the view, such as one of somebody whom the view does not include (store#R18), or a removal of what includes somebody, because only a correction changes a view. The cause is the one that store#R32 has for a change of a view (E925).
-  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D162 -->
-- **R1250** (assumed) The recording of a capture names one view at most, in the role `recorded in view`. Which one that is, is said in R1200 of the parent. Until the new views take effect (K61 of the parent), a capture that R1200 would refuse for naming no view is recorded in the only view that is not removed, and in none when there are several. Which views are there is read from the store as it is just before the capture (E100).
-  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#{D165, D180} -->
-- **R1251** (assumed) Where a capture sets up several views (R1200 of the parent), the first of them is the one that it makes a view first. A recording that is in the store already keeps the view that it names, or that it names none (E100).
-  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D180 -->
-- **R1252** (assumed) A capture that names a datum as its view is recorded in it when that datum is a view just before the capture, or replaced a view, directly or through others (K69 of the parent), also beside something else, such as a list. It is so too when that datum was removed, or withdrawn, and is named by its identity (ask#R1147). A capture that names any other datum as its view is refused, naming it, and nothing is recorded. A request that gives any other datum as the view that is fixed for its way into DNA (R24 of the parent) is refused too. A command or a tool for agents that names a view itself gives no fixed one (E100, E926).
-  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D180 -->
-- **R1253** (assumed) What R1250 to R1252 say of a capture holds for every recording that DNA makes: also for those of an edit, a removal, a view that is set up, an erasure, a drop, and the record of a copy. Where such a request names a view for what it is to decide, it names it for the recording too, unless R1200 of the parent says otherwise. The view that is fixed for the way into DNA allows an erasure that names none, and the erasure is not recorded in it (R1200 of the parent) (E100).
-  <!-- ail sdd.from: UC3, copy#R711; sdd.decided-by: decisions#D180 -->
-- **R1254** (assumed) Until the new views take effect (K61 of the parent), in which view something was recorded changes no answer, except that a request is refused by R1252, and that wherever the service gives a recording with its author, it gives the view too, or says that there is none, and that the recording connects its view in the role `recorded in view`, as it connects its author in `by`. (E100).
-  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D180 -->
+- **R1250** (assumed) The recording of a capture names one view at most, in the role `recorded in`. Which one that is, or that the capture is refused for naming none, is said in R1200 of the parent. Which views are there is read from the store as it is just before the capture (E100).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#{D165, D180, D221, D176, D227} -->
+- **R1251** (assumed) A recording that is in the store already keeps the view that it names, or that it names none (E100).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#{D180, D223} -->
+- **R1252** (assumed) A capture that names a datum as its view is recorded in it when that datum is a view just before the capture, or replaced a view, directly or through others (K69 of the parent), also beside something else, such as a list, or when it is the view that the capture itself sets up (store#R1274). It is so too when that datum was removed, or withdrawn, and is named by its identity (ask#R1147). A capture that names any other datum as its view, or the view of erasures (store#R1277), is refused, naming it, and nothing is recorded, but for an erasure (R1253). A request that gives any other datum as the view that is fixed for its way into DNA (R24 of the parent) is refused too. A command or a tool for agents that names a view itself gives no fixed one (E100, E926).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#{D180, D228} -->
+- **R1253** (assumed) What R1250 to R1252 say of a capture holds for every recording that DNA makes: also for those of an edit, a removal, a view that is set up, an erasure, a drop, and the record of a copy. Where such a request names a view for what it is to decide, it names it for the recording too, unless R1200 of the parent says otherwise. No view that a request for an erasure names, or that is fixed for its way into DNA, decides where the erasure is recorded, and an erasure needs none. So it is accepted also when it names the view of erasures, or when the fixed one is no view (E100).
+  <!-- ail sdd.from: UC3, copy#R711; sdd.decided-by: decisions#{D180, D228} -->
+- **R1254** (assumed) Wherever the service gives a recording with its author, it gives the view too, or says that there is none. The recording connects its view in the role `recorded in`, as it connects its author in `by` (E100).
+  <!-- ail sdd.from: UC3; sdd.decided-by: decisions#{D180, D221, D227} -->
 
 ### UC4
 
-- **R119** (induced) A correction of a datum by someone who is not its author, and is included in no view, is kept (E100).
-  <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#D19 -->
+- **R119** (assumed) A correction of a datum by someone who is not its author is kept, and counts as one by its author does (store#R1204) (E100).
+  <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#{D19, D221} -->
 - **R120** (induced) A capture in which a correction, or a removal (ask#R1032), names a datum of the same capture is refused, naming that datum (E103).
   <!-- ail sdd.from: UC4, dna-spec; sdd.decided-by: decisions#D35 -->
 - **R121** (assumed) A correction of a recording, or of a record of an erasure, a drop, or a copy (K35), is kept, and changes nothing that the recording gives and nothing that DNA reports as erased, dropped, or copied (E100).
@@ -238,12 +236,12 @@ flowchart TD
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D147 -->
 - **R1022** (assumed) An edit can name further facts, each with its new value, under `also`, with one meaning, start, and author for all. All are edited in one capture, or none is when one of them is refused (E101, E107, E108).
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D147 -->
-- **R1074** (assumed) An edit of a kept answer (K38) that says that something happened, and that is given no `derived_from`, makes a fact that is derived from what holds now. It names in the role `derived from`, for each source of the named fact, or, when that names none, of what it replaced, what holds in the place of that source (derive#R1086), each once. A source in whose place nothing holds is left out, unless its `why` is `not-counted`: such a source is named again, so DNA cannot tell of the new fact in this view (derive#R816), and still tells of it in a view that counts who recorded the source. Such a source gives way only to the other edits of the same capture, in two steps. The first step leaves out each edit whose new fact starts later, so that what it names holds on. Of the rest it takes those that name a datum that derive#R1086 looks at for this source in this view, the source included, or one that such a datum replaced, directly or through others, and of several that name the same datum only the last. When it finds any, their new facts are named in place of the source, and nothing else is named for it. This step is passed over when the edit whose sources these are names such a datum itself, or ends one of the datums that the second step takes. The second step is for when the first names nothing. It takes what holds in the place of the source for a question that counts those whom the view counts, and also who recorded the source, or, when nothing holds there for that question either, each datum at the end of what took the place of the source, through any number of steps. For each of these that the capture ends, as below, the new fact that ends it is named, and the source is named again only when one of them does not end. When all are left out, the new fact names none and is no kept answer. The sources that the new fact names so count as read at its capture, unless a source names the moment itself (K40). A fact that the same capture ends holds no more: one that an edit of it names, or that the new fact of an edit follows (R1036), or that replaced such a one, directly or through others, or ends as the later one of its line (ask#R213), unless it holds on because that new fact starts later. In its place comes that new fact, or the last of them in the order of the edits when there are several. This goes for the new fact of this very edit too, but a fact never names itself. When only that new fact would be in the place of a source, the source is left out, with `ended` as `why`. The answer gives in `sources_moved` each source in whose place the new fact names another datum, or another beside it, as `datum`, with all that it names there as `now`; and in `sources_left_out` each one that was left out, as `datum`, with the word of derive#R1086 as `why`, which is never `not-counted`. Each is given once for all facts of the capture, and a list with nothing in it is left out. An edit can name others as `derived_from`, and then has only those (R1087). An edit that says that it was recorded wrongly names only sources that are given as `derived_from`, and otherwise keeps those of what it replaces, read when that was captured (K38), so what made the text stale is not hidden by another wording. The exception is a text that derive#R820 makes unknown, by a source that had ended, or a plan that had been called off, before it was captured. DNA could never tell of it again, so a correction of it names its sources as an edit does that says that something happened. When it would so name no source at all, not even one that is not counted, it keeps those of what it replaces after all. `derived_from` holds for each fact that an edit names under `also` (R1022) (E107, E108).
-  <!-- ail sdd.from: UC5, derive#UC34; sdd.decided-by: decisions#{D150, D154} -->
-- **R1087** (assumed) An edit that is given a source under `derived_from` which does not hold, so that the list of derive#R1086 for it does not have the source itself, is refused with the cause `source-ended`, naming that source and what holds in its place, if anything does, and nothing is captured. So is one that names the fact that it edits, unless that fact holds on because the new one starts later, and then nothing is named to take its place. A source that another edit of the same capture takes the place of is not refused, and the new fact of that edit is named for it. A source that the view in use does not count is not refused either, and DNA says of the new fact that it cannot tell (derive#R816). A capture that is no edit takes any source, because it can say when it was read (K40) (E111).
-  <!-- ail sdd.from: UC5, derive#UC34; sdd.decided-by: decisions#D150 -->
-- **R1034** (assumed) An edit of a fact that was removed (ask#R1032), as the view in use counts it, is refused with a cause of its own, so of a removal and an edit that do not know of each other, the later one is not kept without a word (E111).
-  <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D147 -->
+- **R1074** (assumed) An edit of a kept answer (K38) that says that something happened, and that is given no `derived_from`, makes a fact that is derived from what holds now. It names in the role `derived from`, for each source of the named fact, or, when that names none, of what it replaced, what holds in the place of that source (derive#R1086), each once. A source in whose place nothing holds is left out. When all are left out, the new fact names none and is no kept answer. The sources that the new fact names so count as read at its capture, unless a source names the moment itself (K40). A fact that the same capture ends holds no more: one that an edit of it names, or that the new fact of an edit follows (R1036), or that replaced such a one, directly or through others, or ends as the later one of its line (ask#R213), unless it holds on because that new fact starts later. In its place comes that new fact, or the last of them in the order of the edits when there are several. This goes for the new fact of this very edit too, but a fact never names itself. When only that new fact would be in the place of a source, the source is left out, with `ended` as `why`. The answer gives in `sources_moved` each source in whose place the new fact names another datum, or another beside it, as `datum`, with all that it names there as `now`; and in `sources_left_out` each one that was left out, as `datum`, with the word of derive#R1086 as `why`. Each is given once for all facts of the capture, and a list with nothing in it is left out. An edit can name others as `derived_from`, and then has only those (R1087). An edit that says that it was recorded wrongly names only sources that are given as `derived_from`, and otherwise keeps those of what it replaces, read when that was captured (K38), so what made the text stale is not hidden by another wording. The exception is a text that derive#R820 makes unknown, by a source that had ended, or a plan that had been called off, before it was captured. DNA could never tell of it again, so a correction of it names its sources as an edit does that says that something happened. When it would so name no source at all, it keeps those of what it replaces after all. `derived_from` holds for each fact that an edit names under `also` (R1022) (E107, E108).
+  <!-- ail sdd.from: UC5, derive#UC34; sdd.decided-by: decisions#{D150, D154, D221} -->
+- **R1087** (assumed) An edit that is given a source under `derived_from` which does not hold, so that the list of derive#R1086 for it does not have the source itself, is refused with the cause `source-ended`, naming that source and what holds in its place, if anything does, and nothing is captured. So is one that names the fact that it edits, unless that fact holds on because the new one starts later, and then nothing is named to take its place. A source that another edit of the same capture takes the place of is not refused, and the new fact of that edit is named for it. A capture that is no edit takes any source, because it can say when it was read (K40) (E111).
+  <!-- ail sdd.from: UC5, derive#UC34; sdd.decided-by: decisions#{D150, D221} -->
+- **R1034** (assumed) An edit of a fact that was removed (ask#R1032) is refused with a cause of its own, so of a removal and an edit that do not know of each other, the later one is not kept without a word (E111).
+  <!-- ail sdd.from: UC5; sdd.decided-by: decisions#{D147, D221} -->
 - **R129** (assumed) Two edits that name the same fact are both kept, each as a fact of its own (E107, E108).
   <!-- ail sdd.from: UC5; sdd.decided-by: decisions#D37 -->
 - **R130** (assumed) An edit that names a datum which is no fact, which the store does not hold, or which was dropped, is refused, naming it (E111).
@@ -253,28 +251,28 @@ flowchart TD
 
 - **R1130** (assumed) A request to remove a datum captures, as said by the author, one removal (ask#R1032) that names it and starts at its own recording. Beside its recording, with the reason when one is given, nothing else is recorded, and nothing is deleted (E910).
   <!-- ail sdd.from: UC51, dna-spec; sdd.decided-by: decisions#D151 -->
-- **R1131** (assumed) When the datum is merged with others in the view in use, the one removal names it, and each of the others that is not removed, so that the whole is removed, and one identity brings it back (E910).
-  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
+- **R1131** (assumed) When the datum is merged with others, the one removal names it, and each of the others that is not removed, so that the whole is removed, and one identity brings it back (E910).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D151, D221} -->
 - **R1132** (assumed) A request to remove a removal brings back what that removal took away, as far as nothing else removes it. When the removal had itself brought something back, that is removed again. Of several merged datums of which one was erased as a whole since, the others come back, and the erased one stays removed. The answer says which datums are there again and which are removed, and by what those still are (E910).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1133** (assumed) Anyone can remove what somebody else recorded. The removal counts for the questions that count its author, as a correction does, and for no others. Only for the removal of a view does the view itself decide this (ask#R1147). So a removal of anything else by somebody whom the view in use does not include is recorded and changes nothing there, and the answer says so (E910).
-  <!-- ail sdd.from: UC51, ask#R1032; sdd.decided-by: decisions#D151 -->
+- **R1133** (assumed) Anyone can remove what somebody else recorded, in whichever view, and the removal counts in every view. It can be taken back by anyone (R1132) (E910).
+  <!-- ail sdd.from: UC51, ask#R1032; sdd.decided-by: decisions#{D151, D221, D222, D233} -->
 - **R1134** (assumed) A request to remove is refused for a word of the starting vocabulary, a recording, a record of an erasure, a drop, or a copy (K35 of the parent), a merge, a part of a view, and a withdrawal. The refusal names the cause (E911).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1135** (assumed) A request to remove a datum that is in use as a field is refused. It is in use while some view reads it by a rule, or some fact in that field, whoever recorded it and in whatever scope, is now neither corrected nor removed by anybody, and is about something that is not now removed (E911).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1136** (assumed) A request to remove what is removed already in the view in use, or for a view in that view itself (ask#R1147), is refused, and names each removal with who recorded it and when. A datum whose merged whole is not removed is not refused as removed already (K60 of the parent). A request to remove a removal that is itself removed is refused in the same way. One for a datum that was corrected is refused, naming what is in its place. One for a datum that is in a scope with a timeline of its own is refused, because it cannot end now (E912).
-  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1137** (assumed) A view is removed (ask#R1147) only by somebody whom that view itself includes when they ask, whatever view is in use. The same holds for a removal of its removal, and so on in turn. A request by anyone else is refused, and nothing is recorded. So is a request after which the view in use would be removed. In a request, the view that always stays comes before all of this (R1140, R1141). The command line reads who acts before it sends one, and may refuse that first (reach#R882), except in `view remove` (reach#R1181) (E913).
-  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
+- **R1136** (assumed) A request to remove what is removed already is refused, and names each removal with who recorded it and when. A datum whose merged whole is not removed is not refused as removed already (K60 of the parent). A request to remove a removal that is itself removed is refused in the same way. One for a datum that was corrected is refused, naming what is in its place. One for a datum that is in a scope with a timeline of its own is refused, because it cannot end now (E912).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D151, D221} -->
+- **R1137** (assumed) A request that names no view, and after which the view that is fixed for its way into DNA (R24 of the parent) would be removed, is refused, and nothing is recorded. In a request, the view that always stays comes before this (R1140, R1141) (E913).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D151, D222, D229} -->
 - **R1138** (assumed) The answer to a request to remove gives the identity of the removal, the datums that it names, the point of the change, and how many facts link to them as their value, looking at no more than 100,000. For something that was brought back it gives each of its aliases that leads to another datum too by now, with that datum (E910).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1139** (assumed) The checks of a request to remove and the capture are one step, so of two such requests for one datum at once, one is refused (E912).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1140** (approved) The view `main`, which began the store, is never removed or erased (forget#R1166). Whatever would do so is refused, whoever asks and in whatever way, and nothing is recorded (E913).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D162 -->
-- **R1141** (assumed) What R1140 keeps is the view itself, known by its identity: the one that was set up first in the store, whatever it is called. In a store whose first view an earlier DNA let somebody remove, it is the one that was set up first of those that are not removed (ask#R1147), so it is the same for everybody. A request to remove is refused, and so is any capture, also of one whom that view does not include, when it names that view as removed, or when it removes, withdraws, or corrects a removal without which that view would be removed, whatever the correction says. The refusal has a cause of its own. It names the view, whatever it is called, and says that it is a built-in view and cannot be removed, or, when it was to be erased (forget#R1166), that it cannot be erased (E913, E925).
-  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D162 -->
+- **R1141** (assumed) What R1140 keeps is the view itself, known by its identity: the one that was set up first in the store, whatever it is called. In a store whose first view an earlier DNA let somebody remove, it is the one that was set up first of those that are not removed (ask#R1147). A request to remove is refused, and so is any capture when it names that view as removed, or when it removes, withdraws, or corrects a removal without which that view would be removed, whatever the correction says. The refusal has a cause of its own. It names the view, whatever it is called, and says that it is a built-in view and cannot be removed, or, when it was to be erased (forget#R1166), that it cannot be erased (E913, E925).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D162, D222} -->
 
 ## Open questions
 

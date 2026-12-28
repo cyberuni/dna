@@ -58,26 +58,23 @@ pub enum Told {
     Aliases(String),
     /// The datum, to show what holds for it and its aliases, and the view.
     Aliased(String, String),
-    /// The alias, the included one whose name it is too, the one it leads to, and the view.
-    Shadowed(String, String, String, String),
     /// What a taken alias leads to, the alias, the author, and the view.
     Taken(Vec<String>, String, String, String),
     /// The alias, one of those it leads to, the author, and the view.
     Remove(String, String, String, String),
     /// The alias and the new one, one of those it leads to, the author, and the view.
     Change([String; 2], String, String, String),
-    /// Those that have a name and that the view does not include, and the view.
-    Include(Vec<String>, String),
-    Views,
+    /// The text that leads to nothing in the view in use, and what it leads to elsewhere, each with the views that have it.
+    Elsewhere(String, Vec<(String, Vec<String>)>),
     /// The words of the command that needs a view, and one of the views, or none when there are too many to choose for
     /// the one who asks.
     InView(Vec<String>, Option<String>),
+    /// The words of a command as they should have been typed, and the view.
+    Again(Vec<String>, Option<String>),
     /// The set, and the view.
     Show(String, Option<String>),
     /// Commands as their words, and the view.
     Commands(Vec<Vec<Word>>, Option<String>),
-    /// The thing and field, and the view.
-    History([String; 2], String),
     /// The topics that are near the one that no page has.
     Pages(Vec<&'static str>),
     /// The words that name nothing, the view, and whether something that is removed had this name.
@@ -137,6 +134,11 @@ impl Out<'_> {
     /// Whether the command itself names the view, and not only the environment or the store.
     pub fn names_a_view(&self) -> bool {
         steps::names_a_view(self.typed.words)
+    }
+
+    /// The words that were typed.
+    pub fn words(&self) -> &[String] {
+        self.typed.words
     }
 
     pub fn steps(&self) -> Steps<'_> {
@@ -296,9 +298,15 @@ pub fn run() -> ExitCode {
                 let named = words
                     .iter()
                     .any(|word| word == "--store" || word.starts_with("--store="));
-                return refuse(stop, format, &path, programs, store.as_deref().filter(|_| named));
+                return refuse(
+                    stop,
+                    format,
+                    &path,
+                    programs,
+                    (&words, store.as_deref().filter(|_| named)),
+                );
             }
-            return refuse(Stop::NotUnderstood(said), format, &path, programs, None);
+            return refuse(Stop::NotUnderstood(said), format, &path, programs, (&words, None));
         }
     };
     let format = form_of(&path, typed.format);
@@ -333,7 +341,7 @@ pub fn run() -> ExitCode {
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,
-        Err(stop) => refuse(stop, format, &path, programs, out.typed.store),
+        Err(stop) => refuse(stop, format, &path, programs, (&words, out.typed.store)),
     }
 }
 
@@ -424,7 +432,7 @@ fn after_refusal(refused: &Value, store: Option<&str>) -> Vec<String> {
 }
 
 /// The commands that are offered after a refusal of a composed command.
-fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
+fn next_steps(next: Told, words: &[String], store: Option<&str>) -> Vec<String> {
     use steps::written;
     let mut steps = Steps::new(steps::Typed {
         words: &[],
@@ -440,22 +448,9 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
                 steps.offer(&["alias", "add", &other, ALIAS, "--by", IDENTITY], Some(&view));
             }
         }
-        Told::Include(found, view) => {
-            steps.datums(&found, Some(&view));
-            if let Some(first) = found.first() {
-                let view = written(&view);
-                steps.offer(&["view", "change", &view, "--include", first, "--by", IDENTITY], None);
-            }
-        }
         Told::Recent => steps.offer(&["change", "recent"], None),
         Told::Aliases(view) => steps.offer(&["alias", "list"], Some(&view)),
         Told::Aliased(datum, view) => steps.offer(&["datum", "show", &datum], Some(&view)),
-        Told::Shadowed(alias, named, other, view) => {
-            let alias = written(&alias);
-            steps.offer(&["alias", "remove", &alias, "--by", &named], Some(&view));
-            let view = written(&view);
-            steps.offer(&["view", "change", &view, "--include", &other, "--by", &named], None);
-        }
         Told::Taken(found, alias, by, view) => {
             let ids: Vec<_> = found.iter().map(String::as_str).collect();
             steps.datums(&found, Some(&view));
@@ -478,13 +473,23 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
                 Some(&view),
             );
         }
-        Told::Views => steps.offer(&["view", "list"], None),
+        Told::Elsewhere(text, each) => {
+            for (id, views) in each {
+                match views.as_slice() {
+                    // Its identity is taken in every view.
+                    [] => steps.again_as(words, &text, &id),
+                    [one] => steps.again_within(words, one),
+                    _ => steps.again_within(words, VIEW),
+                }
+            }
+        }
         Told::InView(words, view) => {
             let view = view.as_deref().unwrap_or(VIEW);
             steps.export("DNA_VIEW", view);
             steps.again_in(words, view);
             steps.offer(&["view", "list"], None);
         }
+        Told::Again(words, view) => steps.again_with(words, view.as_deref()),
         Told::Show(set, view) => steps.offer(&["set", "show", &written(&set)], view.as_deref()),
         Told::Commands(commands, view) => {
             for words in commands {
@@ -497,10 +502,6 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
                 steps.search(&words, &view, true);
             }
             steps.search(&words, &view, false);
-        }
-        Told::History([thing, field], view) => {
-            let [thing, field] = [written(&thing), written(&field)];
-            steps.offer(&["fact", "show", &thing, &field, "--history"], Some(&view));
         }
         // A next step of `docs` names no store.
         Told::Pages(near) => {
@@ -519,7 +520,13 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
     steps.all()
 }
 
-fn refuse(stop: Stop, format: Format, path: &[String], programs: bool, store: Option<&str>) -> ExitCode {
+fn refuse(
+    stop: Stop,
+    format: Format,
+    path: &[String],
+    programs: bool,
+    (words, store): (&[String], Option<&str>),
+) -> ExitCode {
     let is_install = path.first().is_some_and(|one| one == "install-this");
     let help = || vec![format!("dna {} --help", path.join(" ")).replace("  ", " ")];
     let (mut refused, status, steps) = match stop {
@@ -532,9 +539,9 @@ fn refuse(stop: Stop, format: Format, path: &[String], programs: bool, store: Op
             let steps = after_refusal(&refused, store);
             (refused, ExitCode::FAILURE, steps)
         }
-        Stop::Offered(refused, next) => (refused, ExitCode::FAILURE, next_steps(*next, store)),
+        Stop::Offered(refused, next) => (refused, ExitCode::FAILURE, next_steps(*next, words, store)),
         Stop::Misread(refused, next) => {
-            let steps = next_steps(*next, store);
+            let steps = next_steps(*next, words, store);
             let steps = match steps.is_empty() && refused["cause"] == "not-understood" {
                 true => help(),
                 false => steps,
@@ -687,15 +694,6 @@ pub fn is_understood(words: &[String]) -> bool {
     }
 }
 
-/// The only view of a store, when it has one.
-fn only_view(client: &Client) -> Result<Option<String>, Stop> {
-    let views = client.ask(&json!({ "do": "views", "most": 2 }), Duration::ZERO)?;
-    Ok(match views["views"].as_array().map(Vec::as_slice) {
-        Some([one]) => called(one).map(Into::into),
-        _ => None,
-    })
-}
-
 /// The view of the command that was typed: `None` for one that takes none, and an empty one inside when nobody named it.
 /// The commands of `view` say themselves which one they use, and what goes on for long only uses one that is named
 /// (reach#R883).
@@ -723,21 +721,6 @@ fn by_typed(matches: &ArgMatches) -> Option<String> {
     typed
         .or_else(|| std::env::var("DNA_BY").ok())
         .filter(|by| !by.trim().is_empty())
-}
-
-/// The same command, as if the environment named this view.
-fn used_in(view: &str) -> Result<Typed, clap::Error> {
-    fn with(command: clap::Command, view: &'static str) -> clap::Command {
-        let command = command.mut_args(|arg| match arg.get_env().and_then(|name| name.to_str()) {
-            Some("DNA_VIEW") => arg.default_value(view),
-            _ => arg,
-        });
-        command.mut_subcommands(|one| with(one, view))
-    }
-    // `clap` keeps the values it is built with for as long as the program runs, which is one command.
-    let view = Box::leak(view.to_owned().into_boxed_str());
-    let matches = with(Typed::command(), view).try_get_matches()?;
-    Typed::from_arg_matches(&matches)
 }
 
 /// In a store without a view, a refusal for want of one says how to make the first (reach#R1184).
@@ -770,64 +753,68 @@ fn without_a_view(client: &Client, named: Option<&str>, stop: Stop) -> Stop {
 }
 
 /// How many views a refusal names, however many the store has.
-const NAMED: usize = 3;
+pub const NAMED: usize = 3;
 
-/// What to do when the store has several views and none is in use.
-pub const WHICH_VIEW: &str = "say which view to use: set DNA_VIEW, or give --view";
+/// A few of the views of a store, for one who named none (reach#R1183).
+pub struct SomeViews {
+    pub count: usize,
+    /// All of them, the one that was set up first first, or, when they are too many, the newest first.
+    named: Vec<String>,
+    /// The only one.
+    pub only: Option<Value>,
+}
 
-/// Where several views are there and none is named, names a few, and says how to use one (reach#R1183).
-fn which_view(client: &Client, words: &[String], by: Option<&str>, stop: Stop) -> Stop {
+impl SomeViews {
+    pub fn of(names: &Names<'_>) -> Result<Self, Stop> {
+        let mut views = names.ask(&json!({ "do": "views", "most": NAMED }))?;
+        let count = views["count"].as_u64().unwrap_or_default() as usize;
+        if count > NAMED {
+            views = names.ask(&json!({ "do": "views", "most": NAMED, "newest_first": true }))?;
+        }
+        let all = views["views"].as_array().map(Vec::as_slice).unwrap_or_default();
+        Ok(SomeViews {
+            count,
+            named: all.iter().filter_map(called).map(Into::into).collect(),
+            only: all.first().filter(|_| count == 1).cloned(),
+        })
+    }
+
+    /// Tells them in an answer or a refusal.
+    pub fn put(&self, told: &mut Value) {
+        if self.count <= NAMED {
+            told["views"] = self.named.clone().into();
+            return;
+        }
+        told["views_count"] = self.count.into();
+        told["newest"] = self.named.clone().into();
+    }
+}
+
+/// Where views are there and none is in use, names a few, and says how to use one (reach#R1183).
+fn which_view(client: &Client, words: &[String], stop: Stop) -> Stop {
     match &stop {
         Stop::Refused(refused) if refused["cause"] == "no-view" => {}
         _ => return stop,
     }
-    let ask = |request: Value| client.ask(&request, Duration::ZERO);
-    let mut request = json!({ "do": "views", "most": NAMED, "newest_first": true });
-    if let Some(by) = by {
-        request["including"] = by.into();
-    }
-    let Ok(mut newest) = ask(request) else { return stop };
-    // Which of several is meant is not known.
-    if newest["several"].is_array() {
-        let Ok(all) = ask(json!({ "do": "views", "most": NAMED, "newest_first": true })) else {
-            return stop;
-        };
-        newest = all;
-    }
-    let count = newest["count"].as_u64().unwrap_or_default();
-    let is_theirs = newest["including"].is_string();
-    let each = |answer: &Value| -> Vec<String> {
-        let views = answer["views"].as_array().into_iter().flatten();
-        views.filter_map(called).map(Into::into).collect()
+    let some = match SomeViews::of(&Names::new(client, None)) {
+        Ok(some) if some.count > 0 => some,
+        _ => return stop,
     };
-    let mut message = WHICH_VIEW.to_owned();
-    if let Some(by) = by.filter(|_| !is_theirs) {
-        message.push_str(&format!(". It is not clear which views include {by:?}"));
-    }
+    let message = "say which view to use: set DNA_VIEW, or give --view";
     let mut refused = json!({ "cause": "no-view", "message": message });
-    if count as usize <= NAMED {
-        let Ok(all) = ask(json!({ "do": "views", "most": NAMED })) else {
-            return stop;
-        };
-        // The first that was set up, and of theirs when it is known who acts.
-        let Some(first) = each(&newest).pop() else { return stop };
-        refused["views"] = each(&all).into();
-        return Stop::offered(refused, Told::InView(words.to_vec(), Some(first)));
+    some.put(&mut refused);
+    let only = some.only.as_ref().and_then(called).map(Into::into);
+    Stop::offered(refused, Told::InView(words.to_vec(), only))
+}
+
+/// The view that a command names which is offered where none is in use: the only one, or a placeholder, so that DNA picks
+/// none of several (reach#R1183).
+fn only_or_any(views: &Value) -> Option<&str> {
+    match views.as_array().map(Vec::as_slice) {
+        Some([only]) => called(only),
+        Some([_, ..]) => Some(VIEW),
+        _ => None,
     }
-    refused["views_count"] = count.into();
-    let listed = each(&newest);
-    if !is_theirs {
-        refused["newest"] = listed.into();
-    } else {
-        if newest["including_count"]
-            .as_u64()
-            .is_some_and(|all| all as usize > listed.len())
-        {
-            refused["yours_count"] = newest["including_count"].clone();
-        }
-        refused["yours"] = listed.into();
-    }
-    Stop::offered(refused, Told::InView(words.to_vec(), None))
 }
 
 /// A view that was removed, with what brings it back, and what shows it (reach#R1185).
@@ -917,7 +904,7 @@ impl<'a> Cli<'a> {
         }
         let id = datum["id"].as_str().unwrap_or_default();
         let request = json!({ "asked": asked });
-        ["text", "name"]
+        ["dna:text", "dna:name"]
             .iter()
             .map(|field| {
                 let facts = facts_in(self.client, &request, id, field);
@@ -967,6 +954,34 @@ impl<'a> Cli<'a> {
         Ok(all.join(", "))
     }
 
+    /// Says of what a command asked about that it is not in the view, so that it is shown only because it was named
+    /// (store#R12).
+    pub fn tell_outside_of_view(&self, names: &Names<'_>, id: &str, told: &mut Shown<'_>) -> Result<(), Stop> {
+        let outside = names.not_in_view(&[id.to_owned()])?;
+        if !outside.is_empty() {
+            told.put("not_in_view", self.labels(names, &outside)?);
+        }
+        Ok(())
+    }
+
+    /// Says what was not in the view and is now, because something was recorded about it there (reach#R880). It is told
+    /// after the write, so what cannot be asked is left out.
+    pub fn tell_entered(&self, names: &Names<'_>, lead: &mut Vec<(&str, Value)>, answer: &mut Value) {
+        let entered = names.entered().unwrap_or_default();
+        if entered.is_empty() {
+            return;
+        }
+        if let Ok(all) = self.labels(names, &entered) {
+            let is = if entered.len() == 1 {
+                "was not in the view, and is now"
+            } else {
+                "were not in the view, and are now"
+            };
+            lead.push(("now_in_view", format!("{all} {is}").into()));
+        }
+        answer["now_in_view"] = entered.into();
+    }
+
     /// Shows what a capture made: first what each part of it is, and then every identity and the point.
     pub fn captured(&self, answer: &Value, parts: &[(&str, Value)], steps: Steps<'_>) {
         self.capture(answer, parts, &["ids", "point", "recorded_at"], steps);
@@ -1010,7 +1025,8 @@ impl<'a> Cli<'a> {
             Some(all) => all.iter().collect(),
             None => vec![one],
         });
-        let mut ids: Vec<&str> = each.filter_map(Value::as_str).collect();
+        // A word of DNA says itself, as a role without its prefix.
+        let mut ids: Vec<&str> = each.filter_map(Value::as_str).filter(|id| is_identity(id)).collect();
         ids.sort_unstable();
         ids.dedup();
         if ids.is_empty() {
@@ -1176,7 +1192,7 @@ fn newest_datums(cli: &Cli<'_>, view: Option<&str>, before: Option<&str>) -> Res
     };
     let request = match view {
         Some(view) => json!({
-            "do": "newest", "before": before, "most": most, "fields": ["name", "text"], "asked": { "view": view },
+            "do": "newest", "before": before, "most": most, "fields": ["dna:name", "dna:text"], "asked": { "view": view },
         }),
         None => json!({ "do": "newest", "before": before, "most": most }),
     };
@@ -1285,7 +1301,7 @@ fn not_a_dispute(answer: &mut Value) {
 
 /// The facts in the field `text` of a datum, read as the request that was answered reads.
 fn text_of(client: &Client, request: &Value, id: &str) -> Vec<Value> {
-    facts_in(client, request, id, "text")
+    facts_in(client, request, id, "dna:text")
 }
 
 fn facts_in(client: &Client, request: &Value, id: &str, field: &str) -> Vec<Value> {
@@ -1330,7 +1346,7 @@ fn answer(
         }
         // What a member is called and what it says are facts, which are asked for with it.
         if request["do"] == "members" && request["fields"].as_array().is_none_or(Vec::is_empty) {
-            request["fields"] = json!(["name", "text"]);
+            request["fields"] = json!(["dna:name", "dna:text"]);
         }
     }
     let mut answer = client.ask(&request, Duration::ZERO)?;
@@ -1342,6 +1358,10 @@ fn answer(
     let aliases = aliases.filter(|all| !all.is_empty()).map(Value::from);
     if let (false, Some(aliases)) = (shows, &aliases) {
         answer["aliases"] = aliases.clone();
+    }
+    let note = names.map(|names| names.words_beside(None)).transpose()?.flatten();
+    if let (false, Some(note)) = (shows, &note) {
+        answer["note"] = note.as_str().into();
     }
     if !shows {
         // Whoever sends a request of their own is a program, and gets what the service answers.
@@ -1372,7 +1392,27 @@ fn answer(
     if let Some(aliases) = &aliases {
         shown.put("aliases", aliases.clone());
     }
+    let is_cut_off = action == "members" && hides_members(&answer);
+    // A field is no part of what the question is about.
+    let mut outside = answer["not_in_view"].as_array().cloned().unwrap_or_default();
+    outside.retain(|id| {
+        let of_fields = [&request["fields"], &request["field"]];
+        !of_fields
+            .iter()
+            .any(|all| *all == id || all.as_array().is_some_and(|all| all.contains(id)))
+    });
+    let outside: Vec<Value> = outside.iter().map(|id| shown::who(&answer, id)).collect();
     shown::show(&action, answer, &how, &mut shown);
+    if !outside.is_empty() {
+        shown.put("not_in_view", outside);
+    }
+    if let Some(note) = note {
+        shown.put("note", note);
+    }
+    if let (true, Some(names)) = (is_cut_off, names) {
+        let set = request["set"].as_str().unwrap_or_default();
+        tell_outside(names, out.typed.words, set, &request["asked"], &mut shown)?;
+    }
     if let (true, Some(view)) = (aliases.is_some(), request["asked"]["view"].as_str()) {
         let thing = request["thing"].as_str().unwrap_or_default();
         shown
@@ -1381,6 +1421,40 @@ fn answer(
     }
     out.shown(shown);
     Ok(())
+}
+
+/// Says that a list has members that the view in use leaves out, and offers the command where they are (reach#R899).
+pub fn tell_outside(
+    names: &Names<'_>,
+    words: &[String],
+    set: &str,
+    asked: &Value,
+    shown: &mut Shown<'_>,
+) -> Result<(), Stop> {
+    let views = names.views_with_more(set, asked)?;
+    let of = names.typed(set);
+    shown.put(
+        "members_outside",
+        match views.is_empty() {
+            true => format!("{of} has members that are not in this view, and in no other"),
+            false => format!(
+                "{of} has members that are not in this view. They are in {}",
+                views.join(", ")
+            ),
+        },
+    );
+    match views.as_slice() {
+        [] => shown.steps.again_of_all(words),
+        [one] => shown.steps.again_within(words, one),
+        _ => shown.steps.again_within(words, VIEW),
+    }
+    Ok(())
+}
+
+/// Whether the view leaves out members of a list, by the answer to a question for them.
+pub fn hides_members(answer: &Value) -> bool {
+    let mut sets = answer["sets"].as_array().into_iter().flatten();
+    sets.any(|one| one["members_outside"] == true)
 }
 
 /// The datums of the newest changes that are captured.
@@ -1450,7 +1524,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             steps.offer(&["store", "show"], None);
             steps.offer(&["store", "check"], None);
             // A copy is made by somebody the store holds, and a new store holds nobody.
-            if !answer["runner"].is_null() {
+            if !answer["last"].is_null() {
                 steps.offer(&["store", "copy", FILE, "--by", IDENTITY], None);
             }
         }
@@ -1501,8 +1575,8 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 What::Alias { .. } => "alias",
                 _ => "thread",
             };
-            match called(&answer["views"][0]) {
-                Some(first) => steps.offer(&[group], Some(first)),
+            match only_or_any(&answer["views"]) {
+                Some(view) => steps.offer(&[group], Some(view)),
                 None => steps.command(&init::command(), None),
             }
         }
@@ -1565,18 +1639,16 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     shown::show("views", views.clone(), &how, &mut shown);
     shown::show("recent", recent.clone(), &how, &mut shown);
     let mut steps = out.steps();
-    let first = &views["views"][0];
-    match called(first) {
-        Some(first) => steps.offer(&["thread", "list"], Some(first)),
+    let view = only_or_any(&views["views"]);
+    match view {
+        Some(view) => steps.offer(&["thread", "list"], Some(view)),
         None => steps.command(&init::command(), None),
     }
     steps.offer(&["change", "recent"], None);
     if shown::is_cut(&views) {
         steps.offer(&["view", "list", "--full"], None);
     }
-    if called(first).is_some() {
-        // The only view needs no name.
-        let view = views["views"][1].is_object().then(|| called(first)).flatten();
+    if view.is_some() {
         steps.offer(&["datum", "add", NAME, "--by", IDENTITY], view);
     }
     steps.offer(&["--help"], None);
@@ -1626,19 +1698,17 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
         }
         Some(What::Mcp { by, view }) => {
             let client = Client::of(&store)?;
-            let mut view = view.clone();
-            // Read once, so that what the text leads to later does not change who speaks.
+            // Read once, so that what the text leads to later does not change who speaks. An identity is taken as it is,
+            // also with no view in use and with no store yet (reach#R907).
             let by = match by {
+                Some(by) if is_identity(by) => Some(by.clone()),
                 Some(by) => {
-                    if view.is_none() && !is_identity(by) {
-                        view = only_view(&client)?;
-                    }
                     let person = Names::new(&client, view.as_deref()).person(by);
                     Some(person.map_err(|stop| without_a_view(&client, None, stop))?)
                 }
                 None => None,
             };
-            agents::attend(client, agents::Agent::new(by, view));
+            agents::attend(client, agents::Agent::new(by, view.clone()));
             return Ok(());
         }
         Some(What::Change {
@@ -1653,16 +1723,9 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
         _ => {}
     }
     let client = Client::of(&store)?;
-    let only = match &view {
-        Some(None) => only_view(&client)?,
-        _ => None,
-    };
-    let filled = only.as_deref().map(used_in).transpose();
-    let filled = filled.map_err(|error| Stop::NotUnderstood(error.to_string()))?;
-    let typed = filled.as_ref().unwrap_or(typed);
     done(typed, out, &client, &store, page, input).map_err(|stop| {
         let stop = match &view {
-            Some(None) => which_view(&client, out.typed.words, by, stop),
+            Some(None) => which_view(&client, out.typed.words, stop),
             _ => stop,
         };
         without_a_view(&client, view.flatten().as_deref(), removed_view(&client, by, stop))

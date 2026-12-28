@@ -2,12 +2,13 @@
 
 use super::{
     alias::tell_also_name_of,
+    facts::{command, with_by},
     names::Names,
     new_datum::{differing_by_case, hinted, name_is_alias_of, New},
-    run::{Cli, Stop, Told, SHOWN},
+    run::{hides_members, tell_outside, Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     steps::written,
-    Asked, Only, Part,
+    word_beside, Asked, Only, Part,
 };
 use crate::service::for_a_reader;
 use clap::{Args, Subcommand};
@@ -136,13 +137,24 @@ fn found(names: &Names<'_>, question: &Value) -> Result<Vec<String>, Stop> {
     Ok(ids)
 }
 
-fn member_already(names: &Names<'_>, datum: &str, set: &str) -> Stop {
+/// Refuses a second membership. When the view in use does not show the first, it says which of the two is not in it,
+/// and offers what puts it there (reach#R903).
+fn member_already(names: &Names<'_>, datum: &str, set: &str, by: &str) -> Stop {
     let message = format!("{datum} is a member of {set} already");
-    let refused = json!({ "cause": "already-there", "message": message });
-    Stop::offered(
-        refused,
-        Told::Show(names.typed(set), names.view_if_any().map(Into::into)),
-    )
+    let view = names.view_if_any().map(str::to_owned);
+    let mut outside = names
+        .not_in_view(&[set.to_owned(), datum.to_owned()])
+        .unwrap_or_default();
+    // What is included brings with it what is said of it, so one of the two is enough.
+    let Some(view) = view.clone().filter(|_| !outside.is_empty()) else {
+        let refused = json!({ "cause": "already-there", "message": message });
+        return Stop::offered(refused, Told::Show(names.typed(set), view));
+    };
+    outside.sort_by_key(|one| one != set);
+    let message = format!("{message}. The view {view} does not have {}", outside.join(" and "));
+    let refused = json!({ "cause": "already-there", "message": message, "not_in_view": outside });
+    let change = command(&["view", "change", &view, "--include", &outside[0]]);
+    Stop::offered(refused, Told::Commands(vec![with_by(change, by)], None))
 }
 
 fn not_a_member(datum: &str, set: &str) -> Stop {
@@ -177,7 +189,7 @@ impl Add {
             Some(datum) => {
                 let question = connecting(&names, &[("member", datum), ("set", &set)])?;
                 if !found(&names, &question)?.is_empty() {
-                    return Err(member_already(&names, datum, &set));
+                    return Err(member_already(&names, datum, &set, &self.by));
                 }
                 (vec![membership(&names, &set, datum)?], vec![question])
             }
@@ -194,7 +206,7 @@ impl Add {
         let like = differing_by_case(&names, self.name.as_deref());
         let mut answer = names.ask(&capture).map_err(|stop| {
             stop.map_refused(|refused| match &datum {
-                Some(datum) if refused["cause"] == "already-there" => member_already(&names, datum, &set),
+                Some(datum) if refused["cause"] == "already-there" => member_already(&names, datum, &set, &self.by),
                 _ => new.taken(cli, &names, &self.by, refused),
             })
         })?;
@@ -258,15 +270,15 @@ impl Move {
         let names = cli.names(self.view.as_deref());
         let view = names.view()?.to_owned();
         let by = names.person(&self.by)?;
-        let datum = names.datum(&self.datum)?;
-        let (from, to) = (names.datum(&self.from)?, names.datum(&self.to)?);
+        let datum = names.changed(&self.datum)?;
+        let (from, to) = (names.changed(&self.from)?, names.datum(&self.to)?);
         let old = found(&names, &connecting(&names, &[("member", &datum), ("set", &from)])?)?;
         if old.is_empty() {
             return Err(not_a_member(&datum, &from));
         }
         let there = connecting(&names, &[("member", &datum), ("set", &to)])?;
         if !found(&names, &there)?.is_empty() {
-            return Err(member_already(&names, &datum, &to));
+            return Err(member_already(&names, &datum, &to, &self.by));
         }
         let mut datums: Vec<Value> = old
             .iter()
@@ -285,7 +297,7 @@ impl Move {
             json!({ "do": "capture", "by": by, "datums": datums, "unless": unless, "view": names.view_if_any() });
         let answer = names.ask(&capture).map_err(|stop| {
             stop.map_refused(|refused| match refused["question"].as_u64() {
-                Some(0) if refused["cause"] == "already-there" => member_already(&names, &datum, &to),
+                Some(0) if refused["cause"] == "already-there" => member_already(&names, &datum, &to, &self.by),
                 Some(_) if refused["cause"] == "already-there" => not_a_member(&datum, &from),
                 _ => refused.into(),
             })
@@ -307,13 +319,14 @@ impl Show {
         let names = cli.asking(&self.asked);
         let asked = self.asked.resolved(&names)?;
         let set = names.datum(&self.set)?;
-        let fields = names.fields(&self.fields)?;
+        let instead = |stop| word_beside::again(stop, cli.out.words(), &["--field", "--without-field"], &names);
+        let fields = names.fields(&self.fields).map_err(instead)?;
         let mut request = json!({
             "do": "members", "set": set, "fields": fields, "part": self.part.json(), "asked": asked,
         });
         self.only.put(&mut request, &names, &cli.conditions)?;
         for field in &self.without_fields {
-            let condition = json!({ "role": "subject", "connects": [{ "role": "field", "to": names.field(field)? }] });
+            let condition = json!({ "role": "subject", "connects": [{ "role": "field", "to": names.field(field).map_err(instead)? }] });
             if let Value::Array(all) = &mut request["without"] {
                 all.push(condition);
             }
@@ -356,6 +369,8 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
         None => vec![Value::Null],
     };
     let (mut said, mut removed) = (Map::new(), Map::new());
+    // The sets that have members which the view leaves out.
+    let mut hiding: Vec<String> = vec![];
     let mut rows: Vec<Row> = vec![];
     let mut roots = vec![];
     let root = request["set"].as_str().unwrap_or_default().to_owned();
@@ -367,7 +382,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
                 question["asked"]["scopes"] = json!([scope]);
             }
             if question["fields"].as_array().is_none_or(Vec::is_empty) {
-                question["fields"] = json!(["name", "text"]);
+                question["fields"] = json!(["dna:name", "dna:text"]);
             }
             let answer = names.ask(&question)?;
             if let Some(found) = answer["names"].as_object() {
@@ -375,6 +390,9 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
             }
             if let Some(found) = answer["removed"].as_object() {
                 removed.extend(found.clone());
+            }
+            if hides_members(&answer) && !hiding.iter().any(|one| one == set) {
+                hiding.push(set.to_owned());
             }
             let members = answer["sets"][0]["members"].as_array().into_iter().flatten();
             Ok(members
@@ -428,7 +446,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
             .iter()
             .map(|at| place(&rows[*at], rows[*at].member.as_object().cloned().unwrap_or_default()))
             .collect();
-        let mut answer = json!({ "members": members, "names": said });
+        let mut answer = json!({ "members": members, "names": said, "members_outside": hiding });
         if !removed.is_empty() {
             answer["removed"] = removed.into();
         }
@@ -443,7 +461,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
         .filter_map(|one| one.as_str().map(Into::into))
         .collect();
     if fields.is_empty() {
-        fields = vec!["name".into(), "text".into()];
+        fields = vec!["dna:name".into(), "dna:text".into()];
     }
     let shown = if cli.out.full {
         order.len()
@@ -479,12 +497,15 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
     listing.list(
         "members",
         shown::filled(shown::alike(items), &may_go),
-        &format!("0 members of {root}"),
+        &shown::nothing_of(asked, &|id| names.typed(id), format!("0 members of {root}")),
     );
     let view = asked["view"].as_str();
     if order.len() > shown {
         listing.put("more", true);
         listing.steps.again_full(view);
+    }
+    for set in &hiding {
+        tell_outside(names, cli.out.words(), set, asked, &mut listing)?;
     }
     if let Some(first) = order.first().and_then(|at| rows[*at].member["id"].as_str()) {
         listing.steps.offer(&["datum", "show", first], view);

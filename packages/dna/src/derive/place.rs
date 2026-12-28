@@ -17,8 +17,6 @@ pub enum Gone {
     Removed,
     /// It reached its own end.
     Ended,
-    /// Nobody whose datums count recorded it.
-    NotCounted,
 }
 
 /// What holds in the place of a datum: the datum itself, others, or both when it holds in some of its scopes only.
@@ -27,14 +25,10 @@ pub struct Place {
     pub now: Vec<Id>,
     /// Why, when nothing does.
     pub gone: Option<Gone>,
-    /// The datums at the end that do not hold, and that nothing took the place of. The question may not count them.
-    pub(crate) last: Vec<Id>,
-    /// All on the ways from the datum to these.
-    pub(crate) passed: Vec<Id>,
 }
 
 pub fn in_its_place<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Result<Place, Refusal> {
-    let (mut now, mut last) = (vec![], vec![]);
+    let mut now = vec![];
     let mut gone = None;
     let mut taken_over = TakenOver::default();
     // A chain of changes can be long, and facts of one capture can follow each other in a circle.
@@ -57,12 +51,7 @@ pub fn in_its_place<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Resu
         if stands {
             now.push(at);
         } else if !is_taken_over {
-            last.push(at);
-            let why = match why_gone(reader, &datum)? {
-                // What nobody who counts said took no place, so what was asked about came to an end by itself.
-                Gone::NotCounted if at != id => why_gone(reader, &*reader.held(id)?)?,
-                why => why,
-            };
+            let why = why_gone(reader, &datum)?;
             gone = Some(gone.map_or(why, |known: Gone| known.min(why)));
         }
         open.extend(next.into_iter().filter(|one| seen.insert(*one)));
@@ -71,8 +60,6 @@ pub fn in_its_place<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Resu
     Ok(Place {
         gone: gone.filter(|_| now.is_empty()),
         now,
-        last,
-        passed: seen.into_iter().collect(),
     })
 }
 
@@ -121,9 +108,6 @@ pub(super) fn stands_in<N: Network + ?Sized>(
 fn why_gone<N: Network + ?Sized>(reader: &Reader<'_, N>, datum: &Datum) -> Result<Gone, Refusal> {
     if datum.is_erased() {
         return Ok(Gone::Erased);
-    }
-    if !reader.is_shown_whenever_recorded(datum.id)? {
-        return Ok(Gone::NotCounted);
     }
     if reader.is_corrected(datum.id)? {
         return Ok(Gone::Removed);

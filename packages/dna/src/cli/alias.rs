@@ -82,17 +82,6 @@ fn texts(all: &Value) -> Vec<String> {
     all.filter_map(Value::as_str).map(Into::into).collect()
 }
 
-/// The person who makes the change. Nobody would read what one whom the view does not include says about an alias.
-fn author(names: &Names<'_>, by: &str) -> Result<String, Stop> {
-    let person = names.person(by)?;
-    if names.included()?.contains(&person) {
-        return Ok(person);
-    }
-    let message = format!("the view does not include {by:?}, so what they say of an alias does not count in it");
-    let refused = json!({ "cause": "not-included", "message": message });
-    Err(Stop::offered(refused, Told::Views))
-}
-
 /// An alias that leads to one datum, and what connects the two.
 struct Leading {
     /// As it is held, which can differ by case from what was typed.
@@ -145,6 +134,15 @@ fn leading(names: &Names<'_>, typed: &str, of: Option<&str>, offer: impl Fn(Stri
             found,
         }),
         (0, _) | (_, None) => {
+            // What a command changes is found only in the view in use (reach#R1282).
+            if of.is_none() {
+                for any_case in [false, true] {
+                    let found = names.alias_anywhere(typed, any_case)?;
+                    if !found.is_empty() {
+                        return Err(names.elsewhere(typed, &found)?);
+                    }
+                }
+            }
             let message = match &of {
                 Some(of) => format!("{typed:?} is no alias of {of}"),
                 None => format!("{typed:?} is no alias of a datum"),
@@ -294,6 +292,7 @@ fn told(
         lead.push(("note", note.clone().into()));
         answer["note"] = note.into();
     }
+    cli.tell_entered(names, &mut lead, &mut answer);
     cli.captured(&answer, &lead, steps);
     Ok(())
 }
@@ -328,18 +327,9 @@ fn also_named(cli: &Cli<'_>, names: &Names<'_>, aliases: &[String], datum: &str)
         if also.is_empty() {
             continue;
         }
-        // One that the view includes can be called so, and now the text means another where a command takes a person.
-        let included = names.included()?;
-        if also
-            .iter()
-            .any(|one| one.as_str().is_some_and(|one| included.iter().any(|id| id == one)))
-        {
-            let label = cli.labels(names, &[datum.to_owned()])?;
-            notes.push(match included.iter().any(|id| id == datum) {
-                true => format!("`--by {alias}` now means {label}"),
-                false => format!("`--by {alias}` is refused as long as the view does not include {label}"),
-            });
-        }
+        // An alias is read before a name, also where a command takes a person.
+        let label = cli.labels(names, &[datum.to_owned()])?;
+        notes.push(format!("`--by {alias}` now means {label}"));
         for one in also {
             if !all.contains(&one) {
                 all.push(one);
@@ -372,7 +362,7 @@ impl AliasDo {
 
 fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
     let names = cli.names(who.view.as_deref());
-    let by = author(&names, &who.by)?;
+    let by = names.person(&who.by)?;
     let datum = names.datum(datum)?;
     names.can_be_an_alias(alias, Some(&datum))?;
     let unless = json!([{ "do": "alias", "alias": alias, "any_case": true, "asked": names.now()? }]);
@@ -389,7 +379,7 @@ fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
 fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) -> Result<(), Stop> {
     let names = cli.names(who.view.as_deref());
     let view = names.view()?.to_owned();
-    let by = author(&names, &who.by)?;
+    let by = names.person(&who.by)?;
     let offer = |first: String| Told::Change([alias.into(), new.into()], first, who.by.clone(), view.clone());
     let Leading {
         alias,
@@ -434,7 +424,7 @@ fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) ->
 fn remove(cli: &Cli<'_>, alias: &str, of: Option<&str>, who: &Who) -> Result<(), Stop> {
     let names = cli.names(who.view.as_deref());
     let view = names.view()?.to_owned();
-    let by = author(&names, &who.by)?;
+    let by = names.person(&who.by)?;
     let offer = |first: String| Told::Remove(alias.into(), first, who.by.clone(), view.clone());
     let Leading {
         alias,

@@ -66,6 +66,8 @@ Finding of the second cold judge, 2026-12-22. It adds the store with one instanc
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The switch, 2026-12-27 (decisions#D221): No view is used by default, also when there is only one (decisions#D176). Updated: text.
+
 ## UC26
 
 Issue 18: watch new datums arrive. The order newest first is UC16 of Follow.
@@ -282,6 +284,8 @@ Finding of the second cold judge, 2026-12-22. The store with none is R665. Updat
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The switch, 2026-12-27 (decisions#D221): No view is used by default, also when there is only one (decisions#D176). Updated: text.
+
 ## R634
 
 Issue 18: watch new datums arrive.
@@ -347,6 +351,10 @@ Issue 18: read ongoing threads.
 Threads of agents grow long. The number is an agent choice. Asked in the parent, Q27.
 
 Rests on the parts that Ask now gives, read from the last member (D57). Updated through the command: added sdd.from ask#R269; added sdd.from ask#R271; added sdd.from ask#R275; added sdd.decided-by decisions#D57.
+
+## R1287
+
+Second review of the switch, 2026-12-28 (decisions#D221): F16: a list of another view looked as if it were empty. Added.
 
 ## R645
 
@@ -480,6 +488,8 @@ Finding of the cold judge, third round, 2026-12-22. A store with one instance us
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The switch, 2026-12-27 (decisions#D221): No view is used by default, also when there is only one (decisions#D176). Updated: text.
+
 ## R667
 
 Finding of the cold judge, second round, 2026-12-22. Without an instance nobody has looked for threads, so "there are none" would be a guess.
@@ -507,6 +517,8 @@ Agent choice, D89. The same as for a post (UC27.2, UC27.3).
 Agent choice, D89. The same as for threads (UC27.6).
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The switch, 2026-12-27 (decisions#D221): No view is used by default, also when there is only one (decisions#D176). Updated: text.
 
 ## R668
 
@@ -575,6 +587,8 @@ The independent spec judge, second round, 2026-12-24, accepted by the coordinati
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
+The switch, 2026-12-27 (decisions#D221): Everybody counts, so the person needs no word of their own. Updated: text.
 
 ## R676
 

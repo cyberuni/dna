@@ -23,8 +23,8 @@ fn in_both_stores(check: impl Fn(World)) {
 #[test]
 fn all_of_a_long_view_and_a_long_list_is_given_once_and_in_order() {
     in_both_stores(|mut world| {
-        let main = world.view(None);
-        let (mission, channel) = (world.view(Some(main)), world.view(Some(main)));
+        let main = world.view();
+        let (mission, channel) = (world.view(), world.view());
         let list = world.thing(Some(main));
         world.include(mission, channel);
         world.include(mission, list);
@@ -93,8 +93,8 @@ fn all_of_a_long_view_and_a_long_list_is_given_once_and_in_order() {
 #[test]
 fn a_thing_is_in_a_view_by_the_oldest_of_many_entries() {
     in_both_stores(|mut world| {
-        let main = world.view(None);
-        let channel = world.view(Some(main));
+        let main = world.view();
+        let channel = world.view();
         let (tom, field) = (world.thing(Some(main)), world.thing(Some(main)));
         let first = world.fact(Some(channel), tom, field);
         let about = entry(&[(v::SUBJECT, tom), (v::FIELD, field)]);
@@ -117,8 +117,8 @@ fn a_thing_is_in_a_view_by_the_oldest_of_many_entries() {
 #[test]
 fn who_is_on_a_view_is_in_it_and_in_what_includes_it() {
     in_both_stores(|mut world| {
-        let main = world.view(None);
-        let (crew, shift) = (world.view(Some(main)), world.view(Some(main)));
+        let main = world.view();
+        let (crew, shift) = (world.view(), world.view());
         let tom = world.thing(Some(main));
         world.say(Some(main), &[(v::SET, crew), (v::MEMBER, tom)]);
         world.check(world.now(), &[crew, shift], "the crew includes nothing");
@@ -141,8 +141,8 @@ fn who_is_on_a_view_is_in_it_and_in_what_includes_it() {
 #[test]
 fn a_view_takes_out_what_is_on_it_for_those_that_include_it() {
     in_both_stores(|mut world| {
-        let main = world.view(None);
-        let (crew, mission) = (world.view(Some(main)), world.view(Some(main)));
+        let main = world.view();
+        let (crew, mission) = (world.view(), world.view());
         let [tom, job] = [0; 2].map(|_| world.thing(Some(main)));
         let fact = world.fact(Some(main), tom, job);
         world.say(Some(main), &[(v::SET, crew), (v::MEMBER, fact)]);
@@ -159,8 +159,8 @@ fn a_view_takes_out_what_is_on_it_for_those_that_include_it() {
 #[test]
 fn what_replaced_a_view_gives_others_nothing_that_it_withdraws() {
     in_both_stores(|mut world| {
-        let main = world.view(None);
-        let views = [0; 3].map(|_| world.view(Some(main)));
+        let main = world.view();
+        let views = [0; 3].map(|_| world.view());
         let [crew, shift, night] = views;
         let tom = world.thing(Some(main));
         world.say(Some(main), &[(v::REPLACES, crew), (v::WITHDRAWS, tom)]);
@@ -178,8 +178,8 @@ fn what_replaced_a_view_gives_others_nothing_that_it_withdraws() {
 #[test]
 fn a_fact_on_an_included_list_brings_in_who_it_is_about() {
     in_both_stores(|mut world| {
-        let main = world.view(None);
-        let mission = world.view(Some(main));
+        let main = world.view();
+        let mission = world.view();
         let [tom, job, notes] = [0; 3].map(|_| world.thing(Some(main)));
         let fact = world.fact(Some(main), tom, job);
         world.say(Some(main), &[(v::SET, notes), (v::MEMBER, fact)]);
@@ -197,8 +197,7 @@ fn a_fact_on_an_included_list_brings_in_who_it_is_about() {
 #[test]
 fn a_long_way_still_leads_to_what_a_short_one_takes_out() {
     in_both_stores(|mut world| {
-        let main = world.view(None);
-        let views = [0; 5].map(|_| world.view(Some(main)));
+        let views = [0; 5].map(|_| world.view());
         let [mission, crew, guests, late, night] = views;
         let kim = world.thing(None);
         let team = world.thing(None);
@@ -221,8 +220,8 @@ fn a_long_way_still_leads_to_what_a_short_one_takes_out() {
 #[test]
 fn a_recording_is_listed_only_when_something_else_leads_to_it() {
     in_both_stores(|mut world| {
-        let main = world.view(None);
-        let (mission, crew) = (world.view(Some(main)), world.view(Some(main)));
+        let main = world.view();
+        let (mission, crew) = (world.view(), world.view());
         let source = world.thing(Some(main));
         let made = world.capture(Some(mission), &[entry(&[]), entry(&[(v::DERIVED_FROM, source)])]);
         let [thing, note, recording] = made[..] else {
@@ -233,7 +232,7 @@ fn a_recording_is_listed_only_when_something_else_leads_to_it() {
         let is_in = |world: &World, view| world.inside(view, world.now()).is_in(world.ids[recording]).unwrap();
         assert_eq!(list(&world, mission), ids(&world, &[note, thing, mission, world.ada]));
         assert!(is_in(&world, mission) && world.sees(mission, recording) && !is_in(&world, crew));
-        let fleet = world.view(Some(main));
+        let fleet = world.view();
         world.include(fleet, mission);
         assert_eq!(
             list(&world, fleet),
@@ -256,8 +255,8 @@ fn a_recording_is_listed_only_when_something_else_leads_to_it() {
 #[test]
 fn a_replacement_that_was_withdrawn_is_history_for_who_is_on_a_list() {
     in_both_stores(|mut world| {
-        let main = world.view(None);
-        let mission = world.view(Some(main));
+        let main = world.view();
+        let mission = world.view();
         let [tom, job, notes, note] = [0; 4].map(|_| world.thing(Some(main)));
         world.say(Some(main), &[(v::SET, notes), (v::MEMBER, note)]);
         world.include(mission, notes);
@@ -280,8 +279,8 @@ fn what_was_merged_with_a_member_comes_with_it() {
     for is_fact in [false, true] {
         for is_into in [false, true] {
             in_both_stores(|mut world| {
-                let main = world.view(None);
-                let mission = world.view(Some(main));
+                let main = world.view();
+                let mission = world.view();
                 let [tom, job, notes, note] = [0; 4].map(|_| world.thing(Some(main)));
                 let other = if is_fact { world.fact(Some(main), tom, job) } else { tom };
                 world.say(Some(main), &[(v::SET, notes), (v::MEMBER, note)]);

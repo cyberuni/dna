@@ -2,7 +2,13 @@
 
 mod bringing;
 
-use crate::ask::{newest::is_for_itself, search::is_equal, words::caseless, Made};
+use crate::ask::{
+    inside::EntriesOf,
+    newest::{is_for_itself, listed_apart},
+    search::is_equal,
+    words::caseless,
+    Made,
+};
 use crate::{
     ask::{Network, Proposed, Refusal, Toward, Words},
     capture::{prepare, Capture, CaptureRefusal, Written},
@@ -309,11 +315,7 @@ impl Network for Memory {
                 && matches!(datum.content(), Some(Content::Text(said)) if words.held_by(said))
         };
         let found = self.datums.values().filter(says).map(|datum| datum.id).collect();
-        let proposed = |datum| Proposed {
-            datum,
-            by: None,
-            certain: false,
-        };
+        let proposed = |datum| Proposed { datum, certain: false };
         Ok(way
             .part(found, after, most, Id::cmp)?
             .into_iter()
@@ -342,16 +344,28 @@ impl Network for Memory {
         Ok(found)
     }
 
-    fn sources(&self, view: Id, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.held(|held| held.sources(view, thing, for_history, before, most))
+    fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        let all: BTreeSet<Id> = self.datums.values().flat_map(listed_apart).collect();
+        Ok(all.range(..before).rev().take(most).copied().collect())
     }
 
-    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+    fn sources(
+        &self,
+        of: EntriesOf,
+        thing: Id,
+        for_history: bool,
+        before: Id,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        self.held(|held| held.sources(of, thing, for_history, before, most))
+    }
+
+    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<EntriesOf>, Refusal> {
         self.held(|held| held.brought_into(thing, most))
     }
 
-    fn newest_in(&self, view: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.held(|held| held.newest_in(view, for_history, before, most))
+    fn newest_in(&self, of: EntriesOf, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.held(|held| held.newest_in(of, for_history, before, most))
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

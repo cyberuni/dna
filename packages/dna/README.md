@@ -25,7 +25,8 @@ const { by } = await ask({ do: 'new-view', name: 'notebook', by: 'Ada', include:
 const { keys } = await ask({
 	do: 'capture',
 	by,
-	datums: [{ key: 'mara' }, { content: 'Mara', connects: { subject: '#mara', field: 'name' } }],
+	view: 'notebook',
+	datums: [{ key: 'mara' }, { content: 'Mara', connects: { subject: '#mara', field: 'dna:name' } }],
 })
 const { state } = await ask({ do: 'state', thing: keys.mara, asked: { view: 'notebook' } })
 console.log(state[0]?.facts?.[0]?.content) // Mara

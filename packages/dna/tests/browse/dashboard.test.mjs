@@ -21,10 +21,11 @@ async function opened(at, fill = story) {
 	const told = fill(dna)
 	const page = await browser.page()
 	await page.size(1000, 800)
-	await page.go(dna.open(...(at ? [`#${at(told)}`] : [])))
+	await page.go(dna.open(...(at ? [`#${dna.inView(at(told))}`] : [])))
 	const { port } = dna.door()
-	const visit = (to) => page.run(`void (location.hash = ${JSON.stringify(to)})`)
-	return { dna, told, page, visit, origin: `http://127.0.0.1:${port}` }
+	const go = (to) => page.run(`void (location.hash = ${JSON.stringify(to)})`)
+	const visit = (to) => go(dna.inView(to))
+	return { dna, told, page, go, visit, origin: `http://127.0.0.1:${port}` }
 }
 const datum = (id, query = '') => `/datum/${id}${query}`
 const main = 'document.getElementById("main").innerText'
@@ -85,7 +86,7 @@ test('a datum is shown whole, and everything on it leads on (R608 to R617, R664)
 	await page.until(has('erased'))
 	await visit(datum(told.empty))
 	await page.until(has('empty text'))
-	await visit(datum('subject'))
+	await visit(datum('dna:subject'))
 	await page.until(has('part of the starting vocabulary'))
 })
 
@@ -126,10 +127,14 @@ test('several values with no rule are shown with who said each, and not as a dis
 				by,
 				datums: [
 					{ key: 'shop', content: 'shop' },
-					{ content: 'tea', connects: { subject: '#shop', field: 'name' } },
+					{ content: 'tea', connects: { subject: '#shop', field: 'dna:name' } },
 				],
 			}).keys
-			ask({ do: 'capture', by: you, datums: [{ content: 'coffee', connects: { subject: made.shop, field: 'name' } }] })
+			ask({
+				do: 'capture',
+				by: you,
+				datums: [{ content: 'coffee', connects: { subject: made.shop, field: 'dna:name' } }],
+			})
 			return made
 		},
 	)
@@ -145,7 +150,7 @@ test('what an answer is unsure of is said beside its field, each in its own word
 		({ shop }) => datum(shop),
 		({ ask }) => {
 			const { by, view } = ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
-			const rule = (field, rule) => ({ connects: { view, reads: field, 'by rule': rule } })
+			const rule = (field, rule) => ({ connects: { view, reads: field, 'by rule': `dna:${rule}` } })
 			const about = (field, content, more) => ({ content, connects: { subject: '#shop', field, ...more } })
 			const told = ask({
 				do: 'capture',
@@ -195,7 +200,7 @@ test('what an answer is unsure of is said beside its field, each in its own word
 })
 
 test('an alias and an identity lead to a datum, and a wrong one is told apart (R608, R622)', async () => {
-	const { told, page } = await opened()
+	const { told, page } = await opened(() => '/changes')
 	const find = async (words) => {
 		await page.run('document.getElementById("find-text").value = ""')
 		await page.type('#find-text', words)
@@ -244,7 +249,7 @@ test('what a person types is not lost while a page is still read (R608, R659)', 
 })
 
 test('the last thing that a person looked for is the one that is shown (R608, R622)', async () => {
-	const { told, page, visit } = await opened()
+	const { told, page, visit } = await opened(() => '/changes')
 	await page.sees('erasure')
 	await late(page, 'people/eve', 700)
 	await find(page, 'people/eve')
@@ -367,8 +372,7 @@ test('settings are in the address, mark what they change, and lead back (R623 to
 		'World time',
 		'Scopes',
 		'Who counts',
-		'ann',
-		'bot',
+		'everybody, as far as it is in the view',
 		'Default: now',
 	])
 		assert.ok(bar.includes(words), words)
@@ -429,8 +433,8 @@ test('a thread marks what a changed setting changes (R627)', async () => {
 		dna.ask({ do: 'state', thing, field: name, asked: { view: 'chat' } }).state[0].facts[0].id
 	const edit = (fact, content) =>
 		dna.ask({ do: 'edit', fact, content, meaning: 'recorded wrongly', by: told.ann, view: 'chat' })
-	edit(field(told.first, 'text'), 'Shall we wait?')
-	edit(field(told.thread, 'name'), 'Another plan')
+	edit(field(told.first, 'dna:text'), 'Shall we wait?')
+	edit(field(told.thread, 'dna:name'), 'Another plan')
 	dna.ask({ do: 'post', thread: told.thread, text: 'One more thing.', by: told.ann })
 	await page.until(has('One more thing.'))
 	await page.until(has('Shall we wait?'))
@@ -457,7 +461,7 @@ test('a long thread marks only what the setting changed (R627)', async () => {
 			for (let at = 0; at < 150; at++) {
 				datums.push(
 					{ key: `m${at}` },
-					{ key: `t${at}`, content: `message ${at}.`, connects: { subject: `#m${at}`, field: 'text' } },
+					{ key: `t${at}`, content: `message ${at}.`, connects: { subject: `#m${at}`, field: 'dna:text' } },
 					{ content: at, connects: { member: `#m${at}`, set: '#thread' } },
 				)
 			}
@@ -667,11 +671,11 @@ test('a person says who they are and posts at the end of a thread (R647 to R653,
 		'(() => { const post = document.querySelector(".compose button.main"); post.click(); post.click() })()',
 	)
 	await page.until(`${has('my words')} && document.getElementById('say').value === ''`)
-	const { sets } = dna.ask({ do: 'members', set: told.thread, fields: ['text'], asked: { view: 'chat' } })
+	const { sets } = dna.ask({ do: 'members', set: told.thread, fields: ['dna:text'], asked: { view: 'chat' } })
 	const said = sets[0].members.map((one) => [one.state[0].facts[0].content, one.recording.by, one.types.join()])
 	assert.deepEqual(said.slice(-2), [
 		['meanwhile', told.bot, ''],
-		['my words', told.ann, 'direction'],
+		['my words', told.ann, 'dna:direction'],
 	])
 	assert.equal(said.length, 5)
 	// It is recorded in the view that the page shows, and the other words were in the only one.
@@ -686,6 +690,10 @@ test('a post that cannot be shown, or is not possible, says so first (R654 to R6
 	await page.until(has('Then run the checks.'))
 	await page.type('#other', 'a stranger')
 	await page.click('This is me')
+	await page.sees('You are a stranger')
+	// What is posted is in the view, so a page of all that the view has shows it, whoever says it (store#R1200).
+	assert.ok(!(await page.run(has('will not show the message'))))
+	await visit(`/thread/${told.thread}?only=${encodeURIComponent(told.bot)}`)
 	await page.until(has('will not show the message'))
 	await visit(`/thread/${told.thread}?recorded_by=${encodeURIComponent(told.first)}`)
 	await page.until(has('Nothing can be posted or marked on a page of the past'))
@@ -699,7 +707,7 @@ test('a post that cannot be shown, or is not possible, says so first (R654 to R6
 	const { sets } = dna.ask({
 		do: 'members',
 		set: told.thread,
-		fields: ['text'],
+		fields: ['dna:text'],
 		asked: { view: 'chat', only: 'every', scopes: [told.tale] },
 	})
 	assert.deepEqual(
@@ -732,7 +740,7 @@ test('a long thread opens at its newest hundred, and an edited message says so (
 			for (let at = 0; at < 130; at++) {
 				datums.push(
 					{ key: `m${at}` },
-					{ key: `t${at}`, content: `message ${at}.`, connects: { subject: `#m${at}`, field: 'text' } },
+					{ key: `t${at}`, content: `message ${at}.`, connects: { subject: `#m${at}`, field: 'dna:text' } },
 					{ content: at, connects: { member: `#m${at}`, set: '#thread' } },
 				)
 			}
@@ -756,15 +764,16 @@ test('a long thread opens at its newest hundred, and an edited message says so (
 })
 
 test('without a view datums are shown as captured, and nothing else is (R633, R641, R665 to R667)', async () => {
-	const { dna, page, visit } = await opened(undefined, () => {})
+	const { dna, page, go } = await opened(undefined, () => {})
 	await page.until(has('Nothing has been captured in this store yet.'))
-	await visit('/threads')
+	await go('/threads')
 	await page.until(has('A view is needed'))
 	const { by: ann } = dna.ask({ do: 'new-view', name: 'one', by: 'ann', include: ['ann'] })
-	await visit('/changes')
+	await go('/changes')
 	await page.until(has('capture'))
-	await visit('/threads')
-	await page.until(has('There is no thread here'))
+	// The only view is not taken for the person either.
+	await go('/threads')
+	await page.until(has('Choose a view'))
 	dna.ask({ do: 'new-view', name: 'two', by: ann, include: [ann] })
 	await page.run('location.reload()')
 	await page.until(has('Choose a view'))
@@ -858,8 +867,8 @@ test('the inbox shows what waits for a person first, and what they answer or dea
 		by: bot,
 		datums: [
 			{ key: 'it' },
-			{ content: 'Said in no thread', connects: { subject: '#it', field: 'text' } },
-			{ connects: { subject: '#it', field: 'awaits', value: ann } },
+			{ content: 'Said in no thread', connects: { subject: '#it', field: 'dna:text' } },
+			{ connects: { subject: '#it', field: 'dna:awaits', value: ann } },
 		],
 	}).keys.it
 	await page.until(has('Say who you are to see what waits for you'))
@@ -887,7 +896,7 @@ test('the inbox shows what waits for a person first, and what they answer or dea
 	const { sets } = dna.ask({
 		do: 'members',
 		set: thread,
-		fields: ['text'],
+		fields: ['dna:text'],
 		part: { from: 'last', most: 1 },
 		asked: chat,
 	})
@@ -903,9 +912,9 @@ test('the inbox shows what waits for a person first, and what they answer or dea
 		do: 'connecting',
 		connects: [
 			{ role: 'subject', to: first },
-			{ role: 'field', to: 'awaits' },
+			{ role: 'field', to: 'dna:awaits' },
 		],
-		without: [{ role: 'subject', connects: [{ role: 'field', to: 'dealt with' }] }],
+		without: [{ role: 'subject', connects: [{ role: 'field', to: 'dna:dealt with' }] }],
 		asked: chat,
 	})
 	assert.deepEqual(
@@ -923,7 +932,7 @@ test('the inbox shows what waits for a person first, and what they answer or dea
 		do: 'connecting',
 		connects: [
 			{ role: 'subject', to: both },
-			{ role: 'field', to: 'awaits' },
+			{ role: 'field', to: 'dna:awaits' },
 		],
 		without: [{ role: 'answers', step: 'subject', author: 'value' }],
 		asked: chat,
@@ -948,6 +957,7 @@ test('what a person does on a page is recorded in the view that it shows (R1257)
 		(own) => {
 			const made = story(own)
 			own.ask({ do: 'new-view', name: 'other', by: made.ann, include: [made.ann], view: 'chat' })
+			own.ask({ do: 'change-view', view: 'chat', by: made.ann, include: ['other'] })
 			return made
 		},
 	)
@@ -989,7 +999,7 @@ test('a message that later waits for one more person still waits for the first (
 	const { dna, told, page, visit } = await opened(({ thread }) => `/thread/${thread}`)
 	const { ann, bot, thread } = told
 	const { message } = dna.ask({ do: 'post', thread, text: 'Shall we ship?', by: bot, awaits: [ann] })
-	const awaits = (value) => ({ connects: { subject: message, field: 'awaits', value } })
+	const awaits = (value) => ({ connects: { subject: message, field: 'dna:awaits', value } })
 	const { ids } = dna.ask({ do: 'capture', by: bot, datums: [awaits(bot)] })
 	await page.until(has('waits for ann, bot'))
 
@@ -1005,7 +1015,7 @@ test('a message that later waits for one more person still waits for the first (
 	const { cy } = dna.ask({
 		do: 'capture',
 		by: bot,
-		datums: [{ key: 'cy' }, { content: 'cy', connects: { subject: '#cy', field: 'name' } }],
+		datums: [{ key: 'cy' }, { content: 'cy', connects: { subject: '#cy', field: 'dna:name' } }],
 	}).keys
 	dna.ask({ do: 'edit', fact: ids[0], value: cy, meaning: 'happened', by: bot, view: 'chat' })
 	await page.until(`!${has('Shall we ship?')}`)
@@ -1020,7 +1030,7 @@ test('a message in two threads is answered in the one that the person chooses (R
 	const other = dna.ask({
 		do: 'capture',
 		by: ann,
-		datums: [{ key: 'it' }, { content: 'Side talk', connects: { subject: '#it', field: 'name' } }],
+		datums: [{ key: 'it' }, { content: 'Side talk', connects: { subject: '#it', field: 'dna:name' } }],
 	}).keys.it
 	const { message } = dna.ask({ do: 'post', thread, text: 'Which one?', by: bot, awaits: [ann] })
 	dna.ask({ do: 'capture', by: bot, datums: [{ content: 1, connects: { member: message, set: other } }] })
@@ -1030,7 +1040,7 @@ test('a message in two threads is answered in the one that the person chooses (R
 	await page.type(`[id="answer-${message}"]`, 'this one')
 	await press(page, 'Which one?', 'Answer')
 	await page.until(`!${has('Which one?')}`)
-	const { sets } = dna.ask({ do: 'members', set: other, fields: ['text'], asked: chat })
+	const { sets } = dna.ask({ do: 'members', set: other, fields: ['dna:text'], asked: chat })
 	assert.equal(sets[0].members[1].state[0].facts[0].content, 'this one')
 })
 
@@ -1098,7 +1108,7 @@ test('a person who is new, or whom the view does not count, has an inbox too (R6
 	await page.until(has('Nothing waits for you'))
 	const { answers } = dna.ask({
 		do: 'connecting',
-		connects: [{ role: 'field', to: 'read to' }],
+		connects: [{ role: 'field', to: 'dna:read to' }],
 		asked: { ...chat, only: 'every' },
 	})
 	const zoe = answers[0].datums[0].recording.by
@@ -1114,7 +1124,7 @@ test('a word of DNA is refused as the name of a person, before anything is kept 
 	const { dna, told, page } = await opened(({ thread }) => `/thread/${thread}`)
 	await page.until(has('Mark this thread as read'))
 	const before = dna.ask({ do: 'about' }).last.id
-	for (const word of ['awaits', 'read-to']) {
+	for (const word of ['dna:awaits', 'dna:read-to']) {
 		await page.run('document.getElementById("other").value = ""')
 		await page.type('#other', word)
 		await page.click('This is me')
@@ -1123,12 +1133,12 @@ test('a word of DNA is refused as the name of a person, before anything is kept 
 		await page.until(has('Say who you are first'))
 	}
 	// A browser that was told so by an earlier version.
-	const who = encodeURIComponent(JSON.stringify({ by: 'awaits', name: 'awaits' }))
+	const who = encodeURIComponent(JSON.stringify({ by: 'dna:awaits', name: 'dna:awaits' }))
 	const store = told.thread.split('/')[0]
 	await page.run(`(() => { document.cookie = 'dna-who-${store}=${who}; Path=/'; location.reload() })()`)
-	await page.sees('You are awaits')
+	await page.sees('You are dna:awaits')
 	await page.click('Mark this thread as read')
-	await page.until(has('Not kept. awaits is a word of DNA itself'))
+	await page.until(has('Not kept. dna:awaits is a word of DNA itself'))
 	assert.equal(dna.ask({ do: 'about' }).last.id, before, 'nothing was captured')
 	await page.click('Change')
 	await page.type('#other', 'mentioned')
@@ -1200,9 +1210,9 @@ test('the inbox shows the first 50 of each part, and says that there are more (R
 	const datums = Array.from({ length: 51 }, (_, at) => [
 		{ key: `t${at}` },
 		{ key: `m${at}` },
-		{ content: `question ${at}.`, connects: { subject: `#m${at}`, field: 'text' } },
+		{ content: `question ${at}.`, connects: { subject: `#m${at}`, field: 'dna:text' } },
 		{ content: 1, connects: { member: `#m${at}`, set: `#t${at}` } },
-		{ connects: { subject: `#m${at}`, field: 'awaits', value: ann } },
+		{ connects: { subject: `#m${at}`, field: 'dna:awaits', value: ann } },
 	]).flat()
 	dna.ask({ do: 'capture', by: bot, datums })
 	await isAnn(page, told)
@@ -1211,4 +1221,22 @@ test('the inbox shows the first 50 of each part, and says that there are more (R
 	const shown = await page.run(main)
 	assert.ok(shown.includes('question 0.') && shown.includes('question 49.') && !shown.includes('question 50.'))
 	assert.equal(await page.run('document.querySelectorAll("#main li.card").length'), 100)
+})
+
+test('a thread says that messages are not in the view, also when it shows none (R1287)', async () => {
+	const { dna, told, page, go } = await opened(({ thread }) => `/thread/${thread}`)
+	const outside = 'has messages that are not in the view'
+	await page.until(has('Then run the checks.'))
+	assert.ok(!(await page.run(has(outside))))
+	const { ann, thread } = told
+	dna.ask({ do: 'new-view', name: 'other', by: ann, view: 'chat' })
+	dna.ask({ do: 'post', thread, text: 'Said elsewhere', by: ann, view: 'other' })
+	await page.until(has(outside))
+	assert.ok(!(await page.run(has('Said elsewhere'))))
+	await go(`/thread/${thread}?view=other`)
+	await page.until(`${has('Said elsewhere')} && ${has(outside)}`)
+	dna.ask({ do: 'new-view', name: 'empty', by: ann, view: 'chat' })
+	await go(`/thread/${thread}?view=empty`)
+	await page.until(`${has('This thread has no message on this page.')} && ${has(outside)}`)
+	assert.deepEqual(page.errors, [])
 })

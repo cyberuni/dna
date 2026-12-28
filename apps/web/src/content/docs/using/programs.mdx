@@ -20,7 +20,8 @@ const { by } = await ask({ do: 'new-view', name: 'notebook', by: 'Ada', include:
 const { keys } = await ask({
 	do: 'capture',
 	by,
-	datums: [{ key: 'mara' }, { content: 'Mara', connects: { subject: '#mara', field: 'name' } }],
+	view: 'notebook',
+	datums: [{ key: 'mara' }, { content: 'Mara', connects: { subject: '#mara', field: 'dna:name' } }],
 })
 const { state } = await ask({ do: 'state', thing: keys.mara, asked: { view: 'notebook' } })
 console.log(state[0].facts?.[0].content) // Mara
@@ -28,7 +29,9 @@ console.log(state[0].facts?.[0].content) // Mara
 
 `dna()` uses your own store. Name another with `dna({ store: '/path/to/a.dna' })`. The client starts the service when none runs.
 
-Each request that records takes a `view`, by name or identity: the one in which it is recorded. A recording tells it as `view`. While the store has only one view, you can leave it out. With several and none named, the recording has no view.
+Each request that records takes a `view`, by name or identity: the one in which it is recorded. A recording tells it as `view`. A capture that names none is refused, unless the store has no view yet. A program that always works in one view can name it as `fixed_view`.
+
+A word of DNA itself begins with `dna:`, such as the field `dna:name`. A field that you make has no such beginning, so your field `name` is another one.
 
 Every request that the [command line](/dna/using/command-line/) has is here too. Your editor lists them, with the parts of each and of its answer.
 
@@ -40,13 +43,15 @@ A fact takes the place of the one that its author said before in the same field.
 const pets = await ask({
 	do: 'capture',
 	by,
+	view: 'notebook',
 	datums: [
 		{ key: 'pet', content: 'pet' },
 		{ key: 'cat', content: 'cat', connects: { subject: keys.mara, field: '#pet', 'added beside': '#pet' } },
 		{ key: 'dog', content: 'dog', connects: { subject: keys.mara, field: '#pet', 'added beside': '#pet' } },
 	],
 })
-await ask({ do: 'capture', by, datums: [{ connects: { removes: pets.keys.cat, 'starts at': '#recording' } }] })
+const ended = [{ connects: { removes: pets.keys.cat, 'starts at': '#recording' } }]
+await ask({ do: 'capture', by, view: 'notebook', datums: ended })
 const now = await ask({ do: 'state', thing: keys.mara, field: pets.keys.pet, others_too: true, asked: { view: 'notebook' } })
 console.log(now.state[0].facts?.map((fact) => fact.content)) // [ 'dog' ]
 console.log(now.state[0].others?.map((fact) => fact.content)) // [ 'cat' ]

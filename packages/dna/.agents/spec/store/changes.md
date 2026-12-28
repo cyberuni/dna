@@ -1666,6 +1666,8 @@ The rethink after round 2 of 6 of the judge, 2026-12-27: the things are those th
 
 Cold judge, 2026-12-27, round 3 of 6: J1. Thousands of newer things that were removed take longer too, as the bench shows. Updated: text.
 
+Cold judge, 2026-12-27, round 4 of 6: passed, with wording left. Updated: text.
+
 ## R1271
 
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). These are the shapes in which the search for what brings a thing in could be long.
@@ -1679,6 +1681,8 @@ Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/c
 Cold judge, 2026-12-27, first round after the merge of step 2: J1 and J2. It says only what a list leaves out. What ask#R1039 gives stays as it is. Updated: text.
 
 The rethink after round 2 of 6 of the judge, 2026-12-27: J1 to J3. It said twice what a list gives, and ask#R1039 is the home of that. So it is cut down to the recordings. Updated: text.
+
+Cold judge, 2026-12-27, round 4 of 6: passed, with wording left. Updated: text.
 
 ## R1255
 

@@ -198,6 +198,14 @@ fn a_view_is_shown() {
         shown.contains("excluded[1]{datum,since,by,until,excluded_by}:") && shown.contains("Bo ("),
         "{shown}"
     );
+    // It needs no view in use, also with several views.
+    ada.done(&["view", "add", "work"]);
+    for told in [
+        ada.place.run(&["view", "show", "work"]),
+        ada.place.run_in("nothing", &["view", "show", "work"]),
+    ] {
+        assert!(told.done().contains("view: work ("));
+    }
 }
 
 /// R1181, ask#R1147: a removed view is listed no more, and comes back.

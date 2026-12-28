@@ -1058,6 +1058,8 @@ Cold judge, 2026-12-27, fourth round: passed, with wording left (J2). Updated: t
 
 Cold judge, 2026-12-27, fifth round: J2. The sentence about the commands of `view` is as it was before the fourth round. Updated: text.
 
+Cold judge, 2026-12-27, sixth round: J2. Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -2211,6 +2213,8 @@ Cold judge, 2026-12-27, next round: J4, a store in which no view includes anybod
 Cold judge, 2026-12-27: J6 and J7, the second failed round in a row, so the rule was thought through anew ([Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576)). In place of a list of what is offered in which case, `view show` offers only what would succeed, and a view is removed and brought back from another one. The program now asks before it offers. Decided by the coordinating agent. Updated: text.
 
 Cold judge, 2026-12-27, after the rethink: J8, with R1181. It passed in the round after. Updated: text.
+
+Cold judge, 2026-12-27, sixth round: J1. It needs no view in use, as DNA does it. Updated: text.
 
 ## R1181
 

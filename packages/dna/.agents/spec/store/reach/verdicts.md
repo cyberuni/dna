@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 1 | J2, R883 and R1180: the edit after round 4 says that view show needs a view in use, and it needs none (contradiction) | claude-sonnet-5-6 |  |  |  | 75fe124b8552 | 2026-12-27 | 7b6939a2 |
+| README.md | 1, 1 | J1, R883 and R1180: no statement says whether view show needs a view in use, and what a DNA_VIEW does there that the store does not hold (undecided) | claude-sonnet-5-6 |  |  |  | 190ee8da6ae8 | 2026-12-27 | f2eadaa4 |

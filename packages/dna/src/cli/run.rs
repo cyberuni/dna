@@ -134,6 +134,11 @@ impl Out<'_> {
         say(&pretty(&for_a_reader(value.clone())));
     }
 
+    /// Whether the command itself names the view, and not only the environment or the store.
+    pub fn names_a_view(&self) -> bool {
+        steps::names_a_view(self.typed.words)
+    }
+
     pub fn steps(&self) -> Steps<'_> {
         Steps::new(self.typed)
     }
@@ -234,6 +239,10 @@ fn asked_form(words: &[String]) -> Option<Format> {
 pub fn run() -> ExitCode {
     // Asked first, because the file of this program can be replaced while it runs.
     let _ = place();
+    // No view has an empty name, so a variable that is empty names none (reach#R883).
+    if std::env::var_os("DNA_VIEW").is_some_and(|view| view.is_empty()) {
+        std::env::remove_var("DNA_VIEW");
+    }
     let words: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|word| word.to_string_lossy().into_owned())
@@ -512,23 +521,26 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
 
 fn refuse(stop: Stop, format: Format, path: &[String], programs: bool, store: Option<&str>) -> ExitCode {
     let is_install = path.first().is_some_and(|one| one == "install-this");
+    let help = || vec![format!("dna {} --help", path.join(" ")).replace("  ", " ")];
     let (mut refused, status, steps) = match stop {
-        Stop::NotUnderstood(why) => {
-            let mut help = vec!["dna"];
-            help.extend(path.iter().map(String::as_str));
-            help.push("--help");
-            (
-                json!({ "cause": "not-understood", "message": why }),
-                ExitCode::from(NOT_UNDERSTOOD),
-                vec![help.join(" ")],
-            )
-        }
+        Stop::NotUnderstood(why) => (
+            json!({ "cause": "not-understood", "message": why }),
+            ExitCode::from(NOT_UNDERSTOOD),
+            help(),
+        ),
         Stop::Refused(refused) => {
             let steps = after_refusal(&refused, store);
             (refused, ExitCode::FAILURE, steps)
         }
         Stop::Offered(refused, next) => (refused, ExitCode::FAILURE, next_steps(*next, store)),
-        Stop::Misread(refused, next) => (refused, ExitCode::from(NOT_UNDERSTOOD), next_steps(*next, store)),
+        Stop::Misread(refused, next) => {
+            let steps = next_steps(*next, store);
+            let steps = match steps.is_empty() && refused["cause"] == "not-understood" {
+                true => help(),
+                false => steps,
+            };
+            (refused, ExitCode::from(NOT_UNDERSTOOD), steps)
+        }
     };
     let message = refused["message"].as_str().unwrap_or_default().to_owned();
     if is_install {
@@ -1052,7 +1064,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
                 let by = names.person(by)?;
                 let why = names.optional(why.as_ref())?;
                 cli.answer(
-                    json!({ "do": "copy", "place": full, "by": by, "why": why, "view": names.view_if_any() }),
+                    json!({ "do": "copy", "place": full, "by": by, "why": why }),
                     &names,
                     false,
                 )?;

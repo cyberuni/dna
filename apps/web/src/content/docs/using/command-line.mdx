@@ -187,7 +187,7 @@ In an answer, the name of a part has `_` between its words, so that a program ca
 | Variable | What it sets |
 | --- | --- |
 | `DNA_STORE` | The file of the store, as `--store` does. Without it, your own store in `$XDG_DATA_HOME/dna/store.dna`, which is `~/.local/share/dna/store.dna` unless you changed it. See [How many stores](/dna/using/stores/) |
-| `DNA_VIEW` | The view, for each command that uses one. The only view of a store needs no name. `dna view change`, `show` and `remove` have you name the view |
+| `DNA_VIEW` | The view, for each command that uses one. The only view of a store needs no name. An empty text counts as not set. `dna view change`, `show` and `remove` have you name the view |
 | `DNA_BY` | Who is speaking, for every command that takes `--by`, and for `dna mcp` |
 
 An option wins over its variable.

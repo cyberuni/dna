@@ -227,7 +227,6 @@ fn what_is_left_of_a_copy_holds_nobody_up() {
         place: place.at("b/k.dna"),
         by,
         why: None,
-        view: None,
     };
     let begun = store.begin_copy(&request, 0).unwrap();
     let (token, record) = (begun.token.clone(), begun.record);
@@ -315,6 +314,7 @@ fn questions_do_not_wait_for_a_slow_one() {
             why: None,
             fields: vec![],
             view: None,
+            recorded_in: None,
             what: What::Content,
         };
         assert!(

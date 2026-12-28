@@ -23,12 +23,11 @@ pub struct NewView {
     pub edits: Vec<(Id, Meaning)>,
     pub may_drop: Vec<Id>,
     pub may_erase: Vec<Who>,
-    /// The view in use while it is set up, in which that is recorded.
-    pub view: Option<Id>,
 }
 
 impl NewView {
-    /// The capture that sets the view up. The view is its first datum.
+    /// The capture that sets the view up. The view is its first datum. It names no view, so it is recorded in the new one
+    /// (R1253).
     pub fn capture<N: Network + ?Sized>(&self, network: &N) -> Result<Capture, CaptureRefusal> {
         let by = self.by.as_ref().ok_or(CaptureRefusal::NoAuthor)?;
         if self.include.is_empty() {
@@ -83,7 +82,6 @@ impl NewView {
         Ok(Capture {
             datums,
             by: Some(by),
-            view: self.view,
             ..Capture::default()
         })
     }
@@ -291,32 +289,13 @@ pub fn view_replaced_by<N: Network + ?Sized>(network: &N, id: Id) -> Result<Opti
     Ok(None)
 }
 
-/// The view in which something is recorded.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RecordIn {
-    /// The one that is named, or the only one that is there.
-    View(Id),
-    /// None is named, and several are there.
-    NoneOfSeveral,
-    /// No view is there.
-    NoneYet,
-}
-
-impl RecordIn {
-    pub fn view(self) -> Option<Id> {
-        match self {
-            RecordIn::View(view) => Some(view),
-            _ => None,
-        }
-    }
-}
-
-/// The view in which DNA records something for a request that names this one (R1250, R1252). With several there and none
-/// named it is recorded in none. The new views will refuse that (`ask::inside::view_of_capture`).
-pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) -> Result<RecordIn, Refusal> {
+/// The view in which DNA records something for a request that names this one (R1250, R1252): that one, or else the only one
+/// that is there. With none or several there it is `None`. This holds until the new views take effect. They take no view by
+/// default, and refuse what names none where there is one (`ask::inside::view_of_capture`).
+pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) -> Result<Option<Id>, Refusal> {
     if let Some(named) = named {
         return match view_replaced_by(network, named)? {
-            Some(_) => Ok(RecordIn::View(named)),
+            Some(_) => Ok(Some(named)),
             None => Err(Refusal::NotAView(named)),
         };
     }
@@ -328,11 +307,7 @@ pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) ->
         }
         Ok(are_several)
     })?;
-    Ok(match only {
-        Some(_) if are_several => RecordIn::NoneOfSeveral,
-        Some(only) => RecordIn::View(only),
-        None => RecordIn::NoneYet,
-    })
+    Ok(only.filter(|_| !are_several))
 }
 
 /// The person who runs the store: the author of the first view (R20).

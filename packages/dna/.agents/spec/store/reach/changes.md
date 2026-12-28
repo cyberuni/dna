@@ -1048,6 +1048,22 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
+The brief of the work, 2026-12-27: no statement said what an empty `DNA_VIEW` is, and it was refused as a view that the store does not have. A view cannot have an empty name (store#R25). Decided by the coordinating agent. Updated: text.
+
+Cold judge, 2026-12-27, first round after the merge of the final definition: J5. Updated: text.
+
+Cold judge, 2026-12-27, third round: J2. Updated: text.
+
+Cold judge, 2026-12-27, fourth round: passed, with wording left (J2). Updated: text.
+
+Cold judge, 2026-12-27, fifth round: J2. The sentence about the commands of `view` is as it was before the fourth round. Updated: text.
+
+Cold judge, 2026-12-27, sixth round: J2. Updated: text.
+
+The coordinating agent asked for it after round 6, 2026-12-27: no statement said which of these commands need a view in use, and what a wrong `DNA_VIEW` does there. The text says what DNA does. Updated: text.
+
+The coordinating agent, 2026-12-27: one list of the commands that ignore a wrong `DNA_VIEW`, as DNA does today. Each command was tried. Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -1644,6 +1660,14 @@ A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
+The rethink after round 2 of the judge, 2026-12-27: what came first in the world says what became of a fact that changed or ended and was removed too, as DNA does it. Updated: text.
+
+Cold judge, 2026-12-27, third round: J1. Updated: text.
+
+Cold judge, 2026-12-27, fourth round: passed, with wording left (J1). Updated: text.
+
+Cold judge, 2026-12-27, fifth round: J1. Updated: text.
+
 ## R1027
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
@@ -2162,6 +2186,14 @@ Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D1
 
 the owner on 2026-12-27, to the coordinating agent, on the words of the note after a second view: "maybe don't need to count and or maybe showing the hierarchy of views?" (decisions#D163). The new words are the coordinating agent's. No behavior changed but the message. Updated through the command: text.
 
+The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
+
+Cold judge, 2026-12-27, first round after the merge of the final definition: J4. Updated: text.
+
+The rethink after round 2 of the judge, 2026-12-27: `view change` was offered for a view that includes nobody, and was refused whoever ran it. Updated: text.
+
+Cold judge, 2026-12-27, second round after the merge: J1. The name of an erased view is free, so no such refusal comes. Said here. Updated: text.
+
 ## R1180
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -2185,6 +2217,8 @@ Cold judge, 2026-12-27, next round: J4, a store in which no view includes anybod
 Cold judge, 2026-12-27: J6 and J7, the second failed round in a row, so the rule was thought through anew ([Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576)). In place of a list of what is offered in which case, `view show` offers only what would succeed, and a view is removed and brought back from another one. The program now asks before it offers. Decided by the coordinating agent. Updated: text.
 
 Cold judge, 2026-12-27, after the rethink: J8, with R1181. It passed in the round after. Updated: text.
+
+Cold judge, 2026-12-27, sixth round: J1. It needs no view in use, as DNA does it. Updated: text.
 
 ## R1181
 
@@ -2213,6 +2247,8 @@ Cold judge, 2026-12-27, next round: J5, a store in which no view includes anybod
 Cold judge, 2026-12-27: J6 and J7, the second failed round in a row, so the rule was thought through anew ([Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576)). In place of a list of what is offered in which case, `view show` offers only what would succeed, and a view is removed and brought back from another one. The program now asks before it offers. Decided by the coordinating agent. Updated: text.
 
 Cold judge, 2026-12-27, after the rethink: J8, the first view stays also where no other view includes anybody. It passed in the round after. Updated: text.
+
+The rethink after round 2 of the judge, 2026-12-27: what it said of a view that never included anybody is cut (Q78 of the store). Updated: text.
 
 ## R1182
 
@@ -2331,6 +2367,12 @@ Cold judge, 2026-12-27, last round: J21. Updated: text.
 Read again before the judge, 2026-12-27, against a later withdrawal, removal and replacement: a view that lost everybody is not one that never included anybody, and what is said at the edges. Updated: text.
 
 Cold judge, 2026-12-27, by the rule of [Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576): passed, with wording left (J3). Updated: text.
+
+The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
+
+The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27. It is the one home of where something is recorded, so this links to it. The record of a copy and an erasure that names no view are in none. The order is of the coordinating agent. Updated: text.
+
+The final text of R1200 of the store, 2026-12-27: `view add --view` does not name a view for the recording. Asked for by the coordinating agent. Updated: text.
 
 ## R1258
 

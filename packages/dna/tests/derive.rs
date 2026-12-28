@@ -130,6 +130,7 @@ impl World {
             why: None,
             what: Default::default(),
             view: None,
+            recorded_in: None,
         };
         self.now += 1_000_000;
         self.store.erase(&request, self.now).unwrap();

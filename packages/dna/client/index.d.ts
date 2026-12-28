@@ -99,13 +99,16 @@ export interface Requests {
 		may_erase?: string[]
 		/** A name that nobody has exactly is looked for without regard to letter case. */
 		any_case?: boolean
-		/** The view in use, in which this is recorded. Without it, the only one that is there, or the new one itself. */
+		/** The view in use, which has to be there. It changes nothing: a new view is recorded in itself. */
 		view?: string
 	}
 	/** Changes whom a view includes, all or nothing. An exclusion counts from now on. */
 	'change-view': { view: string; by: string; include?: string[]; exclude?: string[]; any_case?: boolean }
-	/** `view` is the one in which it is recorded, by name or identity. Without it, the only one that is there. */
-	capture: { datums: NewDatum[]; by: Id; view?: string; unless?: Unless[] } & Why
+	/**
+	 * `view` is the one in which it is recorded, by name or identity. Without it, that is a view that it sets up, or else
+	 * `fixed_view`, the one that your program always works in, or else the only one that is there.
+	 */
+	capture: { datums: NewDatum[]; by: Id; view?: string; fixed_view?: string; unless?: Unless[] } & Why
 	post: {
 		thread: Id
 		text: string
@@ -257,12 +260,15 @@ export interface Requests {
 		only_tell?: boolean
 		by: Id
 		why?: Id
+		/** The view that allows it, and in which it is recorded. */
 		view?: string
+		/** The view that allows it when `view` is not given. The erasure is then recorded in no view. */
+		fixed_view?: string
 	}
 	drop: { by: Id; view?: string }
 	/** `place` is the full path of the file to make. */
-	/** `view` is the one in which the copy is recorded. */
-	copy: { place: string; by: Id; why?: Id; view?: string }
+	/** A copy is of the whole store, so it is recorded in no view. */
+	copy: { place: string; by: Id; why?: Id }
 }
 
 export interface Recording {

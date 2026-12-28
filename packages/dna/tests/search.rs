@@ -870,6 +870,7 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
                     why: None,
                     what: Default::default(),
                     view: None,
+                    recorded_in: None,
                 };
                 prop_assert_eq!(file.erase(&request, NOW), memory.erase(&request, NOW));
             }

@@ -155,6 +155,7 @@ impl Loader {
             from: self.agents.get(from).map(|agent| Ref::Held(*agent)),
             why: None,
             view: self.view,
+            fixed_view: None,
             unless: vec![],
         });
         if self.next - self.waiting_from >= BATCH as u64 {

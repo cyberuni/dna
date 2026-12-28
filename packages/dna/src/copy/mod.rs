@@ -2,7 +2,7 @@
 
 use crate::{
     ask::{person, Network, Refusal},
-    capture::{as_datum, view_to_record_in, Written},
+    capture::{as_datum, Written},
     datum::{vocabulary as v, Body, Content, Datum, Id, Link, Recording},
 };
 use std::path::PathBuf;
@@ -13,8 +13,6 @@ pub struct Request {
     pub place: PathBuf,
     pub by: Id,
     pub why: Option<Id>,
-    /// The view in which the copy is recorded.
-    pub view: Option<Id>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -63,7 +61,7 @@ pub fn plan_copy<N: Network + ?Sized>(
     next: Id,
     now: i64,
     place: &str,
-    (by, why, view): (Id, Option<Id>, Option<Id>),
+    (by, why): (Id, Option<Id>),
 ) -> Result<Written, Refusal> {
     person(by)?;
     for named in [Some(by), why].into_iter().flatten() {
@@ -83,8 +81,8 @@ pub fn plan_copy<N: Network + ?Sized>(
         body: Body::Held(None),
         links: vec![link(v::TYPED, next), link(v::TYPE, v::COPIED)],
     };
-    let view = view_to_record_in(network, view)?.view();
-    written(network, vec![record, typed], now, by, why, view)
+    // A copy is of the whole store, so it is recorded in no view (store#R1200).
+    written(network, vec![record, typed], now, by, why, None)
 }
 
 /// Withdraws the record of a copy that was not finished. It also names the record in the role `copied`, which nobody

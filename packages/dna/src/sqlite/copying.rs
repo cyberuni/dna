@@ -164,7 +164,7 @@ impl Sqlite {
         })?;
         let begun = claim(place, &token).and_then(|()| {
             let written = self.change(|| {
-                let written = plan_copy(self, self.next()?, now, text, (request.by, request.why, request.view))?;
+                let written = plan_copy(self, self.next()?, now, text, (request.by, request.why))?;
                 self.write(&written)?;
                 self.file.execute(
                     "update copying set record = ? where token = ?",

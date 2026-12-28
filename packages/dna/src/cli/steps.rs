@@ -169,7 +169,7 @@ impl<'a> Steps<'a> {
 
     /// A command, with the view it is to read in, when it takes one.
     pub fn offer(&mut self, words: &[&str], view: Option<&str>) {
-        if !words.iter().all(|word| can_be_written(word)) {
+        if !words.iter().all(|word| can_be_written(word)) || names_no_field(words) {
             return;
         }
         let line = Self::line(self.typed.store, words, view);
@@ -269,11 +269,7 @@ impl<'a> Steps<'a> {
         let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
         // Where a placeholder stands, which is not quoted.
         let mut is_open = None;
-        let names_one = |word: &String| {
-            let flag = word.split('=').next().unwrap_or_default();
-            ["--view", "--instance"].contains(&flag) || word.starts_with("-i")
-        };
-        if let Some(view) = view.filter(|_| !words[..end].iter().any(names_one)) {
+        if let Some(view) = view.filter(|_| !names_a_view(&words)) {
             match view.starts_with('-') {
                 true => words.insert(end, format!("--view={view}")),
                 false => drop(words.splice(end..end, ["--view".to_owned(), view.to_owned()])),
@@ -316,9 +312,35 @@ fn with(words: &[String], flag: &str, set: &[&str]) -> Vec<String> {
     kept
 }
 
+/// Whether the words of a command name the view, before a `--`.
+pub fn names_a_view(words: &[String]) -> bool {
+    let mut words = words.iter().take_while(|word| *word != "--");
+    words.any(|word| {
+        let flag = word.split('=').next().unwrap_or_default();
+        ["--view", "--instance"].contains(&flag) || word.starts_with("-i")
+    })
+}
+
 /// A shell has no way to write a line break at the end of a word without breaking the line.
 fn can_be_written(word: &str) -> bool {
     !word.ends_with('\n')
+}
+
+/// Whether a command names a field by an empty text, which is refused.
+fn names_no_field(words: &[&str]) -> bool {
+    let is_blank = |field: &str| field.trim().is_empty();
+    let is_written = |word: &&&str| word.starts_with(WRITTEN);
+    match words {
+        ["fact", "show" | "remove", _, field, ..] => field.strip_prefix(WRITTEN).is_some_and(is_blank),
+        ["fact", "add" | "change" | "correct", _, pairs @ ..] | ["datum", "add", _, pairs @ ..] => {
+            let mut pairs = pairs.iter().take_while(is_written);
+            pairs.any(|word| {
+                let pair = word.trim_start_matches(WRITTEN).split_once('=');
+                pair.is_some_and(|(field, _)| !field.is_empty() && is_blank(field))
+            })
+        }
+        _ => false,
+    }
 }
 
 /// The words without a flag and its value.

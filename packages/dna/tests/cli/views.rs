@@ -198,6 +198,90 @@ fn a_view_is_shown() {
         shown.contains("excluded[1]{datum,since,by,until,excluded_by}:") && shown.contains("Bo ("),
         "{shown}"
     );
+    // It needs no view in use, also with several views.
+    ada.done(&["view", "add", "work"]);
+    for told in [
+        ada.place.run(&["view", "show", "work"]),
+        ada.place.run_in("nothing", &["view", "show", "work"]),
+    ] {
+        assert!(told.done().contains("view: work ("));
+    }
+}
+
+/// R883: some commands ignore a `DNA_VIEW` that the store does not hold, and every other one refuses it.
+#[test]
+fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "work"]);
+    let milk = ada.add(&["Milk"]);
+    let fact = ada.json(&["fact", "add", &milk, "size=small"])["keys"]["fact"].clone();
+    let (milk, fact, me) = (milk.as_str(), fact.as_str().unwrap(), ada.me.as_str());
+    let copy = ada.place.folder.path().join("copy.dna");
+    for typed in [
+        &[][..],
+        &["view"],
+        &["fact"],
+        &["set"],
+        &["change"],
+        &["view", "list"],
+        &["view", "show", "work"],
+        &["view", "change", "work", "--include", "Bo", "--by", me],
+        &["init", "--by", me],
+        &["do", r#"{"do":"views"}"#],
+        &["open", "--no-browser"],
+        &["docs"],
+        &["skill"],
+        &["store"],
+        &["store", "show"],
+        &["store", "check"],
+        &["service"],
+        &["service", "status"],
+    ] {
+        ada.place.run_in("nothing", typed).done();
+    }
+    for typed in [["change", "list"], ["change", "recent"]] {
+        ada.place.run(&typed).done();
+    }
+    for typed in [
+        &["datum"][..],
+        &["alias"],
+        &["thread"],
+        &["change", "list"],
+        &["change", "recent"],
+        &["change", "list", "--follow"],
+        &["inbox", "--by", me],
+        &["view", "add", "new", "--by", me],
+        &["store", "copy", copy.to_str().unwrap(), "--by", me],
+        &["view", "remove", "work", "--by", me],
+        &["datum", "show", milk],
+        &["datum", "show", milk, "--all"],
+        &["datum", "search", "Milk"],
+        &["datum", "add", "Tea", "--by", me],
+        &["datum", "remove", milk, "--by", me],
+        &["datum", "erase", milk, "--by", me],
+        &["alias", "list"],
+        &["alias", "show", "m"],
+        &["alias", "add", milk, "m", "--by", me],
+        &["alias", "change", "m", "n", "--by", me],
+        &["alias", "remove", "m", "--by", me],
+        &["set", "show", milk],
+        &["set", "add", milk, milk, "--by", me],
+        &["set", "move", milk, "--from", milk, "--to", milk, "--by", me],
+        &["fact", "show", milk],
+        &["fact", "add", milk, "a=b", "--by", me],
+        &["fact", "change", fact, "big", "--by", me],
+        &["fact", "correct", fact, "big", "--by", me],
+        &["fact", "remove", fact, "--by", me],
+        &["thread", "list"],
+        &["thread", "read", milk],
+        &["thread", "post", milk, "Hello", "--by", me],
+    ] {
+        let told = ada.place.run_in("nothing", typed);
+        assert!(
+            told.status == 1 && format!("{}{}", told.out, told.err).contains("not-a-view"),
+            "{typed:?}"
+        );
+    }
 }
 
 /// R1181, ask#R1147: a removed view is listed no more, and comes back.
@@ -278,6 +362,24 @@ fn a_view_that_includes_nobody_is_listed_and_can_be_removed() {
         "main",
     ]);
     assert!(done(&["view", "list"]).out.contains("odd"));
+}
+
+/// reach#R1179, R583: nobody can include Ada in a view that includes nobody, so that is not offered.
+#[test]
+fn a_view_that_would_start_from_one_that_includes_nobody_is_offered_only_what_works() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    let ada = place.json(&["view", "list"])["views"][0]["includes"][0].clone();
+    let odd = json!({ "do": "capture", "by": ada, "datums": [
+        { "key": "odd", "content": "odd" }, { "connects": { "typed": "#odd", "type": "view" } },
+        { "connects": { "view": "#odd", "may drop": "name" } },
+    ] });
+    asked(&place, &odd);
+    let told = place.run(&["view", "add", "next", "--by", "Ada", "--view", "odd"]);
+    refused(&told, "not-included");
+    assert_eq!(help(&told), ["dna view add next --include Ada --by Ada"]);
+    assert!(!told.out.contains("let somebody include you"), "{}", told.out);
+    place.follow(&told.help()[0], "Ada").done();
 }
 
 /// capture#R1137: DNA 0.1.0 let a view lose everybody. What anybody records of it has no effect, so it is not taken for one
@@ -1373,6 +1475,10 @@ fn an_erased_view_is_not_offered_back() {
             place.follow(&one, &ada).done();
         }
     }
+    // R1179: its name went with it, so another view can have it.
+    place
+        .run(&["view", "add", "work", "--by", "Ada", "--view", "main"])
+        .done();
 }
 
 /// reach#R1177: what `init` offers works as it stands, whomever else the text can mean.

@@ -10,7 +10,7 @@ pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
 pub use view::{
     as_it_reads, is_removed_view, is_view, lasting_among, runner, view_replaced_by, view_to_record_in, views,
-    views_there, would_be_removed, ChangeRefusal, ChangeView, NewView, RecordIn, Who,
+    views_there, would_be_removed, ChangeRefusal, ChangeView, NewView, Who,
 };
 
 use crate::{
@@ -89,8 +89,10 @@ pub struct Capture {
     pub by: Option<Ref>,
     pub from: Option<Ref>,
     pub why: Option<Ref>,
-    /// The view in which it is made. Without one it is the only one that is there, if any (R1250).
+    /// The view that the request names for it. Without one, R1200 of the store says where it is recorded.
     pub view: Option<Id>,
+    /// The view that is only fixed for the way into DNA.
+    pub fixed_view: Option<Id>,
     /// Nothing is captured when one of these finds something.
     pub unless: Vec<Unless>,
 }
@@ -238,10 +240,10 @@ pub fn prepare<N: Network + ?Sized>(
         by: named(v::BY, by)?,
         from: capture.from.map(|from| named(v::FROM, from)).transpose()?,
         why: capture.why.map(|why| named(v::WHY, why)).transpose()?,
-        view: match view_to_record_in(network, capture.view)? {
-            // The first view of a store is recorded in itself (R1251).
-            RecordIn::NoneYet => first_view_of(&datums),
-            found => found.view(),
+        view: match first_view_of(&datums).filter(|_| capture.view.is_none()) {
+            // A new view is recorded in itself (store#R1200).
+            Some(new) => Some(new),
+            None => view_to_record_in(network, capture.view.or(capture.fixed_view))?,
         },
     };
     if left_empty(network, (recording.by, recording.id, &datums))?.is_some() {

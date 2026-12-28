@@ -234,6 +234,80 @@ fn a_fact_is_changed_by_thing_and_field_or_by_itself() {
     ada.not_understood(&["fact", "change", one, "job", "x"]);
 }
 
+/// R1026: who removed a fact is told also when it had changed or was corrected before that. Somebody comes to it by
+/// a view that does not include who changed the fact.
+#[test]
+fn who_removed_a_fact_is_told_whatever_became_of_it() {
+    let ada = Ada::new();
+    ada.done(&["view", "change", "chat", "--include", "Bo"]);
+    ada.done(&["view", "add", "team", "--include", "Ada"]);
+    let todo = ada.add(&["Ship"]);
+    let removed_by = |value: &str| {
+        let rows = ada.json(&["fact", "show", &todo, "size", "--history"])["facts"].clone();
+        let row = rows
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|row| row["value"] == value)
+            .unwrap();
+        (row["became"].as_str().unwrap().to_owned(), row["removed_by"].clone())
+    };
+    for (how, value, became) in [("change", "small", "changed"), ("correct", "smal", "corrected")] {
+        let added = ada.json(&["fact", "add", &todo, &format!("size={value}")]);
+        let fact = added["keys"]["fact"].as_str().unwrap().to_owned();
+        match how {
+            "change" => ada.done(&["fact", "change", &fact, "medium", "--by", "Bo"]),
+            _ => ada.done(&["fact", "correct", &fact, "tiny", "--by", "Bo"]),
+        };
+        assert_eq!(removed_by(value), (became.into(), Value::Null));
+        let removal = ada.json(&["fact", "remove", &fact, "--view", "team"])["removal"].clone();
+        assert_eq!(removed_by(value), (became.into(), json!(ada.me)));
+        let out = ada.done(&["fact", "show", &todo, "size", "--history"]);
+        assert!(out.contains("removed_by"), "{out}");
+        // Nobody has once the removal is taken back.
+        ada.done(&["datum", "remove", removal.as_str().unwrap()]);
+        assert_eq!(removed_by(value), (became.into(), Value::Null));
+    }
+    // Who removed a fact removed what had replaced it too.
+    let first = ada.json(&["fact", "add", &todo, "size=larg"])["keys"]["fact"].clone();
+    let second = ada.json(&["fact", "correct", first.as_str().unwrap(), "large", "--by", "Bo"])["fact"].clone();
+    ada.done(&["fact", "change", second.as_str().unwrap(), "huge", "--by", "Bo"]);
+    ada.done(&["fact", "remove", first.as_str().unwrap(), "--view", "team"]);
+    assert_eq!(removed_by("large"), ("changed".into(), json!(ada.me)));
+}
+
+/// R1026: what came first says what became of a fact. In a view that has the change, `fact remove` refuses it.
+#[test]
+fn a_fact_that_changed_and_was_removed_is_told_by_what_came_first() {
+    let ada = Ada::new();
+    let todo = ada.add(&["Ship"]);
+    let first = ada.json(&["fact", "add", &todo, "size=small"])["keys"]["fact"].clone();
+    ada.done(&["fact", "change", &todo, "size=big"]);
+    let became = || {
+        let rows = ada.json(&["fact", "show", &todo, "size", "--history"])["facts"].clone();
+        assert_eq!(
+            (&rows[0]["value"], &rows[0]["became"]),
+            (&json!("big"), &json!("holds"))
+        );
+        assert_eq!(rows[1]["value"], "small", "{rows}");
+        let text = |part: &str| rows[1][part].as_str().unwrap_or_default().to_owned();
+        (text("became"), text("removed_by"))
+    };
+    ada.refused(&["fact", "remove", first.as_str().unwrap()], "not-holding");
+    let remove = json!({ "do": "remove", "datum": first, "by": ada.me, "view": "chat" });
+    ada.done(&["do", &remove.to_string()]);
+    assert_eq!(
+        became(),
+        ("changed".into(), ada.me.clone()),
+        "it was removed after that"
+    );
+    // A removal with no start is in effect from the beginning (ask#R1032).
+    let datums = json!([{ "connects": { "removes": first } }]);
+    let capture = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
+    ada.done(&["do", &capture.to_string()]);
+    assert_eq!(became(), ("removed".into(), ada.me.clone()));
+}
+
 #[test]
 fn a_fact_is_removed() {
     let ada = Ada::new();

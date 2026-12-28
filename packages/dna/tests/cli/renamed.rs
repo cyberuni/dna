@@ -265,6 +265,15 @@ fn a_store_of_0_1_0_keeps_what_it_calls_as_dna_calls_the_view_of_a_recording() {
         assert_eq!(found[0], "recorded in view", "{refused}");
         fields.push(found[1].as_str().unwrap().to_owned());
     }
+    // As a person it is refused as any word is, and nobody is taken for it (R27).
+    for typed in [
+        &["datum", "add", "x", "--by", "recorded in view"][..],
+        &["datum", "search", "a", "--only", "recorded in view"],
+    ] {
+        let told = run(typed);
+        assert_eq!(told.status, 1, "{typed:?}: {}", told.out);
+        assert!(told.out.contains("not-a-person"), "{typed:?}: {}", told.out);
+    }
     // By its identity it is as before, and all of Tom is still shown.
     let shown = run(&["fact", "show", "tom", &fields[0]]).done();
     assert!(shown.contains("Rome"), "{shown}");
@@ -272,4 +281,32 @@ fn a_store_of_0_1_0_keeps_what_it_calls_as_dna_calls_the_view_of_a_recording() {
     assert!(shown.contains("Rome") && shown.contains("2001"), "{shown}");
     let shown = run(&["datum", "show", &fields[3]]).done();
     assert!(shown.contains("Film"), "{shown}");
+}
+
+/// A word is read before a name, and before an alias that differs by case (R880, R1002). So a datum of an older store that was
+/// found by such a text is found by its identity from then on (R1255).
+#[test]
+fn the_word_for_the_view_of_a_recording_comes_before_a_name_and_an_alias_in_other_letters() {
+    for datums in [
+        json!([{ "key": "it", "content": "recorded in view" }]),
+        json!([
+            { "key": "it", "content": "Reel" },
+            { "key": "alias", "content": "Recorded In View" },
+            { "connects": { "alias": "#alias", "of": "#it" } },
+        ]),
+    ] {
+        let place = Place::new();
+        let (me, _) = place.chat();
+        let added = place.json(&["do", &captured(&json!({ "by": me, "datums": datums }).to_string())]);
+        let it = added["keys"]["it"].as_str().unwrap();
+        let shown = place.run(&["datum", "show", "recorded in view"]).done();
+        assert!(!shown.contains(it), "{shown}");
+        let shown = place.run(&["datum", "show", it]).done();
+        assert!(shown.to_lowercase().contains("recorded in view"), "{shown}");
+        // An alias goes on leading there as it was given.
+        if datums[1].is_object() {
+            let shown = place.run(&["datum", "show", "Recorded In View"]).done();
+            assert!(shown.contains(it), "{shown}");
+        }
+    }
 }

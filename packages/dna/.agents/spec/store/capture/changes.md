@@ -484,6 +484,8 @@ Independent review, 2026-12-27, F316: a view made by hand that includes nobody m
 
 2026-12-27. Independent review, F318: anybody could take a datum of another away by calling it a view. Who recorded a view that never included anybody decides on it, and nobody else. Decided by the coordinating agent. Updated: text.
 
+The rethink after round 2 of the judge, 2026-12-27: what it said of a view that never included anybody is cut (Q78 of the parent). Updated: text.
+
 ## R1138
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -546,11 +548,31 @@ Read again before the judge, 2026-12-27, against a later withdrawal, removal and
 
 Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
 
+The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
+
+The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27. It is the one home of where something is recorded, so this links to it. The record of a copy and an erasure that names no view are in none. The order is of the coordinating agent. Updated: text.
+
+The owner, 2026-12-27 (decisions#D176): no view is used by default once the new views take effect, also when there is only one. This says what is done until then. Updated: text.
+
+Cold judge, 2026-12-27, first round after the merge of the final definition: J1 and J2. A view stays one when what makes it a view is removed or erased, as DNA does it. Updated: text.
+
+Cold judge, 2026-12-27, second round after the merge of the final definition: J1. By R18 of the parent a later inclusion has no effect there. Said here too. Updated: text.
+
+The rethink after round 2 of the judge, 2026-12-27: what only a raw request can cause, and only until the new views take effect, is cut. Q78 of the parent asks about it. Updated: text.
+
 ## R1251
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
 
 Cold judge, 2026-12-27, first round: J6. Updated: text.
+
+The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
+
+The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27. It is the one home of where something is recorded, so this links to it. The record of a copy and an erasure that names no view are in none. The order is of the coordinating agent. Updated: text.
+
+Cold judge, 2026-12-27, first round after the merge of the final definition: J3. Updated: text.
+
+The rethink after round 2 of the judge, 2026-12-27: said in fewer words. Updated: text.
 
 ## R1252
 
@@ -563,6 +585,14 @@ Merge of the reworked definition, 2026-12-27: What replaced a view is a view for
 2026-12-27. A reader who saw only the specs read a withdrawn replacement, and one of a list and a view, as refused. Said anew. Updated: text.
 
 Cold judge, 2026-12-27, by the rule of [Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576): passed, with wording left (J1, in UC3.9 and E926). Updated: text.
+
+The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27. It is the one home of where something is recorded, so this links to it. The record of a copy and an erasure that names no view are in none. The order is of the coordinating agent. Updated: text.
+
+Independent review, 2026-12-27, F324: an erasure that named a view did not look at the fixed one, and a capture did. Both refuse it now. Updated: text.
+
+Cold judge, 2026-12-27, third round: passed, with wording left (J2). A command or an agent that names a view itself does not give the fixed one. Updated: text.
+
+Cold judge, 2026-12-27, fourth round: passed, with wording left (J1). Updated: text.
 
 ## R1253
 
@@ -580,6 +610,12 @@ Read again before the judge, 2026-12-27, against a later withdrawal, removal and
 
 Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
 
+The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
+
+The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27. It is the one home of where something is recorded, so this links to it. The record of a copy and an erasure that names no view are in none. The order is of the coordinating agent. Updated: text.
+
+The rethink after round 2 of the judge, 2026-12-27: what only a raw request can cause, and only until the new views take effect, is cut. Updated: text.
+
 ## R1254
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -591,3 +627,5 @@ Cold judge, 2026-12-27, second round: J12. Updated: text.
 Cold judge, 2026-12-27, second round: J12. Updated: text.
 
 Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorded in`, so the role is `recorded in view`. Updated: text.
+
+The rethink after round 2 of the judge, 2026-12-27: what only repeated the first sentence is cut. Updated: text.

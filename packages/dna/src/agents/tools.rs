@@ -65,6 +65,11 @@ pub fn place_of_view(action: &str) -> Place {
     }
 }
 
+/// Whether the request says apart which view is only fixed for the agent.
+pub fn tells_what_is_fixed(action: &str) -> bool {
+    ["capture", "erase"].contains(&action)
+}
+
 /// Whether the request is done in a store that has no view.
 pub fn needs_no_view(action: &str) -> bool {
     ["capture", "post", "new-view"].contains(&action)
@@ -232,7 +237,7 @@ pub fn all() -> Vec<Value> {
                 "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded wrongly" },
                 "may_drop": texts("Fields whose replaced facts may be dropped"),
                 "any_case": any_case(),
-                "view": recorded_in()
+                "view": text("The view in use, by name or identity. It changes nothing: the new view is recorded in itself")
             }),
             adds(),
         ),

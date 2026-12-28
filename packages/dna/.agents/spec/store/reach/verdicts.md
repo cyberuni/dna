@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Found | Sorted | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md |  |  |  |  |  |  |  | Q180, https://github.com/cyberuni/dna/issues/161#issuecomment-8135669063 |  | 2026-12-28 | 2cec6013 |
+| README.md | 1 | J221 R1281: after fact correct was done, the offer is fact change | claude-sonnet-5-6 |  |  | J221 R1281: after fact correct was done, the offer is fact change |  | Q180, https://github.com/cyberuni/dna/issues/161#issuecomment-8135669063 | f8d1eef0dd39 | 2026-12-28 | 6aca1634 |

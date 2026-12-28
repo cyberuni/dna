@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Found | Sorted | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md |  |  |  |  |  |  |  | Q180, https://github.com/cyberuni/dna/issues/161#issuecomment-8135669063 |  | 2026-12-28 | 2cec6013 |
+| README.md | 0 |  | claude-sonnet-5-6 |  |  |  |  | Q180, https://github.com/cyberuni/dna/issues/161#issuecomment-8135669063 | 9dda3bcc5dd2 | 2026-12-28 | 6aca1634 |

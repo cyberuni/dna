@@ -1130,6 +1130,10 @@ The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): the short
 
 The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
 
+The review of the short form of the views, 2026-12-27 (F348): a view can be the list. Updated through the command: text.
+
+A second reader who saw only K24 and K60 to K73 answered the same 16 cases, 2026-12-27: the words were read as the date of the chapter. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1177,6 +1181,8 @@ Cold judge after the rethink, 2026-12-27, first round: the first of two correcti
 The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
 
 A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
+
+A reader who saw only K24 and K60 to K73 answered 16 cases, 2026-12-27: the sentence was read as one about lists too. Updated through the command: text.
 
 ## K65
 
@@ -1276,6 +1282,12 @@ A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sent
 
 Cold judge after the rethink on two words, 2026-12-27, first round: what is one through another, and two wordings. Updated through the command: text.
 
+The review of the short form of the views, 2026-12-27 (F348): so is it for what is on the view as a list. Updated through the command: text.
+
+A reader who saw only K24 and K60 to K73 answered 16 cases, 2026-12-27: "those that are one" was read as merged datums only. Updated through the command: text.
+
+A second reader who saw only K24 and K60 to K73 answered the same 16 cases, 2026-12-27: a removed view was read as empty. Updated through the command: text.
+
 ## K70
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
@@ -1321,6 +1333,8 @@ The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): the new v
 The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
 
 The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
+
+The review of the short form of the views, 2026-12-27 (F346, F347): a view that is only on the list gives only itself. Updated through the command: text.
 
 ## R1192
 

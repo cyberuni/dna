@@ -477,7 +477,7 @@ enum As {
     OnList,
 }
 
-fn key(merged: &BTreeSet<Id>) -> Id {
+pub(super) fn key(merged: &BTreeSet<Id>) -> Id {
     *merged.first().expect("a datum is one with itself")
 }
 
@@ -577,7 +577,7 @@ impl Linked {
     }
 }
 
-fn any(parts: &BTreeSet<Id>, is_so: impl Fn(Id) -> Result<bool, Refusal>) -> Result<bool, Refusal> {
+pub(super) fn any(parts: &BTreeSet<Id>, is_so: impl Fn(Id) -> Result<bool, Refusal>) -> Result<bool, Refusal> {
     for part in parts {
         if is_so(*part)? {
             return Ok(true);
@@ -588,7 +588,7 @@ fn any(parts: &BTreeSet<Id>, is_so: impl Fn(Id) -> Result<bool, Refusal>) -> Res
 
 /// All that is one with a datum that a view speaks of (K69): what it is merged with, what replaced it and what it replaced,
 /// and so on. A replacement that was withdrawn makes nothing one.
-fn as_it_is_now(whole: &impl Whole, id: Id) -> Result<BTreeSet<Id>, Refusal> {
+pub(super) fn as_it_is_now(whole: &impl Whole, id: Id) -> Result<BTreeSet<Id>, Refusal> {
     let is_in_force = |by: Id| {
         any(&reached(by, |id| whole.replaced_by(id))?, |id| {
             Ok(!whole.is_corrected(id)?)
@@ -654,7 +654,11 @@ type Word = (Id, [Vec<Id>; 3]);
 /// correction says what each that it replaced said, but where it names something itself, that. What it says for one that says
 /// these views too has the place that this has there. All else has the place where it was recorded. To include and to take
 /// out are two answers to one question, so one replaces the other.
-fn changes_by(whole: &impl Whole, entry: Id, views: &BTreeSet<Id>) -> Result<BTreeSet<(Id, Id, bool)>, Refusal> {
+pub(super) fn changes_by(
+    whole: &impl Whole,
+    entry: Id,
+    views: &BTreeSet<Id>,
+) -> Result<BTreeSet<(Id, Id, bool)>, Refusal> {
     let is_here = |(_, [of, ..]): &Word| of.iter().any(|view| views.contains(view));
     let roles = [v::VIEW, v::INCLUDES, whole.takes_out()];
     let mut said: HashMap<Id, BTreeSet<Word>> = HashMap::new();
@@ -704,8 +708,16 @@ fn replaced(whole: &impl Whole, id: Id) -> Result<Vec<Id>, Refusal> {
 
 /// Whether somebody who looks at the view is shown this datum (K66). Whether it still holds is another question.
 pub fn is_seen(whole: &impl Whole, at: Looked, id: Id) -> Result<bool, Refusal> {
-    let seen = Way::from(whole, id)?.resting(|thing| is_in(whole, at, thing))?;
-    Ok(seen.contains(&id))
+    is_seen_by(whole, id, |thing| is_in(whole, at, thing))
+}
+
+/// The same, for a view that has the things of which `is_in` is true.
+pub(super) fn is_seen_by(
+    whole: &impl Whole,
+    id: Id,
+    is_in: impl FnMut(Id) -> Result<bool, Refusal>,
+) -> Result<bool, Refusal> {
+    Ok(Way::from(whole, id)?.resting(is_in)?.contains(&id))
 }
 
 /// The members of a membership that somebody who looks at the view is shown (K66). The others are not told.
@@ -755,7 +767,10 @@ fn reached(from: Id, next: impl Fn(Id) -> Result<Vec<Id>, Refusal>) -> Result<BT
 }
 
 /// These, and all that `next` leads to from them.
-fn reached_from(from: &BTreeSet<Id>, next: impl Fn(Id) -> Result<Vec<Id>, Refusal>) -> Result<BTreeSet<Id>, Refusal> {
+pub(super) fn reached_from(
+    from: &BTreeSet<Id>,
+    next: impl Fn(Id) -> Result<Vec<Id>, Refusal>,
+) -> Result<BTreeSet<Id>, Refusal> {
     let (mut all, mut open) = (BTreeSet::new(), Vec::from_iter(from.iter().copied()));
     while let Some(one) = open.pop() {
         if all.insert(one) {

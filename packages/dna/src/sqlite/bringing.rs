@@ -3,7 +3,7 @@
 //! What it is about, and which views it is in, is for `ask::inside` to say. A row is written with the entry and never
 //! changed after it. It says where to look, and not what holds.
 
-use super::{packed, stored::stored, Sqlite};
+use super::{number, packed, stored::stored, Sqlite};
 use crate::{
     ask::{
         inside::{brought_by, replaced_in, rests, Keys, KeysOf, Said},
@@ -13,7 +13,7 @@ use crate::{
     datum::{vocabulary as v, Content, Datum, Id, Link},
 };
 use rusqlite::{params, OptionalExtension};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 /// Since form 7. `source` is the entry that brings `datum` into `view`. With `history`, it does so only for a question that
 /// asks for history. `brought_other` is the way back from a thing to the views. An entry that
@@ -165,6 +165,90 @@ impl Sqlite {
         }
         Ok(())
     }
+
+    pub(super) fn find_sources(
+        &self,
+        view: Id,
+        thing: Id,
+        for_history: bool,
+        before: Id,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        let mut find = self.file.prepare_cached(
+            "select source from brought where view = ? and datum = ? and source < ? and history <= ?
+             order by source desc limit ?",
+        )?;
+        let asked = params![stored(view), stored(thing), stored(before), for_history, limit(most)];
+        let found = find.query_map(asked, |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    pub(super) fn find_views_of(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select view from brought_other where datum = ? limit ?")?;
+        let found = find.query_map([stored(thing), limit(most)], |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    /// Goes from one thing to the next, so one that a hundred thousand entries bring in takes no longer than another.
+    pub(super) fn find_newest_in(
+        &self,
+        view: Id,
+        for_history: bool,
+        before: Id,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        let mut find = self.file.prepare_cached(
+            "with recursive thing (id) as (
+                 select (select max(datum) from brought where view = ?1 and datum < ?2)
+                 union all
+                 select (select max(datum) from brought where view = ?1 and datum < thing.id) from thing where thing.id is not null
+             )
+             select id from thing where id is not null
+                 and exists (select 1 from brought where view = ?1 and datum = thing.id and history <= ?3) limit ?4",
+        )?;
+        let asked = params![stored(view), stored(before), for_history, limit(most)];
+        let found = find.query_map(asked, |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    /// One question for all of them takes a third of the time of one for each.
+    pub(super) fn find_which_stand_alone(&self, ids: &BTreeSet<Id>) -> Result<HashSet<Id>, Refusal> {
+        let ids: Vec<String> = ids.iter().map(|id| stored(*id).to_string()).collect();
+        let mut find = self.file.prepare_cached(
+            "select value from json_each(?1) where exists (select 1 from datum where id = value and links = x'')
+                 and not exists (select 1 from attached where target = value and role = ?2)
+                 and not exists (select 1 from attached where target = value and role = ?3)
+                 and not exists (select 1 from attached where target = value and role = ?4)",
+        )?;
+        let roles = [v::REPLACES, v::DUPLICATE, v::OF].map(stored);
+        let asked = params![format!("[{}]", ids.join(",")), roles[0], roles[1], roles[2]];
+        let found = find.query_map(asked, |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    /// Reads the memberships of a list in one go, because it can be long.
+    pub(super) fn find_ever_on(&self, list: Id) -> Result<Vec<(Id, Id)>, Refusal> {
+        let mut find = self.file.prepare_cached(
+            "select datum.id, links from attached join datum on datum.id = attached.datum
+             where target = ? and role = ? order by datum.id",
+        )?;
+        let (mut found, mut rows) = (vec![], find.query([stored(list), stored(v::SET)])?);
+        while let Some(row) = rows.next()? {
+            let membership = number(row, 0)?;
+            let links = packed::unpack(row.get_ref(1)?.as_blob().unwrap_or_default());
+            let links = links.ok_or_else(|| Refusal::Damaged(format!("datum {membership} cannot be read")))?;
+            let members = links.iter().filter(|link| link.role == v::MEMBER);
+            found.extend(members.map(|link| (link.to, membership)));
+        }
+        found.dedup();
+        Ok(found)
+    }
+}
+
+fn limit(most: usize) -> i64 {
+    i64::try_from(most).unwrap_or(i64::MAX)
 }
 
 /// A row of `brought`.

@@ -11,6 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 #[derive(Default, Debug)]
 pub struct Met {
     pub worlds: usize,
+    /// Answers of the fast functions that were compared.
+    pub compared: usize,
     kinds: BTreeMap<&'static str, usize>,
     pairs: BTreeMap<(&'static str, &'static str), usize>,
 }
@@ -28,6 +30,7 @@ impl Met {
 
     pub fn add(&mut self, more: Met) {
         self.worlds += more.worlds;
+        self.compared += more.compared;
         more.kinds
             .into_iter()
             .for_each(|(kind, count)| *self.kinds.entry(kind).or_default() += count);
@@ -38,7 +41,8 @@ impl Met {
 
     /// Fails when a kind is in fewer than one world of a hundred, or when two of them never met in enough worlds.
     pub fn check(&self) {
-        println!("{} worlds, {} pairs: {:?}", self.worlds, self.pairs.len(), self.kinds);
+        println!("{} worlds, {} answers", self.worlds, self.compared);
+        println!("{} pairs: {:?}", self.pairs.len(), self.kinds);
         let mut pairs: Vec<_> = self.pairs.iter().map(|(pair, count)| (count, pair)).collect();
         pairs.sort();
         println!("the rarest pairs: {:?}", &pairs[..30.min(pairs.len())]);

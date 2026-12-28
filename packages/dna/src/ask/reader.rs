@@ -1,11 +1,13 @@
 //! Which datums count, which are corrected, and which hold. Everything else asked is built on these.
 
 use super::{
+    inside::Looked,
     line::{Beside, Lines},
     moment,
     replaced::Taken,
     schema::{Parts, Times},
     state::{FieldState, Left, Other},
+    within::{AsOf, Inside},
     Network, Only, RecordedBy, Refusal, Schema, Settings, Whose, WorldTime,
 };
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
@@ -67,6 +69,8 @@ pub struct Reader<'n, N: Network + ?Sized> {
     pub(super) last_corrected: Seen<Id, Option<Id>>,
     /// The removals of what somebody removed.
     pub(super) removed: Seen<Placed, Rc<Vec<Id>>>,
+    /// Whether a removal is the record of an erasure. One removal can name a hundred thousand datums, and each asks this.
+    erasing: Rc<Seen<Id, bool>>,
     /// All that were merged with each other, given for each of them, and the one that each was merged into in the end.
     merged: Seen<Id, Rc<Vec<Id>>>,
     leads_to: Seen<Id, Id>,
@@ -161,6 +165,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             passes: Seen::default(),
             last_corrected: Seen::default(),
             removed: Seen::default(),
+            erasing: Rc::default(),
             merged: Seen::default(),
             leads_to: Seen::default(),
             listed: Seen::default(),
@@ -207,19 +212,32 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             _ => self.counts.clone(),
         };
         Ok(Reader {
-            network: self.network,
             cut: moment.cut,
             schema,
+            also: also.to_vec(),
+            counts,
+            world_time: world_time.map(WorldTime::Point),
+            present: moment.present,
+            ..self.afresh()
+        })
+    }
+
+    /// The same question. It shares what is the same at every moment, and has nothing else worked out yet.
+    fn afresh(&self) -> Self {
+        Reader {
+            network: self.network,
+            cut: self.cut,
+            schema: self.schema.clone(),
             parts: self.parts.clone(),
             scopes: self.scopes.clone(),
             settings: self.settings.clone(),
-            also: also.to_vec(),
+            also: self.also.clone(),
             only: Only::default(),
-            counts,
+            counts: self.counts.clone(),
             itself: self.itself.clone(),
             without: self.without.clone(),
-            world_time: world_time.map(WorldTime::Point),
-            present: moment.present,
+            world_time: self.world_time,
+            present: self.present,
             datums: self.datums.clone(),
             recordings: self.recordings.clone(),
             corrected: Seen::default(),
@@ -230,6 +248,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             passes: Seen::default(),
             last_corrected: Seen::default(),
             removed: Seen::default(),
+            erasing: self.erasing.clone(),
             merged: Seen::default(),
             leads_to: Seen::default(),
             listed: Seen::default(),
@@ -245,7 +264,33 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             ends: Seen::default(),
             states: Seen::default(),
             others: Seen::default(),
-        })
+        }
+    }
+
+    /// What a question about this view has to know of the whole store, whoever recorded it (K61). `takes_out` is the role in
+    /// which a view takes something out.
+    pub fn inside(&self, at: Looked, takes_out: Option<Id>) -> Result<Inside<'n, N>, Refusal> {
+        let whole = |scope: Option<Id>, world_time: Option<WorldTime>| Reader {
+            counts: None,
+            itself: None,
+            scopes: vec![scope],
+            world_time,
+            ..self.afresh()
+        };
+        // Here it is chosen at which date all is read that has no scope. A point of a story is no date, so it is the present.
+        let date = match self.world_time {
+            Some(WorldTime::Time(date)) => date,
+            _ => self.present,
+        };
+        let dates = whole(None, Some(WorldTime::Time(date)));
+        let scopes = self.scopes.iter().flatten();
+        let scopes = scopes.map(|scope| (*scope, whole(Some(*scope), self.world_time)));
+        Inside::new(AsOf::new(dates, scopes.collect(), takes_out), at)
+    }
+
+    /// Comes right after all that can be recorded by the moment.
+    pub(super) fn end(&self) -> Id {
+        self.also.iter().fold(self.cut, |last, one| last.max(*one)).later(1)
     }
 
     /// A question to a view about itself: whether it is removed. What somebody recorded counts when the view included them
@@ -477,6 +522,10 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         if let Some(corrected) = self.corrected.borrow().get(&id) {
             return Ok(*corrected);
         }
+        // Most are named by no correction.
+        if !self.has_role(id, v::WITHDRAWS)? && !self.has_role(id, v::REPLACES)? {
+            return Ok(false);
+        }
         // Corrections can correct each other in a chain of any length, so nothing here calls itself.
         let (mut found, mut open, mut seen) = (vec![], vec![id], HashSet::from([id]));
         while let Some(one) = open.pop() {
@@ -548,6 +597,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                 self.removed.borrow_mut().insert((id, scope, at), Rc::new(by.clone()));
                 return Ok(by);
             }
+        } else if self.without.is_empty() && self.held(id)?.one(v::REPLACES).is_none() {
+            // Most are named by no removal, and took the place of nothing that one could name.
+            return Ok(vec![]);
         }
         for one in self.without.iter() {
             self.removed.borrow_mut().insert((*one, scope, at), Rc::new(vec![*one]));
@@ -608,13 +660,22 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(settled.get(&(id, scope, at)).map_or(vec![], |by| by.to_vec()))
     }
 
+    fn is_erasure(&self, removal: Id) -> Result<bool, Refusal> {
+        if let Some(known) = self.erasing.borrow().get(&removal) {
+            return Ok(*known);
+        }
+        let is_one = self.held(removal)?.one(v::ERASED).is_some();
+        self.erasing.borrow_mut().insert(removal, is_one);
+        Ok(is_one)
+    }
+
     /// The same, also those that are removed themselves.
     fn removals_of(&self, id: Id, scope: Option<Id>, at: i64) -> Result<Vec<Id>, Refusal> {
         let (mut by, mut seen) = (vec![], HashSet::new());
         for earlier in self.removed_with(id)? {
             let mut removals = vec![];
             for removal in self.attached(earlier, v::REMOVES)? {
-                if self.held(removal)?.one(v::ERASED).is_none() {
+                if !self.is_erasure(removal)? {
                     removals.push(removal);
                 } else if self.is_recorded(removal)? && seen.insert(removal) {
                     // What was erased as a whole is gone in every view and at every time, and nothing takes that back.

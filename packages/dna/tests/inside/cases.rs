@@ -10,13 +10,12 @@ use dna::{
         Refusal,
     },
     datum::{vocabulary as v, Id},
-    memory::Memory,
 };
 use std::collections::BTreeSet;
 
 /// A store with the view `main`, and one more view that is recorded there.
 fn two_views() -> (World, usize, usize) {
-    let mut world = World::new(Box::new(Memory::default()));
+    let mut world = World::in_both();
     let main = world.view(None);
     let mission = world.view(Some(main));
     (world, main, mission)
@@ -430,7 +429,7 @@ fn recorded_in(world: &World, has_view: bool, next: &Next) -> Result<Option<usiz
 /// It is so in a store with no view, with one, and with several.
 #[test]
 fn the_first_line_that_fits_says_where_a_capture_is_recorded() {
-    let mut world = World::new(Box::new(Memory::default()));
+    let mut world = World::in_both();
     // Any datum can stand for these views.
     let [named, new, second, changed, fixed] = [(); 5].map(|()| world.thing(None));
     for has_view in [false, true, true] {
@@ -460,7 +459,7 @@ fn the_first_line_that_fits_says_where_a_capture_is_recorded() {
 /// R1200 (F352, F354): a copy and an erasure that name no view are in none, and are not refused, however many views are there.
 #[test]
 fn a_copy_and_an_erasure_are_in_no_view() {
-    let mut world = World::new(Box::new(Memory::default()));
+    let mut world = World::in_both();
     for has_view in [false, true, true] {
         for (is_copy, erases) in [(true, false), (false, true)] {
             let next = Next {
@@ -477,7 +476,7 @@ fn a_copy_and_an_erasure_are_in_no_view() {
 /// R1200, R1214 (G8): the last lines. No view is taken by itself, also not the only one.
 #[test]
 fn a_capture_that_names_no_view_is_refused_when_there_is_one() {
-    let mut world = World::new(Box::new(Memory::default()));
+    let mut world = World::after_switch();
     let plain = Next::default();
     assert_eq!(recorded_in(&world, false, &plain), Ok(None));
     let main = world.view(None);
@@ -503,7 +502,9 @@ fn a_capture_that_names_no_view_is_refused_when_there_is_one() {
 /// that it includes the view.
 #[test]
 fn a_new_view_that_is_a_part_of_another_one_is_empty() {
-    let (mut world, main, mission) = two_views();
+    let mut world = World::after_switch();
+    let main = world.view(None);
+    let mission = world.view(Some(main));
     let ben = world.thing(Some(mission));
     world.include(mission, ben);
     let scratch = world.ids.len();

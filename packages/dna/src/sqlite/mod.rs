@@ -38,7 +38,7 @@ use rusqlite::{
 };
 use std::{
     cell::RefCell,
-    collections::BTreeSet,
+    collections::{BTreeSet, HashSet},
     fs::File,
     io::Read,
     path::{Path, PathBuf},
@@ -1257,6 +1257,26 @@ impl Network for Sqlite {
 
     fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
         self.find_newest(before, most)
+    }
+
+    fn sources(&self, view: Id, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_sources(view, thing, for_history, before, most)
+    }
+
+    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_views_of(thing, most)
+    }
+
+    fn newest_in(&self, view: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_newest_in(view, for_history, before, most)
+    }
+
+    fn ever_on(&self, list: Id) -> Result<Vec<(Id, Id)>, Refusal> {
+        self.find_ever_on(list)
+    }
+
+    fn which_stand_alone(&self, ids: &BTreeSet<Id>) -> Result<HashSet<Id>, Refusal> {
+        self.find_which_stand_alone(ids)
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

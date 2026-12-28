@@ -14,6 +14,7 @@ mod schema;
 pub mod search;
 mod sets;
 mod state;
+pub mod within;
 pub mod words;
 
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
@@ -29,10 +30,12 @@ pub use sets::Aliased;
 pub use sets::{Member, Members, MembersPart, Thread};
 pub use state::{FieldState, Other, Others, Reading, Standing};
 pub(crate) use state::{Starts, TakenOver, Taking};
+pub use within::{AsOf, Inside, Newest};
 pub use words::Words;
 
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
 use std::cmp::Ordering;
+use std::collections::{BTreeSet, HashSet};
 
 /// The direction in which a part of a long list is read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -303,6 +306,34 @@ pub trait Network {
     /// The datums that are for themselves by their own words (`newest::is_for_itself`), the newest first, beginning before
     /// one. Gives none only when there are no more.
     fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// The entries by which a thing can be in a view (K64), the newest first, before one. One that only withdraws or removes on
+    /// the way to the thing has it there only `for_history` (R1202), so it is given only then. Gives fewer than `most` only
+    /// when there are no more. That a recording is in its own view is told by the recording, and a word is in every view, so
+    /// nothing is told of these.
+    fn sources(&self, view: Id, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// The views that some entry can bring a thing into, in any order. Gives fewer than `most` only when there are no more.
+    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// The things that can be in a view by its entries, each once, the newest thing first, before one, by the same rules.
+    fn newest_in(&self, view: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// Each member that some membership ever put on a list, with that membership, in recorded order.
+    fn ever_on(&self, list: Id) -> Result<Vec<(Id, Id)>, Refusal> {
+        let mut found = vec![];
+        for (_, membership) in self.attached(list, Some(v::SET))? {
+            let datum = self.find(membership)?;
+            found.extend(
+                datum
+                    .iter()
+                    .flat_map(|datum| datum.all(v::MEMBER))
+                    .map(|member| (member, membership)),
+            );
+        }
+        Ok(found)
+    }
+    /// Those of these that connect nothing, and that nothing replaces or merges with another. Most things are so. A store can
+    /// leave out some, or all. It is asked of ten thousand at once.
+    fn which_stand_alone(&self, _ids: &BTreeSet<Id>) -> Result<HashSet<Id>, Refusal> {
+        Ok(HashSet::new())
+    }
     /// The datums that were dropped, in recorded order, beginning after one.
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
 }

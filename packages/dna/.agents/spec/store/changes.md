@@ -1122,6 +1122,10 @@ The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its 
 
 A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
 
+Step 3 of the plan, 2026-12-27: it names R1270 and R1271 too. Updated: text.
+
+Step 3 of the plan, 2026-12-27: it names R1272 too. Updated: text.
+
 The owner, 2026-12-27 (Q172): "yes, read dates as of the moment you ask3 That's fine." So a question about a point of a story reads dates at the present, and not after every date. Updated through the command: text.
 
 The owner, 2026-12-27 (Q172): "yes, read dates as of the moment you ask3 That's fine." It is so for the start of a removal as well as for its end. Updated through the command: text.
@@ -1643,6 +1647,42 @@ The rethink after round 5 of 6 and the review of it, 2026-12-27 (J1 to J3, F352 
 ## R1214
 
 The owner, 2026-12-27 (decisions#D176, https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804): "For `main`, Don't use it as a default view. Meaning if user make the command without the view option or `ENV_VIEW`, the command should fail and let user knows."
+
+## R1270
+
+Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The goal is that of the other questions, and the bench `views` measures it.
+
+Step 3 of the plan, 2026-12-27, measured on larger stores: each question reads the included lists once, so how long they are is part of the promise. Updated: text.
+
+Step 3 of the plan, 2026-12-27: which things the second question gives, as R1272 has it. Updated: text.
+
+Step 3 of the plan, 2026-12-27: what is on a view as a list is in it (K73), so those members are read too. Updated: text.
+
+Independent review of step 3, 2026-12-27, F360 and F362: it promised too much. Members that were merged or replaced, thousands of things included or taken out one by one, and long chains of views take longer. Updated: text.
+
+Cold judge, 2026-12-27, first round after the merge of step 2: J2. The things are those of K63. Updated: text.
+
+The rethink after round 2 of 6 of the judge, 2026-12-27: the things are those that the list gives. Updated: text.
+
+Cold judge, 2026-12-27, round 3 of 6: J1. Thousands of newer things that were removed take longer too, as the bench shows. Updated: text.
+
+Cold judge, 2026-12-27, round 4 of 6: passed, with wording left. Updated: text.
+
+## R1271
+
+Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). These are the shapes in which the search for what brings a thing in could be long.
+
+Cold judge, 2026-12-27, first round after the merge of step 2: J3. The 100,000 things were recorded in the view, as in the bench. Updated: text.
+
+## R1272
+
+Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). No statement said whether a list of what is in a view tells the recordings that were made there. The agent that leads the work decided it (decisions#D191). Added.
+
+Cold judge, 2026-12-27, first round after the merge of step 2: J1 and J2. It says only what a list leaves out. What ask#R1039 gives stays as it is. Updated: text.
+
+The rethink after round 2 of 6 of the judge, 2026-12-27: J1 to J3. It said twice what a list gives, and ask#R1039 is the home of that. So it is cut down to the recordings. Updated: text.
+
+Cold judge, 2026-12-27, round 4 of 6: passed, with wording left. Updated: text.
 
 ## R1255
 

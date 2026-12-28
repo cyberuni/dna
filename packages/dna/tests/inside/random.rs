@@ -11,7 +11,10 @@ use dna::{
     sqlite::Sqlite,
     store::Store,
 };
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::{
+    path::Path,
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 pub const DAY: i64 = 86_400_000_000;
 
@@ -623,14 +626,14 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
     for moment in asked {
         maker.world.check(moment, &maker.views, &context);
     }
+    met.compared += maker.world.compared.get();
     met.note(&kinds(&maker, asked[4]));
 }
 
-/// `VIEW_WORLDS=3000` tries as many as a change of the definition needs. Two kinds that never met in so many fail too.
-#[test]
-fn the_functions_and_the_model_agree_on_random_worlds() {
+/// Checks so many worlds, some at once. The environment can ask for others.
+fn check_worlds(most: u64, store: impl Fn(&Path) -> Box<dyn Store> + Sync) -> Met {
     let asked = |name: &str| std::env::var(name).ok().and_then(|number| number.parse::<u64>().ok());
-    let (first, most) = (asked("VIEW_FIRST").unwrap_or(1), asked("VIEW_WORLDS").unwrap_or(60));
+    let (first, most) = (asked("VIEW_FIRST").unwrap_or(1), asked("VIEW_WORLDS").unwrap_or(most));
     let next = AtomicU64::new(first);
     let mut met = Met::default();
     std::thread::scope(|scope| {
@@ -641,7 +644,8 @@ fn the_functions_and_the_model_agree_on_random_worlds() {
                 if seed >= first + most {
                     return met;
                 }
-                check_world(seed, Box::new(Memory::default()), &mut met);
+                let folder = tempfile::tempdir().unwrap();
+                check_world(seed, store(folder.path()), &mut met);
             }
         };
         let threads: Vec<_> = (0..asked("VIEW_THREADS").unwrap_or(4))
@@ -651,14 +655,17 @@ fn the_functions_and_the_model_agree_on_random_worlds() {
             met.add(thread.join().expect("the functions and the model agree"));
         }
     });
-    met.check();
+    met
+}
+
+/// `VIEW_WORLDS=3000` tries as many as a change of the definition needs. Two kinds that never met in so many fail too.
+#[test]
+fn the_functions_and_the_model_agree_on_random_worlds() {
+    check_worlds(60, |_| Box::new(Memory::default())).check();
 }
 
 #[test]
 fn they_agree_on_a_store_in_a_file_too() {
-    for seed in 1..=5 {
-        let folder = tempfile::tempdir().unwrap();
-        let store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
-        check_world(seed, Box::new(store), &mut Met::default());
-    }
+    let met = check_worlds(60, |folder| Box::new(Sqlite::open(&folder.join("a.dna")).unwrap()));
+    println!("{} worlds in files, {} answers", met.worlds, met.compared);
 }

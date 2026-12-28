@@ -7,13 +7,12 @@ use crate::{
 use dna::{
     ask::inside::is_seen,
     datum::{vocabulary as v, Id},
-    memory::Memory,
 };
 use std::{sync::mpsc, thread, time::Duration};
 
 /// A store with the view `main`, and more views that are recorded there.
 pub fn views<const COUNT: usize>() -> (World, usize, [usize; COUNT]) {
-    let mut world = World::new(Box::new(Memory::default()));
+    let mut world = World::in_both();
     let main = world.view(None);
     let views = [(); COUNT].map(|()| world.view(Some(main)));
     (world, main, views)

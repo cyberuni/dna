@@ -4,14 +4,16 @@ use crate::model::{self, Answers, At, Kind, Moment, Role};
 use dna::{
     ask::{
         inside::{about, is_in, is_seen, members_seen, Looked, Whole},
-        moment, Reader, RecordedBy, Refusal, Settings, Whose, WorldTime,
+        moment, AsOf, Inside, Reader, RecordedBy, Refusal, Settings, Whose, WorldTime,
     },
-    capture::{Capture, CaptureRefusal, NewDatum, Ref},
+    capture::{Capture, CaptureRefusal, NewDatum, Ref, Written},
     datum::{vocabulary as v, Content, Datum, Id},
+    memory::Memory,
+    sqlite::Sqlite,
     store::Store,
 };
 use std::{
-    cell::RefCell,
+    cell::{Cell, RefCell},
     collections::{BTreeSet, HashMap},
 };
 
@@ -44,14 +46,24 @@ pub fn entry(links: &[(Id, At)]) -> Entry {
     Entry { date: None, links }
 }
 
+/// Any store, as a reader keeps it.
+type Held = dyn Store;
+
 pub struct World {
     pub store: Box<dyn Store>,
+    /// A store in a file that is told the same, in the cases that ask the fast functions of both.
+    beside: Option<(tempfile::TempDir, Sqlite)>,
+    /// Each capture is in the view that the case names, and not in the one that the store recorded. The store does not
+    /// follow R1200 and R1213 before the switch (K61), and the fast functions read what it recorded, so they are not asked.
+    is_after_switch: bool,
     pub model: model::World,
     pub ids: Vec<Id>,
     places: HashMap<Id, At>,
     /// The view of each recording that names one.
     views: HashMap<Id, Id>,
     pub captures: usize,
+    /// How many answers of the fast functions were compared.
+    pub compared: Cell<usize>,
     /// The role in which a view takes something out.
     pub excludes: Id,
     pub ada: At,
@@ -60,13 +72,35 @@ pub struct World {
 impl World {
     /// With one person, Ada, and the role in which a view takes something out.
     pub fn new(store: Box<dyn Store>) -> World {
+        World::with(store, None)
+    }
+
+    /// A world in which captures are recorded as they will be after the switch.
+    pub fn after_switch() -> World {
+        World {
+            is_after_switch: true,
+            ..World::new(Box::new(Memory::default()))
+        }
+    }
+
+    /// A world in memory, and in a file beside it.
+    pub fn in_both() -> World {
+        let folder = tempfile::tempdir().unwrap();
+        let store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
+        World::with(Box::new(Memory::default()), Some((folder, store)))
+    }
+
+    fn with(store: Box<dyn Store>, beside: Option<(tempfile::TempDir, Sqlite)>) -> World {
         let mut world = World {
             store,
+            beside,
+            is_after_switch: false,
             model: model::World::default(),
             ids: vec![],
             places: HashMap::new(),
             views: HashMap::new(),
             captures: 0,
+            compared: Cell::default(),
             excludes: v::WITHDRAWS,
             ada: 0,
         };
@@ -79,8 +113,8 @@ impl World {
             by: Some(Ref::New(0)),
             ..Capture::default()
         };
-        let written = world.store.capture(&first, START).expect("the first capture");
-        let made = world.take_in(&written.datums, None);
+        let written = world.record(&first, START).expect("the first capture");
+        let made = world.take_in(&written, None);
         world.ada = made[0];
         world.excludes = world.ids[made[1]];
         world
@@ -99,13 +133,44 @@ impl World {
         at
     }
 
+    fn record(&mut self, capture: &Capture, now: i64) -> Result<Written, CaptureRefusal> {
+        let written = self.store.capture(capture, now);
+        if let Some((_, beside)) = &mut self.beside {
+            let too = beside.capture(capture, now);
+            assert_eq!(
+                format!("{too:?}"),
+                format!("{written:?}"),
+                "both stores record the same"
+            );
+        }
+        written
+    }
+
+    /// Each store that was told this.
+    fn stores(&self) -> impl Iterator<Item = &Held> {
+        let beside = self.beside.iter().map(|(_, store)| store as &Held);
+        std::iter::once(&*self.store).chain(beside)
+    }
+
     /// Tells the model what the store wrote, the recording last.
-    fn take_in(&mut self, written: &[Datum], view: Option<At>) -> Vec<At> {
+    fn take_in(
+        &mut self,
+        Written {
+            datums: written,
+            recording,
+        }: &Written,
+        asked: Option<At>,
+    ) -> Vec<At> {
         // What is named can come later in the same capture.
         let first = self.ids.len();
         for (nth, datum) in written.iter().enumerate() {
             self.places.insert(datum.id, first + nth);
         }
+        // DNA records in the only view what names none.
+        let view = match self.is_after_switch {
+            true => asked,
+            false => recording.view.map(|view| self.places[&view]),
+        };
         for (nth, datum) in written.iter().enumerate() {
             let kind = match datum.content() {
                 _ if nth + 1 == written.len() => Kind::Recording,
@@ -177,12 +242,12 @@ impl World {
             ..Capture::default()
         };
         let now = START + self.captures as i64;
-        let written = match self.store.capture(&capture, now) {
+        let written = match self.record(&capture, now) {
             // A case that is left out for this would say nothing about what is recorded there.
             Err(CaptureRefusal::Asking(Refusal::NotAView(id))) => panic!("R1252: {id} is no view of a capture"),
             written => written.ok()?,
         };
-        Some(self.take_in(&written.datums, view))
+        Some(self.take_in(&written, view))
     }
 
     pub fn capture(&mut self, view: Option<At>, entries: &[Entry]) -> Vec<At> {
@@ -254,7 +319,8 @@ impl World {
         (story, points, said)
     }
 
-    pub fn told(&self, moment: Moment) -> Told<'_> {
+    /// One that reads the timeline of dates, and one for each scope that the question names.
+    fn readers<'s>(&self, store: &'s Held, moment: Moment) -> (Reader<'s, dyn Store>, Scopes<'s>) {
         let recording = self.model.all.iter().rposition(|one| one.capture <= moment.capture);
         let reader = |scope: Option<At>, world_time: Option<WorldTime>| {
             let settings = Settings {
@@ -263,9 +329,9 @@ impl World {
                 world_time,
                 scopes: vec![scope.map(|scope| self.ids[scope])],
                 whose: Whose::Every,
-                now: START + self.captures as i64,
+                now: self.present(),
             };
-            Reader::new(&*self.store, &settings).expect("a question")
+            Reader::new(store, &settings).expect("a question")
         };
         // A chapter is no date, so dates are read at the present for it (K61).
         let date = moment.date;
@@ -279,12 +345,59 @@ impl World {
             };
             scopes.push((self.ids[*scope], reader(Some(*scope), time)));
         }
+        (dates, scopes)
+    }
+
+    pub fn told(&self, moment: Moment) -> Told<'_> {
+        let (dates, scopes) = self.readers(&*self.store, moment);
         Told {
             dates,
             scopes,
             world: self,
             known: Known::default(),
         }
+    }
+
+    fn present(&self) -> i64 {
+        START + self.captures as i64
+    }
+
+    /// The same view, asked of the functions that find it fast.
+    pub fn inside(&self, view: At, moment: Moment) -> Inside<'_, dyn Store> {
+        self.inside_of(&*self.store, view, moment)
+    }
+
+    fn inside_of<'s>(&self, store: &'s Held, view: At, moment: Moment) -> Inside<'s, dyn Store> {
+        let (dates, scopes) = self.readers(store, moment);
+        let whole = AsOf::new(dates, scopes, Some(self.excludes));
+        Inside::new(whole, self.look(view, moment)).unwrap()
+    }
+
+    /// The same, as one question of DNA asks it. `None` when DNA refuses that question.
+    fn asked<'s>(&self, store: &'s Held, view: At, moment: Moment) -> Option<Inside<'s, dyn Store>> {
+        let mut scopes: Vec<Option<At>> = moment.scopes.iter().flatten().map(|scope| Some(*scope)).collect();
+        if moment.chapter.is_none() {
+            scopes.push(None);
+        }
+        let world_time = match moment.chapter {
+            Some(chapter) => WorldTime::Point(self.ids[chapter]),
+            None => WorldTime::Time(moment.date),
+        };
+        let recording = self.model.all.iter().rposition(|one| one.capture <= moment.capture);
+        let scopes = scopes.into_iter().map(|scope| scope.map(|scope| self.ids[scope]));
+        let settings = Settings {
+            view: None,
+            recorded_by: recording.map(|at| RecordedBy::Datum(self.ids[at])),
+            world_time: Some(world_time),
+            scopes: scopes.collect(),
+            whose: Whose::Every,
+            now: self.present(),
+        };
+        let reader = Reader::new(store, &settings).ok()?;
+        let mut inside = reader.inside(self.look(view, moment), Some(self.excludes)).unwrap();
+        // So it goes the ways that it goes in a large store.
+        inside.few = 0;
+        Some(inside)
     }
 
     /// Asks both of everything, and fails where they differ.
@@ -308,6 +421,97 @@ impl World {
                 let members: Vec<At> = members.iter().map(|id| self.places[id]).collect();
                 assert_eq!(members, answers.members_shown(at, &seen), "K66, members: {whether}");
             }
+            self.check_fast(moment, *view, &answers, &seen, context);
+        }
+    }
+
+    /// Asks the functions that find it fast the same, from the thing and from the view.
+    fn check_fast(&self, moment: Moment, view: At, answers: &Answers, seen: &[bool], context: &str) {
+        for store in self.stores().filter(|_| !self.is_after_switch) {
+            self.check_fast_of(store, moment, view, answers, seen, context);
+        }
+    }
+
+    fn check_fast_of(&self, store: &Held, moment: Moment, view: At, answers: &Answers, seen: &[bool], context: &str) {
+        let whether = format!("{view}, {moment:?}\n{context}");
+        let inside = self.inside_of(store, view, moment);
+        for (at, id) in self.ids.iter().enumerate() {
+            let is_in = answers.within[view].contains(&at);
+            assert_eq!(inside.is_in(*id).unwrap(), is_in, "fast, K65: {at} in {whether}");
+            assert_eq!(inside.is_seen(*id).unwrap(), seen[at], "fast, K66: {at} in {whether}");
+            let members = inside.members_seen(*id).unwrap();
+            let members: Vec<At> = members.iter().map(|id| self.places[id]).collect();
+            assert_eq!(members, answers.members_shown(at, seen), "fast, K66: {at} in {whether}");
+        }
+        self.compared.set(self.compared.get() + 4 * self.ids.len());
+        self.check_newest(&inside, answers, view, &whether);
+        if let Some(asked) = self.asked(store, view, moment) {
+            // A chapter names no date, so this one reads the dates at its own present (K61).
+            let at_present = moment.chapter.map(|_| Moment {
+                date: self.present(),
+                ..moment
+            });
+            if let Some(moment) = at_present {
+                // The model speaks only of views, as in `check`. This can be one at the other date and none at this one.
+                if !self.model.at(moment).is_view_now[view] {
+                    let (told, look) = (self.told(moment), self.look(view, moment));
+                    for id in &self.ids {
+                        let is_in = is_in(&told, look, *id).unwrap();
+                        assert_eq!(asked.is_in(*id).unwrap(), is_in, "asked, no view: {id:?} in {whether}");
+                    }
+                    return;
+                }
+            }
+            let at_present = at_present.map(|moment| self.model.at(moment));
+            let answers = at_present.as_ref().unwrap_or(answers);
+            let seen = answers.seen(view);
+            // The other way round, because what was asked before is remembered.
+            self.check_newest(&asked, answers, view, &whether);
+            for (at, id) in self.ids.iter().enumerate().rev() {
+                assert_eq!(asked.is_seen(*id).unwrap(), seen[at], "asked, K66: {at} in {whether}");
+                let is_in = answers.within[view].contains(&at);
+                assert_eq!(asked.is_in(*id).unwrap(), is_in, "asked, K65: {at} in {whether}");
+            }
+        }
+    }
+
+    /// The walk from the newest thing on gives all that is in the view, each once, however few it reads at once.
+    fn check_newest(&self, inside: &Inside<dyn Store>, answers: &Answers, view: At, whether: &str) {
+        let all = inside.newest(None, usize::MAX, usize::MAX).unwrap();
+        assert_eq!(all.on_from, None);
+        let all = all.found;
+        assert!(all.windows(2).all(|two| two[0] > two[1]), "{all:?} in {whether}");
+        let merged = |at: At| (0..self.ids.len()).filter(move |other| answers.are_one(at, *other));
+        let mut given = BTreeSet::new();
+        for id in &all {
+            assert!(!given.contains(&self.places[id]), "{id:?} comes twice in {whether}");
+            assert!(self.model.is_thing(self.places[id]), "{id:?} is no thing in {whether}");
+            given.extend(merged(self.places[id]));
+        }
+        given.retain(|at| self.model.is_thing(*at) && answers.is_recorded(*at));
+        // A word is in every view, and a recording can be there only because it was recorded there.
+        let within = &answers.within[view];
+        assert!(given.is_subset(within), "{given:?} of {within:?} in {whether}");
+        for at in within.difference(&given) {
+            let is_left_out = |one: At| {
+                let kind = self.model.all[one].kind;
+                self.ids[one].is_vocabulary() || (kind == Kind::Recording && self.model.all[one].view.is_some())
+            };
+            assert!(merged(*at).any(is_left_out), "{at} is not given in {whether}");
+        }
+        for (most, looking_at) in [(1, usize::MAX), (3, 2), (2, 1)] {
+            let (mut before, mut parts): (_, Vec<Id>) = (None, vec![]);
+            loop {
+                let part = inside.newest(before, most, looking_at).unwrap();
+                assert!(part.found.len() <= most);
+                before = part.on_from.or(part.found.last().copied());
+                parts.extend(&part.found);
+                assert!(parts.len() <= all.len(), "it goes on without an end in {whether}");
+                if part.on_from.is_none() && part.found.len() < most {
+                    break;
+                }
+            }
+            assert_eq!(parts, all, "{most} of {looking_at} at a time, in {whether}");
         }
     }
 
@@ -318,12 +522,16 @@ impl World {
         }
     }
 
-    /// Whether it is seen, as the functions and the model both say.
+    /// Whether it is seen, as the functions and the model both say. The fast functions are asked all of that view.
     pub fn sees_at(&self, moment: Moment, view: At, at: At) -> bool {
-        let seen = is_seen(&self.told(moment), self.look(view, moment), self.ids[at]).unwrap();
+        let is_shown = is_seen(&self.told(moment), self.look(view, moment), self.ids[at]).unwrap();
         let answers: Answers = self.model.at(moment);
-        assert_eq!(seen, answers.seen(view)[at], "{at} in {view}, {moment:?}");
-        seen
+        let seen = answers.seen(view);
+        assert_eq!(is_shown, seen[at], "{at} in {view}, {moment:?}");
+        if answers.is_view_now[view] {
+            self.check_fast(moment, view, &answers, &seen, "a case");
+        }
+        is_shown
     }
 
     pub fn sees(&self, view: At, at: At) -> bool {
@@ -331,13 +539,15 @@ impl World {
     }
 }
 
+type Scopes<'w> = Vec<(Id, Reader<'w, dyn Store>)>;
+
 /// What the store tells for one moment. What holds is decided by the reader that DNA has, for a question that takes in what
 /// everybody recorded.
 pub struct Told<'w> {
     /// Reads the timeline of dates.
     dates: Reader<'w, dyn Store>,
     /// One for each scope that the question names, which reads the timeline of that.
-    scopes: Vec<(Id, Reader<'w, dyn Store>)>,
+    scopes: Scopes<'w>,
     world: &'w World,
     /// Asked once for each datum, because a check asks the same for every datum in every view.
     known: Known,

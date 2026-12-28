@@ -321,7 +321,7 @@ flowchart TD
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R207** (induced) While a counted withdrawal of a withdrawal is not corrected, the state returns the fact again when it holds and no other counted correction of it stands (E202).
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D35 -->
-- **R208** (assumed) A correction, a merge, or a fact that follows another changes no answer of a question that names whose datums count and does not name its author. It changes every other answer that it bears on, whoever recorded it and in whichever view (store#R12, store#R1204) (E200).
+- **R208** (assumed) A correction, a merge, or a fact that follows another changes each answer that it bears on of a question that counts its author, in whichever view it was recorded, and no answer of any other question (store#R12) (E200).
   <!-- ail sdd.from: UC6, UC8, dna-spec; sdd.decided-by: decisions#{D19, D37, D221} -->
 - **R209** (induced) Each of the scope, the start, the end, the cause, the source (K19), and the followed fact that a replacement does not state itself is that of the fact it replaced (E202).
   <!-- ail sdd.from: UC6, dna-spec, store#K19; sdd.decided-by: decisions#D37 -->
@@ -417,14 +417,14 @@ flowchart TD
   <!-- ail sdd.from: UC8, UC6, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R238** (induced) For a field read as "current", two counted, uncorrected facts from different sources (K19) that hold at the chosen world time, neither of which follows the other, are both returned, whichever was recorded later (E202, E208).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#D35 -->
-- **R239** (assumed) A question that names whose datums count counts those and no others, corrections, removals, and merges included, whatever the schema says. So it still gives what Hanna said after somebody else corrected it. When it names a view, it gives of that only what is seen there (store#R12), and what is in the view is worked out by what everybody recorded (store#K61) (E200, E217).
+- **R239** (assumed) A question that names whose datums count counts those and no others, whatever the schema says (store#K18, store#R12). So `--only Hanna` gives of what is seen in the view what Hanna said, as Hanna said it, also after Ada corrected or withdrew it (E200, E217).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#{D19, D221} -->
-- **R240** (assumed) A question that asks for everyone is of the whole store: it counts what everybody recorded, and gives it also when it is not seen in the view that the question names, each fact with its author. The view then only says how a field is read (E202, E217).
+- **R240** (assumed) A question that asks for everyone is of the whole store (store#R12). It gives each fact with its author (E202, E217).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#{D19, D221} -->
 - **R282** (assumed) Each fact that the state returns is given, under every reading rule, with its recording, which names its author, and with its source (K19), also when a replacement has the source of the fact it replaced (E202, E208).
   <!-- ail sdd.from: UC8 -->
-- **R286** (assumed) A question that is recorded by an earlier point or moment gives what was seen in the view then, so what was recorded, included, or taken out later changes nothing in it (E217).
-  <!-- ail sdd.from: UC8; sdd.decided-by: decisions#D221 -->
+- **R286** (assumed) A question that is recorded by an earlier point or moment gives what was seen in the view then, so what was recorded, included, or taken out later changes nothing in it. For a point before an older store got its newer form, store#R1288 says what can differ (E217).
+  <!-- ail sdd.from: UC8; sdd.decided-by: decisions#{D221, D224} -->
 
 ### UC9
 
@@ -556,7 +556,7 @@ flowchart TD
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 - **R297** (assumed) A member or a match that is left out is not given, and counts neither in the number a part gives (R269, R270) nor in whether there is more (R271). When none is left, the answer is that of a set with no member (R250), or of no match (R262) (E220, E227, E232, E233, E237, E239).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
-- **R298** (assumed) A question for the members of a set that begins after a datum gives only the members listed after the place at which that datum is listed itself (R248). When it is no member, its place is the one that its membership recorded last (K25) gave it, among those that have started. Only memberships that are counted in the question and seen in the view give a place, those in the scope of the answer, corrected and ended ones included. A question for what connects a datum that begins after a datum gives only the matches recorded after it (K25) (E218, E226).
+- **R298** (assumed) A question for the members of a set that begins after a datum gives only the members listed after the place at which that datum is listed itself (R248). When it is no member, its place is the one that its membership recorded last (K25) gave it, among those that have started. Each membership that is counted in the question gives a place, when it is in the scope of the answer, also a corrected or ended one, and one that is not seen in the view. So a message that somebody read, and that the view took out since, still has a place, and what comes after it is unread (store#K37). A question for what connects a datum that begins after a datum gives only the matches recorded after it (K25) (E218, E226).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#{D87, D221} -->
 - **R299** (assumed) A question for the members of a set that begins after a datum which has no such place (R298) in any scope it asks about is refused, naming that datum. In a scope where it has none, while it has one in another, no member is left out for it. A question that begins after a datum and also asks for a part from the last is refused, and told apart from it (E238).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
@@ -594,7 +594,7 @@ flowchart TD
   <!-- ail sdd.from: UC48; sdd.decided-by: decisions#D148 -->
 - **R1053** (assumed) On a store of a DNA from before this question, it gives from the first request on the same answer as on a store that was made since (E896).
   <!-- ail sdd.from: UC48; sdd.decided-by: decisions#D148 -->
-- **R1055** (assumed) Nothing that a person recorded is missing from every answer: what is recorded in a view is in it. Each datum that is a thing or a note (R1039) is in the answer for the newest things and notes when that is read to the end in a view. Only these are left out: what is not in the view, what was corrected, removed, erased, or dropped, and what was merged with one that is given in its place (R1039). This is so also in a store that DNA 0.1.0 wrote (E896).
+- **R1055** (assumed) Nothing that a person recorded is missing from every answer: what is recorded in a view is in it, but for what the view takes out (store#R1198). Each datum that is a thing or a note (R1039) is in the answer for the newest things and notes when that is read to the end in a view. Only these are left out: what is not in the view, what was corrected, removed, erased, or dropped, and what was merged with one that is given in its place (R1039). This is so also in a store that DNA 0.1.0 wrote (E896).
   <!-- ail sdd.from: UC48; sdd.decided-by: decisions#{D148, D221} -->
 
 ### UC49

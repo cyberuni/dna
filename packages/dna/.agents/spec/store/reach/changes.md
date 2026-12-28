@@ -1024,6 +1024,8 @@ Second review of the switch, 2026-12-28 (decisions#D230): F14: `datum erase Ada 
 
 Second review of the switch, 2026-12-28 (decisions#D230): F17: an erasure takes one of several merged datums, so the same command, typed again, erased the next. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28: J202, J203: `datum erase crew` took the view `Crew`, and `datum erase Crew` a note `crew` once that view was removed. Updated: text.
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.
@@ -1067,6 +1069,8 @@ An exact alias or name of a datum that is not included is not passed over (decis
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
 
 The switch, 2026-12-27 (decisions#D226): A name is looked for in the view in use and then in the whole store, and nobody has to be included to act. So the refusal `not-included` goes. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28: J205: the exception was lost. Updated: text.
 
 ## R883
 
@@ -1151,6 +1155,8 @@ Letter case (decisions#D146). Updated: text.
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
 
 Review of the switch, 2026-12-27 (decisions#D176): F3: R885 says it. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28: J204: an alias is looked for in the view in use, as in R985 and R1004. Updated: text.
 
 ## R887
 
@@ -2276,6 +2282,8 @@ the judge of the specs, in the round after the second review of dna#147 (J18, J2
 
 The switch, 2026-12-27 (decisions#D221): Who is included decides nothing any more, so all that was said of who is, and is not, goes. No view is used by default, also when there is only one. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28: J208: a removed view is passed over. Updated: text.
+
 ## R1184
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -2344,6 +2352,8 @@ After the first reading of the switch, 2026-12-27 (decisions#D229): No other vie
 
 Review of the switch, 2026-12-27 (decisions#D228): F11: nobody set up the view of erasures. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28: J206: a removed view is shown by its name too. Updated: text.
+
 ## R1181
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -2402,6 +2412,8 @@ the owner on 2026-12-27, to the coordinating agent, on the words of the note aft
 
 The switch, 2026-12-27 (decisions#D176): No view is used by default, also when there is only one. Which views include who acts tells nothing any more, so `yours` goes. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28 (decisions#D230): J201: an offer erased a Tom of a view that nobody had named. Updated: text.
+
 ## R1185
 
 the review of dna#147 found that a removed view was called unknown (F155)
@@ -2422,6 +2434,8 @@ The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text
 
 After the first reading of the switch, 2026-12-27 (decisions#D229): What brings a view back needs no other view, so it is offered also when every view is removed. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28: J206: R1180 shows a removed view. Updated: text.
+
 ## R1240
 
 Agent's choice, 2026-12-27 (decisions#D170). Step 7a of the plan for new views: a command that takes a datum refused the name of a view.
@@ -2433,6 +2447,8 @@ Cold judge, 2026-12-27, first round (F3): two people could build `--include` in 
 Cold judge, 2026-12-27, a new judge, first round (F7): --include read as if R882 were its rule. Updated through the command: text.
 
 The switch, 2026-12-27 (decisions#D221): A view can include and take out another view. Before, the name of one made a new person. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28 (decisions#D230): J202: as R1285. Updated: text.
 
 ## R1241
 
@@ -2459,6 +2475,8 @@ Agent's choice, 2026-12-27 (decisions#D171). A removed datum is found by no name
 Cold judge, 2026-12-27, second round (G2): no rule said whether a view that differs only by case is taken for a removed one. Updated through the command: text.
 
 Cold judge, 2026-12-27, a new judge, first round (F3): no rule decided a removed view that differs by case. Updated through the command: text.
+
+Round 1 of the judge on the switch, 2026-12-28 (decisions#D230): J203: as R1285. Updated: text.
 
 ## R1243
 
@@ -2531,6 +2549,8 @@ After the first reading of the switch, 2026-12-27 (decisions#D229): `view remove
 After the review of the switch, 2026-12-27 (decisions#D176): a command does not record in no view, and a program can. Updated: text.
 
 Second review of the switch, 2026-12-28 (decisions#D176): F15: `store copy` was refused too. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28: J207: a command that was stopped left datums without a name. Updated: text.
 
 ## R1258
 

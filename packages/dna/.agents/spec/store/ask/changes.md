@@ -190,6 +190,8 @@ D37: a merge or a later fact counts only when its author does.
 
 The switch, 2026-12-27 (decisions#D221): Only a question that names whose datums count still goes by the author. Updated: state, text.
 
+Round 1 of the judge on the switch, 2026-12-28: J101 to J104: it leans on the one rule. Updated: text.
+
 ## R209
 
 The specification, "Capturing": a replacement stands in the place of what it replaced.
@@ -412,6 +414,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 The switch, 2026-12-27 (decisions#D221): A question for one person looks in the view that is asked. The owner has not answered Q146 of dna#161, so its proposal holds as assumed. The example is that of Q140. Updated: state, text.
 
+Round 1 of the judge on the switch, 2026-12-28: J101 to J104: it leans on the one rule. Updated: text.
+
 ## R240
 
 The specification: a reader who asks can see it.
@@ -421,6 +425,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): A question in a view counts everyone by itself, so asking for everyone now means the whole store. Updated: state, text.
+
+Round 1 of the judge on the switch, 2026-12-28: J102: it leans on the one rule, which says what a view beside it decides. Updated: text.
 
 ## R243
 
@@ -720,6 +726,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 The switch, 2026-12-27 (decisions#D221): A view at an earlier moment has what it had then, by store#K61. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28 (decisions#D224): J10, J105: R1288 goes before this for such a point. Updated: text.
+
 ## R287
 
 Added on 2026-12-22, after a judge. The program gave such a total and said nothing of the doubt, which is fixed.
@@ -823,6 +831,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): F260 of dna#161: a membership that is not seen in the view gives no place. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28: J106: a reading mark on a message that the view took out had no place. Updated: text.
 
 ## R299
 
@@ -1083,6 +1093,8 @@ An independent review found things and notes that were in no answer, and the bri
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): A view leaves out what is not in it, and no author. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28: J107: the exception is named. Updated: text.
 
 ## R1059
 

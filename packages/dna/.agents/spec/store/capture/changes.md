@@ -624,6 +624,8 @@ Cold judge, 2026-12-27, fourth round: passed, with wording left (J1). Updated: t
 
 The switch, 2026-12-27 (decisions#D228): Only an erasure is recorded there. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28: J109, J110: an erasure is an exception, and a capture can name the view that it sets up. Updated: text.
+
 ## R1253
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -647,6 +649,8 @@ The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27.
 The rethink after round 2 of the judge, 2026-12-27: what only a raw request can cause, and only until the new views take effect, is cut. Updated: text.
 
 The switch, 2026-12-27 (decisions#D228): The owner answered Q197 of dna#161 with a built-in view that saves the records of erasures, and agreed to its name `dna:erasures` (Q199). So the view of erasures holds it, whichever view is in use. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28: J109: what becomes of an erasure that names a datum that no other capture can name. Updated: text.
 
 ## R1254
 

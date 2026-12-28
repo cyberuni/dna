@@ -628,6 +628,8 @@ The switch, 2026-12-27 (decisions#D221): One rule says what a view does to every
 
 Review of the switch, 2026-12-27 (decisions#D230): F2, F8: it said that what is not seen does nothing else, and needed two exceptions. It is said of what is given now, and what is named by its identity counts as in the view. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28 (decisions#D221): J3, J101 to J104, J113: what a view does and what naming whose datums count does is said once, here. Updated: text.
+
 ## R13
 
 The specification, "Instances", and D23.
@@ -681,6 +683,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 The switch, 2026-12-27 (decisions#D222): Who says something gives no permission. Updated: state, text.
+
+Round 1 of the judge on the switch, 2026-12-28: J3: the reading rules of a view count in each question. Updated: text.
 
 ## R19
 
@@ -793,6 +797,8 @@ the review of dna#147 found that an alias made a second person (F151), and that 
 The switch, 2026-12-27 (decisions#D226): Names are looked for in the view and then in the store, and nobody else is allowed to erase. Updated: text.
 
 Review of the switch, 2026-12-27 (decisions#D228): It refused the view of erasures, which R1278 allows. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28: J8: what a name that nothing has does there. Updated: text.
 
 ## K33
 
@@ -1104,6 +1110,8 @@ the second round of the judge found it, after the review of dna#147 Updated thro
 
 The switch, 2026-12-27 (decisions#D221): A view includes and takes out things, and no longer whom it counts. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28: J1: the limit of R1199 is for taking out only. Updated: text.
+
 ## R31
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -1298,6 +1306,8 @@ A second reader who saw only K24 and K61 to K72 answered the same 28 cases, 2026
 
 The judge after R1212, 2026-12-27, (J1): a removed person of whom something was recorded in the view is in it. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
 
+Round 1 of the judge on the switch, 2026-12-28: J9: the exception is named. Updated: text.
+
 ## K67
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
@@ -1409,6 +1419,8 @@ A new judge on the whole spec, 2026-12-27, first round (J2): a view that is only
 The judge after R1212, 2026-12-27, (J3): the word can be removed, or end. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
 
 The switch, 2026-12-27 (decisions#D221): The definition is in force. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28 (decisions#D224): J4: the exception is named. Updated: text.
 
 ## R1192
 
@@ -1566,6 +1578,8 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 
 The switch, 2026-12-27 (decisions#D221): The definition is in force, so the words `In the new views` go. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28: J9: the exception is named. Updated: text.
+
 ## R1202
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G5 of the plan, which names removed entries only.
@@ -1602,6 +1616,8 @@ The switch, 2026-12-27 (decisions#D221): The definition is in force, so the word
 
 Review of the switch, 2026-12-27: A full stop was missing. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28 (decisions#D221): J3: a note of Hanna that Ada withdrew was in no view, so a question for what Hanna said did not give it, which the owner wanted (Q140). Updated: text.
+
 ## R1203
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G10 of the plan. K26 says how it is until the switch.
@@ -1616,6 +1632,8 @@ The switch, 2026-12-27 (decisions#D221): The definition is in force, so the word
 
 The owner answered Q200, 2026-12-28 (decisions#D231): how a program records a suggestion is up to the application. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28: J3: the exception is named. Updated: text.
+
 ## R1204
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to a border that leaves out who recorded something (Q115: "yes"), and that corrections and removals hold for the whole store (Q131: "yes to all").
@@ -1625,6 +1643,8 @@ Cold judge, 2026-12-27, first round: J2. The source of a fact, a wait and a read
 Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the exceptions in it are words of the agent, so the whole is assumed (decisions#D165). Updated through the command: state directed to assumed; removed sdd.decided-by Council 2026-12-27.
 
 The switch, 2026-12-27 (decisions#D221): The definition is in force, so the words `In the new views` go. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28 (decisions#D224): J3, J4: the two exceptions are named. Updated: text.
 
 ## R1205
 
@@ -1754,6 +1774,8 @@ The owner, 2026-12-27 (decisions#D176, https://github.com/cyberuni/dna/issues/16
 
 The switch, 2026-12-27 (decisions#D221): The definition is in force, so the words `In the new views` go. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28: J7: the owner spoke of a command. R1256 says it of a program. Updated: text.
+
 ## R1270
 
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The goal is that of the other questions, and the bench `views` measures it.
@@ -1775,6 +1797,8 @@ Cold judge, 2026-12-27, round 3 of 6: J1. Thousands of newer things that were re
 Cold judge, 2026-12-27, round 4 of 6: passed, with wording left. Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): The definition is in force, so the words `In the new views` go. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28: J11: many and thousands could not be tested. What the bench of step 3 measured is in the condition now. Updated: text.
 
 ## R1271
 
@@ -1830,9 +1854,13 @@ The owner answered Q205, 2026-12-28 (decisions#D224): it says which part of an o
 
 The owner answered Q206, 2026-12-28 (decisions#D224): the case of a fact is R1289. Updated: text.
 
+Round 1 of the judge on the switch, 2026-12-28: J10: R286 says the same as R231. Updated: text.
+
 ## R1289
 
 The owner answered Q206, 2026-12-28 (decisions#D224). Proposed by the agent as O53. The owner: "o53." Added.
+
+Round 1 of the judge on the switch, 2026-12-28: J5, J6: the moment is named. The owner had said before, on Q205: "I think it is rather be when we ask that question or take a look at what's in main. Currently, today, Bot not in `main` (excluded), so the 500 note doesn't show up." Asked then "Should old facts follow the same rule as new ones, so that "Tom's job is pirate" shows until somebody removes it (O53)?", the owner: "o53." Updated: text.
 
 ## R1256
 
@@ -1853,6 +1881,8 @@ Cold judge, 2026-12-27, second round after the merge of the final definition: J3
 The rethink after round 2 of the judge, 2026-12-27: said in fewer words. Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): The older program is refused from now on, and a service from before the switch would answer by the old rule. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28: J2, J7: which capture is refused, and that R1214 reaches programs, which the owner did not say. Updated: text.
 
 ## R1273
 

@@ -136,6 +136,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 The switch, 2026-12-27 (decisions#D221): What holds is asked of the whole store, so whom a view includes no longer makes an answer stale. F263 of dna#161. Updated: state, text.
 
+Round 1 of the judge on the switch, 2026-12-28: J113: it leans on the one rule. Updated: text.
+
 ## R814
 
 "Who is Ann at chapter 10?" is the best test of the model.
@@ -329,6 +331,8 @@ Found on 2026-12-26, when a text that was said again kept a source that had ende
 Revised on 2026-12-26 after an independent review found texts that were fresh for good, or lost a source (decisions#D150). Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): What holds is asked of the whole store. F263 of dna#161: a source that is not in the view is told by what became of it. Updated: text.
+
+Round 1 of the judge on the switch, 2026-12-28: J113: it leans on the one rule. Updated: text.
 
 ## UC50
 

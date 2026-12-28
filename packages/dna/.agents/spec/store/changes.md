@@ -1660,13 +1660,19 @@ Step 3 of the plan, 2026-12-27: what is on a view as a list is in it (K73), so t
 
 Independent review of step 3, 2026-12-27, F360 and F362: it promised too much. Members that were merged or replaced, thousands of things included or taken out one by one, and long chains of views take longer. Updated: text.
 
+Cold judge, 2026-12-27, first round after the merge of step 2: J2. The things are those of K63. Updated: text.
+
 ## R1271
 
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). These are the shapes in which the search for what brings a thing in could be long.
 
+Cold judge, 2026-12-27, first round after the merge of step 2: J3. The 100,000 things were recorded in the view, as in the bench. Updated: text.
+
 ## R1272
 
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). No statement said whether a list of what is in a view tells the recordings that were made there. The agent that leads the work decided it (decisions#D191). Added.
+
+Cold judge, 2026-12-27, first round after the merge of step 2: J1 and J2. It says only what a list leaves out. What ask#R1039 gives stays as it is. Updated: text.
 
 ## R1255
 

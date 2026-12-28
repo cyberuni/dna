@@ -47,7 +47,7 @@ dna fact add server:web owner=@<user> offset=-5
 dna datum show server:web
 ```
 
-The name comes first. Write each fact as `field=value`; the first `=` parts them. The name of a new field has only letters A to Z, digits, `_` and `-`: `due_date`. Quote a value with spaces. A longer text goes in the field `dna:text`. `name` alone is a field of a person. An `@` before the value links to a datum: `owner=@ann`. Without it the value is only the word, so link whenever you mean a datum. A text that starts with an `@` takes two: `@@ann`. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`. A new value of one fact stands alone: put `--` before a value that starts with a dash, after all options.
+The name comes first. Each fact is `field=value`; the first `=` parts them. The name of a new field has only letters A to Z, digits, `_` and `-`: `due_date`. Quote a value with spaces. A longer text goes in `dna:text`. `name` alone is a field of a person. An `@` before the value links to a datum: `owner=@ann`. Without it the value is only the word, so link whenever you mean a datum. A text that starts with an `@` takes two: `@@ann`. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`. A new value of one fact stands alone: put `--` before a value that starts with a dash, after all options.
 
 ### Change a fact without losing the old one
 

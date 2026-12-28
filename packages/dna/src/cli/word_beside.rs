@@ -4,6 +4,7 @@
 use super::{
     facts::{self, command, pair, written},
     names::Names,
+    offers,
     run::{Stop, Told},
     steps::Word,
 };
@@ -92,14 +93,9 @@ impl WordBeside {
         let (For::Value(verb), Some(value)) = (what, &self.value) else {
             return Ok(shows());
         };
-        let asked = json!({ "do": "state", "thing": thing, "field": self.word, "asked": names.now()? });
-        let state = &names.ask(&asked)?["state"][0];
-        let is_every = state["rule"] == "every";
-        let verb = match state["facts"].as_array().map_or(0, Vec::len) {
-            0 => "add",
-            _ if is_every => "add",
-            1 => verb,
-            _ => return Ok(shows()),
+        let verb = match offers::verb_for(names, thing, (Some(self.word), true), verb)? {
+            "show" => return Ok(shows()),
+            verb => verb,
         };
         let word = format!("{}={value}", self.word);
         Ok(ends([command(&["fact", verb]), written(&[thing, &word])].concat()))

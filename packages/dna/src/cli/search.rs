@@ -2,7 +2,7 @@
 //! R1079).
 
 use super::{
-    facts::{command, one_field, pair, show as facts, spaced, unspaced},
+    facts::{command, one_field, pair, show as facts},
     links::{self, Meant, Reads, MOST_OFFERED},
     names::Names,
     run::{Cli, Stop, Told, LISTED, SHOWN},
@@ -43,6 +43,35 @@ pub struct Search {
     most: Option<String>,
     #[command(flatten)]
     asked: Asked,
+}
+
+/// The words with no space around a field that is none yet, when one of them has such a space: `job = nurse` asks
+/// for the field `job`.
+fn unspaced(names: &Names<'_>, words: &[String]) -> Result<Option<Vec<String>>, Stop> {
+    let mut all = words.to_vec();
+    let mut found = false;
+    for word in &mut all {
+        let Some((field, value)) = pair(word) else {
+            continue;
+        };
+        if field != field.trim() && !field.trim().is_empty() && names.field_if_any(field)?.is_none() {
+            // The space before the value belongs to the one before the `=`.
+            let value = match field.ends_with(char::is_whitespace) {
+                true => value.trim_start(),
+                false => value,
+            };
+            *word = format!("{}={value}", field.trim());
+            found = true;
+        }
+    }
+    Ok(found.then_some(all))
+}
+
+/// The refusal of such a field, with the command without the space.
+fn spaced(offered: Vec<Word>, view: Option<&str>) -> Stop {
+    let message = "a field does not start or end with a space. Write field=value with none around the field";
+    let refused = json!({ "cause": "not-named", "message": message });
+    Stop::offered(refused, Told::Commands(vec![offered], view.map(Into::into)))
 }
 
 /// One thing that was typed to search for.

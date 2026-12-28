@@ -9,6 +9,7 @@ pub mod renamed;
 mod request;
 mod shape;
 
+pub use crate::capture::{field_named_by, why_no_field_name};
 pub use failure::{reserved, Failure};
 pub use reading::for_a_reader;
 pub use request::Request;
@@ -1625,7 +1626,7 @@ fn to_unless(names: &Names<'_>, asked: &[AskedUnless], now: i64) -> Result<Vec<U
 
 /// Whether this is an alias that DNA makes for a field.
 fn is_for_a_field(alias: &str) -> bool {
-    alias.starts_with("field:")
+    field_named_by(alias).is_some()
 }
 
 /// What an actor is told once a capture is held.

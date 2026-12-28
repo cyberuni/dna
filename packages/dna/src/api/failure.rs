@@ -246,6 +246,7 @@ impl From<CaptureRefusal> for Failure {
                 );
                 Failure::about("replaces-another-fact", &message, &about)
             }
+            CaptureRefusal::NoFieldName(why) => Failure::new("not-a-name", why),
             CaptureRefusal::OnlyDnaWrites(at) => Failure::new(
                 "only-dna-writes",
                 format!("datum {at} is a record that only DNA may write"),

@@ -1,11 +1,13 @@
 //! Whatever an actor captures stays in DNA as it was captured.
 
 mod edit;
+mod field_name;
 mod remove;
 mod unless;
 mod view;
 
 pub use edit::{Edit, Edited, Meaning, Start};
+pub use field_name::{field_named_by, why_no_field_name};
 pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
 pub use view::{
@@ -123,6 +125,8 @@ pub enum CaptureRefusal {
         /// What the datum names and the fact does not.
         adds: Vec<(Id, Id)>,
     },
+    /// A new name for a field that does not fit, and why (store#R1293).
+    NoFieldName(String),
     /// Only DNA writes recordings and the records of erasing, dropping and copying.
     OnlyDnaWrites(usize),
     /// Neither the actor nor the schema says whether something happened or was recorded wrongly.
@@ -242,6 +246,7 @@ pub fn prepare<N: Network + ?Sized>(
             links,
         });
     }
+    field_name::check(network, next, &datums)?;
     if let Some(view) = lasting_view_gone(network, &datums)? {
         return Err(CaptureRefusal::Stays(view));
     }

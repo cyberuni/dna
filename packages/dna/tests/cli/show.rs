@@ -349,7 +349,7 @@ fn a_field_has_no_space_around_it() {
         &["fact", "add", "a/x", "job = nurse"][..],
         &["fact", "add", "a/x", " job=nurse"],
     ] {
-        let refused = ada.refused(typed, "not-named");
+        let refused = ada.refused(typed, "not-a-name");
         assert!(
             refused["help"][0].as_str().unwrap().contains("fact add a/x job=nurse "),
             "R1031: {refused}"

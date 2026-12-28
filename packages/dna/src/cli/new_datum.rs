@@ -2,7 +2,7 @@
 
 use super::{
     alias::tell_also_name_of,
-    facts::{command, joined, pair, sources, spaced, unspaced, with_by, with_sources, written, Facts, Reasons},
+    facts::{all_named, command, joined, pair, sources, with_by, with_sources, written, Facts, Reasons},
     links::{self, Kept, Reads},
     names::{can_be_given, is_identity, Names},
     run::{content, Cli, Stop, Told, SHOWN},
@@ -365,10 +365,6 @@ impl Add {
             from: of_name,
         };
         let checked = |pairs: &[String]| -> Result<Facts, Stop> {
-            if let Some(meant) = unspaced(names, pairs)? {
-                let meant = links::settled(names, &meant, Reads::Pairs)?;
-                return Err(spaced(self.typed(Some(name), &meant), names.view_if_any()));
-            }
             Facts::read(
                 names,
                 "#it",
@@ -390,6 +386,7 @@ impl Add {
             checked(pairs)?.build(names)?;
             Ok(true)
         };
+        all_named(names, &self.pairs, &|pairs| self.typed(Some(name), pairs))?;
         links::all_lead(
             names,
             &self.pairs,

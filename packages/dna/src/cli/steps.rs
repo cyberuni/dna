@@ -44,6 +44,11 @@ pub fn written(word: &str) -> Word {
     format!("{WRITTEN}{word}").into()
 }
 
+/// The word that somebody wrote, when it is one.
+pub fn unwritten(word: &str) -> Option<&str> {
+    word.strip_prefix(WRITTEN)
+}
+
 fn is_the_text(one: &str, word: &str) -> bool {
     std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len()
 }

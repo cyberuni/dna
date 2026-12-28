@@ -7,6 +7,7 @@ use show::{first, Gathered, Show};
 use super::{
     links::{self, Kept, Meant, Reads},
     names::{can_be_given, is_identity, listed, Names},
+    offers,
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     steps::{self, Word, DATUM, FIELD, IDENTITY, VALUE},
@@ -153,7 +154,7 @@ fn row_of(fact: &Value) -> Value {
 }
 
 /// The facts that hold now, in no scope, for a thing in a field: each with its identity, value, and author.
-fn holding(names: &Names<'_>, thing: &str, field: &str) -> Result<Vec<Value>, Stop> {
+pub(super) fn holding(names: &Names<'_>, thing: &str, field: &str) -> Result<Vec<Value>, Stop> {
     Ok(held_in(names, thing, field, &Value::Null)?.0)
 }
 
@@ -334,35 +335,6 @@ pub fn with_by(mut words: Vec<Word>, by: &str) -> Vec<Word> {
     words
 }
 
-/// The words with no space around a field that is none yet, when one of them has such a space: `job = nurse` is not to
-/// make a field `job `.
-pub fn unspaced(names: &Names<'_>, words: &[String]) -> Result<Option<Vec<String>>, Stop> {
-    let mut all = words.to_vec();
-    let mut found = false;
-    for word in &mut all {
-        let Some((field, value)) = pair(word) else {
-            continue;
-        };
-        if field != field.trim() && !field.trim().is_empty() && names.field_if_any(field)?.is_none() {
-            // The space before the value belongs to the one before the `=`.
-            let value = match field.ends_with(char::is_whitespace) {
-                true => value.trim_start(),
-                false => value,
-            };
-            *word = format!("{}={value}", field.trim());
-            found = true;
-        }
-    }
-    Ok(found.then_some(all))
-}
-
-/// The refusal of such a field, with the command without the space.
-pub fn spaced(offered: Vec<Word>, view: Option<&str>) -> Stop {
-    let message = "a field does not start or end with a space. Write field=value with none around the field";
-    let refused = json!({ "cause": "not-named", "message": message });
-    Stop::offered(refused, Told::Commands(vec![offered], view.map(Into::into)))
-}
-
 /// Refuses a `field=value` of which a longer part before a later `=` is a field too, because it cannot be told which of
 /// the two was meant.
 pub fn one_field(names: &Names<'_>, word: &str) -> Result<(), Stop> {
@@ -377,6 +349,14 @@ pub fn one_field(names: &Names<'_>, word: &str) -> Result<(), Stop> {
         }
     }
     Ok(())
+}
+
+/// Refuses words of which one can be read two ways, or names a new field by a text that cannot be its name.
+pub fn all_named(names: &Names<'_>, pairs: &[String], typed: &dyn Fn(&[String]) -> Vec<Word>) -> Result<(), Stop> {
+    for word in pairs {
+        one_field(names, word)?;
+    }
+    offers::all_fit(names, pairs, typed)
 }
 
 /// `--starts` was the name of `--since` in 0.1.0.
@@ -485,12 +465,9 @@ impl Add {
             }
             Err(stop) => return Err(stop),
         };
+        all_named(names, &self.pairs, &|pairs| self.typed(&self.thing, pairs))?;
         // Each link leads somewhere before anything else is told, so that what is offered then can be done.
         let checked = |pairs: &[String]| -> Result<Facts, Stop> {
-            if let Some(meant) = unspaced(names, pairs)? {
-                let meant = links::settled(names, &meant, Reads::Pairs)?;
-                return Err(spaced(self.typed(&self.thing, &meant), Some(&view)));
-            }
             if self.starts.is_some() {
                 let refused = json!({ "cause": "not-understood", "message": NOW_SINCE });
                 let offered = self.typed(&self.thing, pairs);
@@ -1243,19 +1220,16 @@ impl Change {
                 return Err(self.two_readings(cli, names, verb, target, word, &held, &datum)?);
             }
         }
-        links::all_lead(
-            names,
-            pairs,
-            Reads::Pairs,
-            &self.by,
-            &|pairs| {
-                let words: Vec<&str> = std::iter::once(target)
-                    .chain(pairs.iter().map(String::as_str))
-                    .collect();
-                self.typed(verb, &words)
-            },
-            &|pairs| self.chosen(cli, verb, names, target, &held, pairs).is_ok() && self.can_start(names),
-        )?;
+        let typed = |pairs: &[String]| {
+            let words: Vec<&str> = std::iter::once(target)
+                .chain(pairs.iter().map(String::as_str))
+                .collect();
+            self.typed(verb, &words)
+        };
+        all_named(names, pairs, &typed)?;
+        links::all_lead(names, pairs, Reads::Pairs, &self.by, &typed, &|pairs| {
+            self.chosen(cli, verb, names, target, &held, pairs).is_ok() && self.can_start(names)
+        })?;
         let chosen = self.chosen(cli, verb, names, target, &held, pairs)?;
         let history = pairs.iter().map(|word| {
             let (text, _) = pair(word).unwrap_or_default();
@@ -1323,12 +1297,6 @@ impl Change {
         pairs: &[String],
     ) -> Result<Chosen, Stop> {
         let view = names.view()?.to_owned();
-        if let Some(meant) = unspaced(names, pairs)? {
-            let meant = links::settled(names, &meant, Reads::Pairs)?;
-            let mut words = vec![target];
-            words.extend(meant.iter().map(String::as_str));
-            return Err(spaced(self.typed(verb, &words), Some(&view)));
-        }
         for word in pairs {
             one_field(names, word)?;
         }
@@ -1342,24 +1310,16 @@ impl Change {
                 None => vec![],
             };
             match facts.is_empty() {
-                true => missing.push((word, text)),
+                true => missing.push(text),
                 false => found.push((text, value, field.unwrap_or_default(), facts)),
             }
         }
-        if let Some((_, text)) = missing.first() {
+        if let Some(text) = missing.first() {
             let message = format!("no fact holds now in {text:?} for {target:?}");
-            // A value that was typed for a word of DNA is offered there, and is not added to a field of the person.
-            let (meant, others): (Vec<_>, Vec<_>) = missing
-                .iter()
-                .partition(|(word, text)| WordBeside::of(text, pair(word).map(|(_, value)| value)).is_some());
-            let meant = WordBeside::all_of(&meant.iter().map(|(word, _)| (*word).clone()).collect::<Vec<_>>());
-            let mut lines = word_beside::told(&meant, names, held, For::Value(verb), &|words| self.ended(words))?.1;
-            if !others.is_empty() {
-                let mut offered = command(&["fact", "add"]);
-                offered.push(steps::written(target));
-                offered.extend(others.iter().map(|(word, _)| steps::written(word)));
-                lines.push(self.ended(offered));
-            }
+            // Each `field=value` is offered by what its field holds.
+            let mut words = vec![target];
+            words.extend(pairs.iter().map(String::as_str));
+            let lines = vec![self.typed(verb, &words)];
             return Err(word_beside::nothing_held(message, lines, view));
         }
         let mut chosen = Chosen {
@@ -1585,7 +1545,7 @@ struct Chosen {
 }
 
 /// The other things and fields that a fact is about, beside this thing and one field.
-fn also_about(names: &Names<'_>, fact: &str, thing: &str) -> Result<Vec<String>, Stop> {
+pub(super) fn also_about(names: &Names<'_>, fact: &str, thing: &str) -> Result<Vec<String>, Stop> {
     let got = names.ask(&json!({ "do": "get", "ids": [fact] }))?;
     let all_of = |role: &str| {
         let all = got["datums"][0]["connects"][role].as_array().into_iter().flatten();

@@ -8,7 +8,7 @@ use super::{
     run::{Stop, Told},
     word_beside::{self, WordBeside},
 };
-use crate::service::{caseless, has_word, is_a_word, is_reserved, renamed, reserved, Client};
+use crate::service::{caseless, field_named_by, has_word, is_a_word, is_reserved, renamed, reserved, Client};
 use serde_json::{json, Value};
 use std::{
     cell::{Cell, RefCell},
@@ -409,8 +409,12 @@ impl<'a> Names<'a> {
         // Whether a datum names it as a field is looked at in every scope, whoever recorded that datum.
         let mut aliases = answer["aliases"].as_array().into_iter().flatten();
         Ok(answer["used_as_field"] == true
-            || aliases
-                .any(|one| one["of"] == id && one["alias"].as_str().is_some_and(|alias| alias.starts_with("field:"))))
+            || aliases.any(|one| {
+                one["of"] == id
+                    && one["alias"]
+                        .as_str()
+                        .is_some_and(|alias| field_named_by(alias).is_some())
+            }))
     }
 
     /// Refuses a text that would never lead where it is given: one that is read as something else before any alias is,
@@ -424,7 +428,7 @@ impl<'a> Names<'a> {
             format!("{alias:?} is a word of DNA, and is read as that word. Use another text")
         } else if is_reserved(alias) {
             reserved(alias)
-        } else if caseless(alias).starts_with("field:")
+        } else if field_named_by(alias).is_some()
             && !datum.map(|datum| self.is_field(datum)).transpose()?.unwrap_or(false)
         {
             format!("{alias:?} begins with `field:`, which is for the alias of a field. Use another text")

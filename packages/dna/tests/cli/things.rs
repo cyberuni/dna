@@ -458,7 +458,7 @@ fn a_form_that_went_is_refused_with_the_one_of_today() {
         ),
         (
             &["datum", "add", "Bo", "--connect", "derived from=ann"],
-            "datum add Bo 'derived from=@ann'",
+            "datum add Bo dna:derived_from=@ann",
         ),
         (
             &["datum", "add", "a note", "--connect", "subject=ann"],

@@ -166,6 +166,8 @@ flowchart TD
   <!-- ail sdd.from: UC14 -->
 - **R978** (assumed) The answer to a drop names each fact it removed, and the record of the drop when there is one (E406, E408).
   <!-- ail sdd.from: UC14 -->
+- **R1284** (assumed) A request to drop can ask what would be dropped. The answer is the one that the drop would get, without a record, and nothing changes (E406, E408).
+  <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D222 -->
 - **R428** (assumed) When a capture that connects a replaced fact and a drop of that fact arrive at the same moment, either the capture is refused, or the fact stays (E406, E407).
   <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D30 -->
 - **R429** (assumed) DNA drops no fact that nobody asked it to drop (E408).

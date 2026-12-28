@@ -258,6 +258,10 @@ Added for decisions#D85. UC13 now takes fields and says what is left. The graph'
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. UC14 promises that the actor knows which facts are gone, and no criterion said so. It says what the program did already.
 
+## R1284
+
+After the review of the switch, 2026-12-27 (decisions#D222): F13: the tool for agents that drops tells first what would go (reach#R1283). Added.
+
 ## R979
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. No criterion covered these requests. It says what the program did already.

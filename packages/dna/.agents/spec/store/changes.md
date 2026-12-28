@@ -1554,6 +1554,8 @@ The switch, 2026-12-27 (decisions#D228): The owner answered Q197 of dna#161 with
 
 After the first reading of the switch, 2026-12-27 (decisions#D229): To remove a view and to bring it back is a change of that view too. Updated: text.
 
+After the review of the switch, 2026-12-27 (decisions#D176): which of them records in a store without a view. Updated: text.
+
 ## R1201
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G9 of the plan.

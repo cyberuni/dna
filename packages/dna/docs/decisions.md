@@ -1074,7 +1074,7 @@ What would change it: a view in which people miss something that they recorded t
 - G5. A question for history also takes what was corrected or removed (R1202). Else the history that tells why Tom is gone would be gone with Tom. The plan names removed entries only. A withdrawn one is the same case.
 - G6. A list on an included list is inside, and its members are not (K68, R1197). `spec.md` has it so for sets: a member of a member is not a member. A view on a list gives nothing of its own either.
 - G7. A single saying cannot be taken out (R1199). It would need a second way to hide something, beside removing it.
-- G8. A capture that names no view is refused when the store has one (D176), and is in no view when it has none (R1200). One that sets up a view is another matter (D175).
+- G8. A capture that names no view is refused when the store has one (D176), and that of a program is in no view when it has none (R1200). One that sets up a view is another matter (D175).
 - G9. Sayings that lead only to each other are not seen, and bring nothing in (K63, R1201).
 - G10. Only a merge makes two datums one, and it does so in the whole store. So a program that is not sure records a plain fact, such as "may be the same as" (R1203). K26 still says that a view can leave out such a program (D221). This is the price of deciding for the whole store what holds.
 
@@ -1137,9 +1137,7 @@ Alternative: a new view is recorded in the view in use. Then the same command ga
 What would change it: people who miss in `main` the views that they set up from there.
 
 **D176. No view is used by default.** The owner, on 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804)): "For `main`, Don't use it as a default view. Meaning if user make the command without the view option or `ENV_VIEW`, the command should fail and let user knows."
-So a command does the same with one view as with several, and nothing breaks when somebody makes a second one (R1214, R1200). A view that is fixed for the way into DNA is one that was named. What a capture does in a store that has no view is of the coordinating agent, assumed: it is recorded in none.
-
-`datum add Tom` needs a view too, as every command that records. In a store without one it offers `init`. Before, a name alone was recorded without a view.
+So a command does the same with one view as with several, and nothing breaks when somebody makes a second one (R1214, R1200). A view that is fixed for the way into DNA is one that was named. What a capture of a program does in a store that has no view is of the coordinating agent, assumed: it is recorded in none. A command of the command line is refused there, and offers `init`, because a person can then go on at once, and what is in no view is hard to find again. So `datum add Tom` needs a view too. Before, a name alone was recorded without a view.
 Alternative: go on using the only view, as D163 has it. Then a command that worked is refused once there is a second view.
 What would change it: people who begin with DNA and give up at the refusal.
 
@@ -1230,7 +1228,7 @@ What would change it: people who are hurt by a correction from a view that they 
 **D222. Who says something gives no permission.** Owner, on 2026-12-27 (Q144 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8117984562)), asked whether only who created a view, or runs the store, may allow others to erase: "don't couple `--by` with authorization. In fact, with the updated model, do we still need the by field?" And on `--by` (Q148): "Most likely it still need to stay, because for most of application you do need to say who creates what."
 What follows is the agent's, assumed. Nobody checks what `--by` says, so a rule on it protects nobody. Who may erase, drop, include, take out, and remove a view goes, and the runner of a store with it, who had no other part. The word `may erase` stays in stores that have it, without effect. `may drop` stays, because it says which fields a view drops, and not who may.
 What guards against a mistake stays: `--yes` before an erasure, the built-in view, which is not removed, and the view that is fixed for the way into DNA, which is not removed without naming a view (D229), a removal that can be undone, and the refusals to include what is included and to take out what is not there.
-An agent erased in one call. Now that anybody may erase, its tool asks to be told so, as the command does with `--yes` (reach#R1283). A request of a program stays as it is, because a program is written by somebody who knows what it sends.
+An agent erased in one call. Now that anybody may erase, its tool asks to be told so, as the command does with `--yes` (reach#R1283). A request of a program stays as it is, because a program is written by somebody who knows what it sends. The tool that drops asks for the same, because a drop deletes for good too.
 What would change it: permissions that rest on something that is checked ([dna#156](https://github.com/cyberuni/dna/issues/156)).
 
 **D223. A request that makes a view names no other view.** Owner, on 2026-12-27 (Q189 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8138974520)), asked whether DNA should refuse a request that creates a view and names another view to record in: "q189 yes". So a new view is always recorded in itself (D175), and R1200 needs no line for the other case.
@@ -1309,6 +1307,7 @@ What would change it: a removal that counts only in some views.
 
 **D230. What a command changes or removes is named in the view in use.** Agent, on 2026-12-27, assumed. Decided by the coordinating agent, after an independent review of the switch.
 `datum erase Tom --yes --view mission`, typed twice, erased the Tom of the mission, and then the Tom of `main`, because a name fell back to the whole store (D226). Nobody had named that second Tom. So a command that changes, moves, removes, or erases something reads a name of it in the view in use only (reach#R1282). When only another view has it, the refusal says where, and offers the command there. An erasure is offered without `--yes`, so that nobody erases by following an offer.
+The same harm came from a view. Tom has the alias `Tom`, and a view is named `Tom`. The first command erased Tom, and the second the view. So these two commands refuse a text that could be either, and offer each by its identity (reach#R1241).
 Reading, and adding, still fall back to the whole store, because a mistake there takes nothing away. The answer says what came into the view by it. Who says something is read so too, and so is a field.
 `fact change Tom job=king --view mission` found Tom of `main`, saw no job there, and offered `fact add`, which would have made a second job. A name does not lead there any more. For an identity, the view must not hide what is said about the datum. So what is named by its identity counts as in the view for that one request (R12).
 T is on `todo` by a membership that was recorded in `main`, and the mission has `todo` and not T. `set add todo T --view mission` is refused, because the whole store says what holds (D221), and a second membership would put T on the list twice. It offers to include T in the mission (reach#R903).
@@ -1340,7 +1339,7 @@ Alternatives: a `name` fact in each view, which needs a change to each store tha
 What would change it: views that are named by their field `name`, like other things.
 
 **D171. A text that could mean a thing or a view is refused.** Agent, on 2026-12-27. Assumed.
-Two datums of one name are refused with the list of both. The same holds when one of them is a view. A script that named a thing keeps working while no view has a like name. When one has, it is refused, and never comes to mean the view. An alias or a word that is exactly the text is read first, as before. A removed view is not in the way, as the name of no removed datum is.
+Two datums of one name are refused with the list of both. The same holds when one of them is a view. A script that named a thing keeps working while no view has a like name. When one has, it is refused, and never comes to mean the view. An alias or a word that is exactly the text is read first, as before, but not by `datum remove` and `datum erase` (D230). A removed view is not in the way, as the name of no removed datum is.
 `datum add` with the name of a view says so, as it does for the name of any datum.
 A name is looked up at the moment it is used. Once it no longer leads to the thing, such as after the thing was removed, it leads to the view, as it would lead to another thing of that name today. A rule for views alone would be a special rule. The judge of the specs called this wrong behavior. The coordinating agent counted it as following the rule for names, and the owner has not seen it (reach Q149).
 Alternatives: the thing is read without a word, so a person who types the name of the view changes the wrong datum; the view is read, so a script that named a thing changes meaning.

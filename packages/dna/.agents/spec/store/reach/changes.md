@@ -372,6 +372,8 @@ Erasing cannot be undone.
 
 Review of the switch, 2026-12-27 (decisions#D222): anybody may erase now, and an agent did so in one call. Added.
 
+After the review of the switch, 2026-12-27 (decisions#D222): F13: a drop deletes for good too. Updated: text.
+
 ## R534
 
 A fault of the protocol is often hidden from the agent, which then cannot correct itself.
@@ -1009,6 +1011,8 @@ Review of the switch, 2026-12-27 (decisions#D230): F1, F2: R1282 says which text
 ## R1282
 
 Review of the switch, 2026-12-27 (decisions#D230): F1, F2: a name fell back to the whole store, so a command that was typed twice erased another Tom. Added.
+
+After the review of the switch, 2026-12-27 (decisions#D230): F12: as R1241. Updated: text.
 
 ## R881
 
@@ -2430,6 +2434,8 @@ Cold judge, 2026-12-27, a new judge, second round (F8): the sentence read as a r
 
 The switch, 2026-12-27 (decisions#D226): There is one way to read a text now (R1085). Updated: text.
 
+After the review of the switch, 2026-12-27 (decisions#D230): F12: `datum erase Tom --yes`, typed twice, erased the thing with that alias, and then the view. Updated: text.
+
 ## R1242
 
 Agent's choice, 2026-12-27 (decisions#D171). A removed datum is found by no name.
@@ -2503,6 +2509,8 @@ The final text of R1200 of the store, 2026-12-27: `view add --view` does not nam
 The switch, 2026-12-27 (decisions#D175): What `--view` means there was decided by the owner (Q182 of dna#161). Updated: text.
 
 After the first reading of the switch, 2026-12-27 (decisions#D229): `view remove` takes no other view as the one in use. Updated: text.
+
+After the review of the switch, 2026-12-27 (decisions#D176): a command does not record in no view, and a program can. Updated: text.
 
 ## R1258
 

@@ -428,6 +428,8 @@ After round 4 of the judge on the switch, 2026-12-28: A message of Hanna whose t
 
 Round 5 of the judge on the switch, 2026-12-28: J124: The ways to find a thing were a closed list, without a name or an alias. J125: What became of a datum is told as for every question, and this points to it. What repeated is cut. Updated: text.
 
+Round 6 of the judge on the switch, 2026-12-28: J126: It did not say which of several steps counts. Updated: text.
+
 ## R240
 
 The specification: a reader who asks can see it.

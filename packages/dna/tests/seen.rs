@@ -512,6 +512,57 @@ fn whom_a_question_wants_to_hear_brings_nothing_into_the_view() {
     );
 }
 
+/// J130: a field of a membership, such as the status of a task on one list, or of another fact is dropped as one of a thing.
+#[test]
+fn a_drop_takes_what_is_about_a_membership_or_a_fact_that_the_view_sees() {
+    let mut said = Said::new();
+    let ada = said.ada.clone();
+    let list = said.one("main", json!({ "content": "todo" }));
+    let place = said.one("main", json!({ "connects": { "member": said.tom, "set": list } }));
+    let fact = said.fact(&ada, "main", "nurse");
+    let status = said.one("main", json!({ "content": "status" }));
+    // Both views have the fields, and nothing that is said in them.
+    let fields = json!([status, said.job]);
+    for name in ["lean", "scratch"] {
+        said.both
+            .ask(json!({ "do": "new-view", "name": name, "by": ada, "include": fields, "may_drop": [status] }));
+    }
+    let replaced = |said: &mut Said, about: &str| {
+        let was = said.one(
+            "main",
+            json!({ "content": "open", "connects": { "subject": about, "field": status } }),
+        );
+        said.both.ask(json!({ "do": "edit", "fact": was, "content": "done", "meaning": "recorded wrongly", "by": ada, "view": "main" }));
+        was
+    };
+    let of_both = [replaced(&mut said, &place), replaced(&mut said, &fact)];
+    let drop = |said: &mut Said, view: &str| {
+        said.both.ask(json!({ "do": "drop", "by": ada, "view": view }))["dropped"].clone()
+    };
+    let include = |said: &mut Said, view: &str, what: &Value| {
+        let id = said.both.ask(json!({ "do": "view", "view": view }))["view"].clone();
+        said.capture(&ada, view, json!([{ "connects": { "view": id, "includes": what } }]))["ids"][0].clone()
+    };
+    assert_eq!(drop(&mut said, "lean"), json!([]), "forget#R416: Tom is not there");
+
+    // J129: Tom was in `scratch`, and is not there now. Its history still has what was said of him.
+    said.fact(&ada, "scratch", "jester");
+    let last = said.both.last()["id"].clone();
+    let jester = said.both.ask(json!({ "do": "get", "ids": [last] }))["datums"][0]["connects"]["recorded"][0].clone();
+    said.both
+        .ask(json!({ "do": "remove", "datum": jester, "by": ada, "view": "scratch" }));
+    assert_eq!(
+        drop(&mut said, "scratch"),
+        json!([]),
+        "forget#R416: Tom is not there now"
+    );
+
+    let tom = json!(said.tom);
+    include(&mut said, "lean", &tom);
+    include(&mut said, "lean", &json!(list));
+    assert_eq!(drop(&mut said, "lean"), json!(of_both), "forget#R416");
+}
+
 /// F21 of the review of the switch.
 #[test]
 fn a_drop_takes_only_what_is_seen_in_the_view_in_use() {

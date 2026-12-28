@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Found | Sorted | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 0 |  | claude-sonnet-5-6 |  |  |  |  |  | 0428b00fbc4c | 2026-12-28 | 2cec6013 |
+| README.md | 2 | [outcome] J129 R416: "about a thing in the view in use" does not say at which moment the thing is in the view; [outcome] J130 R416: "a thing" (store#K63) leaves out a saying, so a replaced fact about a membership or about another fact would never be dropped | claude-sonnet-5-6 |  |  | [outcome] J129 R416: "about a thing in the view in use" does not say at which moment the thing is in the view; [outcome] J130 R416: "a thing" (store#K63) leaves out a saying, so a replaced fact about a membership or about another fact would never be dropped |  |  | 01b1c9bd322b | 2026-12-28 | fa97a291 |

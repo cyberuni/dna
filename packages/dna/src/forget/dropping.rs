@@ -46,14 +46,14 @@ fn is_corrected_by_its_author<N: Network + ?Sized>(reader: &Reader<'_, N>, fact:
     Ok(false)
 }
 
-/// Whether the view shows this replaced fact, and has a thing that it is about. What only another view shows is not for this one
+/// Whether the view shows this replaced fact, and now also something that it is about: a thing, a membership or a fact. What only another view shows is not for this one
 /// to take, and neither is what it has only because something was once said there (R416).
 fn is_within<N: Network + ?Sized>(now: &Reader<'_, N>, past: &Reader<'_, N>, fact: Id) -> Result<bool, Refusal> {
     if !past.is_shown(fact)? {
         return Ok(false);
     }
-    for thing in now.held(fact)?.all(v::SUBJECT) {
-        if now.is_shown(thing)? {
+    for about in now.held(fact)?.all(v::SUBJECT) {
+        if now.is_shown(about)? {
             return Ok(true);
         }
     }

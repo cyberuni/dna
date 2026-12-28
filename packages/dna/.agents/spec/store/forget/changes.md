@@ -152,6 +152,8 @@ The specification, "Forgetting", dropping. Its condition "nothing was derived fr
 
 Independent review of the build of the switch, 2026-12-28 (decisions#D248): F21: a view that has neither the thing nor the field dropped a replaced fact of another view, for good. Now a drop takes only what is seen in the view in use. Updated: text, induced to assumed.
 
+Judge on that text, 2026-12-28 (decisions#D248): J129: it did not say when, and it is at the drop. J130: "a thing" left out a saying, so the status of a task on one list would never be dropped. Updated: text.
+
 ## R417
 
 The specification, "Forgetting", dropping.

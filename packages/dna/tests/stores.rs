@@ -1686,7 +1686,7 @@ fn words_among_others(store: &mut dyn Store) -> Vec<String> {
         NewDatum::new().link(v::SUBJECT, thing),
     ];
     for role in [v::ANSWERS, v::OF, v::SUBJECT, v::DEALT_WITH, v::DERIVED_FROM] {
-        pointing.push(NewDatum::new().link(role, thing).link(v::FIELD, v::TYPE));
+        pointing.push(NewDatum::new().link(role, thing).link(v::FIELD, v::READ_TO));
     }
     put(store, pointing);
     // One membership of three sets, of which two are words.

@@ -208,24 +208,79 @@ fn a_view_is_shown() {
     }
 }
 
-/// R883: some commands need no view in use, and only those that read names in one are refused for a wrong `DNA_VIEW`.
+/// R883: some commands ignore a `DNA_VIEW` that the store does not hold, and every other one refuses it.
 #[test]
-fn some_commands_need_no_view_in_use() {
+fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
     let ada = Ada::new();
     ada.done(&["view", "add", "work"]);
-    let changed = |name| ["view", "change", "work", "--include", name, "--by", "Ada"];
-    for (typed, in_a_wrong_one) in [
-        (&["view", "list"][..], &["view", "list"][..]),
-        (&changed("Bo"), &changed("Cleo")),
-        (&["init", "--by", "Ada"], &["init", "--by", "Ada"]),
-        (&["change"], &["change"]),
+    let milk = ada.add(&["Milk"]);
+    let fact = ada.json(&["fact", "add", &milk, "size=small"])["keys"]["fact"].clone();
+    let (milk, fact, me) = (milk.as_str(), fact.as_str().unwrap(), ada.me.as_str());
+    let copy = ada.place.folder.path().join("copy.dna");
+    for typed in [
+        &[][..],
+        &["view"],
+        &["fact"],
+        &["set"],
+        &["change"],
+        &["view", "list"],
+        &["view", "show", "work"],
+        &["view", "change", "work", "--include", "Bo", "--by", me],
+        &["init", "--by", me],
+        &["do", r#"{"do":"views"}"#],
+        &["open", "--no-browser"],
+        &["docs"],
+        &["skill"],
+        &["store"],
+        &["store", "show"],
+        &["store", "check"],
+        &["service"],
+        &["service", "status"],
     ] {
-        ada.place.run(typed).done();
-        ada.place.run_in("nothing", in_a_wrong_one).done();
+        ada.place.run_in("nothing", typed).done();
     }
     for typed in [["change", "list"], ["change", "recent"]] {
         ada.place.run(&typed).done();
-        refused(&ada.place.run_in("nothing", &typed), "not-a-view");
+    }
+    for typed in [
+        &["datum"][..],
+        &["alias"],
+        &["thread"],
+        &["change", "list"],
+        &["change", "recent"],
+        &["change", "list", "--follow"],
+        &["inbox", "--by", me],
+        &["view", "add", "new", "--by", me],
+        &["store", "copy", copy.to_str().unwrap(), "--by", me],
+        &["view", "remove", "work", "--by", me],
+        &["datum", "show", milk],
+        &["datum", "show", milk, "--all"],
+        &["datum", "search", "Milk"],
+        &["datum", "add", "Tea", "--by", me],
+        &["datum", "remove", milk, "--by", me],
+        &["datum", "erase", milk, "--by", me],
+        &["alias", "list"],
+        &["alias", "show", "m"],
+        &["alias", "add", milk, "m", "--by", me],
+        &["alias", "change", "m", "n", "--by", me],
+        &["alias", "remove", "m", "--by", me],
+        &["set", "show", milk],
+        &["set", "add", milk, milk, "--by", me],
+        &["set", "move", milk, "--from", milk, "--to", milk, "--by", me],
+        &["fact", "show", milk],
+        &["fact", "add", milk, "a=b", "--by", me],
+        &["fact", "change", fact, "big", "--by", me],
+        &["fact", "correct", fact, "big", "--by", me],
+        &["fact", "remove", fact, "--by", me],
+        &["thread", "list"],
+        &["thread", "read", milk],
+        &["thread", "post", milk, "Hello", "--by", me],
+    ] {
+        let told = ada.place.run_in("nothing", typed);
+        assert!(
+            told.status == 1 && format!("{}{}", told.out, told.err).contains("not-a-view"),
+            "{typed:?}"
+        );
     }
 }
 

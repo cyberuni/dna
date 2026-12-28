@@ -306,6 +306,21 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// What a question about this view has to know of the whole store, whoever recorded it (K61).
     pub fn inside(&self, at: Looked) -> Result<Inside<'n, N>, Refusal> {
         let asked = &self.seeing;
+        // These tell what holds in the whole store, so they see no view. With the view of the question they would hold what
+        // holds them, and nothing that a question read would ever be freed.
+        let seeing = Rc::new(Seeing {
+            view: None,
+            cut: asked.cut,
+            present: asked.present,
+            world_time: asked.world_time,
+            scopes: asked.scopes.clone(),
+            only: asked.only.clone(),
+            is_for_history: Cell::new(false),
+            is_history_too: Cell::new(false),
+            named: RefCell::default(),
+            now: OnceCell::new(),
+            history: OnceCell::new(),
+        });
         let whole = |scope: Option<Id>, world_time: Option<WorldTime>| Reader {
             scopes: vec![scope],
             world_time,
@@ -313,6 +328,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             present: asked.present,
             also: vec![],
             left_out: None,
+            seeing: seeing.clone(),
             ..self.afresh()
         };
         // Here it is chosen at which date all is read that has no scope. A point of a story is no date, so it is the present.
@@ -570,6 +586,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// Whether an answer gives it for itself, and it holds.
     pub(crate) fn is_given_and_holds(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         Ok(self.is_given(id)? && self.holds(id, scope)?)
+    }
+
+    /// Leads to what is kept only while something keeps it.
+    #[cfg(test)]
+    pub(crate) fn memory(&self) -> std::rc::Weak<Seen<Id, Option<Rc<Datum>>>> {
+        Rc::downgrade(&self.datums)
     }
 
     /// How many datums are kept to be read again.

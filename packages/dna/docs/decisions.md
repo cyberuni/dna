@@ -1574,17 +1574,21 @@ On `datum show`, `fact show`, and `datum search`, `--recorded-by` takes a moment
 Alternative: `--only Bot`, which means the same person everywhere else, but `datum remove --only Bot` reads as if Bot was removed.
 What would change it: the owner preferring another word, or people who give a date here.
 
-**D281. What others said is not lost by it, and what Bot changed does not come back.** Agent, on 2026-12-28, assumed.
-What only tells of a removed thing goes with it (ask#R1141). So to remove a thing that Bot made would take what Ada said of it. So what somebody else built on stays, with all that it needs. This one rule also answers for a list on which Ada put something, a field that Ada uses, and two things that Ada merged. A thing that stays keeps the name that Bot gave it, because a thing without a name cannot be found.
-It begins at what others recorded. The first rule was that a datum stays while something that stays is about it. That goes in a circle: two facts about each other kept each other. The coordinating agent decided the new one, assumed.
-What Bot said of a thing in another view does not keep it. It goes out of sight with the thing there, and nobody else loses anything by that.
+**D281. What one person changed is as it was before, and what others said stays.** The owner on 2026-12-28 (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). Asked "When everything Bot recorded in a view is removed, should the earlier values that Bot had changed come back (O73, now my recommendation)?", the owner: "q231 yep".
+Without it, a list of Ada that Bot had renamed would have no name afterwards, and a value of Ada that Bot had changed would be gone with that of Bot.
+The rest is assumed, by the agent and the coordinating agent. DNA has `withdraws` for it already: what is withdrawn ends nothing. So the one removal names each datum in that role too, and no new word is needed. It was tried on 2026-12-28 with captures of that form: a change, a correction, a removal, a rename, a move between lists, and a merge by Bot were each as before, and a second capture that took back the first undid each.
+One thing DNA could not do. When Ben had changed what Bot said, the value from before Bot held beside that of Ben, because the fact of Ben follows only that of Bot. So what is taken back is passed over when a field is read (ask#R1344). Nothing is put in between, and the removal is recorded last. It holds only for a removal that also withdraws, so that a store of 0.1.0 is read as before. An older DNA would read such a removal otherwise, so it needs the newer form of the store that D276 brings.
+It takes back also what Bot took away, merged, included, or took out of the view, because each is something that Bot recorded, and an exception for one of them would leave half of what Bot did.
+`fact remove` and `datum remove` of one datum withdraw nothing. They say that something is no longer so, and not that it was never said (D147).
+What somebody else points to stays, with all that it needs, in whichever role. So a thing that Ada linked to, a list on which Ada put something, a field that Ada uses, and a story in which Ada's facts hold stay.
+That a view includes a thing does not keep it, because the owner decided that a change is seen in every view that holds the thing (Q117). `follows`, `added_beside`, and `seen_at` do not either. Through the first, the cook of Bot would still be told for the time before Ben's captain. DNA writes the other two to keep facts apart and to give a moment.
+The rule begins at what others recorded. A first one, that a datum stays while something that stays is about it, went in a circle: two facts about each other kept each other.
+What Bot said of a thing in another view does not keep it. It goes out of sight there with the thing, and nobody else loses anything by that.
 Whoever recorded something stays, because the command that undoes the removal could not name its author otherwise.
-A link does not keep a thing. It shows it as removed, as when that thing is removed alone.
-A value of Bot that took the place of one of Ada goes, and the one of Ada does not come back, as for `fact remove` (D147). To leave the value of Bot would not do what was asked. To bring back that of Ada would say that it holds now, which nobody said. The answer counts these fields before it is done, and the history shows what was there.
-A removal by Bot stays, so the command only takes away. To remove it brings its thing back, and that is a wish of its own.
-What a view includes stays too, because no removal takes a part of a view (capture#R1134), and `view change` is there for it.
-Alternatives: to remove everything and to tell how much of others goes along, which is one step for one command and a loss for whoever does not read it; to stop when something of others is in the way, which would stop nearly always.
-What would change it: people who mostly want the earlier values back after a program changed many.
+When Bot removed smith and Ada then added jones, both hold afterwards. DNA cannot know that jones was meant in the place of smith, and `comes_back` tells it before.
+A question about an earlier day answers afterwards as if Bot had not said it, and one as recorded by that day answers as before, as after any withdrawal.
+Alternatives: to leave the fields empty and to count them, which was the first form; to record the earlier values again, which would be said by whoever removes and not by Ada, and would not be undone in one step; to keep what Ben's change follows, which needs no new rule for reading and leaves the cook in the past.
+What would change it: people who want to keep some of what the person changed.
 
 ## Known tensions
 

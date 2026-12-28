@@ -68,8 +68,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../../RE
   <!-- ail sdd.from: commands#UC19, capture#R1130; sdd.decided-by: decisions#{D151, D229} -->
 - **R1171** (assumed) `datum remove <removal>` brings back what the removal took away. The answer names each datum that is there again as `brought_back`, and one that is removed again, because the removal had brought it back, as `removed`, in TOON and text 30 of each at most, with the number of all when there are more (capture#R1342). Where an alias of it leads to another datum too by then, the table `also_leads_to` has a row for each, with `alias` and `datum`, and the answer offers `alias remove` with `--of` for it. Where something else still removes it, the answer says so as `still_removed_by` and offers to remove that too, unless it is the record of an erasure (commands#E514).
   <!-- ail sdd.from: commands#UC19, capture#R1132; sdd.decided-by: decisions#{D151, D280} -->
-- **R1343** (assumed) `datum remove --recorded-by <person>` removes what that person recorded in the view in use (capture#R1339), as said by the author. The person is read as commands#R882 reads one, and need not be in the view. Without `--yes` nothing is removed: the answer tells what would be (capture#R1342), and offers the same command with `--yes`. With `--yes` it removes what is there by then, and offers the command that brings all of it back, by the identity of the removal. In TOON and text, the answer has the lines `recorded_by` and `view`; a table `would_remove`, or `removed`, with `what` and `count`; `also_gone_from`, a table with `view` and `count`, for 5 views at most; `left_empty`, the number of fields that capture#R1342 counts as holding nothing afterwards, with a `note` that the value from before does not come back; a table `newest` with the 5 recorded last of those that the removal names; and a table `stays` with `datum`, `by` of whom something keeps it, and `why`, of which 30 are shown, with `stays_count` when there are more. A part with nothing in it is left out. When nothing can go, the answer says that in words, still with `stays`, and no `--yes` is offered. `--recorded-by` with a datum, or with `--all`, is not understood (commands#{E514, E516, E554, E855}).
-  <!-- ail sdd.from: commands#UC19, capture#R1339; sdd.decided-by: decisions#D280 -->
+- **R1343** (assumed) `datum remove --recorded-by <person>` removes what that person recorded in the view in use (capture#R1339), as said by the author. The person is read as commands#R882 reads one, and need not be in the view. Without `--yes` nothing is removed: the answer tells what would be (capture#R1342), and offers the same command with `--yes`. With `--yes` it removes what is there by then, and offers the command that brings all of it back, by the identity of the removal. In TOON and text, the answer has the lines `recorded_by` and `view`; a table `would_remove`, or `removed`, with `what` and `count`; `also_gone_from`, a table with `view` and `count`, for 5 views at most; a table `comes_back`, with `about`, `what`, which is the field, `place on a list`, or `thing`, `now`, and `again`, the value from before; a table `newest` with the 5 recorded last of those that the removal names; and a table `stays` with `datum`, `by` of whom something keeps it, and `why`, for what stays (capture#R1340). Of `comes_back` and `stays` 30 rows are shown, and `comes_back_count`, `stays_count`, and an offer of `--full` are there when there are more. A part with nothing in it is left out. When nothing can go, the answer says that in words, still with `stays`, and no `--yes` is offered. `--recorded-by` with a datum, or with `--all`, is not understood (commands#{E514, E516, E554, E855}).
+  <!-- ail sdd.from: commands#UC19, capture#R1339; sdd.decided-by: decisions#{D280, D281} -->
 - **R1173** (assumed) Except as R1176 says, `datum show` of a removed datum says what became of it as R1046 says of a note: `became` is `removed`, `removed_by` says who, `removed_at` says when, and `removal` is the identity of the removal. Of several removals it tells the one recorded first. It offers the command that brings it back, unless that would remove the view that always stays (capture#R1141), as when the datum is a removal of that view that was itself removed. A name or an alias of a removed datum leads to nothing, and the refusal then offers `datum search` with `--history` and that text, when something removed has that name or alias. A view that is named by its name is refused as ask#R1147 says (commands#{E514, E855}).
   <!-- ail sdd.from: commands#UC19; sdd.decided-by: decisions#D151 -->
 - **R1174** (assumed) `datum erase <datum>...` without `--yes` erases nothing, says what it would erase, and offers the same command with `--yes`. With `--yes` it erases the whole of each datum (forget#R1161) as it is then, also what was recorded about it since the first command, and says what was erased. The help of the command says so. With `--field` it erases only the facts in the fields that it names that are about nothing but the datums named, or things and notes that were erased as a whole before (forget#R431). The whole of a fact is the fact and what is about it (commands#E514).
@@ -113,36 +113,40 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../../RE
 
 ## Examples
 
-In `mission`, Bot made the list `later`, Milk, and two things called Eggs, and put Milk on `later`. Bot also gave the list `todo` of Ada the name `tasks`, and included `crew`. Ada then put Bread, which is Ada's own, on `later`, and merged the two Eggs (R1343, capture#R1340). `general` includes `mission`.
+In `mission`, Bot made the list `later`, Milk, Ben, and two things called Eggs, and put Milk on `later`. Bot also gave the list `todo` of Ada the name `tasks`, and included `crew`. Ada then put Bread, which is Ada's own, on `later`, said `owner=@Ben` of it, and merged the two Eggs (R1343, capture#{R1340, R1341}). `general` includes `mission`.
 
 ```
 $ dna datum remove --recorded-by Bot --view mission --by Ada
 recorded_by: Bot (x/5)
 view: mission (x/7)
-would_remove[3]{what,count}:
+would_remove[4]{what,count}:
   things and notes,1
   facts,2
   places on lists,1
+  others,1
 also_gone_from[1]{view,count}:
   general (x/1),1
-left_empty: 1 field
-note: "in 1 field, the value from before Bot does not come back"
-newest[2]{datum,what}:
+comes_back[1]{about,what,now,again}:
+  tasks (x/21),"dna:name",tasks,todo
+newest[4]{datum,what}:
+  crew is included in mission (x/45),other
   name of tasks (x/21) is tasks (x/43),fact
+  Milk on later (x/39),place on a list
   Milk (x/33),thing
 stays[4]{datum,by,why}:
-  crew in mission (x/45),Bot (x/5),"what a view includes is taken out with `view change --exclude`"
   Eggs (x/37),Ada (x/3),Ada merged it
   Eggs (x/35),Ada (x/3),Ada merged it
+  Ben (x/34),Ada (x/3),a fact by Ada links to it
   later (x/31),Ada (x/3),Ada put something on it
 help[1]:
   dna datum remove --recorded-by Bot --yes --by Ada --view mission
 
 $ dna datum remove --recorded-by Bot --yes --by Ada --view mission
-removed[3]{what,count}:
+removed[4]{what,count}:
   things and notes,1
   facts,2
   places on lists,1
+  others,1
 removal: x/60
 help[1]:
   dna datum remove x/60 --by Ada --view mission
@@ -156,6 +160,20 @@ help[1]:
 $ dna datum remove --recorded-by Ben --view mission --by Ada
 removed: "Ben recorded nothing in mission that can be removed"
 ```
+
+What Ben said after Bot stays, and nothing holds beside it (ask#R1344). Ada said that Eve is a pilot, Bot changed it to cook on 2026-12-10, and Ben changed that to captain on 2026-12-20. Then all that Bot recorded was removed, on 2026-12-28:
+
+```
+$ dna fact show Eve job --view mission
+facts[1]{value,since,by,fact}:
+  captain,"2026-12-20T09:00:00Z",Ben (x/34),x/75
+
+$ dna fact show Eve job --at 2026-12-15 --view mission
+facts[1]{value,by,fact}:
+  pilot,Ada (x/3),x/71
+```
+
+Had Ben corrected the cook in place of changing it, both would give captain, since 2026-12-10, because Ben then said that it was captain all along.
 
 ## Open questions
 

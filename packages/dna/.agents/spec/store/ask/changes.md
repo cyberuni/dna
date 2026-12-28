@@ -1054,6 +1054,8 @@ Cold judge, 2026-12-26. A replacement of a replacement was not covered. Updated:
 
 The switch, 2026-12-27 (decisions#D221): What a view includes ends when it is removed, as store#K61 has it. Updated: text.
 
+What comes back, 2026-12-28 (decisions#D281): a removal that also withdraws a fact ends nothing by it (capture#R1339). Updated: text.
+
 ## R1033
 
 `fact show --history` had to read every change since the thing was captured to work out what became of a value, 2026-12-25 (decisions#D147). The agent chose to let the question say it. Added.
@@ -1427,3 +1429,7 @@ The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [
 ## R1333
 
 The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
+
+## R1344
+
+What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). Tried in a store: without this, Eve is a pilot and a captain at once. Added.

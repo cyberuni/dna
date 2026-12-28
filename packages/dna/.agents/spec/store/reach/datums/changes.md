@@ -431,3 +431,5 @@ Review of the switch, 2026-12-27 (decisions#D176): F3: `datum add` needs a view 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.
 
 Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J245, J246: `left_empty` had words of its own, and it was not clear whether `stays` is given when nothing can go. Updated: text.
+
+What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). Updated: text.

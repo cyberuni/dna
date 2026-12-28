@@ -68,8 +68,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Extensions:**
   - **UC25.1** (induced) DNA refuses the settings, such as a moment later than now: the person is told why, beside the setting (E615).
     <!-- ail sdd.from: ask#{UC7.1, UC7.2} -->
-  - **UC25.2** (induced) No view is named: the only one is used, the person chooses one of several, or is told that there is none (E616, E630, E631).
-    <!-- ail sdd.from: store#UC2.3 -->
+  - **UC25.2** (assumed) No view is named: the person chooses one, or is told that there is none (E616, E631).
+    <!-- ail sdd.from: store#UC2.3; sdd.decided-by: decisions#{D221, D176} -->
 
 ### **UC26** (induced) — Watch new datums arrive (A5.2, A8.1)
 <!-- ail sdd.from: issue; sdd.serves: store#{A5.2, A8.1} -->
@@ -104,8 +104,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail sdd.from: dna-spec -->
   - **UC27.5** (assumed) The store has no thread: the person is told so (E632).
     <!-- ail -->
-  - **UC27.6** (assumed) The store has no view, or has several and none is chosen: the person is told that one is needed (E633).
-    <!-- ail -->
+  - **UC27.6** (assumed) The store has no view, or none is chosen: the person is told that one is needed (E633).
+    <!-- ail sdd.decided-by: decisions#{D221, D176} -->
 
 ### **UC28** (assumed) — Use the dashboard without a mouse, in a narrow window, or in the dark (A6.1, A8.1)
 <!-- ail sdd.serves: store#{A6.1, A8.1} -->
@@ -132,8 +132,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC33.3** (assumed) DNA refuses the answer or the mark, or its answer is lost: the text stays, and the person is told what happened (E639).
     <!-- ail sdd.from: store#UC1.2 -->
-  - **UC33.4** (assumed) The store has no view, or has several and none is chosen: the person is told that one is needed (E640).
-    <!-- ail -->
+  - **UC33.4** (assumed) The store has no view, or none is chosen: the person is told that one is needed (E640).
+    <!-- ail sdd.decided-by: decisions#{D221, D176} -->
 
 ## Decision graph
 
@@ -162,8 +162,7 @@ flowchart TD
   S([A person changes a setting])
   S -->|E614: the settings can be met| s1[The page and its address follow]
   S -->|E615: DNA refuses them| s2[The cause, beside the setting]
-  S -->|E616: no view is named, and the store has several| s3[The person chooses one]
-  S -->|E630: no view is named, and the store has one| s4[That one is used]
+  S -->|E616: no view is named, and the store has one or more| s3[The person chooses one]
   S -->|E631: the store has no view| s5[Told so, and datums and changes are shown as they were captured]
   N([A person watches the store])
   N -->|E617: a change comes, and the person is at the newest| n1[Shown first]
@@ -173,7 +172,7 @@ flowchart TD
   T([A thread])
   T -->|E621: it is opened| t1[Its messages in order, at the newest]
   T -->|E632: the store has none| t2[Told so, and what makes a thread]
-  T -->|E633: the store has no view, or has several and none is chosen| t3[Told that one is needed, and nothing can be posted]
+  T -->|E633: the store has no view, or none is chosen| t3[Told that one is needed, and nothing can be posted]
   M([A message to post])
   M -->|E622: the author is chosen, and DNA keeps it| m1[In the thread, as said by that person]
   M -->|E623: no author is chosen| m2[Asked who they are, and nothing posted]
@@ -187,7 +186,7 @@ flowchart TD
   W -->|E637: the person answers or deals with a message that waits| w4[Kept, and gone from the inbox]
   W -->|E638: the person marks a thread as read| w5[Kept, and gone from the inbox until a new message comes]
   W -->|E639: DNA refuses it, or its answer is lost| w6[The text stays, with what happened]
-  W -->|E640: the store has no view, or has several and none is chosen| w7[Told that one is needed]
+  W -->|E640: the store has no view, or none is chosen| w7[Told that one is needed]
   U([A person uses the dashboard])
   U -->|E627: by keyboard, or with a screen reader| u1[Everything can be reached, and is named]
   U -->|E628: in a narrow window| u2[Everything can be read and done]
@@ -274,8 +273,8 @@ flowchart TD
   <!-- ail sdd.from: UC25, ask#{R235, R236} -->
 - **R632** (assumed) An address that names a setting the dashboard does not know, or a value that cannot be read, is shown as such, and is not answered as if the setting were left out. An address of a page that the dashboard does not have says that there is no such page (E615).
   <!-- ail sdd.from: UC25 -->
-- **R633** (assumed) When an address names no view, the only view of the store is used, and with several the person chooses (E616, E630).
-  <!-- ail sdd.from: UC25, store#R16 -->
+- **R633** (assumed) When an address names no view, the person chooses one, also when the store has only one (E616).
+  <!-- ail sdd.from: UC25, store#R16; sdd.decided-by: decisions#{D221, D176} -->
 - **R665** (assumed) In a store with no view, a datum is shown as it was captured, with its recording, and so are the changes. What is attached to the datum and its state are not shown, and the page says that these need a view and how to set one up. A person who types an alias is told the same (E631).
   <!-- ail sdd.from: UC25, UC24, UC26, store#R16 -->
 
@@ -368,8 +367,8 @@ flowchart TD
   <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
 - **R674** (assumed) Looking at the inbox, a thread, or a datum captures nothing. Only what a person does with a control of R671 to R673 or posts is captured, as said by that person (E635, E638).
   <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
-- **R675** (assumed) The inbox follows the store as R640 asks, asks about now and about the facts in no scope, and counts the person beside those the view includes, also when the schema does not name them. The person can choose the view in use there and no other setting, so R623 to R628 do not apply to it, and the page says what it asks with (E635).
-  <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
+- **R675** (assumed) The inbox follows the store as R640 asks, and asks about now and about the facts in no scope, in the view in use. The person can choose the view in use there and no other setting, so R623 to R628 do not apply to it, and the page says what it asks with (E635).
+  <!-- ail sdd.from: UC33; sdd.decided-by: decisions#{D89, D221} -->
 - **R676** (assumed) Until a person says who they are, as R648 asks, the inbox asks for that and says nothing about what waits. Who the inbox is for is always shown, and can be changed there (E634).
   <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->
 - **R677** (assumed) When nothing waits and nothing is unread in the threads that the inbox looked at, it says so, which can be told from a page that is still loading or has failed (E636).

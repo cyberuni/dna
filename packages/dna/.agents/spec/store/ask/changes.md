@@ -1385,3 +1385,7 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 ## R1292
 
 Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: Two ways of the same length can end in steps of two people, and the way itself could be shown whole or not. Nothing needs it yet, so it is refused. Added.
+
+## UC15.4
+
+Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: The refusal of R1292. Added.

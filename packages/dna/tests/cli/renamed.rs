@@ -273,3 +273,31 @@ fn a_store_of_0_1_0_keeps_what_it_calls_as_dna_calls_the_view_of_a_recording() {
     let shown = run(&["datum", "show", &fields[3]]).done();
     assert!(shown.contains("Film"), "{shown}");
 }
+
+/// A word is read before a name, and before an alias that differs by case (R880, R1002). So a datum of an older store that was
+/// found by such a text is found by its identity from then on (R1255).
+#[test]
+fn the_word_for_the_view_of_a_recording_comes_before_a_name_and_an_alias_in_other_letters() {
+    for datums in [
+        json!([{ "key": "it", "content": "recorded in view" }]),
+        json!([
+            { "key": "it", "content": "Reel" },
+            { "key": "alias", "content": "Recorded In View" },
+            { "connects": { "alias": "#alias", "of": "#it" } },
+        ]),
+    ] {
+        let place = Place::new();
+        let (me, _) = place.chat();
+        let added = place.json(&["do", &captured(&json!({ "by": me, "datums": datums }).to_string())]);
+        let it = added["keys"]["it"].as_str().unwrap();
+        let shown = place.run(&["datum", "show", "recorded in view"]).done();
+        assert!(!shown.contains(it), "{shown}");
+        let shown = place.run(&["datum", "show", it]).done();
+        assert!(shown.to_lowercase().contains("recorded in view"), "{shown}");
+        // An alias goes on leading there as it was given.
+        if datums[1].is_object() {
+            let shown = place.run(&["datum", "show", "Recorded In View"]).done();
+            assert!(shown.contains(it), "{shown}");
+        }
+    }
+}

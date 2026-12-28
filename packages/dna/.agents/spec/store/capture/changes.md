@@ -552,6 +552,8 @@ The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27.
 
 The owner, 2026-12-27 (decisions#D176): no view is used by default once the new views take effect, also when there is only one. This says what is done until then. Updated: text.
 
+Cold judge, 2026-12-27, first round after the merge of the final definition: J1 and J2. A view stays one when what makes it a view is removed or erased, as DNA does it. Updated: text.
+
 ## R1251
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -561,6 +563,8 @@ Cold judge, 2026-12-27, first round: J6. Updated: text.
 The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
 
 The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27. It is the one home of where something is recorded, so this links to it. The record of a copy and an erasure that names no view are in none. The order is of the coordinating agent. Updated: text.
+
+Cold judge, 2026-12-27, first round after the merge of the final definition: J3. Updated: text.
 
 ## R1252
 

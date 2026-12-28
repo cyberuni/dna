@@ -1050,6 +1050,8 @@ Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163).
 
 The brief of the work, 2026-12-27: no statement said what an empty `DNA_VIEW` is, and it was refused as a view that the store does not have. A view cannot have an empty name (store#R25). Decided by the coordinating agent. Updated: text.
 
+Cold judge, 2026-12-27, first round after the merge of the final definition: J5. Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -2165,6 +2167,8 @@ Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D1
 the owner on 2026-12-27, to the coordinating agent, on the words of the note after a second view: "maybe don't need to count and or maybe showing the hierarchy of views?" (decisions#D163). The new words are the coordinating agent's. No behavior changed but the message. Updated through the command: text.
 
 The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
+
+Cold judge, 2026-12-27, first round after the merge of the final definition: J4. Updated: text.
 
 ## R1180
 

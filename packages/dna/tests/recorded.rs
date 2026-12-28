@@ -569,6 +569,39 @@ fn a_fixed_view_that_is_not_there_is_refused_beside_a_named_one() {
     assert_eq!(both.ask(erase)["erased"], json!([note]));
 }
 
+/// The datum that makes a view one is another than the view. It can be corrected, removed and erased, and the view stays one.
+#[test]
+fn a_view_stays_one_when_what_makes_it_a_view_is_gone() {
+    let typing = |of: &str| json!({ "typed": of, "type": "view" });
+    let ways: [&dyn Fn(&str, &str) -> Value; 5] = [
+        &|by, typed| json!({ "do": "remove", "datum": typed, "by": by, "view": "main" }),
+        &|by, typed| json!({ "do": "erase", "datums": [typed], "by": by }),
+        &|by, typed| json!({ "do": "erase", "datums": [typed], "what": "whole", "by": by }),
+        &|by, typed| json!({ "do": "capture", "by": by, "view": "main", "datums": [{ "connects": { "withdraws": typed } }] }),
+        &|by, typed| json!({ "do": "capture", "by": by, "view": "main", "datums": [{ "connects": { "replaces": typed } }] }),
+    ];
+    for way in ways {
+        let mut both = Both::new();
+        both.view("main", None);
+        let ada = both.last()["by"].as_str().unwrap().to_owned();
+        let made = both.ask(json!({ "do": "capture", "by": ada, "view": "main", "datums": [
+            { "key": "crew", "content": "crew" }, { "key": "is", "connects": typing("#crew") },
+        ] }));
+        let [crew, is] = ["crew", "is"].map(|key| made["keys"][key].as_str().unwrap().to_owned());
+        let request = way(&ada, &is);
+        both.ask(request.clone());
+        both.takes(&ada, &crew);
+        both.say(&ada, Some("crew"));
+        assert_eq!(both.last()["view"], json!(crew), "by its name: {request}");
+        both.say(&ada, None);
+        assert_eq!(both.last()["view"], Value::Null, "there are still two: {request}");
+        // Nothing but its type was recorded with it, so nothing is decided in it, whatever is said of it later.
+        both.connect(&ada, json!({ "view": crew, "includes": ada }));
+        let asked = json!({ "do": "newest", "asked": { "view": crew } });
+        assert_eq!(both.refused(asked), "not-a-view", "{request}");
+    }
+}
+
 #[test]
 fn every_request_that_records_says_where() {
     let (mut both, main, mission, ada) = Both::two();

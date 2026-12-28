@@ -1920,6 +1920,8 @@ The switch, 2026-12-27 (decisions#D225): Nothing said who may say that something
 
 The switch, 2026-12-27 (decisions#D228): The owner answered Q197 of dna#161 with a built-in view that saves the records of erasures, and agreed to its name `dna:erasures` (Q199). As a word it needs no recording, so nobody has to be named as its maker, and R1213 and R1274 need no exception. That names under `dna:` are only read is the owner's too, 2026-12-27. The rest is the agent's. Added.
 
+The switch, 2026-12-28 (decisions#D228): The owner chose the name (Q210): `dna:` is for what comes with the program and is only read, and the erasures of a store are the record of that one store. Updated: text.
+
 ## R1278
 
 The switch, 2026-12-27 (decisions#D228): What is seen there follows from the definition and needs no change of it. That a view can include it is the agent's. Added.
@@ -1928,11 +1930,15 @@ The switch, 2026-12-27 (decisions#D228): What is seen there follows from the def
 
 The switch, 2026-12-27 (decisions#D227): The owner agreed to the prefix (Q198 of dna#161). That three are plain, and which, is the agent's, and so is the rest. Added.
 
+The switch, 2026-12-28 (decisions#D228): The owner chose `dna_log:` for what DNA records about one store (Q210). Updated: text.
+
 ## R1279
 
 The switch, 2026-12-27 (decisions#D227): The owner agreed to it (Q198 and, for views, Q186 of dna#161). What a raw capture may hold follows R27. Added.
 
 Review of the switch, 2026-12-27: F9: a book could not be recorded under its title. What the three plain words are kept from is said. Updated: text.
+
+The switch, 2026-12-28 (decisions#D227): A prefix is the name of a store, and the names of stores that begin with `dna_` are kept for DNA (Q209, Q210). Updated: text.
 
 ## R1280
 

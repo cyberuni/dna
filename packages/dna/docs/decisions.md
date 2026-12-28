@@ -1259,9 +1259,11 @@ Alternatives: only the view, by which a fact about somebody of another view need
 What would change it: people who write about somebody of another view without knowing it.
 
 **D227. DNA's own words begin with `dna:`.** Owner, on 2026-12-27 (Q198 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8142059096)). Of the long word `recorded in view` the owner said: "That's basically a preserved keyword issue. We need to either create some conventions or prohibits user from using certain fields." Asked whether DNA's own words should get the prefix `dna:`, with a short fixed list left plain (O44), the owner: "o44".
+The prefix is the name of the store that a name comes from, and `dna` is the store that comes with the program. The owner, on 2026-12-28: "We can create a store that's for the DNA core library. Then we can even make it read-only for other people. And the name of the store is DNA, which match the prefix that we have defined. i.e. the prefix is the name of the store." Asked whether a prefix is always the name of a store (Q209 of [dna#205](https://github.com/cyberuni/dna/issues/205)): "Yes, I think it should. That's how we map to remote stores."
+What is built now is the prefixes `dna:` and `dna_log:` (D228), and that names which begin so are kept for DNA (R1279). Stores as things, and other prefixes, such as `github:`, are a direction only. They come with dna#205, after 0.2.0.
 `dna datum add Tom from=Oslo` put the fact in DNA's own word `from`, and said nothing. In the new views each word is in every view (D165), so that fact would be seen everywhere. The rest is the agent's, assumed (K74, R1279, R1280 of the store spec).
 
-DNA had 55 words, and has 57 with `excludes` and `dna:erasures` (D228). Three are plain and kept for DNA:
+DNA had 55 words, and has 56 with `excludes`. The view of erasures is one more, with the prefix `dna_log:` (D228). Three are plain and kept for DNA:
 
 - `name`: a person fills it in with nearly every thing, and each answer shows it.
 - `text`: the same, for what a note or a message says.
@@ -1272,7 +1274,7 @@ All others have the prefix:
 - Facts and recordings: subject, field, value, because, added beside, recorded, by, recorded in, from, why.
 - Time and change: starts at, ends at, follows, timeline, replaces, withdraws, confirms, removes, happened, recorded wrongly.
 - Sets and identity: member, set, claimed in, alias, duplicate, of.
-- Views: view, reads, by rule, includes, excludes, edits as, may drop, may erase, current, every, sum, newest from its owner, erasures.
+- Views: view, reads, by rule, includes, excludes, edits as, may drop, may erase, current, every, sum, newest from its owner.
 - Other stores, forgetting, and derivation: observed, version, seen at, erased, dropped, copied, derived from, part, answers.
 - Types and attention: typed, type, direction, awaits, read to, dealt with.
 
@@ -1286,11 +1288,12 @@ Programs that name `awaits` as a field, such as cynapse, have to write `dna:awai
 Alternatives: to refuse every word as a field (O45), which forbids common names, and by which each new word can still meet a field that a store has; or to leave more words plain, by which each is one more name that nobody may use.
 What would change it: a word that people type so often that the prefix is in the way.
 
-**D228. The records of erasures are in a view of their own.** Owner, on 2026-12-27 (Q197 of [dna#161](https://github.com/cyberuni/dna/issues/161)), asked whether the record of an erasure should belong to no view, even when the request names one: "Let's create a built-in view to save all these datums. maybe `dna:erase_records`?" The agent proposed the name `dna:erasures` (O46), because an erasure is what DNA calls it already, and `erase records` reads as a command. The owner: "ok" (Q199). The owner had also said that everything under `dna:` is only read.
-Rejected names: `dna:erased`, which sounds as if the erased things were still there, and `dna:erasure_log`, because `log` is planned as a command.
+**D228. The records of erasures are in a view of their own.** Owner, on 2026-12-27 (Q197 of [dna#161](https://github.com/cyberuni/dna/issues/161)), asked whether the record of an erasure should belong to no view, even when the request names one: "Let's create a built-in view to save all these datums. maybe `dna:erase_records`?" The agent proposed the word `erasures` (O46), because an erasure is what DNA calls it already, and `erase records` reads as a command. The owner: "ok" (Q199).
+The name is `dna_log:erasures`. The owner, on 2026-12-28 ([dna#205](https://github.com/cyberuni/dna/issues/205)): "We may need to give it a different prefix so that the DNA store remain read-only and come with the library when we update, while the erasure remains the record for the users to keep track of for that specific installed instance." The agent proposed `system:` and `local:`. The owner: "how about `dna_ledgers:erasures` or `dna_logs:erasures`?" The agent made it singular, because a prefix names one store (D227), and asked whether to use `dna_log:erasures` (O59), with every store name that begins with `dna_` kept for DNA. The owner: "ok" (Q210).
+Rejected name: `erased`, which sounds as if the erased things were still there.
 The rest is the agent's, assumed (R1277, R1278 of the store spec):
 
-- The view is a word of the starting vocabulary. So it is in every store at once, nobody made it, and the rules on who makes a view and where that is recorded need no exception. An ordinary view would need a recording with an author, and an old store could have its name already.
+- The view is a word of the starting vocabulary, though its records belong to one store. So it is in every store at once, nobody made it, and the rules on who makes a view and where that is recorded need no exception. An ordinary view would need a recording with an author, and an old store could have its name already.
 - It holds the record, who asked, when, and why. That needs no change of the definition: a record names what was erased in a role that is no key, so what was erased is not brought in. Its identity is told, and it has no content any more.
 - Records of an older DNA are in it too, by the same tables as D224, and in no other view.
 - It is not in the list of views, and no rule counts it. Else a store without a view would have one, and `no-view` would offer it. The answer of an erasure names it.

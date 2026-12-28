@@ -26,7 +26,7 @@ impl World {
         ada.done(&["set", "add", "team", "ben"]);
         ada.done(&["set", "add", "team", "ann"]);
         ada.done(&["fact", "change", "ben", "job=doctor"]);
-        let note = ada.add(&["Summary", "text=heals people", "--derived-from", "ben"]);
+        let note = ada.add(&["Summary", "dna:text=heals people", "--derived-from", "ben"]);
         World {
             ada,
             ben,
@@ -136,7 +136,7 @@ fn a_thing_is_taken_away_and_brought_back_as_it_was() {
     assert_eq!(line(out, "removed_by"), format!("Ada ({})", ada.me), "R1173");
     assert_eq!(line(out, "removal"), removal, "R1173");
     assert!(line(out, "removed_at").starts_with("20"), "R1173: {out}");
-    for held in ["name,Ben", "doctor", "Rome", "aliases: ben, benny"] {
+    for held in ["name: Ben", "doctor", "Rome", "aliases: ben, benny"] {
         assert!(out.contains(held), "R1142: {held}: {out}");
     }
     let whole = ada.json(&["datum", "show", &world.ben]);
@@ -283,7 +283,7 @@ fn what_cannot_be_removed_is_refused_with_the_reason() {
     let ada = &world.ada;
     let city = text(&ada.json(&["do", r#"{"do":"alias","alias":"field:city","asked":{"view":"chat"}}"#])["datums"][0]);
     for (typed, cause) in [
-        ("name", "of-dna"),
+        ("dna:name", "of-dna"),
         (city.as_str(), "field-in-use"),
         ("chat", "view-stays"),
     ] {
@@ -361,7 +361,7 @@ fn an_erasure_says_first_what_goes_and_then_leaves_only_the_identity() {
     let typed = [
         "Xanthippe",
         "job=locksmith-old",
-        "text=a secret note",
+        "dna:text=a secret note",
         "--alias",
         "xan-alias",
     ];

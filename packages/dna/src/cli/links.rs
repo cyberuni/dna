@@ -74,7 +74,7 @@ pub fn meant(names: &Names<'_>, field: Option<&str>, text: &str) -> Result<Resul
             several: vec![],
         }))
     };
-    if let Some(field @ ("name" | "text")) = field {
+    if let Some(field @ ("dna:name" | "dna:text")) = field {
         return no_link(format!("the field `{field}` holds words, so it links to nothing"));
     }
     if to.trim().is_empty() {
@@ -235,7 +235,7 @@ fn is_plain(kept: &Kept<'_>) -> bool {
     let text = kept.typed;
     let is_text = matches!(kept.meant, Meant::Holds(held) if held == text);
     is_text
-        && !matches!(kept.field_id, Some("name" | "text"))
+        && !matches!(kept.field_id, Some("dna:name" | "dna:text"))
         && !text.starts_with('@')
         && !text.trim().is_empty()
         && !text.chars().any(char::is_control)

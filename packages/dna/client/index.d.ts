@@ -1,5 +1,10 @@
-/** The identity of a datum, such as `7f3k9m2q/1042`, or a word of the starting vocabulary, such as `subject`. */
+/** The identity of a datum, such as `7f3k9m2q/1042`, or a word of the starting vocabulary, such as `dna:name`. */
 export type Id = string
+/**
+ * A role, by its plain name such as `subject`, or by the identity of a datum that is one. Only a datum or a field that
+ * is a word of DNA has the prefix `dna:`.
+ */
+export type Role = string
 /** What a datum says. `null` is no content. */
 export type Content = string | number | boolean | null
 
@@ -21,7 +26,9 @@ export interface Asked {
 	at?: string
 	/** The scopes to read. `null` stands for the facts that belong to none, which is the default. */
 	scopes?: (Id | null)[]
-	/** Whose datums count. The view decides by default. */
+	/** Everything in the store is seen, and the view only says how a field is read. */
+	all?: boolean
+	/** Gives only what these recorded. It changes nothing about what holds. `every` is another way to say `all`. */
 	only?: 'every' | Id[]
 }
 
@@ -38,7 +45,7 @@ export interface NewDatum {
 	 *
 	 * To say that a fact holds no longer, with nothing in its place, use the request `remove`. What is captured as `withdraws` never held.
 	 */
-	connects?: Record<string, Id | Id[]>
+	connects?: Record<Role, Id | Id[]>
 }
 
 interface Why {
@@ -66,7 +73,7 @@ export interface Without {
 	author?: Id
 }
 
-/** A question that must find nothing, or nothing is captured. Only those that count are seen: `only: "every"` sees all. */
+/** A question that must find nothing, or nothing is captured. It sees what is in its view: `all` sees everything. */
 export type Unless =
 	| { do: 'alias'; alias: string; any_case?: boolean; but?: { alias: string; of: Id }; asked?: Asked }
 	| { do: 'connecting'; connects: { to: Id; role?: Id }[]; without?: Without[]; after?: Id; asked?: Asked }
@@ -81,14 +88,12 @@ export interface Requests {
 	check: Record<never, never>
 	/**
 	 * The views in the order in which they were set up. `most` gives the first ones, and `newest_first` turns the order
-	 * around. `including` gives only those that include the one whom this text names: an identity, a name or an alias. When it
-	 * names nobody, all are given.
+	 * around.
 	 */
-	views: { most?: number; newest_first?: boolean; including?: string }
+	views: { most?: number; newest_first?: boolean }
 	/** All about one view, by name or identity. With `only_identity`, it gives only `view`, however many the view includes. */
 	view: { view: string; only_identity?: boolean }
-	/** Each text is an identity, a name or an alias. A name or an alias that some view has for one whom it includes means that one,
-	 * and else a new person. */
+	/** Each text is an identity, a name or an alias, also of a view, and else the name of a new person. */
 	'new-view': {
 		name: string
 		by?: string
@@ -96,17 +101,20 @@ export interface Requests {
 		reads?: Record<Id, 'current' | 'every' | 'sum'>
 		edits?: Record<Id, 'happened' | 'recorded wrongly'>
 		may_drop?: Id[]
-		may_erase?: string[]
 		/** A name that nobody has exactly is looked for without regard to letter case. */
 		any_case?: boolean
 		/** The view in use, which has to be there. It changes nothing: a new view is recorded in itself. */
 		view?: string
+		/** The view that the new one becomes a part of. That is recorded in this one, and both are kept, or none. */
+		part_of?: string
+		/** Gives each new person the name in the field `dna:name` too, in the new view. */
+		name_new?: boolean
 	}
-	/** Changes whom a view includes, all or nothing. An exclusion counts from now on. */
+	/** Changes what a view includes, all or nothing: people, things, sets, and other views. */
 	'change-view': { view: string; by: string; include?: string[]; exclude?: string[]; any_case?: boolean }
 	/**
 	 * `view` is the one in which it is recorded, by name or identity. Without it, that is a view that it sets up, or else
-	 * `fixed_view`, the one that your program always works in, or else the only one that is there.
+	 * `fixed_view`, the one that your program always works in. In a store that has a view, one of these is needed.
 	 */
 	capture: { datums: NewDatum[]; by: Id; view?: string; fixed_view?: string; unless?: Unless[] } & Why
 	post: {
@@ -118,7 +126,7 @@ export interface Requests {
 		/** The people it waits for. It shows in the inbox of each until that person answers it, or deals with it. */
 		awaits?: Id[]
 		claimed_in?: Id
-		/** The view in which it is recorded, by name or identity. Without it, the only one that is there. */
+		/** The view in which it is recorded, by name or identity. A store that has a view needs it. */
 		view?: string
 		unless?: Unless[]
 	} & Why
@@ -167,10 +175,9 @@ export interface Requests {
 	/** With `any_case`, letter case is not regarded. */
 	alias: { alias: string; any_case?: boolean; asked?: Asked }
 	/**
-	 * With `among`, only those that the view includes, or only these datums. One that the view knows no name for then has
-	 * the name it is shown with: its content, or else what anybody called it.
+	 * What is called so in the field `dna:name`. With `or_content`, also a thing without a name whose own content is this text.
 	 */
-	named: { name: string; any_case?: boolean; among?: 'included' | Id[]; asked?: Asked }
+	named: { name: string; any_case?: boolean; or_content?: boolean; asked?: Asked }
 	/** The aliases that lead somewhere: all, those with one text, or those of one datum. */
 	aliases: { alias?: string; any_case?: boolean; of?: Id; without_fields?: boolean; part?: Part; asked?: Asked }
 	/**
@@ -184,7 +191,7 @@ export interface Requests {
 	 */
 	search: {
 		words?: string
-		/** Facts that hold: a content, or a datum as `value`. The field `alias` with a text finds by an alias. */
+		/** Facts that hold: a content, or a datum as `value`. The field `dna:alias` with a text finds by an alias. */
 		facts?: { field: Id; content?: Content; value?: Id }[]
 		/** Only what was derived from each of these, directly or through others. */
 		derived_from?: Id[]
@@ -245,11 +252,14 @@ export interface Requests {
 		only_tell?: false
 		by: Id
 		why?: Id
+		/** The view in which it is recorded, by name or identity. The removal of a view needs none. */
 		view?: string
+		/** The one that your program always works in. A request never removes it. */
+		fixed_view?: string
 	}
 	erase: {
 		datums: Id[]
-		/** The facts about the datums in these fields go too, in every version. `text` for the words of a message. */
+		/** The facts about the datums in these fields go too, in every version. `dna:text` for the words of a message. */
 		fields?: Id[]
 		/**
 		 * `whole` erases all about each datum: its content, its facts, also old ones, and its aliases. `only-fields` erases
@@ -260,12 +270,13 @@ export interface Requests {
 		only_tell?: boolean
 		by: Id
 		why?: Id
-		/** The view that allows it, and in which it is recorded. */
+		/** The view in which names are read. Every erasure is recorded in the view `dna_log:erasures`. */
 		view?: string
-		/** The view that allows it when `view` is not given. The erasure is then recorded in no view. */
+		/** The one that your program always works in, when `view` is not given. */
 		fixed_view?: string
 	}
-	drop: { by: Id; view?: string }
+	/** Drops the old history of the fields for which the view allows it. With `only_tell`, it only answers what would go. */
+	drop: { by: Id; view?: string; only_tell?: boolean }
 	/** `place` is the full path of the file to make. */
 	/** A copy is of the whole store, so it is recorded in no view. */
 	copy: { place: string; by: Id; why?: Id }
@@ -368,7 +379,7 @@ export type Kind = 'fact' | 'membership' | 'held' | 'other'
 export interface Member extends Datum {
 	membership: Id
 	recording: Recording | null
-	/** Such as `direction`, for a message that agents are to act on. */
+	/** Such as `dna:direction`, for a message that agents are to act on. */
 	types: Id[]
 	/** The fields that were asked for. */
 	state?: FieldState[]
@@ -491,6 +502,8 @@ interface Named {
 	names: Record<Id, string>
 	/** For each datum in the answer that is removed, what removed it. Given with a view, when there is one. */
 	removed?: Record<Id, Id[]>
+	/** What the question names and the view does not have. It is shown because it was named. */
+	not_in_view?: Id[]
 }
 
 /** What each request is answered with. */
@@ -517,24 +530,21 @@ export interface Answers {
 		}[]
 		/** With `most`: how many views the store has. */
 		count?: number
-		/** With `including`: the one whom the text names. */
-		including?: Id
-		/** With `including`, in place of that: those whom the text names, when it names more than one. */
-		several?: Id[]
-		/** With either: how many views include them. */
-		including_count?: number
 	} & Named
 	view: {
 		view: Id
 		name: string | null
 		recording: Recording | null
+		/** It is part of every store, such as the view of erasures, and nobody changes it. */
+		built_in: boolean
 		includes: { datum: Id; since: string; by: Id }[]
-		/** Each time that somebody was included before, and is no longer. */
-		excluded: { datum: Id; since: string; by: Id; until: string; excluded_by: Id }[]
+		/** What it takes out of what it includes. */
+		excludes: { datum: Id; since: string; by: Id }[]
+		/** Each time that something was included or taken out before, and is no longer. */
+		before: { datum: Id; since: string; by: Id; until: string; ended_by: Id; was: 'included' | 'excluded' }[]
 		reads: Record<Id, Id[]>
 		edits: Record<Id, Id[]>
 		may_drop: Id[]
-		may_erase: Id[]
 		removed_by: Id[]
 	} & Named
 	/** `new` has the persons that it made. */
@@ -581,7 +591,8 @@ export interface Answers {
 		scopes?: (Id | null)[]
 		history_dropped?: boolean
 	} & Named
-	members: { sets: ({ scope: Id | null; members: Member[] } & Further)[] } & Named
+	/** `members_outside` says that the set has members that the view does not have, which are left out. */
+	members: { sets: ({ scope: Id | null; members: Member[]; members_outside: boolean } & Further)[] } & Named
 	/** `null` when the scope uses ordinary dates. */
 	timeline: { points: Id[] | null } & Named
 	threads: {
@@ -721,7 +732,7 @@ export interface Answers {
 		/** Nothing was erased, because the request asked for `only_tell`. */
 		only_told: boolean
 	}
-	drop: { dropped: Id[]; record: Id | null }
+	drop: { dropped: Id[]; record: Id | null; only_told: boolean }
 	copy: { copy: string; record: Id; point: Id; at: string }
 }
 
@@ -746,6 +757,8 @@ export type Cause =
 	| 'another-question'
 	| 'another-store'
 	| 'bad-location'
+	| 'built-in-view'
+	| 'cannot-count'
 	| 'cannot-tell'
 	| 'copy-not-finished'
 	| 'corrected'
@@ -763,6 +776,7 @@ export type Cause =
 	| 'leftovers'
 	| 'missing'
 	| 'name-in-use'
+	| 'new-view-and-view'
 	| 'newer-store'
 	| 'no-author'
 	| 'no-datum'
@@ -773,7 +787,6 @@ export type Cause =
 	| 'no-location'
 	| 'no-such-key'
 	| 'no-text'
-	| 'nothing-included'
 	| 'nothing-to-remove'
 	| 'no-world-time'
 	| 'not-a-fact'
@@ -781,22 +794,31 @@ export type Cause =
 	| 'not-allowed'
 	| 'not-an-identity'
 	| 'not-a-member'
+	| 'not-a-name'
 	| 'not-a-person'
 	| 'not-a-view'
 	| 'not-a-view-yet'
 	| 'not-content'
 	| 'not-derived'
+	| 'not-found'
 	| 'not-held'
+	| 'not-in-view'
 	| 'not-on-timeline'
 	| 'not-reached'
 	| 'not-understood'
 	| 'nothing-may-drop'
 	| 'of-dna'
 	| 'only-dna-writes'
+	| 'only-says'
 	| 'place-taken'
 	| 'program-too-old'
 	| 'removed'
 	| 'removed-view'
+	| 'several-named'
+	| 'several-views'
+	| 'source-ended'
+	| 'typed-as-view'
+	| 'view-stays'
 	| 'replaces-another-fact'
 	| 'result-not-known'
 	| 'store-gone'

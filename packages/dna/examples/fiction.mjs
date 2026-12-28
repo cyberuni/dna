@@ -25,9 +25,10 @@ const inStory = (field, content, chapter) => ({
 const { keys } = await ask({
 	do: 'capture',
 	by: author,
+	view: 'novel',
 	datums: [
 		{ key: 'story' },
-		{ content: 'The long night', connects: { subject: '#story', field: 'name' } },
+		{ content: 'The long night', connects: { subject: '#story', field: 'dna:name' } },
 		{ key: 'timeline' },
 		{ connects: { subject: '#story', timeline: '#timeline' } },
 		...chapters.flatMap((at) => [
@@ -37,7 +38,7 @@ const { keys } = await ask({
 		{ key: 'ann' },
 		{ key: 'trade', content: 'trade' },
 		{ key: 'arms', content: 'arms' },
-		{ content: 'Ann', connects: { subject: '#ann', field: 'name', 'claimed in': '#story' } },
+		{ content: 'Ann', connects: { subject: '#ann', field: 'dna:name', 'claimed in': '#story' } },
 		inStory('#trade', 'smith', 1),
 		{ key: 'captain', ...inStory('#trade', 'captain', 6) },
 		inStory('#arms', 2, 1),
@@ -46,6 +47,9 @@ const { keys } = await ask({
 	],
 })
 
+/** The names of DNA itself begin with `dna:`, which says little to a reader here. */
+const called = (field) => field.replace(/^dna:/, '')
+
 async function ann(chapter, settings = {}) {
 	const { state, names } = await ask({
 		do: 'state',
@@ -53,7 +57,7 @@ async function ann(chapter, settings = {}) {
 		asked: { view: 'novel', scopes: [keys.story], at: keys[`c${chapter}`], ...settings },
 	})
 	return state
-		.map(({ field, facts }) => `${names[field] ?? field} ${facts.map((fact) => fact.content).join(' or ')}`)
+		.map(({ field, facts }) => `${called(names[field] ?? field)} ${facts.map((fact) => fact.content).join(' or ')}`)
 		.join(', ')
 }
 

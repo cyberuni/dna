@@ -54,6 +54,16 @@ pub fn word(text: &str) -> Option<Id> {
     v::named(text).or_else(|| v::named(&text.replace('-', " ")))
 }
 
+/// A word where only words of DNA can stand: a role, a reading rule, or what an edit means.
+fn plain_word(text: &str) -> Option<Id> {
+    v::plainly(text).or_else(|| v::plainly(&text.replace('-', " ")))
+}
+
+/// What an edit means.
+pub(super) fn meaning(text: &str) -> Option<Id> {
+    plain_word(text)
+}
+
 pub struct Names<'s> {
     store: &'s dyn Store,
     /// Never empty, by the first number that each goes with.
@@ -91,6 +101,37 @@ impl<'s> Names<'s> {
         match id.kind() {
             Kind::Word(_) => v::named_as(id).into(),
             Kind::Minted(number) => format!("{}/{number}", self.mark_of(id)),
+        }
+    }
+
+    /// A role or a reading rule, where a word of DNA has no prefix (K74).
+    pub fn role_text(&self, id: Id) -> String {
+        match id.kind() {
+            Kind::Word(_) => v::plain(id).into(),
+            Kind::Minted(_) => self.text(id),
+        }
+    }
+
+    pub fn role_texts(&self, ids: &[Id]) -> Vec<String> {
+        ids.iter().map(|id| self.role_text(*id)).collect()
+    }
+
+    /// The same as a request gives it.
+    pub fn role(&self, text: &str) -> Result<Id, Failure> {
+        if let Some(id) = plain_word(text) {
+            return Ok(id);
+        }
+        if let Some(new) = renamed::role(text) {
+            let message = format!("{text:?} is not an identity: the word is now {new:?}");
+            return Err(Failure::new("not-an-identity", message));
+        }
+        match self.id(text)? {
+            id if id.is_vocabulary() => {
+                let plain = v::plain(id);
+                let message = format!("{text:?} is a datum, and here its word is given without the prefix: {plain:?}");
+                Err(Failure::new("not-an-identity", message))
+            }
+            id => Ok(id),
         }
     }
 

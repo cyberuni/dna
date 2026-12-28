@@ -69,12 +69,12 @@ pub enum Told {
     /// The words of the command that needs a view, and one of the views, or none when there are too many to choose for
     /// the one who asks.
     InView(Vec<String>, Option<String>),
+    /// The words of a command as they should have been typed, and the view.
+    Again(Vec<String>, Option<String>),
     /// The set, and the view.
     Show(String, Option<String>),
     /// Commands as their words, and the view.
     Commands(Vec<Vec<Word>>, Option<String>),
-    /// The thing and field, and the view.
-    History([String; 2], String),
     /// The topics that are near the one that no page has.
     Pages(Vec<&'static str>),
     /// The words that name nothing, the view, and whether something that is removed had this name.
@@ -489,6 +489,7 @@ fn next_steps(next: Told, words: &[String], store: Option<&str>) -> Vec<String> 
             steps.again_in(words, view);
             steps.offer(&["view", "list"], None);
         }
+        Told::Again(words, view) => steps.again_with(words, view.as_deref()),
         Told::Show(set, view) => steps.offer(&["set", "show", &written(&set)], view.as_deref()),
         Told::Commands(commands, view) => {
             for words in commands {
@@ -501,10 +502,6 @@ fn next_steps(next: Told, words: &[String], store: Option<&str>) -> Vec<String> 
                 steps.search(&words, &view, true);
             }
             steps.search(&words, &view, false);
-        }
-        Told::History([thing, field], view) => {
-            let [thing, field] = [written(&thing), written(&field)];
-            steps.offer(&["fact", "show", &thing, &field, "--history"], Some(&view));
         }
         // A next step of `docs` names no store.
         Told::Pages(near) => {
@@ -907,7 +904,7 @@ impl<'a> Cli<'a> {
         }
         let id = datum["id"].as_str().unwrap_or_default();
         let request = json!({ "asked": asked });
-        ["text", "name"]
+        ["dna:text", "dna:name"]
             .iter()
             .map(|field| {
                 let facts = facts_in(self.client, &request, id, field);
@@ -1028,7 +1025,8 @@ impl<'a> Cli<'a> {
             Some(all) => all.iter().collect(),
             None => vec![one],
         });
-        let mut ids: Vec<&str> = each.filter_map(Value::as_str).collect();
+        // A word of DNA says itself, as a role without its prefix.
+        let mut ids: Vec<&str> = each.filter_map(Value::as_str).filter(|id| is_identity(id)).collect();
         ids.sort_unstable();
         ids.dedup();
         if ids.is_empty() {
@@ -1194,7 +1192,7 @@ fn newest_datums(cli: &Cli<'_>, view: Option<&str>, before: Option<&str>) -> Res
     };
     let request = match view {
         Some(view) => json!({
-            "do": "newest", "before": before, "most": most, "fields": ["name", "text"], "asked": { "view": view },
+            "do": "newest", "before": before, "most": most, "fields": ["dna:name", "dna:text"], "asked": { "view": view },
         }),
         None => json!({ "do": "newest", "before": before, "most": most }),
     };
@@ -1303,7 +1301,7 @@ fn not_a_dispute(answer: &mut Value) {
 
 /// The facts in the field `text` of a datum, read as the request that was answered reads.
 fn text_of(client: &Client, request: &Value, id: &str) -> Vec<Value> {
-    facts_in(client, request, id, "text")
+    facts_in(client, request, id, "dna:text")
 }
 
 fn facts_in(client: &Client, request: &Value, id: &str, field: &str) -> Vec<Value> {
@@ -1348,7 +1346,7 @@ fn answer(
         }
         // What a member is called and what it says are facts, which are asked for with it.
         if request["do"] == "members" && request["fields"].as_array().is_none_or(Vec::is_empty) {
-            request["fields"] = json!(["name", "text"]);
+            request["fields"] = json!(["dna:name", "dna:text"]);
         }
     }
     let mut answer = client.ask(&request, Duration::ZERO)?;
@@ -1360,6 +1358,10 @@ fn answer(
     let aliases = aliases.filter(|all| !all.is_empty()).map(Value::from);
     if let (false, Some(aliases)) = (shows, &aliases) {
         answer["aliases"] = aliases.clone();
+    }
+    let note = names.map(|names| names.words_beside(None)).transpose()?.flatten();
+    if let (false, Some(note)) = (shows, &note) {
+        answer["note"] = note.as_str().into();
     }
     if !shows {
         // Whoever sends a request of their own is a program, and gets what the service answers.
@@ -1403,6 +1405,9 @@ fn answer(
     shown::show(&action, answer, &how, &mut shown);
     if !outside.is_empty() {
         shown.put("not_in_view", outside);
+    }
+    if let Some(note) = note {
+        shown.put("note", note);
     }
     if let (true, Some(names)) = (is_cut_off, names) {
         let set = request["set"].as_str().unwrap_or_default();

@@ -9,6 +9,7 @@ use crate::cli::{
     shown::{self, Shown},
     stale,
     steps::Word,
+    word_beside::{self, WordBeside},
     Asked,
 };
 use crate::service::date_time;
@@ -245,7 +246,7 @@ pub fn table(
     let mut stale = now.tell_stale(cli, names, asked, most(count))?;
     // Its name is told, also when it is not among the first facts.
     if now.is_cut() {
-        let mut named = Now::read(names, asked, is_now, thing, Some("name"), limit)?;
+        let mut named = Now::read(names, asked, is_now, thing, Some("dna:name"), limit)?;
         stale.extend(named.tell_stale(cli, names, asked, SHOWN)?);
         now.detail = named.detail;
     }
@@ -392,6 +393,13 @@ impl Show {
         self.asked_alike(all, &self.asked.scopes)
     }
 
+    /// This command with the word of DNA in place of a field that was typed without its prefix (reach#R1281).
+    fn by_the_word(&self) -> Option<Vec<Word>> {
+        let field = word_beside::with_words(self.words.get(1..)?)?;
+        let words = [&self.words[..1], &field[..]].concat();
+        Some(self.typed(&words, self.history))
+    }
+
     /// Another command that asks in these scopes, about what the same people said.
     fn asked_alike(&self, all: Vec<Word>, scopes: &[String]) -> Vec<Word> {
         asked_in(all, &self.asked, scopes)
@@ -419,7 +427,22 @@ impl Show {
         let asked = self.asked.resolved(&names)?;
         let thing = names.datum(&self.words[0])?;
         let field = match self.words.get(1) {
-            Some(field) => Some(names.field(field)?),
+            Some(field) => match names.field_if_any(field)? {
+                None if word_beside::with_words(&self.words[1..]).is_some() => {
+                    let message = format!("there is no field {field:?}");
+                    let refused = json!({ "cause": "not-named", "message": message });
+                    let offered = Told::Commands(self.by_the_word().into_iter().collect(), view.map(Into::into));
+                    let beside: Vec<WordBeside> = WordBeside::of(field, None).into_iter().collect();
+                    return Err(word_beside::refused(
+                        &beside,
+                        &names,
+                        Some(&thing),
+                        Stop::offered(refused, offered),
+                    ));
+                }
+                Some(field) => Some(field),
+                None => Some(names.field(field)?),
+            },
             // A fact that is named alone is shown itself. Those said about it are asked for with their field.
             None => {
                 if let Some(datum) = fact(&names, &thing)? {
@@ -475,6 +498,9 @@ impl Show {
                 });
             }
             answer["facts"] = detail.into();
+            if let Some(note) = names.words_beside(Some(thing))? {
+                answer["note"] = note.into();
+            }
             cli.out.json(&answer);
             return Ok(());
         }
@@ -499,9 +525,15 @@ impl Show {
         if !also_in.is_empty() {
             listing.put("also_holds_in", cli.named(names, &also_in)?);
         }
+        if let Some(note) = names.words_beside(Some(thing))? {
+            listing.put("note", note);
+        }
         if count > most {
             listing.put("more", true);
             listing.steps.again_full(view);
+        }
+        if let (0, Some(words)) = (count, self.by_the_word()) {
+            listing.steps.command(&words, view);
         }
         for words in self.in_scopes(&also_in) {
             listing.steps.command(&words, view);
@@ -530,6 +562,10 @@ impl Show {
             Some(field) => format!("0 facts of {field:?} about {:?}", self.words[0]),
             None => format!("0 facts about {:?}", self.words[0]),
         };
+        let mut next = [self.in_scopes(&also_in), vec![self.typed(&self.words, false)]].concat();
+        if rows.is_empty() {
+            next.splice(0..0, self.by_the_word());
+        }
         let account = Account {
             of: (thing, field),
             rows,
@@ -538,7 +574,7 @@ impl Show {
             empty,
             about_it: 0,
             none,
-            next: [self.in_scopes(&also_in), vec![self.typed(&self.words, false)]].concat(),
+            next,
             also_in,
         };
         tell(cli, names, view, account)
@@ -664,7 +700,7 @@ impl Now {
         }
         let shows_all = cli.out.is_json() || cli.out.full;
         let shown = self.detail.iter().enumerate();
-        let shown = shown.filter(|(at, row)| shows_all || *at < most || row["field"] == "name");
+        let shown = shown.filter(|(at, row)| shows_all || *at < most || row["field"] == "dna:name");
         let shown: HashSet<&str> = shown.filter_map(|(_, row)| row["fact"].as_str()).collect();
         self.kept.retain(|id| shown.contains(id.as_str()));
         let told = stale::of(names, asked, &self.kept)?;
@@ -1231,6 +1267,9 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: Option<&str>, account: Account<'
         if !outside.is_empty() {
             answer["not_in_view"] = outside.into();
         }
+        if let Some(note) = names.words_beside(Some(of.0))? {
+            answer["note"] = note.into();
+        }
         let ids = identities(&answer);
         cli.name_all(names, &mut answer, &ids)?;
         cli.out.json(&answer);
@@ -1250,6 +1289,9 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: Option<&str>, account: Account<'
     }
     if about_it > 0 {
         listing.put("facts_about_it", about_it);
+    }
+    if let Some(note) = names.words_beside(Some(of.0))? {
+        listing.put("note", note);
     }
     if dropped {
         listing.put("history_dropped", true);

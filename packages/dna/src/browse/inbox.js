@@ -16,27 +16,24 @@ export async function open(screen) {
 	const drafts = new Map()
 	const told = new Map()
 	let turn = 0
+	const { view } = screen.settings
+	const chosen = screen.views.find((one) => one.id === view || one.name === view) ?? { id: view }
 
 	const who = chooser(screen, {
 		as: 'What waits for',
 		changed: () => refresh(),
 	})
-	/** The person counts here, also when the schema does not name them. */
-	const asking = (me) => ({
-		view: screen.settings.view,
-		only: isKnown(me) ? [...new Set([...screen.includes, me.by])] : screen.includes,
-	})
+	const asked = { view: screen.settings.view }
 
 	async function refresh() {
 		const mine = ++turn
 		const me = whoIs(screen)
 		explains.replaceChildren(
-			'This shows what holds now, in no scope. It counts ',
-			...screen.includes.flatMap((id, at) => (at ? [', ', link(id)] : [link(id)])),
-			me && !screen.includes.includes(me.by) ? ' and you.' : '.',
+			'This shows what holds now, in no scope, and is in the view ',
+			link(chosen.id, chosen.name ?? chosen.id),
+			'.',
 		)
 		if (!me) return parts.replaceChildren(el('p', {}, 'Say who you are to see what waits for you.'))
-		const asked = asking(me)
 		const threads = await ask({ do: 'threads', most: MOST, asked })
 		know(threads)
 		const listed = threads.answers[0]
@@ -96,7 +93,7 @@ export async function open(screen) {
 			const what = card.querySelector('[role=alert]')
 			what.replaceChildren()
 			try {
-				const now = await run(me, asking(me))
+				const now = await run(me)
 				if (now?.by && !isKnown(me)) {
 					who.keep({ by: now.by, name: me.name })
 					who.draw()
@@ -152,7 +149,7 @@ export async function open(screen) {
 			area,
 			where && el('p', {}, el('label', { for: where.id }, 'Answer in '), where),
 		)
-		const post = doing(key, card, 'Answered', async (me, asked) =>
+		const post = doing(key, card, 'Answered', async (me) =>
 			answer(key, where ? where.value : threads[0], area.value, me, asked),
 		)
 		card.append(
@@ -174,7 +171,7 @@ export async function open(screen) {
 				),
 				el(
 					'button',
-					{ type: 'button', onclick: doing(key, card, 'Dealt with', (me, asked) => dealWith(key, me, asked)) },
+					{ type: 'button', onclick: doing(key, card, 'Dealt with', (me) => dealWith(key, me, asked)) },
 					'Dealt with, no answer needed',
 				),
 			),
@@ -195,7 +192,7 @@ export async function open(screen) {
 				{},
 				el(
 					'button',
-					{ type: 'button', onclick: doing(id, card, 'Marked as read', (me, asked) => markRead(id, last, me, asked)) },
+					{ type: 'button', onclick: doing(id, card, 'Marked as read', (me) => markRead(id, last, me, asked)) },
 					'Mark as read',
 				),
 			),

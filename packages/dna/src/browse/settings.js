@@ -39,22 +39,14 @@ export function draw(screen, kind) {
 		!chosen && el('option', { value: settings.view ?? '' }, settings.view ?? 'Choose one'),
 		views.map((one) => el('option', { value: one.id, selected: one === chosen }, one.name ?? one.id)),
 	)
-	const fields = [field('view', 'View in use', view, views.length === 1 ? 'The only one here' : '')]
+	const fields = [field('view', 'View in use', view, '')]
 	const controls = {}
 	if (kind.settings === 'all') {
 		const says = (name, stands) => (given[name] ? 'Leave it empty for the default' : `Default: ${stands}`)
 		controls.recorded_by = input('recorded_by', 'now')
 		controls.at = input('at', 'the present')
 		controls.scopes = input('scopes', 'none')
-		controls.only = input('only', 'the view’s')
-		const included = el(
-			'span',
-			{},
-			'Default: ',
-			screen.includes.length
-				? screen.includes.flatMap((id, at) => (at ? [', ', link(id)] : [link(id)]))
-				: 'those the view includes',
-		)
+		controls.only = input('only', 'everyone in the view')
 		fields.push(
 			field(
 				'recorded_by',
@@ -80,7 +72,7 @@ export function draw(screen, kind) {
 				'only',
 				'Who counts',
 				controls.only,
-				given.only && given.only !== 'every' ? says('only') : given.only ? 'Everyone counts' : included,
+				given.only === 'every' ? 'Everything in the store counts' : says('only', 'everyone in the view'),
 			),
 			el('div', { class: 'do' }, el('button', {}, 'Apply')),
 		)

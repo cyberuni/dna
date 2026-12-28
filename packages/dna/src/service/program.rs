@@ -14,7 +14,7 @@ use std::{
 
 /// What a program and a service of this DNA say to each other. It rises only when that changes, and not with the
 /// version. The client for TypeScript has a number of its own, in `client/index.js`.
-const SPEAKS: u32 = 12;
+const SPEAKS: u32 = 13;
 const SAID: &str = concat!("this is DNA ", env!("CARGO_PKG_VERSION"));
 
 /// The version of this DNA. The file of the program holds it only as text, in this sentence, so a test can make another
@@ -33,12 +33,12 @@ pub fn version() -> &'static str {
 /// a state, nor `only_names` in one for datums, and does not tell what a datum takes over (D153). One
 /// from before 11 does not know the requests `view` and `change-view`, nor `any_case` in one for a new view, nor `only` in
 /// one for datums (D162). One from before 12 does not know `view` in a request that captures, posts, copies, or sets up a
-/// view (D182).
-const OLDEST_SERVICE: u32 = 12;
+/// view (D182). One from before 13 calls each word without its prefix, and does not know what is seen in a view (D234).
+const OLDEST_SERVICE: u32 = 13;
 /// The lowest number of a program that a service of this DNA can work with.
 /// One from before 4 looks every text up by the old name of an alias, so it could name nothing by a text (D145).
-/// One from before 12 names no view in what it records, and that is done (D182).
-const OLDEST_PROGRAM: u32 = 4;
+/// One from before 13 writes `name` for the word `dna:name`, so what it captures would be in a field of a person (D234).
+const OLDEST_PROGRAM: u32 = 13;
 
 /// What a DNA tells of itself. One from before it had numbers tells none, and they are 0 here.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]

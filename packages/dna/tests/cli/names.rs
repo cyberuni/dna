@@ -166,13 +166,13 @@ fn a_datum_is_named_by_identity_word_or_handle() {
         assert_eq!(got["datum"], *id, "R880");
     }
     assert_eq!(
-        ada.json(&["datum", "show", "claimed-in"])["datum"],
-        "claimed in",
+        ada.json(&["datum", "show", "dna:claimed-in"])["datum"],
+        "dna:claimed in",
         "R880"
     );
     // An alias that looks like a word is read as the word.
-    ada.captured_alias(&["x"], "name");
-    assert_eq!(ada.json(&["datum", "show", "name"])["datum"], "name", "R880");
+    ada.captured_alias(&["x"], "dna:name");
+    assert_eq!(ada.json(&["datum", "show", "dna:name"])["datum"], "dna:name", "R880");
     // An alias is read for the present, whatever else the command asks about.
     let tea = ada.add(&["Tea"]);
     let before = ada.last().as_str().unwrap().to_owned();
@@ -228,7 +228,7 @@ fn a_person_is_named_by_identity_alias_or_name() {
     ada.refused(&["thread", "post", &thread, "hi", "--awaits", "Bob"], "not-named");
     ada.refused(&["datum", "show", &thread, "--only", "Bob"], "not-named");
     ada.refused(&["inbox", "--by", "Bob"], "not-named");
-    ada.refused(&["datum", "add", "x", "--by", "subject"], "not-a-person");
+    ada.refused(&["datum", "add", "x", "--by", "dna:subject"], "not-a-person");
     ada.done(&["datum", "show", &thread, "--all"]);
     ada.done(&["datum", "show", &thread, "--only", "Ada"]);
 
@@ -242,7 +242,7 @@ fn a_person_is_named_by_identity_alias_or_name() {
     let ada = Ada::new();
     ada.done(&["view", "change", "chat", "--include", "Cy"]);
     let second = format!(
-        r##"{{"by":"{}","datums":[{{"key":"p","content":"Cy"}},{{"content":"Cy","connects":{{"subject":"#p","field":"name"}}}},{{"connects":{{"view":"{}","includes":"#p"}}}}]}}"##,
+        r##"{{"by":"{}","datums":[{{"key":"p","content":"Cy"}},{{"content":"Cy","connects":{{"subject":"#p","field":"dna:name"}}}},{{"connects":{{"view":"{}","includes":"#p"}}}}]}}"##,
         ada.me,
         ada.json(&["view", "list"])["views"][0]["id"].as_str().unwrap()
     );
@@ -297,7 +297,7 @@ fn a_datum_is_added_with_its_name_and_handles() {
         "R885, R579: {out}"
     );
     ada.follow_all(&ada.run(&["datum", "add", "thing", "--alias", "n/13"]));
-    let shown = ada.json(&["fact", "show", "n/a dozen", "name"]);
+    let shown = ada.json(&["fact", "show", "n/a dozen", "dna:name"]);
     assert_eq!(shown["state"][0]["facts"][0]["content"], "Twelve", "R885, R576");
     let got = ada.json(&["fact", "show", "n/twelve", "count"]);
     assert_eq!(got["facts"][0]["value"], 12, "R885, R525");
@@ -384,7 +384,7 @@ fn what_is_included_counts_from_then_on() {
     let stranger = ada.add(&["Eve", "--alias", "who/eve"]);
     ada.done(&["view", "change", "chat", "--include", "Dan", "--by", &stranger]);
     ada.refused(&["view", "change", "chat", "--include", ""], "not-a-name");
-    ada.refused(&["view", "change", "chat", "--include", "awaits"], "not-a-person");
+    ada.refused(&["view", "change", "chat", "--include", "dna:awaits"], "not-a-person");
     ada.refused(&["view", "change", "chat", "--include", "nothing/999"], "another-store");
 }
 
@@ -434,7 +434,7 @@ fn nothing_is_included_when_one_is_refused() {
     // Each refusal is checked to have changed nothing.
     for (refused, cause) in [
         ("Cy", "already-there"),
-        ("awaits", "not-a-person"),
+        ("dna:awaits", "not-a-person"),
         ("", "not-a-name"),
         ("  ", "not-a-name"),
         ("nothing/999", "another-store"),
@@ -558,7 +558,7 @@ fn every_command_takes_a_name_where_it_takes_a_person_or_a_datum() {
     let twice = twice.as_str().unwrap();
     let rows: Vec<_> = listed.lines().filter(|row| row.contains(twice)).collect();
     assert!(rows.len() == 1 && rows[0].contains(",because of,y"), "R260: {listed}");
-    let erased = ada.json(&["datum", "erase", "n/note", "--field", "name", "--yes"]);
+    let erased = ada.json(&["datum", "erase", "n/note", "--field", "dna:name", "--yes"]);
     assert!(
         erased["erased"]
             .as_array()
@@ -571,13 +571,13 @@ fn every_command_takes_a_name_where_it_takes_a_person_or_a_datum() {
     ada.done(&["datum", "show", "t/one", "--scope", "n/why", "--scope", "none"]);
     // A long value is cut in a refusal too.
     let long = "x".repeat(600);
-    ada.done(&["fact", "add", "t/one", &format!("name={}", long)]);
-    let told = ada.run(&["fact", "add", "t/one", "name=y"]);
+    ada.done(&["fact", "add", "t/one", &format!("dna:name={}", long)]);
+    let told = ada.run(&["fact", "add", "t/one", "dna:name=y"]);
     assert!(
         told.out.contains("(600 characters, --full shows all)") && !told.out.contains(&long),
         "R582: {}",
         told.out
     );
-    let refused = ada.refused(&["fact", "change", "t/one", "name=z"], "several-facts");
+    let refused = ada.refused(&["fact", "change", "t/one", "dna:name=z"], "several-facts");
     assert!(refused.to_string().contains(&long), "R582");
 }

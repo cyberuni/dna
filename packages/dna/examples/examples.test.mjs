@@ -40,10 +40,10 @@ test('two agents talk, the owner joins, and nothing is done twice', async () => 
 	const asked = { view: 'talk' }
 	const [{ includes }] = (await ask({ do: 'views' })).views
 	const [thread] = (await ask({ do: 'alias', alias: 'talk/launch', asked })).datums
-	await ask({ do: 'post', thread, by: includes[0], text: 'Move it to Monday.', direction: true })
+	await ask({ do: 'post', thread, view: 'talk', by: includes[0], text: 'Move it to Monday.', direction: true })
 	assert.equal(await ended, 0, said)
 	assert.match(said, /you: Move it to Monday\.\nbuilder: Done: Move it to Monday\./)
-	await ask({ do: 'post', thread, by: includes[0], text: 'Tell everyone.', direction: true })
+	await ask({ do: 'post', thread, view: 'talk', by: includes[0], text: 'Tell everyone.', direction: true })
 	assert.doesNotMatch(run('thread.mjs', store, '1'), /Monday/)
 	const { sets } = await ask({ do: 'members', set: thread, asked })
 	assert.equal(sets[0].members.length, 7)

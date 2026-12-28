@@ -65,9 +65,9 @@ async function show() {
 		const [{ views }, store] = await Promise.all([ask({ do: 'views' }), about])
 		if (!isCurrent()) return
 		forget()
-		// The only view is the one in use. With several, the person chooses.
-		const view = address.settings.view ?? (views.length === 1 ? views[0].id : undefined)
-		const used = { ...address.settings, view }
+		// No view is taken for a person, also not the only one (R633).
+		const { view } = address.settings
+		const used = address.settings
 		const screen = { ...address, settings: used, given: address.settings, views, before, store, isCurrent, main }
 		screen.includes = views.find((one) => one.id === view || one.name === view)?.includes ?? []
 		// The settings are shown by name too. One that cannot be read is refused by the page itself.
@@ -198,7 +198,7 @@ at('find').addEventListener('submit', async (event) => {
 	try {
 		const { views } = await ask({ do: 'views' })
 		if (isLate()) return
-		const view = given.view ?? (views.length === 1 ? views[0].id : undefined)
+		const { view } = given
 		if (!view) return put(...noView({ page: 'changes', views, given }))
 		const { recorded_by, only } = given
 		const asked = { view, recorded_by, only: only === 'every' ? only : only?.split(',') }

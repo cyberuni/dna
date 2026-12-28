@@ -9,7 +9,7 @@ use super::{
     shown::{self, Shown},
     stale::{self, Report},
     steps::{self, Word, DATUM, FIELD, REST, VALUE, WORDS},
-    Asked,
+    word_beside, Asked,
 };
 use crate::service::has_word;
 use clap::Args;
@@ -202,7 +202,7 @@ impl Search {
             };
             if let Some(alias) = alias.strip_prefix('@').filter(|rest| !rest.starts_with('@')) {
                 let facts = self.facts().into_iter().map(|one| match one == word {
-                    true => format!("alias={alias}"),
+                    true => format!("dna:alias={alias}"),
                     false => one,
                 });
                 let offered = self.again(&self.with_facts(&facts.collect::<Vec<_>>()));
@@ -273,6 +273,10 @@ impl Search {
         };
         let found = Answer::read(&names, &asked, answer)?;
         let is_unknown = note.is_some();
+        let note = match (note, names.words_beside(None)?) {
+            (Some(note), Some(beside)) => Some(format!("{note}. {beside}")),
+            (note, beside) => note.or(beside),
+        };
         let note = note.or_else(|| {
             let is_open = found.count.most == 0 && !found.count.is_all;
             is_open.then(|| "DNA did not look at everything. One more word or fact helps".to_owned())
@@ -303,7 +307,9 @@ impl Search {
             let mut fact = json!({ "field": field });
             match links::meant(names, Some(&field), value)? {
                 // An alias is always a text, also 42.
-                Ok(Meant::Holds(content)) if field == "alias" && !content.is_string() => fact["content"] = value.into(),
+                Ok(Meant::Holds(content)) if field == "dna:alias" && !content.is_string() => {
+                    fact["content"] = value.into()
+                }
                 Ok(Meant::Holds(content)) => fact["content"] = content,
                 Ok(Meant::Links(to)) => fact["value"] = to.into(),
                 Err(_) => return Err(Stop::refused("no-link", format!("{word:?} does not link"))),
@@ -471,15 +477,21 @@ impl Search {
     /// The searches that may find something where this one found nothing.
     fn instead(&self, names: &Names<'_>, parts: &[Part], past: bool) -> Result<Vec<Vec<Word>>, Stop> {
         let mut offered = vec![];
+        let facts: Vec<String> = self.facts();
+        if let Some(with) = word_beside::with_words(&facts) {
+            offered.push(self.again(&self.with_facts(&with)));
+        }
         if past {
             offered.push(self.typed(parts, true, &self.asked.scopes));
         }
         for (at, part) in parts.iter().enumerate() {
             let Part::Fact(word) = part else { continue };
             let (field, value) = pair(word).unwrap_or_default();
-            // The fields `name` and `text` hold words, an alias is one, and what already links does not need an `@`.
+            // The fields `dna:name` and `dna:text` hold words, an alias is one, and what already links does not need an `@`.
             let field_id = names.field_if_any(field)?;
-            if value.starts_with('@') || matches!(field_id.as_deref(), None | Some("name" | "text" | "alias")) {
+            if value.starts_with('@')
+                || matches!(field_id.as_deref(), None | Some("dna:name" | "dna:text" | "dna:alias"))
+            {
                 continue;
             }
             let could_be = names.could_be(value).unwrap_or_default();
@@ -534,7 +546,7 @@ impl Search {
         row: &mut Map<String, Value>,
     ) -> Result<(), Stop> {
         let field = match (&fit["alias"], fit["id"] == thing["id"]) {
-            (Value::String(_), _) => "alias".into(),
+            (Value::String(_), _) => "dna:alias".into(),
             (_, true) => Value::Null,
             _ => shown::who(&found.answer, &fit["connects"]["field"][0]),
         };
@@ -675,7 +687,7 @@ impl Answer {
 
 /// Whether a field that was typed is the word of DNA for an alias.
 fn of_alias(field: &str) -> bool {
-    field.trim().eq_ignore_ascii_case("alias")
+    field.trim().eq_ignore_ascii_case("dna:alias")
 }
 
 /// The answer to a search that nothing can fit, as DNA would give it.

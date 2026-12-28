@@ -395,10 +395,6 @@ pub struct AskedViews {
     pub most: Option<NonZeroUsize>,
     #[serde(default)]
     pub newest_first: bool,
-    /// Gives only the views that include the one of this identity or name. Names are read in any letter case when nobody
-    /// has it exactly. When it is nobody that some view includes, it gives the views as if this was not asked. When it is
-    /// several, it gives the views that include any of them.
-    pub including: Option<String>,
 }
 
 /// A change of whom a view includes.

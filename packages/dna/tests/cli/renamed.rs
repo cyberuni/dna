@@ -62,7 +62,10 @@ fn a_request_with_an_old_name_is_refused_with_its_new_name() {
             r#"{"do":"new-view","name":"x","by":"me","voices":["me"]}"#,
             "`voices` is now `include`",
         ),
-        (r#"{"do":"get","ids":["voice"]}"#, "the word is now \\\"includes\\\""),
+        (
+            r#"{"do":"get","ids":["voice"]}"#,
+            "the word is now \\\"dna:includes\\\"",
+        ),
     ] {
         let told = place.run(&["do", request, "--format", "json"]);
         assert_ne!(told.status, 0, "{request}: {}", told.out);
@@ -102,9 +105,9 @@ fn the_old_variable_is_refused_unless_the_new_one_or_the_option_names_the_view()
     run(&["store", "show"], false).done();
 }
 
-/// In a store of 0.1.0 a person could name a field or a datum `view`, which was no word of DNA then.
+/// In a store of 0.1.0 a person could name a field `view`. No plain word is a word of DNA, so it is that field (K74, R983).
 #[test]
-fn a_name_that_became_a_word_is_never_taken_for_the_word_without_saying_so() {
+fn a_field_of_a_person_that_is_called_as_a_word_of_dna_stays_theirs_and_the_answer_names_the_word() {
     let place = Place::new();
     let (me, _) = place.chat();
     let run = |typed: &[&str]| place.run(&[typed, &["--view", "chat"]].concat());
@@ -112,49 +115,39 @@ fn a_name_that_became_a_word_is_never_taken_for_the_word_without_saying_so() {
     // As 0.1.0 made the field of `fact add srv view north`.
     let made = format!(
         r##"{{"do":"capture","view":"chat","by":"{me}","datums":[{{"key":"field","content":"view"}},{{"key":"alias","content":"field:view"}},
-        {{"connects":{{"alias":"#alias","of":"#field"}}}},{{"connects":{{"alias":"includes","of":"#field"}}}}]}}"##
+        {{"connects":{{"alias":"#alias","of":"#field"}}}}]}}"##
     );
     let answer = place.json(&["do", &made]);
     let field = answer["keys"]["field"].as_str().unwrap();
-    run(&["fact", "add", "srv", &format!("{}=north", field), "--by", &me]).done();
+    run(&["fact", "add", "srv", &format!("{field}=north"), "--by", &me]).done();
     for typed in [
-        &["fact", "add", "srv", "view=south", "--by", &me][..],
+        &["fact", "show", "srv", "view"][..],
         &["fact", "show", "srv", "view", "--history"],
         &["fact", "change", "srv", "view=south", "--by", &me],
-        &["fact", "show", "srv", "view"],
-        &["datum", "show", "includes"],
+        &["fact", "add", "srv", "view=west", "--by", &me],
     ] {
-        let told = run(typed);
-        assert_eq!(told.status, 1, "{typed:?}: {}", told.out);
-        assert!(
-            told.out.contains("several-named") && told.out.contains(field),
-            "{typed:?}: {}",
-            told.out
-        );
+        let told = run(typed).done();
+        assert!(told.contains("dna:view"), "R1281 {typed:?}: {told}");
     }
     let shown = run(&["fact", "show", "srv", field, "--history"]).done();
-    assert!(shown.contains("north") && !shown.contains("south"), "{shown}");
+    assert!(
+        shown.contains("north") && shown.contains("south") && shown.contains("west"),
+        "{shown}"
+    );
 }
 
-/// `instance` is a word that people use, so only a store that has facts under the old word refuses it.
+/// What words of DNA were called before is free for anybody too (R1279).
 #[test]
-fn an_old_word_is_a_field_of_its_own_unless_facts_are_under_that_word() {
+fn an_old_word_is_a_field_of_its_own() {
     let place = Place::new();
     let (me, _) = place.chat();
     let run = |typed: &[&str]| place.run(&[typed, &["--view", "chat"]].concat());
-    for thing in ["a", "b"] {
-        run(&["datum", "add", thing, "--alias", thing, "--by", &me]).done();
+    run(&["datum", "add", "a", "--alias", "a", "--by", &me]).done();
+    for (field, value) in [("voice", "deep"), ("instance", "i-123")] {
+        run(&["fact", "add", "a", &format!("{field}={value}"), "--by", &me]).done();
+        let shown = run(&["fact", "show", "a", field, "--history"]).done();
+        assert!(shown.contains(value), "{shown}");
     }
-    run(&["fact", "add", "a", "voice=deep", "--by", &me]).done();
-    assert!(run(&["fact", "show", "a", "voice", "--history"])
-        .done()
-        .contains("deep"));
-    // As 0.1.0 recorded `fact add a instance i-123`, in the field that is the word.
-    run(&["fact", "add", "a", "view=i-123", "--by", &me]).done();
-    let told = run(&["fact", "add", "b", "instance=i-999", "--by", &me]);
-    assert_eq!(told.status, 1, "{}", told.out);
-    assert!(told.out.contains("is now"), "{}", told.out);
-    assert!(run(&["fact", "show", "b", "instance", "--history"]).status != 0);
 }
 
 #[test]
@@ -222,7 +215,7 @@ fn a_name_beside_the_datum_that_has_it_is_that_datum() {
 }
 
 /// `words-0.1.0.dna` was written by the program of the release 0.1.0. Tom has a value in a field `recorded in` and one in a
-/// field `recorded in view`, and each of the two texts is an alias of another datum. Neither was a word of DNA then.
+/// field `recorded in view`, and each of the two texts is an alias of another datum. All of it stays what it was (K74).
 #[test]
 fn a_store_of_0_1_0_keeps_what_it_calls_as_dna_calls_the_view_of_a_recording() {
     let place = Place::new();
@@ -231,78 +224,19 @@ fn a_store_of_0_1_0_keeps_what_it_calls_as_dna_calls_the_view_of_a_recording() {
     let run = |typed: &[&str]| place.run(&[typed, &["--view", "chat"]].concat());
     let me = place.json(&["view", "list"])["views"][0]["includes"][0].clone();
     let me = me.as_str().unwrap();
-
-    // The word has a longer name, so the text goes on leading to what it led to (R1255).
-    let shown = run(&["fact", "show", "tom", "recorded in"]).done();
-    assert!(shown.contains("1999"), "{shown}");
-    let shown = run(&["alias", "show", "recorded in"]).done();
-    assert!(shown.contains("Tape"), "{shown}");
-    run(&["fact", "change", "tom", "recorded in=2001", "--by", me]).done();
-    let shown = run(&["fact", "show", "tom", "recorded in"]).done();
-    assert!(shown.contains("2001") && !shown.contains("1999"), "{shown}");
-
-    // The text that is the word itself is refused with both, and never read as the word without saying so.
-    let mut fields = vec![];
-    for typed in [
-        &["fact", "show", "tom", "recorded in view"][..],
-        &["fact", "change", "tom", "recorded in view=Oslo", "--by", me],
-        &["fact", "add", "tom", "recorded in view=Oslo", "--by", me],
-        &["datum", "show", "recorded in view"],
+    for (text, value, new, thing) in [
+        ("recorded in", "1999", "2001", "Tape"),
+        ("recorded in view", "Rome", "Oslo", "Film"),
     ] {
-        let told = run(typed);
-        assert_eq!(told.status, 1, "{typed:?}: {}", told.out);
-        assert!(told.out.contains("several-named"), "{typed:?}: {}", told.out);
-        let told = run(&[typed, &["--format", "json"]].concat());
-        let refused: serde_json::Value = serde_json::from_str(&told.err).unwrap();
-        let found = refused["found"]
-            .as_array()
-            .unwrap_or_else(|| panic!("{refused}"))
-            .clone();
-        assert_eq!(found[0], "recorded in view", "{refused}");
-        fields.push(found[1].as_str().unwrap().to_owned());
+        let shown = run(&["fact", "show", "tom", text]).done();
+        assert!(shown.contains(value), "{shown}");
+        let shown = run(&["datum", "show", text]).done();
+        assert!(shown.contains(thing), "{shown}");
+        let pair = format!("{text}={new}");
+        run(&["fact", "change", "tom", &pair, "--by", me]).done();
+        let shown = run(&["fact", "show", "tom", text]).done();
+        assert!(shown.contains(new) && !shown.contains(value), "{shown}");
     }
-    // As a person it is refused as any word is, and nobody is taken for it (R27).
-    for typed in [
-        &["datum", "add", "x", "--by", "recorded in view"][..],
-        &["datum", "search", "a", "--only", "recorded in view"],
-    ] {
-        let told = run(typed);
-        assert_eq!(told.status, 1, "{typed:?}: {}", told.out);
-        assert!(told.out.contains("not-a-person"), "{typed:?}: {}", told.out);
-    }
-    // By its identity it is as before, and all of Tom is still shown.
-    let shown = run(&["fact", "show", "tom", &fields[0]]).done();
-    assert!(shown.contains("Rome"), "{shown}");
     let shown = run(&["fact", "show", "tom"]).done();
-    assert!(shown.contains("Rome") && shown.contains("2001"), "{shown}");
-    let shown = run(&["datum", "show", &fields[3]]).done();
-    assert!(shown.contains("Film"), "{shown}");
-}
-
-/// A word is read before a name, and before an alias that differs by case (R880, R1002). So a datum of an older store that was
-/// found by such a text is found by its identity from then on (R1255).
-#[test]
-fn the_word_for_the_view_of_a_recording_comes_before_a_name_and_an_alias_in_other_letters() {
-    for datums in [
-        json!([{ "key": "it", "content": "recorded in view" }]),
-        json!([
-            { "key": "it", "content": "Reel" },
-            { "key": "alias", "content": "Recorded In View" },
-            { "connects": { "alias": "#alias", "of": "#it" } },
-        ]),
-    ] {
-        let place = Place::new();
-        let (me, _) = place.chat();
-        let added = place.json(&["do", &captured(&json!({ "by": me, "datums": datums }).to_string())]);
-        let it = added["keys"]["it"].as_str().unwrap();
-        let shown = place.run(&["datum", "show", "recorded in view"]).done();
-        assert!(!shown.contains(it), "{shown}");
-        let shown = place.run(&["datum", "show", it]).done();
-        assert!(shown.to_lowercase().contains("recorded in view"), "{shown}");
-        // An alias goes on leading there as it was given.
-        if datums[1].is_object() {
-            let shown = place.run(&["datum", "show", "Recorded In View"]).done();
-            assert!(shown.contains(it), "{shown}");
-        }
-    }
+    assert!(shown.contains("Oslo") && shown.contains("2001"), "{shown}");
 }

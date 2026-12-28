@@ -22,7 +22,7 @@ fn a_datum_is_named_without_regard_to_case_when_nothing_is_named_exactly() {
     }
     ada.refused(&["datum", "show", "elodie"], "not-named");
     // A word of DNA too.
-    assert_eq!(id_of(&ada, "Name"), "name");
+    assert_eq!(id_of(&ada, "DNA:Name"), "dna:name");
 
     // An exact name comes before an alias that differs by case.
     let other = ada.add(&["work/ANN"]);
@@ -49,7 +49,7 @@ fn who_acts_is_named_without_regard_to_case_and_is_one_that_the_view_includes() 
     ada.done(&["datum", "add", "two", "--by", "ADA"]);
     ada.done(&["alias", "add", &ada.me, "Boss", "--by", "ada"]);
     ada.done(&["datum", "add", "three", "--by", "bOSS"]);
-    ada.refused(&["datum", "add", "x", "--by", "Type"], "not-a-person");
+    ada.refused(&["datum", "add", "x", "--by", "DNA:Type"], "not-a-person");
     let out = ada.done(&["view", "change", "chat", "--include", "ADA2"]);
     assert!(out.contains("new[1]: ADA2"), "{out}");
     // It is there now, under any case, so no second one is made.
@@ -217,7 +217,7 @@ fn a_search_lists_the_datum_that_an_alias_leads_to_once() {
     let ann = ada.add(&["Ann", "--alias", "annie"]);
     let out = ada.done(&["datum", "search", "annie"]);
     assert!(
-        out.starts_with("found[1]") && out.contains(&format!("{ann},Ann,alias,annie")),
+        out.starts_with("found[1]") && out.contains(&format!("{ann},Ann,\"dna:alias\",annie")),
         "{out}"
     );
     assert!(out.contains(&format!("datum show {ann}")), "{out}");
@@ -284,7 +284,7 @@ fn what_is_said_of_the_text_of_an_alias_leaves_its_datum_found() {
     assert!(lists_kim(&found(&[])), "{}", found(&[]));
     // Once something is said of the text of the alias itself, that is listed too, and Kim stays.
     let fact =
-        json!({ "by": ada.me, "datums": [{ "content": "y", "connects": { "subject": text, "field": "name" } }] });
+        json!({ "by": ada.me, "datums": [{ "content": "y", "connects": { "subject": text, "field": "dna:name" } }] });
     ada.done(&["do", &captured(&fact.to_string())]);
     let out = found(&[]);
     assert!(
@@ -481,7 +481,7 @@ fn a_new_view_shows_the_name_of_one_who_was_not_included() {
         assert!(shown.contains(&format!("by: Cy ({id})")), "{text}: {shown}");
         assert!(shown.contains(&format!("includes[1]: Cy ({id})")), "{text}: {shown}");
     }
-    ada.json(&["fact", "change", id, "name=Hal"]);
+    ada.json(&["fact", "change", id, "dna:name=Hal"]);
     let shown = ada.done(&["view", "add", "renamed", "--by", "Hal", "--include", "Hal"]);
     assert!(shown.contains(&format!("by: Hal ({id})")), "{shown}");
     let shown = ada.done(&["view", "add", "made", "--by", "Zoe", "--include", "Zoe"]);

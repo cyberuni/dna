@@ -23,6 +23,9 @@ export const isKnown = (who) => who.by.includes('/')
 
 /** Fails when a new name is a word of DNA. DNA knows its words, and tells so when one is named as a person to count. */
 export async function checkName(name) {
+	// What a capture holds is not checked by DNA, and only its own names begin so (store#R1279).
+	if (/^dna(_[^\s:]*)?:\S/i.test(name))
+		throw new Refused({ cause: 'not-a-name', message: `“${name}” begins as only the names of DNA itself do` })
 	try {
 		await askDna({ do: 'threads', most: 1, asked: { only: [name] } })
 	} catch (error) {

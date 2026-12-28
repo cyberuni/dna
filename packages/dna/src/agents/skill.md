@@ -8,14 +8,13 @@ Use DNA for what should outlast this session: people, projects, machines, plans,
 dna view list
 ```
 
-A view says whom it includes. With none, make the first, and include yourself:
+A view shows what was recorded in it and what it includes. It does not decide what holds. With none, make the first:
 
 ```sh
 dna init --by <user>
-dna view change main --include <you> --by <user>
 ```
 
-With one that does not include you, include yourself, or nobody sees what you say:
+When the view does not know you yet, include yourself:
 
 ```sh
 dna view change <view> --include <you> --by <user>
@@ -23,7 +22,7 @@ dna view change <view> --include <you> --by <user>
 
 Then set `DNA_VIEW` to the view and `DNA_BY` to your name, or add `--view <view>`, and `--by <you>` where a command records something. The commands below leave both out.
 
-`dna view list` names who each view includes. For a person, such as in `--by`, name one that the view includes by name or identity.
+Nothing is recorded or shown without a view. For a person, such as in `--by`, give a name, an alias or an identity.
 
 ### Look before you add
 
@@ -36,11 +35,11 @@ dna change recent
 
 `datum search` finds each thing and note that fits all that you give. A word also finds longer words that begin with it. `field=value` finds by a fact: `dna datum search ship owner=@ann`. `--history` also finds what held before.
 
-`dna datum show <thing>` shows all about it. `dna datum` lists the newest things and notes. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `name` holds. An exact match comes first, and else letter case is not regarded. When a name leads to several, give one an alias with `dna alias add <identity> <alias>`.
+`dna datum show <thing>` shows all about it. `dna datum` lists the newest things and notes. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `dna:name` holds. An exact match comes first, and else letter case is not regarded. When a name leads to several, give one an alias with `dna alias add <identity> <alias>`.
 
 ### Record a thing and facts about it
 
-Give each thing, and each person whom the view does not include, an alias of the form kind:name.
+Give each thing, and each new person, an alias of the form kind:name.
 
 ```sh
 dna datum add 'web server' 'Ubuntu version'=22.04 --alias server:web
@@ -48,7 +47,7 @@ dna fact add server:web owner=@<user> offset=-5
 dna datum show server:web
 ```
 
-The name comes first. Write each fact as `field=value`; the first `=` parts them. Put quotes around a text with spaces. A longer text goes in the field `text`. An `@` before the value links to a datum: `owner=@ann`. Without it the value is only the word, so link whenever you mean a datum. A text that starts with an `@` takes two: `@@ann`. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`. A new value of one fact stands alone: put `--` before a value that starts with a dash, after all options.
+The name comes first. Write each fact as `field=value`; the first `=` parts them. Put quotes around a text with spaces. A longer text goes in the field `dna:text`. A word of DNA has that prefix: `name` alone is a field of a person. An `@` before the value links to a datum: `owner=@ann`. Without it the value is only the word, so link whenever you mean a datum. A text that starts with an `@` takes two: `@@ann`. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`. A new value of one fact stands alone: put `--` before a value that starts with a dash, after all options.
 
 ### Change a fact without losing the old one
 
@@ -91,7 +90,7 @@ dna fact add item:milk done=true
 dna set show list:groceries --without-field done
 ```
 
-Any value of `done` leaves the member out. The last command is refused while nothing has ever had that field.
+Any value of `done` leaves the member out.
 
 ### Talk in a thread
 
@@ -103,7 +102,7 @@ dna inbox
 dna thread post thread:plans 'Yes' --answers <message>
 ```
 
-`inbox` lists what waits for you. `--direction` on a post asks agents to act. To end a wait without an answer, run `dna datum show <message>`, take the identity under `fact` in the row whose field is `awaits`, and run `dna fact add <fact> 'dealt with'=true`.
+`inbox` lists what waits for you. `--direction` on a post asks agents to act. To end a wait without an answer, run `dna datum show <message>`, take the identity under `fact` in the row whose field is `dna:awaits`, and run `dna fact add <fact> 'dna:dealt with'=true`.
 
 ### Keep what you worked out
 

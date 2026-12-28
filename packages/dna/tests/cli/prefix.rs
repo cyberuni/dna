@@ -1,0 +1,238 @@
+//! The names of DNA begin with `dna:`, nobody else gives such a name, and who types one without its beginning is told
+//! (store#R1279, R1280, R1281).
+
+use super::names::Ada;
+use serde_json::{json, Value};
+
+/// The commands that an answer offers, without the store, the view and the author.
+fn offered(ada: &Ada, typed: &[&str]) -> Vec<String> {
+    let told = ada.run(typed);
+    ada.follow_all(&told);
+    let store = format!(" --store {}", ada.place.store().display());
+    let help = told.help().into_iter().map(|one| one.replace(&store, ""));
+    help.map(|one| {
+        one.split(" --by ")
+            .next()
+            .unwrap_or_default()
+            .replace(" --view chat", "")
+    })
+    .collect()
+}
+
+fn offers(ada: &Ada, typed: &[&str], expected: &str) {
+    let all = offered(ada, typed);
+    assert!(
+        all.iter().any(|one| one == expected),
+        "R1281 {typed:?}: {expected} in {all:?}"
+    );
+}
+
+/// What a command says, done or refused, and whether it was done.
+fn said(ada: &Ada, typed: &[&str]) -> (bool, String) {
+    let told = ada.run(typed);
+    (told.status == 0, told.out)
+}
+
+#[test]
+fn a_name_in_the_form_of_a_name_of_dna_is_given_to_nothing() {
+    let ada = Ada::new();
+    let tom = ada.add(&["Tom"]);
+    let set = ada.add(&["List"]);
+    for name in ["dna:colour", "DNA:Colour", "dna_x:y", "dna_log:more", "dna:name"] {
+        ada.refused(&["datum", "add", name], "not-a-name");
+        ada.refused(&["set", "add", &set, "--name", name], "not-a-name");
+        ada.refused(&["view", "add", name], "not-a-name");
+        ada.refused(&["alias", "add", &tom, name], "not-an-alias");
+        ada.refused(&["datum", "add", "Kim", "--alias", name], "not-an-alias");
+        ada.refused(&["fact", "change", &tom, &format!("dna:name={name}")], "not-a-name");
+        ada.refused(&["fact", "add", &tom, &format!("dna:name={name}")], "not-a-name");
+    }
+    for name in ["dna:colour", "dna_x:y"] {
+        ada.refused(&["fact", "add", &tom, &format!("{name}=red")], "not-a-name");
+        ada.refused(&["view", "change", "chat", "--include", name], "not-a-name");
+        ada.refused(&["view", "add", "other", "--by", name], "not-a-name");
+    }
+    // Every other text is free, and what a raw capture holds is not checked.
+    for name in ["DNA: The Secret of Life", "dna_notes", "from", "Type", "name"] {
+        let id = ada.add(&[name]);
+        assert_eq!(ada.json(&["datum", "show", &id])["name"], name, "R1279");
+    }
+    let raw = ada.content("dna:colour");
+    assert!(ada.done(&["datum", "show", &raw]).contains("dna:colour"), "R1279");
+}
+
+#[test]
+fn who_adds_a_name_without_its_beginning_is_told_of_the_word() {
+    let ada = Ada::new();
+    let tom = ada.add(&["Tom"]);
+    let out = ada.done(&["fact", "add", &tom, "name=Thomas"]);
+    assert!(
+        out.contains("dna:name") && out.contains("Tom") && out.contains("field of a person"),
+        "R1281: {out}"
+    );
+    assert_eq!(ada.json(&["datum", "show", &tom])["name"], "Tom", "R1281");
+    offers(
+        &ada,
+        &["fact", "add", &tom, "name=Tomas"],
+        &format!("dna fact change {tom} dna:name=Tomas"),
+    );
+    // It is said each time, also when the word is no name, and then nothing is said of what the thing is called.
+    let out = ada.done(&["fact", "add", &tom, "text=hello"]);
+    assert!(out.contains("dna:text") && !out.contains("is called"), "R1281: {out}");
+    offers(
+        &ada,
+        &["fact", "add", &tom, "text=bye"],
+        &format!("dna fact add {tom} dna:text=bye"),
+    );
+    // A field that holds several is shown.
+    let kim = ada.add(&["Kim"]);
+    ada.done(&["fact", "add", &kim, "dna:name=Kimberly"]);
+    offers(
+        &ada,
+        &["fact", "add", &kim, "name=K"],
+        &format!("dna fact show {kim} dna:name"),
+    );
+    // One read as every value takes one more.
+    offers(
+        &ada,
+        &["fact", "add", &kim, "awaits=Ada"],
+        &format!("dna fact add {kim} dna:awaits=Ada"),
+    );
+}
+
+#[test]
+fn who_changes_or_removes_by_a_name_without_its_beginning_is_told_of_the_word() {
+    let ada = Ada::new();
+    let tom = ada.add(&["Tom"]);
+    for verb in ["change", "correct"] {
+        let refused = ada.refused(&["fact", verb, &tom, "name=Thomas"], "no-fact");
+        assert!(
+            refused["message"].as_str().unwrap().contains("dna:name"),
+            "R1281: {refused}"
+        );
+        // What is offered puts the value where it was meant, and nothing offers to add it to a field of the person.
+        let typed = ["fact", verb, &tom, "name=Thomas"];
+        let told = ada
+            .place
+            .run(&[&typed[..], &["--by", "Ada", "--view", "chat"]].concat())
+            .help();
+        assert_eq!(told.len(), 1, "R1281: {told:?}");
+        assert!(
+            told[0].contains(&format!("fact {verb} {tom} dna:name=Thomas")),
+            "R1281: {told:?}"
+        );
+    }
+    let refused = ada.refused(&["fact", "remove", &tom, "name"], "not-named");
+    assert!(
+        refused["message"].as_str().unwrap().contains("dna:name"),
+        "R1281: {refused}"
+    );
+    let shows = format!("dna fact show {tom} dna:name");
+    assert_eq!(
+        offered(&ada, &["fact", "remove", &tom, "name"]),
+        [shows.as_str()],
+        "R1281"
+    );
+
+    ada.done(&["fact", "add", &tom, "name=Thomas"]);
+    let out = ada.done(&["fact", "correct", &tom, "name=Thom"]);
+    assert!(out.contains("dna:name"), "R1281: {out}");
+    offers(
+        &ada,
+        &["fact", "correct", &tom, "name=Tommy"],
+        &format!("dna fact correct {tom} dna:name=Tommy"),
+    );
+    let told = ada.run(&["fact", "remove", &tom, "name"]);
+    assert_eq!(told.status, 0, "{}", told.out);
+    let shown = format!("fact show {tom} dna:name");
+    assert!(
+        told.help().iter().any(|one| one.contains(&shown)),
+        "R1281: {}",
+        told.out
+    );
+    // With nothing left there, it is refused and still says it.
+    ada.refused(&["fact", "remove", &tom, "name"], "no-fact");
+    let all = offered(&ada, &["fact", "remove", &tom, "name"]);
+    assert!(all.contains(&shows), "R1281: {all:?}");
+    assert!(!all.iter().any(|one| one.contains("fact remove")), "R1281: {all:?}");
+    assert_eq!(ada.json(&["datum", "show", &tom])["name"], "Tommy", "R1281");
+}
+
+#[test]
+fn who_adds_a_thing_as_name_equals_is_told_of_the_word() {
+    let ada = Ada::new();
+    let out = ada.done(&["datum", "add", "name=Tom"]);
+    let id = out.lines().next().unwrap().strip_prefix("datum: ").unwrap().to_owned();
+    assert!(
+        out.contains(&format!("dna fact change {id} dna:name=Tom")) && out.contains("dna:name"),
+        "R1281, R1045: {out}"
+    );
+    let out = ada.done(&["datum", "add", "Kim", "name=Kimberly"]);
+    let id = out.lines().next().unwrap().strip_prefix("datum: ").unwrap().to_owned();
+    assert!(
+        out.contains(&format!("dna fact change {id} dna:name=Kimberly")),
+        "R1281: {out}"
+    );
+}
+
+#[test]
+fn a_question_that_finds_nothing_offers_itself_with_the_word() {
+    let ada = Ada::new();
+    let tom = ada.add(&["Tom"]);
+    let set = ada.add(&["List"]);
+    ada.done(&["set", "add", &set, &tom]);
+    for is_there in [false, true] {
+        if is_there {
+            let kim = ada.add(&["Kim"]);
+            ada.done(&["fact", "add", &kim, "name=Kimberly"]);
+        }
+        offers(&ada, &["datum", "search", "name=Tom"], "dna datum search dna:name=Tom");
+        offers(
+            &ada,
+            &["fact", "show", &tom, "name"],
+            &format!("dna fact show {tom} dna:name"),
+        );
+        for typed in [
+            &["datum", "search", "name=Tom"][..],
+            &["fact", "show", &tom, "name"],
+            &["set", "show", &set, "--field", "name"],
+        ] {
+            let (_, out) = said(&ada, typed);
+            assert!(out.contains("dna:name"), "R1281 {typed:?}: {out}");
+        }
+    }
+    let other = Ada::new();
+    let set = other.add(&["List"]);
+    offers(
+        &other,
+        &["set", "show", &set, "--field", "name"],
+        &format!("dna set show {set} --field dna:name"),
+    );
+    // One that finds something says it too.
+    ada.done(&["fact", "add", &tom, "name=Thomas"]);
+    let (_, out) = said(&ada, &["fact", "show", &tom, "name"]);
+    assert!(out.contains("Thomas") && out.contains("dna:name"), "R1281: {out}");
+    let answer = ada.json(&["fact", "show", &tom, "name"]);
+    assert!(answer["note"].as_str().unwrap().contains("dna:name"), "R1281: {answer}");
+}
+
+/// A thing can have a field of a person and the word of DNA beside it, and neither contradicts the other (R1280).
+#[test]
+fn a_field_of_a_person_and_the_word_of_dna_are_two_fields() {
+    let ada = Ada::new();
+    let tom = ada.add(&["Tom", "from=Oslo"]);
+    let datums = json!([{ "content": "Ada", "connects": { "subject": tom, "field": "dna:from" } }]);
+    let capture = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
+    ada.json(&["do", &capture.to_string()]);
+    let shown = ada.json(&["fact", "show", &tom]);
+    let fields: Vec<&Value> = shown["facts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| &one["value"])
+        .collect();
+    assert!(
+        fields.contains(&&json!("Oslo")) && fields.contains(&&json!("Ada")),
+        "R1280: {shown}"
+    );
+}

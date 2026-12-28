@@ -105,7 +105,7 @@ impl World {
                 { "content": "story" }, { "content": "line" }, { "content": "dawn" }, { "content": "dusk" },
                 { "key": "a", "content": 1, "connects": { "member": "#d", "set": "#l" } },
                 { "key": "b", "content": 2, "connects": { "member": "#e", "set": "#l" } },
-                { "connects": { "subject": "#s", "field": "name", "timeline": "#l" } },
+                { "connects": { "subject": "#s", "field": "dna:name", "timeline": "#l" } },
                 { "key": "s", "content": "saga" }, { "key": "l", "content": "points" },
                 { "key": "d", "content": "noon" }, { "key": "e", "content": "night" },
             ]),
@@ -136,7 +136,7 @@ impl World {
                 let made = self.capture(
                     by,
                     json!([
-                        { "key": "x" }, { "content": word, "connects": { "subject": "#x", "field": "name" } },
+                        { "key": "x" }, { "content": word, "connects": { "subject": "#x", "field": "dna:name" } },
                     ]),
                 );
                 self.things.push(made[0].clone());
@@ -149,7 +149,7 @@ impl World {
             }
             3 => self.capture(
                 by,
-                json!([{ "content": word, "connects": { "subject": thing, "field": "text" } }]),
+                json!([{ "content": word, "connects": { "subject": thing, "field": "dna:text" } }]),
             ),
             4 => self.capture(
                 by,
@@ -188,7 +188,7 @@ impl World {
                 match dice.roll(4) {
                     0 => self.capture(
                         by,
-                        json!([{ "content": word, "connects": { "subject": fact, "field": "text" } }]),
+                        json!([{ "content": word, "connects": { "subject": fact, "field": "dna:text" } }]),
                     ),
                     1 => self.capture(by, json!([{ "connects": { "withdraws": fact } }]))[..0].to_vec(),
                     _ => {
@@ -210,14 +210,14 @@ impl World {
                 } else {
                     dice.one(&self.facts).to_owned()
                 };
-                let connects = json!({ "subject": other, "field": "text", "derived from": source });
+                let connects = json!({ "subject": other, "field": "dna:text", "derived from": source });
                 self.capture(
                     by,
                     json!([{ "content": format!("{word} summary"), "connects": connects }]),
                 )
             }
             12 => {
-                let mut connects = json!({ "subject": thing, "field": "text", "claimed in": self.story });
+                let mut connects = json!({ "subject": thing, "field": "dna:text", "claimed in": self.story });
                 if dice.roll(2) == 0 {
                     connects["starts at"] = self.points[dice.roll(2)].clone().into();
                 }
@@ -227,8 +227,8 @@ impl World {
                 by,
                 json!([
                     { "key": "m", "connects": { "answers": thing } },
-                    { "content": word, "connects": { "subject": "#m", "field": "text" } },
-                    { "connects": { "subject": "#m", "field": "awaits", "value": self.people[1] } },
+                    { "content": word, "connects": { "subject": "#m", "field": "dna:text" } },
+                    { "connects": { "subject": "#m", "field": "dna:awaits", "value": self.people[1] } },
                 ]),
             )[1..]
                 .to_vec(),
@@ -239,7 +239,7 @@ impl World {
     /// Every question about what holds, in a view and at a moment.
     fn questions(&self, asked: &Value) -> Vec<Value> {
         let mut all = vec![
-            json!({ "do": "newest", "fields": ["name", "text"], "asked": asked }),
+            json!({ "do": "newest", "fields": ["dna:name", "dna:text"], "asked": asked }),
             json!({ "do": "threads", "asked": asked }),
             json!({ "do": "aliases", "asked": asked }),
         ];
@@ -251,7 +251,7 @@ impl World {
             all.push(json!({ "do": "words", "words": word, "corrected_too": true, "asked": asked }));
             all.push(json!({ "do": "search", "words": word, "asked": asked }));
             all.push(json!({ "do": "search", "words": word, "history_too": true, "asked": asked }));
-            all.push(json!({ "do": "search", "facts": [{ "field": "text", "content": word }], "asked": asked }));
+            all.push(json!({ "do": "search", "facts": [{ "field": "dna:text", "content": word }], "asked": asked }));
             all.push(json!({ "do": "alias", "alias": word, "asked": asked }));
             all.push(json!({ "do": "named", "name": word, "asked": asked }));
         }
@@ -270,10 +270,10 @@ impl World {
         // Who awaits: the inbox asks so.
         all.push(json!({
             "do": "connecting", "asked": asked,
-            "connects": [{ "role": "field", "to": "awaits" }, { "role": "value", "to": self.people[1] }],
+            "connects": [{ "role": "field", "to": "dna:awaits" }, { "role": "value", "to": self.people[1] }],
         }));
         for set in &self.lists {
-            all.push(json!({ "do": "members", "set": set, "fields": ["name"], "asked": asked }));
+            all.push(json!({ "do": "members", "set": set, "fields": ["dna:name"], "asked": asked }));
             all.push(json!({ "do": "members", "set": set, "part": { "from": "last", "most": 2 }, "asked": asked }));
             all.push(json!({
                 "do": "connecting", "connects": [{ "role": "set", "to": set }], "part": {}, "count_to": 1000, "asked": asked,
@@ -528,8 +528,7 @@ fn check_world(seed: u64, store: Box<dyn Store>) {
                                 .iter()
                                 .flat_map(|set| listed(&members, &json!({ "sets": [set] })));
                             for member in texts {
-                                let says =
-                                    json!({ "do": "state", "thing": member, "field": "text", "asked": asked["asked"] });
+                                let says = json!({ "do": "state", "thing": member, "field": "dna:text", "asked": asked["asked"] });
                                 // A thread is one in the scope in which it is listed.
                                 let answers = was["answers"].as_array().unwrap().iter();
                                 let had = answers.filter(|one| {

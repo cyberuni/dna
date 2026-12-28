@@ -32,7 +32,7 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "datum add",
         &[
             "dna datum add 'Buy milk' --by <you> --view <view>",
-            "dna datum add Milk text='From the shop near work' buyer=@<datum> --by <you> --view <view>",
+            "dna datum add Milk dna:text='From the shop near work' buyer=@<datum> --by <you> --view <view>",
             "dna datum add Groceries --alias list:groceries --by <you> --view <view>",
         ],
     ),

@@ -919,7 +919,7 @@ fn newest(answer: &Value, shown: &mut Shown<'_>, how: &How<'_>) {
     let items: Vec<_> = each(answer, "datums")
         .map(|one| {
             let content = one["content"].clone();
-            let name = field_of(answer, one, "name", how.full);
+            let name = field_of(answer, one, "dna:name", how.full);
             let content = if how.full { content } else { cut(content) };
             // A person is made with the name as the content too.
             let content = if content == name { Value::Null } else { content };
@@ -933,7 +933,7 @@ fn newest(answer: &Value, shown: &mut Shown<'_>, how: &How<'_>) {
                 (
                     "says",
                     if content.is_null() {
-                        field_of(answer, one, "text", how.full)
+                        field_of(answer, one, "dna:text", how.full)
                     } else {
                         content
                     },

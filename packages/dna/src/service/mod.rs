@@ -13,7 +13,7 @@ mod server;
 mod visits;
 
 /// Whether there is a word in a text, as a question for words reads it.
-pub use crate::api::{for_a_reader, renamed, NO_VIEW_YET};
+pub use crate::api::{for_a_reader, renamed, reserved, NO_VIEW_YET};
 pub use crate::ask::moment::parse as date_time;
 pub use crate::ask::words::{caseless, has_word};
 
@@ -40,9 +40,21 @@ pub const SOON: Duration = Duration::from_secs(20);
 /// How often a service that is about to change is looked at again.
 const LOOK_AGAIN: Duration = Duration::from_millis(20);
 
-/// Whether a text is a word of the starting vocabulary, which names a role as it stands.
+/// Whether a text is a word of the starting vocabulary as it is written where only such words stand, as in a role.
 pub fn is_a_word(text: &str) -> bool {
-    crate::datum::vocabulary::named(text).is_some()
+    crate::datum::vocabulary::plainly(text).is_some()
+}
+
+/// The name of the word of DNA that a text is without its prefix, in any letter case, such as `dna:name` for `Name`.
+pub fn word_without_prefix(text: &str) -> Option<&'static str> {
+    use crate::datum::vocabulary as v;
+    let text = caseless(text.trim()).replace('-', " ");
+    v::plainly(&text).map(v::named_as)
+}
+
+/// Whether a text has the form of a name of DNA, which nobody gives to anything (store#R1279).
+pub fn is_reserved(text: &str) -> bool {
+    crate::datum::vocabulary::is_reserved(text)
 }
 
 pub fn refused(cause: &str, message: impl Into<String>) -> Refused {

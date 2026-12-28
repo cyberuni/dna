@@ -8,7 +8,7 @@ use super::{
     run::{hides_members, tell_outside, Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     steps::written,
-    Asked, Only, Part,
+    word_beside, Asked, Only, Part,
 };
 use crate::service::for_a_reader;
 use clap::{Args, Subcommand};
@@ -319,13 +319,14 @@ impl Show {
         let names = cli.asking(&self.asked);
         let asked = self.asked.resolved(&names)?;
         let set = names.datum(&self.set)?;
-        let fields = names.fields(&self.fields)?;
+        let instead = |stop| word_beside::again(stop, cli.out.words(), &["--field", "--without-field"], &names);
+        let fields = names.fields(&self.fields).map_err(instead)?;
         let mut request = json!({
             "do": "members", "set": set, "fields": fields, "part": self.part.json(), "asked": asked,
         });
         self.only.put(&mut request, &names, &cli.conditions)?;
         for field in &self.without_fields {
-            let condition = json!({ "role": "subject", "connects": [{ "role": "field", "to": names.field(field)? }] });
+            let condition = json!({ "role": "subject", "connects": [{ "role": "field", "to": names.field(field).map_err(instead)? }] });
             if let Value::Array(all) = &mut request["without"] {
                 all.push(condition);
             }
@@ -381,7 +382,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
                 question["asked"]["scopes"] = json!([scope]);
             }
             if question["fields"].as_array().is_none_or(Vec::is_empty) {
-                question["fields"] = json!(["name", "text"]);
+                question["fields"] = json!(["dna:name", "dna:text"]);
             }
             let answer = names.ask(&question)?;
             if let Some(found) = answer["names"].as_object() {
@@ -460,7 +461,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
         .filter_map(|one| one.as_str().map(Into::into))
         .collect();
     if fields.is_empty() {
-        fields = vec!["name".into(), "text".into()];
+        fields = vec!["dna:name".into(), "dna:text".into()];
     }
     let shown = if cli.out.full {
         order.len()

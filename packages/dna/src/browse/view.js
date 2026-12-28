@@ -10,7 +10,7 @@ export function noView(screen) {
 			el(
 				'p',
 				{},
-				'A view says whose datums count and how fields are read. This store has none yet. To set one up, run:',
+				'A view says what is seen and how fields are read. This store has none yet. To set one up, run:',
 			),
 			el('p', { class: 'id' }, 'dna init --by <your name>'),
 		]
@@ -23,7 +23,7 @@ export function noView(screen) {
 		)
 	return [
 		el('h1', {}, 'Choose a view'),
-		el('p', {}, 'A view says whose datums count and how fields are read. This store has several, and none is chosen.'),
+		el('p', {}, 'A view says what is seen and how fields are read. None is chosen on this page.'),
 		el('ul', {}, screen.views.map(choose)),
 	]
 }

@@ -3,7 +3,7 @@
 import { asked, scopesOf, write } from './address.js'
 import { ask } from './ask.js'
 import { beforeButton, moments, thenLink } from './moments.js'
-import { connects, content, el, fill, know, link, nameOf, note, quiet, recording, tag, text, time } from './show.js'
+import { connects, content, el, fill, know, link, linkRole, nameOf, note, quiet, recording, tag, text, time } from './show.js'
 import { noView } from './view.js'
 
 export const settings = 'all'
@@ -45,7 +45,7 @@ export async function open(screen) {
 					: ['state', 'waits', waits('Reading what holds for it…')],
 			...roles.flatMap((role) => {
 				if (!attached.has(role))
-					return [[`role ${role}`, 'waits', waits(`Reading what connects it as ${nameOf(role)}…`)]]
+					return [[`role ${role}`, 'waits', waits(`Reading what connects it as ${role}…`)]]
 				const answers = attached.get(role).filter((one) => one.datums.length || one.more)
 				if (!answers.length) return []
 				return [
@@ -93,7 +93,7 @@ export async function open(screen) {
 		])
 	}
 	// Settings that cannot be used are known before anything is shown for them.
-	if (hasView) await ask({ do: 'state', thing: id, field: 'name', asked: asked(screen.settings) }).then(know)
+	if (hasView) await ask({ do: 'state', thing: id, field: 'dna:name', asked: asked(screen.settings) }).then(know)
 	if (!screen.isCurrent()) return
 	const first = refresh()
 	return { first, refresh, state: () => states, followsTime: !screen.settings.at }
@@ -278,7 +278,7 @@ function group(screen, role, answers, correctors, further) {
 	return el(
 		'section',
 		{},
-		el('h2', {}, 'As ', link(role)),
+		el('h2', {}, 'As ', linkRole(role)),
 		answers.map((one) => [
 			answers.length > 1 && el('h3', {}, one.scope ? link(one.scope) : 'In no scope'),
 			one.history_dropped && note('', 'Some of these were dropped.'),

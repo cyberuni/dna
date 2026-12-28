@@ -36,6 +36,9 @@ export function link(id, says = nameOf(id)) {
 	return el('a', { href: write({ page: 'datum', id, settings }), title: id, dir: 'auto' }, says)
 }
 
+/** A role is shown as it is written in a datum, and leads to the word of DNA that it is. */
+export const linkRole = (role) => link(role.includes('/') ? role : `dna:${role}`, nameOf(role))
+
 const zone = { dateStyle: 'medium', timeStyle: 'medium' }
 export function time(at) {
 	const date = new Date(at)
@@ -73,7 +76,7 @@ export function content(datum) {
 /** What a datum connects, by role. */
 export function connects(datum, without = []) {
 	const roles = Object.entries(datum.connects).filter(([role]) => !without.includes(role))
-	return roles.map(([role, all]) => el('div', { class: 'links' }, link(role), ': ', shortList(all)))
+	return roles.map(([role, all]) => el('div', { class: 'links' }, linkRole(role), ': ', shortList(all)))
 }
 
 function shortList(all) {

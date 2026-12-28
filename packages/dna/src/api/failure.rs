@@ -101,6 +101,14 @@ impl Failure {
         }
     }
 
+    /// Refuses to give anything a name in the form that only the names of DNA have (store#R1279).
+    pub(super) fn unless_free(text: &str) -> Result<(), Self> {
+        match v::is_reserved(text) {
+            true => Err(Failure::new("not-a-name", reserved(text))),
+            false => Ok(()),
+        }
+    }
+
     pub fn no_author() -> Self {
         Failure::new("no-author", "nobody is named as the author")
     }
@@ -119,6 +127,11 @@ impl Failure {
         let message = format!("{{}} is a built-in view and cannot be {asked}");
         Failure::about("view-stays", &message, &[view])
     }
+}
+
+/// Why nobody gives this text to anything.
+pub fn reserved(text: &str) -> String {
+    format!("{text:?} begins as only the names of DNA itself do. Use a name without that beginning")
 }
 
 impl From<Refusal> for Failure {

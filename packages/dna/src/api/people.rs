@@ -163,7 +163,11 @@ impl<'a> Looking<'a> {
     }
 
     fn who(&self, text: &str) -> Result<Who, Failure> {
-        Ok(self.find(text)?.map_or_else(|| Who::Named(text.into()), Who::Held))
+        if let Some(id) = self.find(text)? {
+            return Ok(Who::Held(id));
+        }
+        Failure::unless_free(text)?;
+        Ok(Who::Named(text.into()))
     }
 
     /// What is to be included. New ones whose names differ only by case are one, where case is not regarded.
@@ -179,6 +183,7 @@ impl<'a> Looking<'a> {
             let name = match new.iter().find(is_it) {
                 Some(first) => *first,
                 None => {
+                    Failure::unless_free(text)?;
                     new.push(text);
                     text
                 }
@@ -240,6 +245,7 @@ pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<Vec
             "a view needs a name, and an empty text is none",
         ));
     }
+    Failure::unless_free(&asked.name)?;
     // The view in use has to be there, and changes nothing: the new one is recorded in itself.
     let names = Names::of(store)?;
     names.view_to_record_in(asked.view.as_deref())?;
@@ -251,7 +257,7 @@ pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<Vec
         ..Default::default()
     };
     for (field, rule) in &asked.reads {
-        new.reads.push((names.id(field)?, names.id(rule)?));
+        new.reads.push((names.id(field)?, names.role(rule)?));
     }
     for (field, meaning) in &asked.edits {
         new.edits.push((names.id(field)?, to_meaning(meaning)?));
@@ -381,45 +387,12 @@ fn included(reader: &Whole<'_>) -> Result<Vec<Id>, Failure> {
     Ok(words.filter(|(_, includes)| *includes).map(|(id, _)| id).collect())
 }
 
-/// The views of these that include what a text names, with what that is: one, or several who share the name.
-fn those_including(store: &dyn Store, views: &[Id], text: &str, now: i64) -> Result<(Vec<Id>, Vec<Id>), Failure> {
-    let looking = Looking::of(store, None, true, now)?;
-    let named = match held_or_named(&looking.names, text)? {
-        Some(id) => vec![id],
-        None => looking.named(text)?,
-    };
-    let mut found = vec![];
-    for view in views {
-        let includes = included(&Reader::new(store, &Settings::of(*view, now))?)?;
-        for one in &named {
-            // Of several that were merged, a view can include any.
-            if looking.whole.merged(*one)?.iter().any(|one| includes.contains(one)) {
-                found.push(*view);
-                break;
-            }
-        }
-    }
-    Ok((if found.is_empty() { vec![] } else { named }, found))
-}
-
 /// The views that were not removed, each with what it includes. Only those that it gives are read.
 pub fn all_views(store: &dyn Store, names: &Names<'_>, asked: &AskedViews, now: i64) -> Answer {
     let mut found = vec![];
     let mut there = views_there(store)?;
     let count = there.len();
     let mut told = json!({});
-    if let Some(text) = &asked.including {
-        let (who, having) = those_including(store, &there, text, now)?;
-        match who.as_slice() {
-            [] => {}
-            [one] => told["including"] = names.text(*one).into(),
-            several => told["several"] = names.texts(several).into(),
-        }
-        if !who.is_empty() {
-            told["including_count"] = having.len().into();
-            there = having;
-        }
-    }
     if asked.newest_first {
         there.reverse();
     }
@@ -472,7 +445,7 @@ pub fn one_view(store: &dyn Store, names: &Names<'_>, view: &str, now: i64) -> A
         }
     }
     let by_field = |all: Vec<(Id, Vec<Id>)>| -> Map<String, Value> {
-        let one = |(field, said): (Id, Vec<Id>)| (names.text(field), names.texts(&said).into());
+        let one = |(field, said): (Id, Vec<Id>)| (names.text(field), names.role_texts(&said).into());
         all.into_iter().map(one).collect()
     };
     let told = json!({

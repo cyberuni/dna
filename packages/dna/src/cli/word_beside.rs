@@ -1,0 +1,183 @@
+//! Tells who typed the name of a word of DNA without its prefix, such as `name`, that DNA has a word of its own
+//! (reach#R1281). The text means a field of the person, and what is offered here only puts the value where it was meant.
+
+use super::{
+    facts::{self, command, pair, written},
+    names::Names,
+    run::{Stop, Told},
+    steps::Word,
+};
+use crate::service::word_without_prefix;
+use serde_json::{json, Value};
+
+/// A text that was typed as a field and is a word of DNA without its prefix, with the value that was typed for it.
+pub struct WordBeside {
+    text: String,
+    word: &'static str,
+    value: Option<String>,
+}
+
+/// What a value is typed for.
+#[derive(Clone, Copy, PartialEq)]
+pub enum For {
+    /// The command adds or changes a value, by this verb.
+    Value(&'static str),
+    /// The command takes a value away.
+    Removal,
+}
+
+impl WordBeside {
+    pub fn of(text: &str, value: Option<&str>) -> Option<Self> {
+        Some(WordBeside {
+            word: word_without_prefix(text)?,
+            text: text.into(),
+            value: value.map(Into::into),
+        })
+    }
+
+    /// Those of some `field=value`, each text once.
+    pub fn all_of(pairs: &[String]) -> Vec<Self> {
+        let mut found: Vec<Self> = vec![];
+        for (text, value) in pairs.iter().filter_map(|word| pair(word)) {
+            if let Some(one) = WordBeside::of(text, Some(value)) {
+                if !found.iter().any(|known| known.text == one.text) {
+                    found.push(one);
+                }
+            }
+        }
+        found
+    }
+
+    /// What DNA has for this text. With a thing, also what it is called.
+    pub fn note(&self, names: &Names<'_>, thing: Option<&str>) -> Result<String, Stop> {
+        let (text, word) = (&self.text, self.word);
+        let mut note = format!("{text:?} is a field of a person, and DNA has a word of its own, {word:?}");
+        if let ("dna:name", Some(thing)) = (word, thing) {
+            let (held, _, _) = facts::held_in(names, thing, word, &Value::Null)?;
+            let called: Vec<String> = held.iter().map(|one| one["value"].to_string()).collect();
+            note += &match called.is_empty() {
+                true => ". This thing has no name there".to_owned(),
+                false => format!(". There this thing is called {}", called.join(" and ")),
+            };
+        }
+        Ok(note)
+    }
+
+    /// The command that puts the value where it was meant, or shows what is there. `ends` adds the options that were typed.
+    pub fn instead(
+        &self,
+        names: &Names<'_>,
+        thing: &str,
+        what: For,
+        ends: &dyn Fn(Vec<Word>) -> Vec<Word>,
+    ) -> Result<Vec<Word>, Stop> {
+        let shows = || [command(&["fact", "show"]), written(&[thing, self.word])].concat();
+        let (For::Value(verb), Some(value)) = (what, &self.value) else {
+            return Ok(shows());
+        };
+        let asked = json!({ "do": "state", "thing": thing, "field": self.word, "asked": names.now()? });
+        let state = &names.ask(&asked)?["state"][0];
+        let is_every = state["rule"] == "every";
+        let verb = match state["facts"].as_array().map_or(0, Vec::len) {
+            0 => "add",
+            _ if is_every => "add",
+            1 => verb,
+            _ => return Ok(shows()),
+        };
+        let word = format!("{}={value}", self.word);
+        Ok(ends([command(&["fact", verb]), written(&[thing, &word])].concat()))
+    }
+}
+
+/// What is said of all of them, and what is offered.
+pub fn told(
+    all: &[WordBeside],
+    names: &Names<'_>,
+    thing: &str,
+    what: For,
+    ends: &dyn Fn(Vec<Word>) -> Vec<Word>,
+) -> Result<(Vec<String>, Vec<Vec<Word>>), Stop> {
+    let notes = all
+        .iter()
+        .map(|one| one.note(names, Some(thing)))
+        .collect::<Result<_, _>>()?;
+    let offered = all
+        .iter()
+        .map(|one| one.instead(names, thing, what, ends))
+        .collect::<Result<_, _>>()?;
+    Ok((notes, offered))
+}
+
+/// A refusal that says it too, unless it does already.
+pub fn refused(all: &[WordBeside], names: &Names<'_>, thing: Option<&str>, stop: Stop) -> Stop {
+    let say = |mut refused: Value| {
+        let mut message = refused["message"].as_str().unwrap_or_default().to_owned();
+        for one in all.iter().filter(|one| !message.contains(one.word)).collect::<Vec<_>>() {
+            // What the thing is called is only a help. The refusal stands without it.
+            let note = one.note(names, thing).or_else(|_| one.note(names, None));
+            message += &note.map_or_else(|_| String::new(), |note| format!(". {note}"));
+        }
+        refused["message"] = message.into();
+        refused
+    };
+    match stop {
+        Stop::Refused(refused) => Stop::Refused(say(refused)),
+        Stop::Offered(refused, next) => Stop::Offered(say(refused), next),
+        Stop::Misread(refused, next) => Stop::Misread(say(refused), next),
+        other => other,
+    }
+}
+
+/// The words of a command with each such field by the name of its word.
+pub fn with_words(words: &[String]) -> Option<Vec<String>> {
+    let mut is_other = false;
+    let all = words.iter().map(|typed| {
+        let (text, rest) = pair(typed).map_or((typed.as_str(), None), |(text, value)| (text, Some(value)));
+        match (word_without_prefix(text), rest) {
+            (Some(word), Some(value)) => {
+                is_other = true;
+                format!("{word}={value}")
+            }
+            (Some(word), None) => {
+                is_other = true;
+                word.to_owned()
+            }
+            (None, _) => typed.clone(),
+        }
+    });
+    let all = all.collect();
+    is_other.then_some(all)
+}
+
+/// The refusal of a field that holds nothing, with what is offered in its place.
+pub fn nothing_held(message: String, offered: Vec<Vec<Word>>, view: String) -> Stop {
+    let refused = json!({ "cause": "no-fact", "message": message });
+    Stop::offered(refused, Told::Commands(offered, Some(view)))
+}
+
+/// A question that names no field that is there, with itself offered by the names of the words of DNA. `options` are those
+/// that take a field.
+pub fn again(stop: Stop, typed: &[String], options: &[&str], names: &Names<'_>) -> Stop {
+    let is_option = |word: &str| options.contains(&word);
+    let mut words = vec![];
+    let mut is_other = false;
+    for (at, word) in typed.iter().enumerate() {
+        let (before, text) = match word.split_once('=') {
+            Some((option, text)) if is_option(option) => (format!("{option}="), text),
+            _ if at > 0 && is_option(&typed[at - 1]) => (String::new(), word.as_str()),
+            _ => {
+                words.push(word.clone());
+                continue;
+            }
+        };
+        let with = word_without_prefix(text);
+        is_other |= with.is_some();
+        words.push(format!("{before}{}", with.unwrap_or(text)));
+    }
+    match stop {
+        Stop::Refused(refused) | Stop::Offered(refused, _) if is_other => {
+            Stop::offered(refused, Told::Again(words, names.view_if_any().map(Into::into)))
+        }
+        other => other,
+    }
+}

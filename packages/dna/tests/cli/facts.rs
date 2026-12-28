@@ -112,7 +112,7 @@ fn a_field_is_read_by_the_rule_that_has_effect() {
     let says = |by: &str, connects: Value| {
         done(json!({ "do": "capture", "view": "chat", "by": by, "datums": [{ "connects": connects }] }));
     };
-    says(&cy, json!({ "view": view, "reads": cost, "by rule": "every" }));
+    says(&cy, json!({ "view": view, "reads": cost, "by rule": "dna:every" }));
     ada.done(&["fact", "add", &ann, "cost=1"]);
     ada.done(&["fact", "add", &ann, "cost=2"]);
     let told = ada.json(&["fact", "show", &ann, "cost"]);
@@ -721,10 +721,10 @@ fn a_removal_holds_for_a_fact_of_another_a_rival_and_a_merged_thing() {
 fn a_removal_holds_in_a_field_that_keeps_what_has_ended() {
     let ada = Ada::new();
     let ann = ada.add(&["Ann"]);
-    ada.done(&["fact", "add", &ann, "mentions=bo"]);
-    ada.done(&["fact", "correct", &ann, "mentions=cy"]);
-    ada.done(&["fact", "remove", &ann, "mentions"]);
-    assert!(held(&ada, &ann, "mentions").is_empty(), "R1016");
+    ada.done(&["fact", "add", &ann, "dna:mentions=bo"]);
+    ada.done(&["fact", "correct", &ann, "dna:mentions=cy"]);
+    ada.done(&["fact", "remove", &ann, "dna:mentions"]);
+    assert!(held(&ada, &ann, "dna:mentions").is_empty(), "R1016");
 }
 
 #[test]

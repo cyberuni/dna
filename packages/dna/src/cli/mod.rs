@@ -24,6 +24,7 @@ mod stale;
 mod steps;
 mod teach;
 mod views;
+mod word_beside;
 
 pub use run::run;
 

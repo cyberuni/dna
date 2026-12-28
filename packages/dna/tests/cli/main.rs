@@ -13,6 +13,7 @@ mod lines;
 mod links;
 mod names;
 mod nothing_lost;
+mod prefix;
 mod recorded;
 mod removed;
 mod renamed;
@@ -315,7 +316,8 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     let message = place.post(&thread, "We launch, on Friday.", &me);
 
     let members = place.run(&["thread", "read", &thread, "--view", "chat"]).done();
-    let table = format!("members[1]{{id,by,text}}:\n  {message},me ({me}),\"We launch, on Friday.\"\nhelp[2]:\n");
+    let table =
+        format!("members[1]{{id,by,\"dna:text\"}}:\n  {message},me ({me}),\"We launch, on Friday.\"\nhelp[2]:\n");
     assert!(members.starts_with(&table), "R577, R578: {members}");
     let text = place
         .run(&["set", "show", &thread, "--view", "chat", "--format", "text"])
@@ -377,7 +379,7 @@ fn rule_of(place: &Place, me: &str, view: &str, field: &str) {
     let id = all.iter().find(|one| one["name"] == view).unwrap()["id"]
         .as_str()
         .unwrap();
-    let says = serde_json::json!({ "view": id, "reads": field, "by rule": "current" });
+    let says = serde_json::json!({ "view": id, "reads": field, "by rule": "dna:current" });
     let capture = serde_json::json!({ "by": me, "datums": [{ "connects": says }] });
     place.run(&["do", &captured(&capture.to_string())]).done();
 }
@@ -387,13 +389,13 @@ fn a_fact_that_disagrees_is_marked() {
     let place = Place::new();
     let (me, thing) = place.chat();
     let facts = format!(
-        r##"{{"by":"{me}","datums":[{{"content":"red","connects":{{"subject":"{thing}","field":"name"}}}},{{"content":"blue","connects":{{"subject":"{thing}","field":"name"}}}}]}}"##
+        r##"{{"by":"{me}","datums":[{{"content":"red","connects":{{"subject":"{thing}","field":"dna:name"}}}},{{"content":"blue","connects":{{"subject":"{thing}","field":"dna:name"}}}}]}}"##
     );
     place.run(&["do", &captured(&facts)]).done();
     // With no rule for the field, DNA cannot know that the two are one value, and says nothing of it.
     let state = place.run(&["datum", "show", &thing, "--view", "chat"]).done();
     assert!(state.contains("\nfacts[2]{field,value,by,fact}:\n"), "R1018: {state}");
-    rule_of(&place, &me, "chat", "name");
+    rule_of(&place, &me, "chat", "dna:name");
     let state = place.run(&["datum", "show", &thing, "--view", "chat"]).done();
     assert!(
         state.contains("\nfacts[2]{field,value,by,fact,marks}:\n"),
@@ -633,13 +635,15 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
         .run(&["view", "add", "both", "--by", &me, "--include", &me, "--include", &ben])
         .done();
     let other = format!(
-        r##"{{"by":"{ben}","datums":[{{"content":"other","connects":{{"subject":"{message}","field":"text"}}}}]}}"##
+        r##"{{"by":"{ben}","datums":[{{"content":"other","connects":{{"subject":"{message}","field":"dna:text"}}}}]}}"##
     );
     place.run(&["do", &captured(&other)]).done();
-    rule_of(&place, &me, "both", "text");
+    rule_of(&place, &me, "both", "dna:text");
     let got = place.run(&["datum", "show", &message, "--view", "both"]).done();
     assert!(
-        got.matches(",disagree").count() == 2 && got.contains("(600 characters") && got.contains("\n  text,other,"),
+        got.matches(",disagree").count() == 2
+            && got.contains("(600 characters")
+            && got.contains("\n  \"dna:text\",other,"),
         "R578: {got}"
     );
 }
@@ -710,7 +714,7 @@ fn every_command_that_is_offered_is_done() {
         .flat_map(|n| {
             let member = json!({ "content": n, "connects": { "member": format!("#thing{n}"), "set": thread } });
             let fact =
-                json!({ "content": n, "connects": { "subject": thread, "field": "text", "added beside": "text" } });
+                json!({ "content": n, "connects": { "subject": thread, "field": "dna:text", "added beside": "dna:text" } });
             [
                 json!({ "key": format!("thing{n}"), "content": format!("many {n}") }),
                 member,

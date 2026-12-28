@@ -355,20 +355,6 @@ impl World {
                 );
             }
         }
-        for said in TEXTS {
-            let told = self.told(&json!({ "do": "views", "including": said }));
-            let named = self.named(None, said, true);
-            let having = there.iter().filter(|view| !view.told(true).is_disjoint(&named));
-            let having: BTreeSet<String> = having.map(|view| view.id.clone()).collect();
-            // When no view includes it, the text is told as nobody, and all views are listed.
-            let named = if having.is_empty() { BTreeSet::new() } else { named };
-            let mut found: BTreeSet<String> = texts(&told["several"]).into_iter().collect();
-            found.extend(told["including"].as_str().map(Into::into));
-            assert_eq!(found, named, "R31: {said} {context}");
-            if !named.is_empty() {
-                assert_eq!(ids(&told), having, "R31: {said} {context}");
-            }
-        }
     }
 }
 

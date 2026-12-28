@@ -100,12 +100,9 @@ fn a_view_does_not_list_what_was_recorded_in_it() {
     let chat = chat.as_str().unwrap();
     let recording = ada.last().as_str().unwrap().to_owned();
     let told = ada.done(&["datum", "show", &recording]);
-    assert!(
-        told.contains("recorded in view") && told.contains(chat),
-        "R1258: {told}"
-    );
+    assert!(told.contains("recorded in,") && told.contains(chat), "R1258: {told}");
     let told = ada.done(&["datum", "show", chat]);
-    assert!(!told.contains("recorded in view"), "R1258: {told}");
+    assert!(!told.contains("recorded in,"), "R1258: {told}");
 }
 
 #[test]

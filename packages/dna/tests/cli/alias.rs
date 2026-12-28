@@ -80,9 +80,11 @@ fn what_cannot_be_an_alias_is_refused() {
         ("  ", "empty"),
         ("shop/12", "form of an identity"),
         (milk.as_str(), "form of an identity"),
-        ("member", "word of DNA"),
-        ("claimed-in", "word of DNA"),
-        ("view", "word of DNA"),
+        ("dna:member", "word of DNA"),
+        ("dna:claimed-in", "word of DNA"),
+        ("dna:view", "word of DNA"),
+        ("dna:mine", "names of DNA"),
+        ("dna_x:y", "names of DNA"),
     ] {
         let refused = ada.refused(&["alias", "add", &milk, alias], "not-an-alias");
         assert!(refused["message"].as_str().unwrap().contains(said), "{refused}");
@@ -245,16 +247,16 @@ fn a_datum_that_was_added_with_a_name_is_named_by_it() {
 fn a_name_that_was_changed_or_withdrawn_finds_nothing() {
     let ada = Ada::new();
     let ann = ada.add(&["Ann"]);
-    ada.done(&["fact", "change", "Ann", "name=Anna"]);
+    ada.done(&["fact", "change", "Ann", "dna:name=Anna"]);
     assert_eq!(ada.json(&["datum", "show", "Anna"])["datum"], *ann);
     ada.refused(&["datum", "show", "Ann"], "not-named");
-    ada.done(&["fact", "remove", "Anna", "name"]);
+    ada.done(&["fact", "remove", "Anna", "dna:name"]);
     ada.refused(&["datum", "show", "Anna"], "not-named");
 
     // Who gave a name decides nothing (store#R1204).
     let eve = ada.add(&["--alias", "who/eve"]);
     let bo = ada.content("Bo the datum");
-    ada.done(&["fact", "add", &bo, "name=Bo", "--by", &eve]);
+    ada.done(&["fact", "add", &bo, "dna:name=Bo", "--by", &eve]);
     assert_eq!(ada.json(&["datum", "show", "Bo"])["datum"], *bo);
     ada.refused(&["datum", "show", "Bo the datum"], "not-named");
 
@@ -281,7 +283,10 @@ fn a_person_need_not_be_in_the_view() {
         .contains("Hello"));
 
     // The text leads to her from the view that does not have her, and the answer says that it now does.
-    ada.refused(&["fact", "remove", "Mia", "name", "--view", "mission"], "not-in-view");
+    ada.refused(
+        &["fact", "remove", "Mia", "dna:name", "--view", "mission"],
+        "not-in-view",
+    );
     let told = ada.json(&["fact", "add", "Mia", "job=cook", "--view", "mission"]);
     assert_eq!(told["now_in_view"], json!([mia]), "R880: {told}");
     let told = ada.json(&["fact", "add", "Mia", "city=Rome", "--view", "mission"]);
@@ -330,7 +335,7 @@ fn an_alias_is_changed_for_another() {
     ada.refused(&["datum", "show", "moo"], "not-named");
     assert_eq!(ada.json(&["datum", "show", "shop/milk"])["datum"], *milk);
     ada.refused(&["alias", "change", "moo", "cow"], "not-named");
-    ada.refused(&["alias", "change", "shop/milk", "member"], "not-an-alias");
+    ada.refused(&["alias", "change", "shop/milk", "dna:member"], "not-an-alias");
 
     for round in 0..3 {
         ada.done(&["alias", "add", &milk, &format!("from{round}")]);
@@ -567,7 +572,7 @@ fn an_alias_of_a_datum_that_is_no_field_names_no_field() {
 fn the_alias_of_a_new_datum_is_refused_as_any_alias_is() {
     let ada = Ada::new();
     let set = ada.add(&["Todo"]);
-    for alias in ["", " ", "x/4", "member", "field:x"] {
+    for alias in ["", " ", "x/4", "dna:member", "field:x"] {
         ada.refused(&["datum", "add", "x", "--alias", alias], "not-an-alias");
         ada.refused(&["set", "add", &set, "--alias", alias], "not-an-alias");
     }
@@ -608,12 +613,12 @@ fn a_command_that_takes_a_name_away_offers_what_still_leads_there() {
     let ada = Ada::new();
     let offers = |out: &str, what: &str| assert!(out.contains(what), "{what}: {out}");
     let ann = ada.add(&["Ann"]);
-    let edited = ada.run(&["fact", "change", "Ann", "name=Bo"]);
+    let edited = ada.run(&["fact", "change", "Ann", "dna:name=Bo"]);
     ada.follow_all(&edited);
-    offers(&edited.done(), &format!("fact show {ann} name --history"));
-    let withdrawn = ada.run(&["fact", "remove", "Bo", "name"]);
+    offers(&edited.done(), &format!("fact show {ann} dna:name --history"));
+    let withdrawn = ada.run(&["fact", "remove", "Bo", "dna:name"]);
     ada.follow_all(&withdrawn);
-    offers(&withdrawn.done(), &format!("fact show {ann} name --history"));
+    offers(&withdrawn.done(), &format!("fact show {ann} dna:name --history"));
 
     let todo = ada.add(&["Todo"]);
     let other = ada.add(&["Later"]);
@@ -835,9 +840,9 @@ fn an_offered_command_is_understood_with_a_name_that_is_an_option() {
             &["alias"],
             &["alias", "show", "--", name],
             &["alias", "change", "--", name, "Milk"],
-            &["fact", "remove", "--", name, "text"],
-            &["fact", "history", "--", name, "text"],
-            &["fact", "add", "--", name, "text=white"],
+            &["fact", "remove", "--", name, "dna:text"],
+            &["fact", "history", "--", name, "dna:text"],
+            &["fact", "add", "--", name, "dna:text=white"],
             &["view"],
             &["view", "list"],
             &["set", "show", "--", name],

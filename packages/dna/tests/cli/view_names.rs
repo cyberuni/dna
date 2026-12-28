@@ -263,7 +263,7 @@ fn a_name_that_no_longer_leads_to_a_thing_leads_to_the_view_of_that_name() {
     let ada = Ada::new();
     let chat = view(&ada, "chat");
     let thing = ada.add(&["chat"]);
-    ada.done(&["fact", "change", &thing, "name=Ben"]);
+    ada.done(&["fact", "change", &thing, "dna:name=Ben"]);
     wrote_on_the_view(&ada, &chat);
 
     // Its alias is taken off.
@@ -324,18 +324,18 @@ fn a_search_that_finds_nothing_for_the_name_of_a_removed_view_is_not_refused() {
 #[test]
 fn datum_show_of_what_is_no_view_is_not_refused_for_a_view_of_a_like_name() {
     let ada = Ada::new();
-    // A word of DNA, and the identity of a person, can each be the name of another view.
+    // The identity of a person can be the name of another view.
     let me = ada.me.clone();
     for name in ["text", &me] {
         second(&ada, name);
         ada.done(&["view", "remove", name, "--by", "Ada"]);
     }
-    for typed in ["text", "Ada", &me] {
+    for typed in ["Ada", &me] {
         let help = ada.run(&["datum", "show", typed]);
         assert_eq!(help.status, 0, "{typed} {} {}", help.out, help.err);
     }
-    second(&ada, "name");
-    let help = ada.run(&["datum", "show", "name"]).help();
+    second(&ada, "Name");
+    let help = ada.run(&["datum", "show", "dna:name"]).help();
     assert!(!help.iter().any(|one| one.contains("view show")), "{help:?}");
 }
 
@@ -389,7 +389,7 @@ fn a_thing_found_only_with_all_counts_beside_the_view() {
     // Named by one whom the view does not include.
     let ben = ada.content("Ben");
     let thing = ada.content(1);
-    let datums = json!([{ "connects": { "subject": thing, "field": "name" }, "content": "chat" }]);
+    let datums = json!([{ "connects": { "subject": thing, "field": "dna:name" }, "content": "chat" }]);
     let capture = json!({ "do": "capture", "view": "chat", "by": ben, "datums": datums });
     ada.done(&["do", &capture.to_string()]);
     assert_eq!(several(&ada, &["datum", "show", "chat", "--all"]).len(), 2);

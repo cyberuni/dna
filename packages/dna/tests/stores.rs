@@ -2051,7 +2051,7 @@ fn a_message_waits_for_each_person_on_its_own() {
         let mut ask = |request: Value| in_chat(store, request);
         let ana = ask(json!({ "do": "new-view", "name": "chat", "by": "Ana", "include": ["Ana"] }))["by"].clone();
         ask(
-            json!({ "do": "new-view", "name": "one", "by": ana, "include": ["chat"], "reads": { "awaits": "current" } }),
+            json!({ "do": "new-view", "name": "one", "by": ana, "include": ["chat"], "reads": { "dna:awaits": "current" } }),
         );
         let made = ask(json!({ "do": "capture", "by": ana, "datums": [
             { "key": "ben" }, { "key": "cy" }, { "key": "dee" }, { "key": "thread" },
@@ -2062,7 +2062,7 @@ fn a_message_waits_for_each_person_on_its_own() {
         // Whether the waits in the state of a message disagree, and whom they name.
         let state = |ask: &mut Ask, message: &Value, view| {
             let asked = json!({ "view": view });
-            let told = ask(json!({ "do": "state", "thing": message, "field": "awaits", "asked": asked }));
+            let told = ask(json!({ "do": "state", "thing": message, "field": "dna:awaits", "asked": asked }));
             let field = &told["state"][0];
             let facts = field["facts"].as_array().cloned().unwrap_or_default();
             let named: Value = facts.iter().map(|fact| fact["connects"]["value"][0].clone()).collect();
@@ -2072,10 +2072,10 @@ fn a_message_waits_for_each_person_on_its_own() {
         let waits = |ask: &mut Ask, role: &str, to: &Value, view: &str| {
             let told = ask(json!({
                 "do": "connecting",
-                "connects": [{ "role": role, "to": to }, { "role": "field", "to": "awaits" }],
+                "connects": [{ "role": role, "to": to }, { "role": "field", "to": "dna:awaits" }],
                 "without": [
                     { "role": "answers", "step": "subject" },
-                    { "role": "subject", "connects": [{ "role": "field", "to": "dealt with" }] },
+                    { "role": "subject", "connects": [{ "role": "field", "to": "dna:dealt with" }] },
                 ],
                 "asked": { "view": view },
             }));
@@ -2101,7 +2101,7 @@ fn a_message_waits_for_each_person_on_its_own() {
         let wait = |ask: &mut Ask, message: &Value, person: &Value| {
             say(
                 ask,
-                json!({ "connects": { "subject": message, "field": "awaits", "value": person } }),
+                json!({ "connects": { "subject": message, "field": "dna:awaits", "value": person } }),
             )
         };
         let post = |ask: &mut Ask, more: Value| {
@@ -2137,7 +2137,7 @@ fn a_message_waits_for_each_person_on_its_own() {
 
         // Dealing with one ends it for the one it names, and taking that back brings it back.
         let for_cy = wait(&mut ask, &message, &cy);
-        let dealt = json!({ "content": true, "connects": { "subject": for_cy, "field": "dealt with" } });
+        let dealt = json!({ "content": true, "connects": { "subject": for_cy, "field": "dna:dealt with" } });
         let dealt = say(&mut ask, dealt);
         assert_eq!(still(&mut ask, &message, "chat"), json!([ben]));
         say(&mut ask, json!({ "connects": { "withdraws": dealt } }));
@@ -2170,15 +2170,15 @@ fn a_message_mentions_whom_the_app_names() {
         let mut ask = |request: Value| in_chat(store, request);
         let me = ask(json!({ "do": "new-view", "name": "chat", "by": "me", "include": ["me"] }))["by"].clone();
         ask(
-            json!({ "do": "new-view", "name": "one", "by": me, "include": ["chat"], "reads": { "mentions": "current" } }),
+            json!({ "do": "new-view", "name": "one", "by": me, "include": ["chat"], "reads": { "dna:mentions": "current" } }),
         );
         let made = ask(json!({ "do": "capture", "by": me, "datums": [
-            { "key": "ben" }, { "content": "Ben", "connects": { "subject": "#ben", "field": "name" } },
-            { "key": "other" }, { "content": "Ben", "connects": { "subject": "#other", "field": "name" } },
+            { "key": "ben" }, { "content": "Ben", "connects": { "subject": "#ben", "field": "dna:name" } },
+            { "key": "other" }, { "content": "Ben", "connects": { "subject": "#other", "field": "dna:name" } },
             { "key": "thread" },
-            { "key": "both" }, { "content": "Both of you", "connects": { "subject": "#both", "field": "text" } },
-            { "key": "first", "connects": { "subject": "#both", "field": "mentions", "value": "#ben" } },
-            { "connects": { "subject": "#both", "field": "mentions", "value": "#other" } },
+            { "key": "both" }, { "content": "Both of you", "connects": { "subject": "#both", "field": "dna:text" } },
+            { "key": "first", "connects": { "subject": "#both", "field": "dna:mentions", "value": "#ben" } },
+            { "connects": { "subject": "#both", "field": "dna:mentions", "value": "#other" } },
         ] }));
         let key = |key: &str| made["keys"][key].clone();
         let (ben, other, both) = (key("ben"), key("other"), key("both"));
@@ -2186,7 +2186,7 @@ fn a_message_mentions_whom_the_app_names() {
         // For each field of the state, whether it disagrees, and whom its facts name.
         let state = |ask: &mut Ask, message: &Value, view| {
             let asked = json!({ "view": view });
-            let told = ask(json!({ "do": "state", "thing": message, "field": "mentions", "asked": asked }));
+            let told = ask(json!({ "do": "state", "thing": message, "field": "dna:mentions", "asked": asked }));
             let field = &told["state"][0];
             let facts = field["facts"].as_array().cloned().unwrap_or_default();
             let named: Value = facts.iter().map(|fact| fact["connects"]["value"][0].clone()).collect();
@@ -2199,7 +2199,7 @@ fn a_message_mentions_whom_the_app_names() {
         };
         // The messages that mention somebody.
         let naming = |ask: &mut Ask, person: &Value| {
-            let connects = json!([{ "role": "value", "to": person }, { "role": "field", "to": "mentions" }]);
+            let connects = json!([{ "role": "value", "to": person }, { "role": "field", "to": "dna:mentions" }]);
             let told = ask(json!({ "do": "connecting", "connects": connects, "asked": { "view": "chat" } }));
             let found = told["answers"][0]["datums"].as_array().unwrap().clone();
             found
@@ -2208,7 +2208,7 @@ fn a_message_mentions_whom_the_app_names() {
                 .collect::<Value>()
         };
         let mention = |ask: &mut Ask, message: &Value, person: &Value| {
-            let fact = json!([{ "connects": { "subject": message, "field": "mentions", "value": person } }]);
+            let fact = json!([{ "connects": { "subject": message, "field": "dna:mentions", "value": person } }]);
             ask(json!({ "do": "capture", "by": me, "datums": fact }))["ids"][0].clone()
         };
 
@@ -2226,7 +2226,7 @@ fn a_message_mentions_whom_the_app_names() {
 
         // One is added later, and another after it.
         let first = mention(&mut ask, &message, &ben);
-        let waits = json!([{ "role": "subject", "to": message }, { "role": "field", "to": "awaits" }]);
+        let waits = json!([{ "role": "subject", "to": message }, { "role": "field", "to": "dna:awaits" }]);
         let waits = ask(json!({ "do": "connecting", "connects": waits, "asked": { "view": "chat" } }));
         assert_eq!(waits["answers"][0]["datums"], json!([]));
         mention(&mut ask, &message, &other);
@@ -2275,7 +2275,7 @@ fn a_message_mentions_whom_the_app_names() {
 
         // R220: a rule that cannot be used leaves the default one.
         let chat = ask(json!({ "do": "views" }))["views"][0]["id"].clone();
-        let rule = json!([{ "connects": { "view": chat, "reads": "mentions", "by rule": "happened" } }]);
+        let rule = json!([{ "connects": { "view": chat, "reads": "dna:mentions", "by rule": "dna:happened" } }]);
         ask(json!({ "do": "capture", "by": me, "datums": rule }));
         assert_eq!(whole(&mut ask, &both).as_array().unwrap().len(), 3);
     }

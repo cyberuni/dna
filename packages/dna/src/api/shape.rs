@@ -43,7 +43,7 @@ pub fn content(content: Option<&Content>) -> Value {
 pub fn datum(names: &Names<'_>, datum: &Datum) -> Value {
     let mut connects: Map<String, Value> = Map::new();
     for link in &datum.links {
-        let all = connects.entry(names.text(link.role)).or_insert_with(|| json!([]));
+        let all = connects.entry(names.role_text(link.role)).or_insert_with(|| json!([]));
         if let Value::Array(all) = all {
             all.push(names.text(link.to).into());
         }
@@ -72,7 +72,7 @@ pub fn put_takes_over<N: Network + ?Sized>(
     if let Some(all) = reader.takes_over(id, roles)? {
         let all = all
             .into_iter()
-            .map(|(role, to)| (names.text(role), names.texts(&to).into()));
+            .map(|(role, to)| (names.role_text(role), names.texts(&to).into()));
         shown["takes_over"] = Value::Object(all.collect());
     }
     Ok(())
@@ -143,7 +143,7 @@ pub fn field_with<N: Network + ?Sized>(
 ) -> Result<Value, Failure> {
     let rule = reader.schema().rule(state.field).0;
     let mut shown = json!({
-        "field": names.text(state.field), "scope": state.scope.map(|id| names.text(id)), "rule": names.text(rule),
+        "field": names.text(state.field), "scope": state.scope.map(|id| names.text(id)), "rule": names.role_text(rule),
     });
     match &state.reading {
         Reading::Facts(facts) => {

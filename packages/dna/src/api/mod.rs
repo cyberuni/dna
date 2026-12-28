@@ -9,7 +9,7 @@ pub mod renamed;
 mod request;
 mod shape;
 
-pub use failure::Failure;
+pub use failure::{reserved, Failure};
 pub use reading::for_a_reader;
 pub use request::Request;
 
@@ -131,6 +131,18 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                     also.content = one.content.as_ref().map(shape::to_content).transpose()?.flatten();
                     also.value = one.value.as_deref().map(|value| names.id(value)).transpose()?;
                     edits.push(also);
+                }
+                for edit in &edits {
+                    let Some(Content::Text(text)) = &edit.content else {
+                        continue;
+                    };
+                    if store.find(edit.fact)?.is_some_and(|fact| {
+                        fact.links
+                            .iter()
+                            .any(|link| link.role == v::FIELD && link.to == v::NAME)
+                    }) {
+                        Failure::unless_free(text)?;
+                    }
                 }
                 (
                     edits,
@@ -392,7 +404,10 @@ fn told_of_erasure(store: &dyn Store, asked: &AskedErase, erased: &forget::Erase
             "id": names.text(one.id),
             "what": what_it_is(one.how),
             "alias": alias,
-            "role": names.said(one.role)?,
+            "role": match one.role.is_vocabulary() {
+                true => Some(names.role_text(one.role)),
+                false => names.said(one.role)?,
+            },
             "field": one.field.map(|field| names.said(field)).transpose()?.flatten(),
             "by": store.recording(one.id)?.map(|recording| names.text(recording.by)),
             "also_about": names.texts(&one.also_about),
@@ -447,9 +462,9 @@ pub fn copied(store: &dyn Store, record: Id, recording: &Recording) -> Answer {
 /// The roles in which a question wants to know what is taken over.
 fn to_taken(names: &Names<'_>, roles: &[String]) -> Result<Vec<Id>, Failure> {
     let known = |role: &String| {
-        let id = names.id(role)?;
+        let id = names.role(role)?;
         TAKEN_OVER.contains(&id).then_some(id).ok_or_else(|| {
-            let known = names.texts(&TAKEN_OVER).join(", ");
+            let known = names.role_texts(&TAKEN_OVER).join(", ");
             Failure::new(
                 "not-understood",
                 format!("`takes_over` takes some of these roles: {known}"),
@@ -530,7 +545,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 let datum = store.find(id)?.ok_or_else(|| Failure::not_held(id))?;
                 let mut shown = shape::datum(&names, &datum);
                 shown["recording"] = store.recording(id)?.map(|by| shape::recording(&names, &by)).into();
-                shown["connected_as"] = names.texts(&store.roles(id)?).into();
+                shown["connected_as"] = names.role_texts(&store.roles(id)?).into();
                 shown["erasure"] = match store.erasure(id)? {
                     Some(Erasure::Pending) => "pending".into(),
                     Some(Erasure::Finished) => "finished".into(),
@@ -565,7 +580,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                         roles.dedup();
                         shown["merged_with"] = names.texts(&merged).into();
                         shown["merged_into"] = names.text(reader.merged_into(id)?).into();
-                        shown["merged_connected_as"] = names.texts(&roles).into();
+                        shown["merged_connected_as"] = names.role_texts(&roles).into();
                     }
                     shape::put_takes_over(&names, reader, id, &taken, &mut shown)?;
                 }
@@ -1073,8 +1088,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     let datum = store.find(one.datum)?.ok_or_else(|| Failure::not_held(one.datum))?;
                     let mut datum = shape::datum(&names, &datum);
                     // One role of each, for programs that were written for DNA 0.1.0 (D142).
-                    datum["roles"] = one.roles.iter().map(|roles| names.text(roles[0])).collect::<Value>();
-                    datum["all_roles"] = one.roles.iter().map(|roles| names.texts(roles)).collect::<Value>();
+                    datum["roles"] = one
+                        .roles
+                        .iter()
+                        .map(|roles| names.role_text(roles[0]))
+                        .collect::<Value>();
+                    datum["all_roles"] = one.roles.iter().map(|roles| names.role_texts(roles)).collect::<Value>();
                     datum["corrected"] = one.corrected.into();
                     datum["corrected_by"] = names.texts(&reader.corrected_by(one.datum)?).into();
                     if !one.removed_by.is_empty() {
@@ -1452,6 +1471,7 @@ fn to_post(store: &dyn Store, asked: &request::NewPost, now: i64) -> Result<Capt
         Some(by) => match held_or_named(&names, by)? {
             Some(id) => Ref::Held(id),
             None => {
+                Failure::unless_free(by)?;
                 datums.push(NewDatum::saying(by));
                 Ref::New(datums.len() - 1)
             }
@@ -1501,7 +1521,10 @@ pub fn to_capture(store: &dyn Store, asked: &request::NewCapture, now: i64) -> R
             links: vec![],
         };
         for (role, to) in &datum.connects {
-            let role = to_ref(role)?;
+            let role = match role.starts_with('#') {
+                true => to_ref(role)?,
+                false => names.role(role).map(Ref::Held)?,
+            };
             let all = match to {
                 OneOrMany::One(to) => std::slice::from_ref(to),
                 OneOrMany::Many(all) => all,
@@ -1527,7 +1550,7 @@ pub fn to_capture(store: &dyn Store, asked: &request::NewCapture, now: i64) -> R
 
 fn to_named(names: &Names<'_>, connects: &[request::Connects]) -> Result<Vec<(Option<Id>, Id)>, Failure> {
     let one = |one: &request::Connects| {
-        let role = one.role.as_deref().map(|role| names.id(role)).transpose()?;
+        let role = one.role.as_deref().map(|role| names.role(role)).transpose()?;
         Ok((role, names.id(&one.to)?))
     };
     connects.iter().map(one).collect()
@@ -1545,10 +1568,10 @@ fn to_only(
     }
     let condition = |one: &AskedWithout| {
         Ok(Condition {
-            role: names.id(&one.role)?,
+            role: names.role(&one.role)?,
             others: to_named(names, &one.connects)?,
-            step: one.step.as_deref().map(|step| names.id(step)).transpose()?,
-            author: one.author.as_deref().map(|author| names.id(author)).transpose()?,
+            step: one.step.as_deref().map(|step| names.role(step)).transpose()?,
+            author: one.author.as_deref().map(|author| names.role(author)).transpose()?,
         })
     };
     Ok(Only {
@@ -1683,14 +1706,14 @@ fn names_in<'s>(
 
 fn to_way(names: &Names<'_>, way: &request::AskedWay) -> Result<Way, Failure> {
     Ok(match way {
-        request::AskedWay::Role(role) => Way::Role(names.id(role)?),
+        request::AskedWay::Role(role) => Way::Role(names.role(role)?),
         request::AskedWay::Field(field) => Way::Field(names.id(field)?),
-        request::AskedWay::Pair(one, other) => Way::Pair(names.id(one)?, names.id(other)?),
+        request::AskedWay::Pair(one, other) => Way::Pair(names.role(one)?, names.role(other)?),
     })
 }
 
 fn to_meaning(text: &str) -> Result<Meaning, Failure> {
-    match v::named(&text.replace('-', " ")) {
+    match names::meaning(text) {
         Some(v::HAPPENED) => Ok(Meaning::Happened),
         Some(v::RECORDED_WRONGLY) => Ok(Meaning::RecordedWrongly),
         _ => Err(Failure::new(

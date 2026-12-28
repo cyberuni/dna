@@ -223,7 +223,7 @@ fn a_fact_is_removed_also_when_what_it_replaced_was_dropped() {
     let ann = ada.add(&["Ann"]);
     let tag = field(&ada, "tag");
     let view = ask(&ada, &json!({ "do": "views" }))["views"][0]["id"].clone();
-    let schema = json!([{ "connects": { "view": view, "reads": tag, "by rule": "every" } },
+    let schema = json!([{ "connects": { "view": view, "reads": tag, "by rule": "dna:every" } },
         { "connects": { "view": view, "may drop": tag } }]);
     ask(
         &ada,
@@ -509,8 +509,8 @@ fn a_changed_value_is_removed_where_the_change_did_not_end_it() {
         &ada,
         &json!({ "do": "new-view", "name": "rules", "by": ada.me, "include": [ada.me], "reads": reads }),
     );
-    // `mentions` is read as "every" in each view.
-    for (field, view) in [("mentions", "chat"), ("tag", "rules")] {
+    // `dna:mentions` is read as "every" in each view.
+    for (field, view) in [("dna:mentions", "chat"), ("tag", "rules")] {
         let bob = added(&ada, &[&ann, &format!("{field}=bob")]);
         ada.done(&["fact", "change", &bob, "cid"]);
         let refused = ada.refused(&["fact", "remove", &ann, field, "--view", view], "several-facts");

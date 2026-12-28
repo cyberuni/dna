@@ -31,7 +31,7 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 12;
+const SPEAKS: u32 = 13;
 
 /// Whether a command needs a view and names none.
 fn needs_a_view(typed: &[&str]) -> bool {
@@ -834,10 +834,10 @@ fn an_agent_that_calls_wrongly_is_told_what_is_wrong() {
 fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
     let place = Place::new();
     let me = place.me();
-    let new = json!({ "do": "new-view", "name": "x", "by": me, "include": [me], "may_drop": ["text"] });
+    let new = json!({ "do": "new-view", "name": "x", "by": me, "include": [me], "may_drop": ["dna:text"] });
     place.dna(&["do", &new.to_string()]).unwrap();
     let thread = place.note("a thread", &me).unwrap()["ids"][0].clone();
-    let fact = json!({ "content": "a", "connects": { "subject": thread, "field": "text" } });
+    let fact = json!({ "content": "a", "connects": { "subject": thread, "field": "dna:text" } });
     let fact = json!({ "do": "capture", "by": me, "view": "chat", "datums": [fact] });
     let fact = place.dna(&["do", &fact.to_string()]).unwrap()["ids"][0].clone();
     let held = place.dna(&["change", "list"]).unwrap();
@@ -890,7 +890,7 @@ fn a_part_that_is_not_known_is_named() {
             "R514: {request}: {refused}"
         );
     }
-    for way in [json!({}), json!({ "role": "subject", "field": "name" })] {
+    for way in [json!({}), json!({ "role": "subject", "field": "dna:name" })] {
         let refused = place.dna(&["do", &ways(way).to_string()]).unwrap_err();
         assert!(refused["message"].as_str().unwrap().contains("`ways`"), "{refused}");
     }
@@ -1175,7 +1175,7 @@ fn a_command_takes_its_view_from_the_environment() {
     let me = place.me();
     let capture = json!({ "by": me, "datums": [
         { "key": "ann" },
-        { "key": "fact", "content": "Ann", "connects": { "subject": "#ann", "field": "name" } },
+        { "key": "fact", "content": "Ann", "connects": { "subject": "#ann", "field": "dna:name" } },
     ] });
     let made = place.capture(&capture.to_string()).unwrap();
     let id = |key: &str| made["keys"][key].as_str().unwrap().to_owned();
@@ -1735,7 +1735,7 @@ fn every_request(for_agents: bool, mut send: impl FnMut(&str, Value) -> Value) {
         "steps",
         json!({ "from": thread, "ways": [{ "pair": ["set", "member"] }], "asked": asked }),
     );
-    let some = send("newest", json!({ "most": 1, "fields": ["name"], "asked": asked }));
+    let some = send("newest", json!({ "most": 1, "fields": ["dna:name"], "asked": asked }));
     assert!(some["datums"][0]["state"].is_array(), "R1039, R532: {some}");
     let notes = json!({ "connects": [{ "to": thread, "role": "subject" }], "not_kind": "fact", "merged_too": true, "part": {}, "count_to": 9, "asked": asked });
     assert_eq!(
@@ -1965,7 +1965,7 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     let message = agent.call("dna_post", &post)["structuredContent"]["message"].clone();
     let alone = agent.call("dna_erase", &json!({ "datums": [message] }));
     assert_eq!(alone["structuredContent"]["left"][0]["field"], "text", "{alone}");
-    let whole = agent.call("dna_erase", &json!({ "datums": [message], "fields": ["text"] }));
+    let whole = agent.call("dna_erase", &json!({ "datums": [message], "fields": ["dna:text"] }));
     assert_eq!(whole["structuredContent"]["left"], json!([]), "{whole}");
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
@@ -2038,7 +2038,7 @@ fn of_several_that_claim_one_thing_at_once_exactly_one_gets_it() {
         let thing = thing.unwrap()["ids"][0].clone();
         let unless =
             json!([{ "do": "connecting", "connects": [{ "role": role, "to": thing }], "asked": { "view": view } }]);
-        let claim = json!({ "do": "capture", "by": me, "view": view, "unless": unless, "datums": [{ "content": "mine", "connects": { "subject": thing, "field": "name" } }] });
+        let claim = json!({ "do": "capture", "by": me, "view": view, "unless": unless, "datums": [{ "content": "mine", "connects": { "subject": thing, "field": "dna:name" } }] });
         let answer = json!({ "thread": thread, "text": "I will", "answers": thing, "view": view, "unless": unless });
         let kept: usize = thread::scope(|scope| {
             let all: Vec<_> = (0..8)
@@ -2186,7 +2186,8 @@ fn a_person_and_an_agent_ask_what_went_stale() {
     let place = Place::new();
     let me = place.me();
     let mut agent = Agent::new(&place, &["--by", &me, "--view", "chat"]);
-    let datums = json!([{ "key": "ann" }, { "content": "Ann", "connects": { "subject": "#ann", "field": "name" } }]);
+    let datums =
+        json!([{ "key": "ann" }, { "content": "Ann", "connects": { "subject": "#ann", "field": "dna:name" } }]);
     let ann = agent.call("dna_capture", &json!({ "datums": datums }))["structuredContent"]["keys"]["ann"].clone();
     let datums = json!([{ "content": "She is called Ann.", "connects": { "derived from": ann } }]);
     let kept = agent.call("dna_capture", &json!({ "datums": datums }))["structuredContent"]["ids"][0].clone();
@@ -2377,6 +2378,10 @@ fn a_service_goes_on_when_it_cannot_work_with_a_program() {
     let mut agent = agent_of(home.command("1", &place, &["mcp"]));
     let add = json!({ "by": me, "datums": [{ "content": "refused" }] });
 
+    // One from before the prefix would put a name in a field of a person, and is too old (store#R1256).
+    for (part, number) in [("speaks", SPEAKS), ("oldest_program", SPEAKS), ("oldest_service", SPEAKS)] {
+        assert_eq!(place.door()[part], json!(number), "store#R1256: {part}");
+    }
     // The program is too old.
     place.tell("oldest_program", &json!(999));
     let (told, why) = agent.refusal("dna_capture", &add);
@@ -2911,7 +2916,7 @@ fn dna_mcp_reads_a_handle_or_a_name_once_when_it_starts() {
     // What the text leads to later does not change who speaks.
     let chat = place.dna(&["view", "list"]).unwrap()["views"][0]["id"].clone();
     let other = format!(
-        r##"{{"by":"{me}","datums":[{{"key":"p","content":"helper"}},{{"content":"helper","connects":{{"subject":"#p","field":"name"}}}},{{"key":"h","content":"who/it"}},{{"connects":{{"alias":"#h","of":"#p"}}}},{{"connects":{{"view":{chat},"includes":"#p"}}}}]}}"##
+        r##"{{"by":"{me}","datums":[{{"key":"p","content":"helper"}},{{"content":"helper","connects":{{"subject":"#p","field":"dna:name"}}}},{{"key":"h","content":"who/it"}},{{"connects":{{"alias":"#h","of":"#p"}}}},{{"connects":{{"view":{chat},"includes":"#p"}}}}]}}"##
     );
     place.capture(&other).unwrap();
     for (mut agent, by) in agents {
@@ -3005,7 +3010,7 @@ fn an_agent_records_in_the_view_that_it_was_started_with() {
     let another = made["structuredContent"]["ids"][0].clone();
     agent.call("dna_erase", &json!({ "datums": [another], "view": "chat" }));
     assert_eq!(recorded_in(&place), "dna_log:erasures", "an erasure that names one");
-    let sets_up = json!([{ "key": "s", "content": "side" }, { "connects": { "typed": "#s", "type": "view" } }]);
+    let sets_up = json!([{ "key": "s", "content": "side" }, { "connects": { "typed": "#s", "type": "dna:view" } }]);
     let made = agent.call("dna_capture", &json!({ "datums": sets_up }));
     assert_eq!(recorded_in(&place), made["structuredContent"]["keys"]["s"], "{made}");
     let third = agent.call("dna_new_view", &third);
@@ -3083,7 +3088,7 @@ fn nobody_makes_a_view_of_somebody_elses_note() {
     let me = place.me();
     let mut agent = Agent::new(&place, &[]);
     let note = place.note("tea", &me).unwrap()["ids"][0].clone();
-    let typed = json!([{ "connects": { "typed": note, "type": "view" } }]);
+    let typed = json!([{ "connects": { "typed": note, "type": "dna:view" } }]);
     let request = json!({ "by": me, "view": "chat", "datums": typed });
     assert_eq!(agent.refusal("dna_capture", &request).0, "typed-as-view");
     assert_eq!(

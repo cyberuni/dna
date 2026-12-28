@@ -249,6 +249,11 @@ impl<'a> Steps<'a> {
         self.again(unconfirmed(&words), Some(view));
     }
 
+    /// The command that was typed, with some of its words written as they were meant.
+    pub fn again_with(&mut self, words: Vec<String>, view: Option<&str>) {
+        self.again(words, view);
+    }
+
     /// The command that was typed, in another view than the one it named. What erases is offered without `--yes`.
     pub fn again_within(&mut self, words: &[String], view: &str) {
         let words = unconfirmed(&without_in_front(words, "--view"));

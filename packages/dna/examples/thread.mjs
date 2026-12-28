@@ -23,15 +23,16 @@ async function start() {
 	const { keys } = await ask({
 		do: 'capture',
 		by: planner,
+		view: 'talk',
 		datums: [
 			{ key: 'thread' },
-			{ content: 'Launch', connects: { subject: '#thread', field: 'name' } },
+			{ content: 'Launch', connects: { subject: '#thread', field: 'dna:name' } },
 			{ key: 'alias', content: 'talk/launch' },
 			{ connects: { alias: '#alias', of: '#thread' } },
 		],
 	})
-	await ask({ do: 'post', thread: keys.thread, by: planner, text: 'We launch on Friday.' })
-	await ask({ do: 'post', thread: keys.thread, by: planner, text: 'Write the release notes.', direction: true })
+	await ask({ do: 'post', thread: keys.thread, by: planner, view: 'talk', text: 'We launch on Friday.' })
+	await ask({ do: 'post', thread: keys.thread, by: planner, view: 'talk', text: 'Write the release notes.', direction: true })
 	return { you, planner, builder, thread: keys.thread }
 }
 
@@ -41,18 +42,18 @@ console.log(`To join, run:\n  dna --store ${store} open "#/thread/${place}"\n`)
 
 /** The builder's whole mind: it answers each direction that it did not answer before. */
 async function work() {
-	const { sets, names } = await ask({ do: 'members', set: thread, fields: ['text'], asked })
+	const { sets, names } = await ask({ do: 'members', set: thread, fields: ['dna:text'], asked })
 	const messages = sets[0].members
 	const says = (message) => message.state[0]?.facts?.[0]?.content
 	for (const message of messages) {
-		if (!message.types.includes('direction') || message.recording.by === builder) continue
+		if (!message.types.includes('dna:direction') || message.recording.by === builder) continue
 		const isAnswered = messages.some(
 			(one) => one.recording.by === builder && one.connects.answers?.includes(message.id),
 		)
 		if (isAnswered) continue
 		console.log(`${names[message.recording.by]}: ${says(message)}`)
 		const text = `Done: ${says(message)}`
-		await ask({ do: 'post', thread, by: builder, text, answers: message.id, why: message.id })
+		await ask({ do: 'post', thread, by: builder, view: 'talk', text, answers: message.id, why: message.id })
 		console.log(`builder: ${text}`)
 		if (++done >= Number(times)) return
 	}

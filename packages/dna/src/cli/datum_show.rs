@@ -41,7 +41,7 @@ const HELD_BY: [&str; 25] = [
     "of",
     "reads",
     "recorded",
-    "recorded in view",
+    "recorded in",
     "removes",
     "starts at",
     "timeline",
@@ -554,7 +554,7 @@ impl Show {
         };
         put("datum", datum["id"].clone());
         let named = table.detail.iter();
-        let named = named.filter(|row| row["field"] == "name" && row["became"] == "holds");
+        let named = named.filter(|row| row["field"] == "dna:name" && row["became"] == "holds");
         put("name", shown::together(named.map(|row| row["value"].clone()).collect()));
         let request = json!({ "thing": reading.id, "asked": reading.asked });
         let aliases = names.aliases_of(&request)?;
@@ -617,7 +617,7 @@ impl Show {
             false => {
                 let mut rows = table.detail.iter();
                 let name = rows.find(|row| {
-                    let is_name = row["field"] == "name" && row["became"] == "holds";
+                    let is_name = row["field"] == "dna:name" && row["became"] == "holds";
                     is_name && row["fact"].as_str().is_some_and(|fact| table.stale.contains_key(fact))
                 });
                 name.and_then(|row| table.stale.get(row["fact"].as_str()?)).cloned()

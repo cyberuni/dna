@@ -71,7 +71,7 @@ fn a_name_of_two_in_two_views_is_refused_with_each() {
     let ada = place.json(&["view", "add", "a", "--by", "Ada"])["by"].clone();
     let capture = json!({ "do": "capture", "by": ada, "datums": [
         { "key": "ada", "content": "Ada" }, { "key": "view", "content": "b" },
-        { "connects": { "typed": "#view", "type": "view" } },
+        { "connects": { "typed": "#view", "type": "dna:view" } },
     ] });
     let other = asked(&place, &capture)["keys"]["ada"].clone();
     let told = place.run(&["view", "add", "c", "--by", "Ada"]);
@@ -98,7 +98,7 @@ fn a_new_view_starts_with_nothing_and_is_a_part_of_the_view_in_use() {
     let bo = text(&ada.json(&["view", "change", "chat", "--include", "Bo"])["new"][0]);
     let chat = ada.json(&["view", "show", "chat"])["view"].clone();
     let rules = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": [
-        { "connects": { "view": chat, "reads": "text", "by rule": "every" } },
+        { "connects": { "view": chat, "reads": "dna:text", "by rule": "dna:every" } },
     ] });
     ada.done(&["do", &rules.to_string()]);
 
@@ -354,7 +354,7 @@ fn a_view_is_removed_and_brought_back() {
 fn a_view_that_was_made_by_hand_is_listed_and_can_be_removed() {
     let (place, ada) = started();
     let odd = json!({ "do": "capture", "by": ada, "datums": [
-        { "key": "odd", "content": "odd" }, { "connects": { "typed": "#odd", "type": "view" } },
+        { "key": "odd", "content": "odd" }, { "connects": { "typed": "#odd", "type": "dna:view" } },
     ] });
     let odd = text(&asked(&place, &odd)["keys"]["odd"]);
     let list = place.run(&["view", "list"]).done();
@@ -389,7 +389,7 @@ fn what_is_offered_for_a_view_works_whatever_view_is_in_use() {
     }
     let gone = text(&place.json(&["view", "show", "gone"])["view"]);
     let made = json!({ "do": "capture", "by": ada, "datums": [
-        { "key": "old", "content": "old" }, { "connects": { "typed": "#old", "type": "view" } },
+        { "key": "old", "content": "old" }, { "connects": { "typed": "#old", "type": "dna:view" } },
     ] });
     let old = asked(&place, &made)["keys"]["old"].clone();
     // One that was replaced is not removed, so that is not offered.

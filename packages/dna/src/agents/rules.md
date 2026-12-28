@@ -5,7 +5,7 @@ DNA is a database with one building block, the datum. A person, an event and the
 Everything in DNA is a datum. A datum never changes. To say something about a datum, capture a new one that connects to it.
 
 - A thing, such as a person, a server, a message or a thread, is a datum of its own.
-- What a thing holds is a fact: the thing, a field and a value. Always say `name` for what a thing is called, and `text` for what a message says, as facts. A fact can be edited. A datum cannot.
+- What a thing holds is a fact: the thing, a field and a value. Always say `dna:name` for what a thing is called, and `dna:text` for what a message says, as facts. `name` alone would be a field of your own. A fact can be edited. A datum cannot.
 - An alias is a text, such as `server:web`, that finds a datum again. Give one to every thing and field that you will need later.
 - Whoever a view includes, such as the user or you, is a datum already. Never add it again. Only other people get an alias of their own.
 - Search for what is there before you record it, so that one thing does not get two datums.

@@ -1346,6 +1346,38 @@ A program that takes the new client and still writes `name` in a request is refu
 Alternatives: to read `name` of an older program as `dna:name`, by which one request means two things; or to refuse `name` from every program, by which none could reach the field of a person.
 What would change it: programs of 0.1.0 that cannot be updated.
 
+**D235. How the build of the switch settles what its specs leave open.** Agent, on 2026-12-28, all assumed. It is step 5 of the build that the owner chose on [dna#161](https://github.com/cyberuni/dna/issues/161). Each of these can change without a change of a rule.
+
+- A store of form 7 keeps its old entries by author in the table of the raise, with what each view included before and what had no effect. The raise works them out once, in one transaction (D224). So no question has to know that a store was old.
+- The record of an erasure names what was erased in a role that is no key. So it is seen in the view of erasures alone, also when an older DNA made it (store#R1278).
+- A question that names a removed datum is one for its history. It then shows what the view would show had nobody removed it.
+- Every reader within one question shares what is seen at the point of that question. A condition of a question at an earlier moment regards only what was recorded by then.
+- "Took back" in capture#R418 means a withdrawal that still stands, by the same author.
+- An edit that names as its source a datum whose place is the fact that it changes is refused as `source-ended`. A new value cannot rest on what it takes the place of.
+- With `--history` on one fact, `--only` filters what gave way to that fact, and never the fact itself, because the person named it.
+- A new view is among its own newest things, because it is recorded in itself (ask#R1039).
+- A removed view goes on standing in the list of what another view includes. That list is what was recorded, and the removal can be taken back.
+- Two new names in one change of a view that differ only by case are one person, when the request does not regard case.
+
+Alternatives: for the old entries, to work them out in each question, which made each question of an old store slower.
+What would change it: a spec that says otherwise for one of them.
+
+**D236. What the answers call the edge of a view.** Agent, on 2026-12-28, assumed.
+`members_outside` says that a set has members that the view does not have (ask#R1286). `not_in_view` names what a question named and the view does not have (store#R12). `now_in_view` names what a command brought into the view (reach#R880). A request that would change the view of erasures is refused as `built-in-view`, a change of what the view does not have as `not-in-view`, and a capture that would make a view of a datum that is there as `typed-as-view`.
+A request `new-view` takes `part_of`, the view that the new one becomes a part of, and `name_new`, by which each new person gets a name. The command `view add` did both in requests of its own before, so a failure between them left half of it. The request `views` has no `including` any more, and `named` has `or_content` in place of `among`, because no view decides who somebody is.
+What would change it: a program that finds one of these names wrong before the next release.
+
+**D237. Where a word of DNA has its prefix in a request.** Agent, on 2026-12-28, assumed. It follows D227.
+A datum or a field is named by its whole name, such as `dna:name`. A role, a rule for reading, and the meaning of an edit are parts of the language of a request, and are plain (store#K74). So `connects` has `subject`, and never `dna:subject`. A role with the prefix is refused, and the refusal says the plain word.
+The raise gives the words in the file their new names, also where a word is found by its text. So a store that was raised and a new one have the same words.
+TOON puts quotes around a name with a colon. So a column is `"dna:name"` in the output of the command line. A column without the prefix would read as a field of a person.
+What would change it: agents that keep writing the prefix on roles, or leave it out of fields.
+
+**D238. A name that only DNA may have is refused as `not-a-name`.** Agent, on 2026-12-28, assumed.
+It is one cause for a thing, a field, a person, and a view (store#R1279), and `not-an-alias` stays the one for an alias. An edit that would put such a text in `dna:name` is refused too, because that is what gives a thing its name. A raw capture is not checked, as the spec says. The dashboard records a new person by a raw capture, so it looks at the name itself.
+A request takes no text for a field, only an identity or a word of DNA. So only a command can meet a plain `name` that is a field of a person, and only a command says what reach#R1281 asks.
+What would change it: requests that take a text for a field.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

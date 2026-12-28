@@ -365,12 +365,15 @@ impl Sqlite {
             file.execute_batch(raising::TABLES)?;
         }
         if form < newest {
-            // A store of an earlier form lacks the words that came later. A word is never changed.
+            // A store of an earlier form lacks the words that came later, and has older names for the others. A word keeps its
+            // identity, whatever its name.
             for (id, name) in v::ALL {
                 file.execute(
-                    "insert or ignore into datum values (?, ?, ?, x'')",
+                    "insert into datum values (?, ?, ?, x'') on conflict (id) do update set content = excluded.content",
                     params![stored(*id), TEXT, name],
                 )?;
+                // A word that is somebody's alias is found by its name of today.
+                file.execute("update handle set text = ? where datum = ?", params![name, stored(*id)])?;
             }
         }
         file.execute_batch(folding::TABLE)?;

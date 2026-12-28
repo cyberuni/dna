@@ -195,11 +195,11 @@ fn a_word_is_found_as_k55_says<S: Store>(mut w: World<S>) {
 fn a_match_is_the_datum_that_says_the_words<S: Store>(mut w: World<S>) {
     let made = w.capture(json!([
         { "key": "thing" },
-        { "content": "Bread notes", "connects": { "subject": "#thing", "field": "name" } },
-        { "content": "feed the bread", "connects": { "subject": "#thing", "field": "text" } },
+        { "content": "Bread notes", "connects": { "subject": "#thing", "field": "dna:name" } },
+        { "content": "feed the bread", "connects": { "subject": "#thing", "field": "dna:text" } },
         { "key": "alias", "content": "list:bread" },
         { "connects": { "alias": "#alias", "of": "#thing" } },
-        { "content": 30, "connects": { "subject": "#thing", "field": "name", "because": "#why" } },
+        { "content": 30, "connects": { "subject": "#thing", "field": "dna:name", "because": "#why" } },
         { "key": "why", "content": "bread is slow" },
         { "content": "kept: bread rises", "connects": { "derived from": "#thing" } },
     ]));
@@ -236,7 +236,7 @@ fn a_match_is_the_datum_that_says_the_words<S: Store>(mut w: World<S>) {
 
 fn what_is_corrected_is_not_found_by_its_old_words<S: Store>(mut w: World<S>) {
     let note = w.say("thing");
-    let fact = w.add(json!({ "content": "the oldword", "connects": { "subject": note, "field": "text" } }));
+    let fact = w.add(json!({ "content": "the oldword", "connects": { "subject": note, "field": "dna:text" } }));
     let before = w.point();
     let by = w.me.clone();
     w.run(
@@ -292,7 +292,7 @@ fn a_question_for_words_keeps_to_its_scope_and_world_time<S: Store>(mut w: World
     w.add(json!({ "content": "a dragon in the story", "connects": { "claimed in": story } }));
     let thing = w.say("thing");
     w.add(json!({ "content": "a dragon from march",
-                  "connects": { "subject": thing, "field": "text", "starts at": date } }));
+                  "connects": { "subject": thing, "field": "dna:text", "starts at": date } }));
     assert_eq!(
         w.found("dragon"),
         ["a dragon from march", "a dragon in the world"],
@@ -502,8 +502,8 @@ fn old_world(folder: &Path, name: &str) -> World<Sqlite> {
 
 /// Every answer that the old store is asked for, part by part where there are parts.
 fn answers(w: &mut World<Sqlite>) -> Vec<Value> {
-    let story = text(&w.words("dragon", json!({ "asked": { "scopes": ["subject"] } }))["answers"][0]["scope"]);
-    assert_eq!(story, "subject");
+    let story = text(&w.words("dragon", json!({ "asked": { "scopes": ["dna:subject"] } }))["answers"][0]["scope"]);
+    assert_eq!(story, "dna:subject");
     let mut all = vec![];
     for words in [
         "starter",
@@ -541,7 +541,7 @@ fn answers(w: &mut World<Sqlite>) -> Vec<Value> {
             }
         }
     }
-    let name = "name".to_owned();
+    let name = "dna:name".to_owned();
     for asked in [
         json!({ "words": "s" }),
         json!({ "words": "dna" }),

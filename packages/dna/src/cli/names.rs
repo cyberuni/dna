@@ -6,8 +6,9 @@
 use super::{
     links::MOST_OFFERED,
     run::{Stop, Told},
+    word_beside::{self, WordBeside},
 };
-use crate::service::{caseless, has_word, renamed, Client};
+use crate::service::{caseless, has_word, is_reserved, renamed, reserved, Client};
 use serde_json::{json, Value};
 use std::{
     cell::{Cell, RefCell},
@@ -34,6 +35,8 @@ pub struct Names<'a> {
     outside: RefCell<Vec<String>>,
     /// The view in use, once it was asked for: a command reads many names in it.
     entry: RefCell<Option<Value>>,
+    /// The fields that were typed by the name of a word of DNA without its prefix.
+    beside: RefCell<Vec<String>>,
     /// Each view that is there, with its name, once they were asked for.
     views: RefCell<Option<Vec<(String, String)>>>,
 }
@@ -57,6 +60,14 @@ enum Called {
     /// The view of this name was removed. The refusal says so.
     Removed(Stop),
     None,
+}
+
+/// Refuses a name in the form that only the names of DNA have, for whatever it is given to (store#R1279).
+pub fn can_be_given(name: &str) -> Result<(), Stop> {
+    match is_reserved(name) {
+        true => Err(Stop::refused("not-a-name", reserved(name))),
+        false => Ok(()),
+    }
 }
 
 /// An identity is a mark, a slash, and the number that a store gave. Anything else is not taken for one.
@@ -86,6 +97,7 @@ impl<'a> Names<'a> {
             is_wider: Cell::default(),
             outside: RefCell::default(),
             entry: RefCell::default(),
+            beside: RefCell::default(),
             views: RefCell::default(),
         }
     }
@@ -402,6 +414,8 @@ impl<'a> Names<'a> {
             format!("{alias:?} has the form of an identity, and is read as one. Use another text")
         } else if self.word(alias)?.is_some() {
             format!("{alias:?} is a word of DNA, and is read as that word. Use another text")
+        } else if is_reserved(alias) {
+            reserved(alias)
         } else if caseless(alias).starts_with("field:")
             && !datum.map(|datum| self.is_field(datum)).transpose()?.unwrap_or(false)
         {
@@ -805,7 +819,18 @@ impl<'a> Names<'a> {
         self.wider(|| self.field_led(text))
     }
 
+    /// What DNA has for each field that was typed by the name of one of its words without the prefix (reach#R1281).
+    pub fn words_beside(&self, thing: Option<&str>) -> Result<Option<String>, Stop> {
+        let typed = self.beside.borrow().clone();
+        let notes = typed.iter().filter_map(|text| WordBeside::of(text, None));
+        let notes: Vec<String> = notes.map(|one| one.note(self, thing)).collect::<Result<_, _>>()?;
+        Ok((!notes.is_empty()).then(|| notes.join(". ")))
+    }
+
     fn field_led(&self, text: &str) -> Result<Option<String>, Stop> {
+        if WordBeside::of(text, None).is_some() && !self.beside.borrow().iter().any(|known| known == text) {
+            self.beside.borrow_mut().push(text.into());
+        }
         let alias = format!("field:{text}");
         if is_identity(text) {
             return self.found(text);
@@ -870,7 +895,8 @@ impl<'a> Names<'a> {
             other = self.alias_anywhere(text, true)?;
         }
         if other.is_empty() {
-            return Err(self.none(text));
+            let beside: Vec<WordBeside> = WordBeside::of(text, None).into_iter().collect();
+            return Err(word_beside::refused(&beside, self, None, self.none(text)));
         }
         let message = format!("{text:?} is an alias of {}, which is no field", listed(&other));
         let refused = json!({ "cause": "not-named", "message": message });

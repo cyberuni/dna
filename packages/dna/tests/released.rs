@@ -13,22 +13,44 @@ fn fixture(name: &str) -> std::path::PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures").join(name)
 }
 
-/// What 0.1.0 called a thing, as it is called now.
+/// What an older DNA called a part, a role or a request, as it is called now.
 fn now(text: &str) -> &str {
     match text {
         "instance" => "view",
         "instances" => "views",
         "voice" => "includes",
         "voices" => "only",
+        "recorded in view" => "recorded in",
         text => text,
     }
 }
 
+/// What it called a datum. A word of DNA has a prefix now (store#K74).
+fn datum_now(text: &str) -> String {
+    match dna::datum::vocabulary::plainly(now(text)) {
+        Some(word) => dna::datum::vocabulary::named_as(word).into(),
+        None => text.into(),
+    }
+}
+
 fn renamed(value: &Value) -> Value {
+    renamed_in(value, false)
+}
+
+/// The same for what is in a part that names datums, or in one that does not.
+fn renamed_in(value: &Value, names_datums: bool) -> Value {
     match value {
+        Value::String(text) if names_datums => datum_now(text).into(),
         Value::String(text) => now(text).into(),
-        Value::Array(all) => all.iter().map(renamed).collect(),
+        Value::Array(all) => all.iter().map(|one| renamed_in(one, names_datums)).collect(),
+        Value::Object(all) if names_datums => {
+            let parts = all
+                .iter()
+                .map(|(name, value)| (now(name).to_owned(), renamed_in(value, true)));
+            parts.collect::<Map<_, _>>().into()
+        }
         Value::Object(all) => {
+            let is_word = all.get("id").is_some_and(|id| !id.to_string().contains('/'));
             // A list of voices has one name in a view and another in the settings of a question.
             let of_view = all.contains_key("id");
             let parts = all.iter().map(|(name, value)| {
@@ -36,7 +58,13 @@ fn renamed(value: &Value) -> Value {
                     true => "includes",
                     false => now(name),
                 };
-                (new.to_owned(), renamed(value))
+                // What `connects` names in its roles, and the word itself.
+                let names_datums = match name.as_str() {
+                    "connects" => value.is_object(),
+                    "id" | "ids" | "to" | "field" | "fields" | "types" | "may_drop" => true,
+                    name => is_word && name == "content",
+                };
+                (new.to_owned(), renamed_in(value, names_datums))
             });
             parts.collect::<Map<_, _>>().into()
         }
@@ -84,11 +112,15 @@ fn a_store_that_0_1_0_wrote_answers_the_same() {
     }
 
     // A word is asked for by its new name only, and the refusal of the old one says it.
-    for (old, new) in [("instance", "view"), ("voice", "includes")] {
+    for (old, new) in [
+        ("instance", "dna:view"),
+        ("voice", "dna:includes"),
+        ("name", "dna:name"),
+    ] {
         let got = ask(&mut store, &json!({ "do": "get", "ids": [new] })).unwrap();
         assert_eq!(got["datums"][0]["content"], new);
         let refused = ask(&mut store, &json!({ "do": "get", "ids": [old] })).unwrap_err();
-        assert_eq!(refused.cause, "not-an-identity");
+        assert_eq!(refused.cause, "not-an-identity", "R983");
         assert!(refused.message.contains(&format!("{new:?}")), "{}", refused.message);
     }
 
@@ -116,13 +148,13 @@ fn a_word_with_a_new_name_can_be_a_handle_in_a_store_that_0_1_0_wrote() {
     let mut store = Sqlite::open(&path).unwrap();
     let views = ask(&mut store, &json!({ "do": "views" })).unwrap();
     let (chat, me) = (&views["views"][0]["id"], &views["views"][0]["includes"][0]);
-    let datums = json!([{ "key": "new", "content": "new" }, { "connects": { "alias": "includes", "of": "#new" } }]);
+    let datums = json!([{ "key": "new", "content": "new" }, { "connects": { "alias": "dna:includes", "of": "#new" } }]);
     let added = ask(
         &mut store,
         &json!({ "do": "capture", "by": me, "view": chat, "datums": datums }),
     )
     .unwrap();
-    let asked = json!({ "do": "alias", "alias": "includes", "asked": { "view": chat } });
+    let asked = json!({ "do": "alias", "alias": "dna:includes", "asked": { "view": chat } });
     let found = ask(&mut store, &asked).unwrap();
     assert_eq!(found["datums"], json!([added["keys"]["new"]]));
     assert!(store.check().unwrap().is_whole());
@@ -158,8 +190,8 @@ fn a_store_whose_recordings_name_no_view_answers_the_same() {
     assert_eq!(store.check().unwrap().problems, vec![], "R725");
     let ada = &told[17]["asked"]["ids"][0];
     for one in told.as_array().unwrap() {
-        let mut answer = without_views(&ask(&mut store, &one["asked"]).unwrap());
-        let mut before = one["answer"].clone();
+        let mut answer = without_views(&ask(&mut store, &renamed(&one["asked"])).unwrap());
+        let mut before = renamed(&one["answer"]);
         if one["asked"]["do"] == "view" {
             // What a view had by who it included is gone, and it tells more of itself.
             for (told, parts) in [
@@ -180,7 +212,7 @@ fn a_store_whose_recordings_name_no_view_answers_the_same() {
                 as_mission["asked"]["view"] = "mission".into();
                 let all = told.as_array().unwrap();
                 let other = all.iter().find(|other| other["asked"] == as_mission).unwrap();
-                before = other["answer"].clone();
+                before = renamed(&other["answer"]);
             }
             // Bot ended the fact, and what else it said is in no view that this question names.
             "get" if one["asked"]["view"] == "main" => {
@@ -229,7 +261,7 @@ fn a_store_whose_recordings_name_no_view_answers_the_same() {
     let views = ask(&mut store, &json!({ "do": "views" })).unwrap();
     let (mission, ada) = (&views["views"][1]["id"], &views["views"][0]["includes"][0]);
     let tom = &told[4]["asked"]["thing"];
-    let datums = json!([{ "content": "here", "connects": { "subject": tom, "field": "text" } }]);
+    let datums = json!([{ "content": "here", "connects": { "subject": tom, "field": "dna:text" } }]);
     let asked = json!({ "do": "capture", "by": ada, "datums": datums, "view": "mission" });
     let made = ask(&mut store, &asked).unwrap();
     let got = ask(&mut store, &json!({ "do": "get", "ids": made["ids"] })).unwrap();

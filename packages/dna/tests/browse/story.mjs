@@ -13,7 +13,10 @@ export function store() {
 	const folder = mkdtempSync(join(tmpdir(), 'dna-browse-'))
 	const env = { ...process.env, DNA_STORE: join(folder, 'a.dna'), HOME: folder }
 	const run = (...args) => execFileSync(program, args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-	const ask = (request) => JSON.parse(run('do', JSON.stringify(request), '--format', 'json'))
+	// Something is recorded in the view that the request names, and nearly all of it is in `chat` here.
+	const isRecorded = (request) => ['capture', 'post'].includes(request.do) && !('view' in request)
+	const ask = (request) =>
+		JSON.parse(run('do', JSON.stringify(isRecorded(request) ? { ...request, view: 'chat' } : request), '--format', 'json'))
 	const door = () => JSON.parse(readFileSync(`${env.DNA_STORE}.door`, 'utf8'))
 	return {
 		ask,
@@ -45,11 +48,11 @@ export function story({ ask }) {
 		by: ann,
 		datums: [
 			{ key: 'thread' },
-			{ content: 'Release plan', connects: { subject: '#thread', field: 'name' } },
+			{ content: 'Release plan', connects: { subject: '#thread', field: 'dna:name' } },
 			{ key: 'age', content: 'age' },
 			{ key: 'home', content: 'home' },
 			{ key: 'eve' },
-			{ content: 'Eve', connects: { subject: '#eve', field: 'name' } },
+			{ content: 'Eve', connects: { subject: '#eve', field: 'dna:name' } },
 			{ content: 30, connects: { subject: '#eve', field: '#age' } },
 			{ key: 'moved', content: 'Oslo', connects: { subject: '#eve', field: '#home' } },
 			{ key: 'alias', content: 'people/eve' },
@@ -74,7 +77,7 @@ export function story({ ask }) {
 		by: ann,
 		datums: [
 			{ key: 'tale' },
-			{ content: 'The long night', connects: { subject: '#tale', field: 'name' } },
+			{ content: 'The long night', connects: { subject: '#tale', field: 'dna:name' } },
 			{ key: 'line' },
 			{ connects: { subject: '#tale', timeline: '#line' } },
 			...[1, 2, 3].flatMap((at) => [

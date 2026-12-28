@@ -93,7 +93,7 @@ fn is_listed(datum: &Value, change: &Value) -> bool {
         .any(|one| parts.iter().any(|role| connects(one, role, id)));
     let is_kept = beside
         .iter()
-        .any(|one| connects(one, "member", id) || connects(one, "subject", id) && connects(one, "field", "name"));
+        .any(|one| connects(one, "member", id) || connects(one, "subject", id) && connects(one, "field", "dna:name"));
     (is_empty || is_note) && !(is_part && !is_kept) && change["recording"]["why"] != id
 }
 
@@ -376,8 +376,8 @@ fn any_capture(dice: &mut Dice, by: &str, there: &[String]) -> Value {
             for _ in 0..dice.below(4) {
                 let role = ROLES[dice.below(ROLES.len())];
                 links[role] = match (dice.below(3), role) {
-                    (_, "type") => "timeline".into(),
-                    (0, "field") => "name".into(),
+                    (_, "type") => "dna:timeline".into(),
+                    (0, "field") => "dna:name".into(),
                     (1, _) if at > 0 => format!("#{}", dice.below(at)).into(),
                     _ => there[dice.below(there.len())].clone().into(),
                 };

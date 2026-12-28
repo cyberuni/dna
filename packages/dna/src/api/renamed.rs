@@ -1,5 +1,7 @@
 //! Names that DNA gave up. Each one is refused, and the refusal says the new name (D144).
 
+use crate::datum::vocabulary as v;
+
 /// What a part of a request is called now. A list of `voices` has one name in a new view and another in a question.
 pub fn part(old: &str, of_new_view: bool) -> Option<&'static str> {
     Some(match old {
@@ -8,26 +10,30 @@ pub fn part(old: &str, of_new_view: bool) -> Option<&'static str> {
         "handle" => "alias",
         "voices" if of_new_view => "include",
         "voices" => "only",
-        _ => return word(old),
+        "instance" => "view",
+        "voice" => "includes",
+        _ => return None,
     })
 }
 
-/// What a word of the starting vocabulary is called now.
+/// What a word of the starting vocabulary is called now, by a name that it had before its names got a prefix.
 pub fn word(old: &str) -> Option<&'static str> {
-    match old {
-        "instance" => Some("view"),
-        "voice" => Some("includes"),
-        _ => None,
-    }
+    let old = match old {
+        "instance" => "view",
+        "voice" => "includes",
+        "recorded in view" => "recorded in",
+        old => old,
+    };
+    Some(v::named_as(
+        v::plainly(old).or_else(|| v::plainly(&old.replace('-', " ")))?,
+    ))
 }
 
-/// Whether a word of the starting vocabulary has this name only since a later DNA. A store from before may hold an alias that
-/// a person gave with that text.
-pub fn is_new_word(text: &str) -> bool {
-    matches!(
-        text,
-        "view" | "includes" | "excludes" | "added beside" | "removes" | "recorded in view"
-    )
+/// What a role is called now.
+pub fn role(old: &str) -> Option<&'static str> {
+    word(old)
+        .filter(|_| v::plainly(old).is_none())
+        .map(|new| new.trim_start_matches("dna:"))
 }
 
 /// What a command or an option is called now. `words` is all that was typed, because `--voice` has one name on a new view

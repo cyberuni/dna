@@ -23,20 +23,20 @@ async function start() {
 	if ((await ask({ do: 'views' })).views.length === 0) {
 		const { by } = await ask({ do: 'new-view', name: 'work', by: 'me', include: ['me'] })
 		const datums = [
-			...make('github', 'github.com', { content: 'GitHub', connects: { subject: '#github', field: 'name' } }),
+			...make('github', 'github.com', { content: 'GitHub', connects: { subject: '#github', field: 'dna:name' } }),
 			...['state', 'mentions', 'note'].flatMap((field) =>
-				make(field, `field:${field}`, { content: field, connects: { subject: `#${field}`, field: 'name' } }),
+				make(field, `field:${field}`, { content: field, connects: { subject: `#${field}`, field: 'dna:name' } }),
 			),
 		]
-		await ask({ do: 'capture', by, datums })
+		await ask({ do: 'capture', by, datums, view: 'work' })
 		// An issue mentions several others, and has several notes. They do not contradict each other.
 		const [{ id }] = (await ask({ do: 'views' })).views
 		const several = await Promise.all(['mentions', 'note'].map((field) => find(`field:${field}`)))
 		const rules = several.map((field) => ({ connects: { view: id, reads: field, 'by rule': 'every' } }))
-		await ask({ do: 'capture', by, datums: rules })
+		await ask({ do: 'capture', by, datums: rules, view: 'work' })
 	}
 	const [{ includes }] = (await ask({ do: 'views' })).views
-	const fields = { name: 'name' }
+	const fields = { name: 'dna:name' }
 	for (const field of ['state', 'mentions', 'note']) fields[field] = await find(`field:${field}`)
 	return { me: includes[0], github: await find('github.com'), fields }
 }
@@ -75,7 +75,7 @@ async function read(repository) {
 	const fresh = found.filter(({ number }) => !known.get(number))
 	if (fresh.length) {
 		const datums = fresh.flatMap(({ number }) => make(`i${number}`, `${repository}#${number}`))
-		const { keys } = await ask({ do: 'capture', by: me, from: github, datums })
+		const { keys } = await ask({ do: 'capture', by: me, from: github, datums, view: 'work' })
 		for (const { number } of fresh) known.set(number, keys[`i${number}`])
 	}
 	let changed = 0
@@ -98,7 +98,7 @@ async function read(repository) {
 		}
 		if (datums.length === 1) continue
 		changed++
-		await ask({ do: 'capture', by: me, from: github, datums })
+		await ask({ do: 'capture', by: me, from: github, datums, view: 'work' })
 	}
 	console.log(`${found.length} issues read, ${changed} of them new or changed.`)
 }
@@ -109,10 +109,13 @@ async function wanted(alias) {
 	return thing
 }
 
+/** The names of DNA itself begin with `dna:`, which says little to a reader here. */
+const called = (field) => field.replace(/^dna:/, '')
+
 async function show(alias) {
 	const { facts, names } = await stateOf(await wanted(alias))
 	for (const [field, all] of facts) {
-		for (const fact of all) console.log(`${names[field] ?? field}: ${fact.content ?? names[fact.connects.value[0]]}`)
+		for (const fact of all) console.log(`${called(names[field] ?? field)}: ${fact.content ?? names[fact.connects.value[0]]}`)
 	}
 }
 
@@ -125,6 +128,7 @@ async function note(alias) {
 		do: 'capture',
 		by: me,
 		datums: [{ content: words.join(' '), connects: { subject, field: fields.note, 'derived from': rests } }],
+		view: 'work',
 	})
 	console.log('Noted.')
 }
@@ -135,7 +139,7 @@ async function stale() {
 	do {
 		const part = await ask({ do: 'derived', states: ['stale'], after, asked })
 		for (const one of part.answers) {
-			const gone = (await ask({ do: 'get', ids: one.because.map((reason) => reason.source) })).datums
+			const gone = (await ask({ do: 'get', ids: one.because.map((reason) => reason.source), view: 'work' })).datums
 			const was = gone.map((fact) => `it said “${fact.content}”`)
 			console.log(`“${one.content}” about “${part.names[one.connects.subject[0]]}”: ${was.join(', ')}`)
 		}

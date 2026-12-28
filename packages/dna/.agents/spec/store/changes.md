@@ -1664,6 +1664,8 @@ Cold judge, 2026-12-27, first round after the merge of step 2: J2. The things ar
 
 The rethink after round 2 of 6 of the judge, 2026-12-27: the things are those that the list gives. Updated: text.
 
+Cold judge, 2026-12-27, round 3 of 6: J1. Thousands of newer things that were removed take longer too, as the bench shows. Updated: text.
+
 ## R1271
 
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). These are the shapes in which the search for what brings a thing in could be long.

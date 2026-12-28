@@ -2499,3 +2499,38 @@ fn one_of_another_kind_is_found_among_very_many() {
         }
     }
 }
+
+/// A note that replaces a word of DNA is an entry of the view that it was recorded in, and brings in what it names (K64).
+#[test]
+fn what_replaces_a_word_brings_in_the_same_in_both_stores() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        let cast = new_view(store.as_mut());
+        let apart = NewView {
+            name: "apart".into(),
+            by: Some(Who::Held(cast.people[0])),
+            ..Default::default()
+        };
+        let view = store.capture(&apart.capture(&**store).unwrap(), NOW).unwrap().ids()[0];
+        // This view has it by the note alone.
+        let thing = cast.things[0];
+        let is_shown = |store: &dyn Store, id: Id| {
+            let reader = Reader::new(store, &Settings::of(view, NOW)).unwrap();
+            reader.is_shown(id).unwrap()
+        };
+        assert!(!is_shown(store.as_ref(), thing));
+        let note = NewDatum::saying("a note").link(v::MEMBER, thing);
+        let capture = Capture {
+            datums: vec![note.link(v::REPLACES, v::NAME)],
+            by: Some(cast.people[0].into()),
+            view: Some(view),
+            ..Default::default()
+        };
+        let note = store.capture(&capture, NOW).unwrap().ids()[0];
+        assert!(is_shown(store.as_ref(), note) && is_shown(store.as_ref(), thing));
+    }
+}

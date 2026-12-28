@@ -19,9 +19,10 @@ impl Held {
         let keys: HashMap<Id, Keys> = memory.datums.iter().map(|(id, datum)| (*id, Keys::of(datum))).collect();
         let mut keys_of = |id: Id| Ok(keys.get(&id).cloned());
         let (mut said, mut views, mut entries) = (HashMap::<Id, Said>::new(), vec![], vec![]);
-        // What replaces something is recorded after it.
-        for (id, datum) in memory.datums.iter().filter(|(id, _)| !id.is_vocabulary()) {
+        // What replaces something is recorded after it. A word can be replaced too. Nobody recorded it, so it is in no view.
+        for (id, datum) in &memory.datums {
             let recording = memory.recordings.range(*id..).next().map(|(_, recording)| recording);
+            let recording = recording.filter(|_| !id.is_vocabulary());
             let before: Vec<&Said> = replaced_in(&datum.links).filter_map(|old| said.get(&old)).collect();
             let own = recording.and_then(|recording| recording.view).map(EntriesOf::View);
             let says = Said::of(*id, &datum.links, own, &before, &mut |id| rests(id, &mut keys_of))?;

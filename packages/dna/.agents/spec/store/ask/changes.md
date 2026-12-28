@@ -668,6 +668,10 @@ Added on 2026-12-22. The service, the endpoint for agents and the dashboard alre
 
 Split from R279 on 2026-12-22.
 
+## R1286
+
+Second review of the switch, 2026-12-28 (decisions#D221): F16: a list of another view was answered as if it were empty. Added.
+
 ## R281
 
 Added on 2026-12-22. An alias holds on the timeline of dates (K34), and no criterion said what a chapter does there.

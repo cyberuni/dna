@@ -910,6 +910,8 @@ The switch, 2026-12-27 (decisions#D176): No view is used by default, also when t
 
 Review of the switch, 2026-12-27 (decisions#D230): a name that is found only outside of the view leads nowhere in a command that changes something. Updated: text.
 
+Second review of the switch, 2026-12-28 (decisions#D230): F14: as R1285. Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -1013,6 +1015,12 @@ Review of the switch, 2026-12-27 (decisions#D230): F1, F2: R1282 says which text
 Review of the switch, 2026-12-27 (decisions#D230): F1, F2: a name fell back to the whole store, so a command that was typed twice erased another Tom. Added.
 
 After the review of the switch, 2026-12-27 (decisions#D230): F12: as R1241. Updated: text.
+
+Second review of the switch, 2026-12-28 (decisions#D230): F14: as R1285. Updated: text.
+
+## R1285
+
+Second review of the switch, 2026-12-28 (decisions#D230): F14: `datum erase Ada --yes`, typed twice, erased the one with that alias, and then the other Ada. Added.
 
 ## R881
 
@@ -1359,6 +1367,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 Cold judge, 2026-12-26, third round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 Cold judge, 2026-12-27, seventh round: J3. The owner accepted the spec with this left open until step 6 ([dna#179](https://github.com/cyberuni/dna/pull/179#issuecomment-8140973613)). Q203 holds it, and the statement is as it was.
+
+Second review of the switch, 2026-12-28 (decisions#D221): F16: a person read that nothing is left to do. Updated: text.
 
 ## R900
 
@@ -2366,6 +2376,8 @@ The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. That a view i
 
 After the first reading of the switch, 2026-12-27 (decisions#D229): Without a named view, the command took the view that was set up first, which is a view by default (store#R1214). It is recorded in the removed view now, needs no view in use, and is not refused as `no-view`. Updated: text.
 
+Second review of the switch, 2026-12-28 (decisions#D230): F14: what guards against taking another view is said. Updated: text.
+
 ## R1182
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D163). The form is the agent's choice. Added.
@@ -2436,6 +2448,8 @@ The switch, 2026-12-27 (decisions#D226): There is one way to read a text now (R1
 
 After the review of the switch, 2026-12-27 (decisions#D230): F12: `datum erase Tom --yes`, typed twice, erased the thing with that alias, and then the view. Updated: text.
 
+Second review of the switch, 2026-12-28 (decisions#D230): F14: R1285 is the one rule for both. Updated: text.
+
 ## R1242
 
 Agent's choice, 2026-12-27 (decisions#D171). A removed datum is found by no name.
@@ -2455,6 +2469,8 @@ Agent's choice, 2026-12-27 (decisions#D170). The refusal of forget#R1166 and cap
 Cold judge, 2026-12-27, first round (F5): a name can lead to another datum too. Updated through the command: text.
 
 Cold judge, 2026-12-27, a new judge, first round (F1): the statement refused what forget#R1166 allows. Updated through the command: text.
+
+Second review of the switch, 2026-12-28 (decisions#D230): F14: as R1285. Updated: text.
 
 ## R1245
 
@@ -2511,6 +2527,8 @@ The switch, 2026-12-27 (decisions#D175): What `--view` means there was decided b
 After the first reading of the switch, 2026-12-27 (decisions#D229): `view remove` takes no other view as the one in use. Updated: text.
 
 After the review of the switch, 2026-12-27 (decisions#D176): a command does not record in no view, and a program can. Updated: text.
+
+Second review of the switch, 2026-12-28 (decisions#D176): F15: `store copy` was refused too. Updated: text.
 
 ## R1258
 

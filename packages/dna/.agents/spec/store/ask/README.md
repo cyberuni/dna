@@ -462,6 +462,8 @@ flowchart TD
   <!-- ail sdd.from: UC9 -->
 - **R280** (assumed) A question for the members of a set, or for what connects a datum, that does not ask for a part gives all of them (E218, E226).
   <!-- ail sdd.from: UC9, UC11; sdd.decided-by: decisions#D68 -->
+- **R1286** (assumed) The answer to a question for the members of a set that names a view says, for each scope, whether the set has members that it leaves out only because they, or their memberships, are not seen in the view. So a list whose tasks are all in another view can be told from an empty one. It does not say which they are (E218, E220).
+  <!-- ail sdd.from: UC9; sdd.decided-by: decisions#D221 -->
 - **R285** (assumed) A question for a part that does not say how many it asks for is answered as one that asks for 100, and one that names neither an end nor a continuation starts from the first (R269, R270) (E232, E233).
   <!-- ail sdd.from: UC9, UC11; sdd.decided-by: decisions#D68 -->
 

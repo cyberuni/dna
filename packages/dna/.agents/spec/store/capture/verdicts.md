@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Found | Limit | Closing | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 0, 0, 0 |  | claude-sonnet-5-6 |  |  |  | 6 (default) |  |  | 872373b647ed | 2026-12-28 | 66f6b028 |
+| README.md | 0, 0, 0, 4 | [case] J141 R1340: two facts of Bot that are only about each other keep each other; [case] J142 R1340: whether the name that Bot gave to a thing of Ada stays; [case] J143 R1339, R1340: what goes and stays when Ada merged two things of Bot, and whether what Ada recorded can be named; [case] J144 R1340: whether a view that includes a thing of Bot keeps it | claude-sonnet-5-6 |  |  | [case] J141 R1340: two facts of Bot that are only about each other keep each other; [case] J142 R1340: whether the name that Bot gave to a thing of Ada stays; [case] J143 R1339, R1340: what goes and stays when Ada merged two things of Bot, and whether what Ada recorded can be named; [case] J144 R1340: whether a view that includes a thing of Bot keeps it | 6 (default) |  |  | 150fcfe72e8e | 2026-12-28 | 46028df7 |

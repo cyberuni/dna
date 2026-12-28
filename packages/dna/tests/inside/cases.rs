@@ -671,6 +671,40 @@ fn dates_are_read_at_the_present_when_a_chapter_is_asked_about() {
     }
 }
 
+/// K61 (ask#R223): a word of a view and two removals of the story start or end at a chapter. A chapter is no date, so none of
+/// them ever holds, whatever is asked: Tom is not in, and Ann and Ben are.
+#[test]
+fn what_starts_or_ends_at_a_chapter_does_not_hold_on_dates() {
+    let (mut world, main, mission) = two_views();
+    let [tom, eve, ann, ben] = [(); 4].map(|()| world.thing(Some(main)));
+    let (story, chapters, _) = world.story(Some(main), 3);
+    for (who, role) in [(tom, v::STARTS_AT), (eve, v::ENDS_AT)] {
+        let word = [(v::VIEW, mission), (v::INCLUDES, who)];
+        world.say(
+            None,
+            &[&word[..], &[(v::CLAIMED_IN, story), (role, chapters[1])]].concat(),
+        );
+    }
+    for (who, role) in [(ann, v::STARTS_AT), (ben, v::ENDS_AT)] {
+        world.include(mission, who);
+        world.say(None, &[(v::REMOVES, who), (v::CLAIMED_IN, story), (role, chapters[1])]);
+    }
+    for chapter in [None, Some(chapters[0]), Some(chapters[1]), Some(chapters[2])] {
+        for scope in [None, Some(story)] {
+            if chapter.is_some() && scope.is_none() {
+                continue;
+            }
+            let moment = Moment {
+                scopes: [scope, None],
+                chapter,
+                ..world.now()
+            };
+            let seen = [tom, eve, ann, ben].map(|at| world.sees_at(moment, mission, at));
+            assert_eq!(seen, [false, false, true, true], "{moment:?}");
+        }
+    }
+}
+
 /// K65: what is said of a view is seen in it, wherever it was recorded.
 #[test]
 fn a_view_is_in_itself() {

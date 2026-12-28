@@ -1136,6 +1136,8 @@ A second reader who saw only K24 and K60 to K73 answered the same 16 cases, 2026
 
 The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decisions#D174): R1212 says what history shows of a removed view. Updated through the command: text.
 
+A new judge, 2026-12-27, round 3 of 6 (Q180) (J1): the function and the model have it so. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1307,6 +1309,8 @@ A third reader who saw only K24 and K60 to K72 answered 32 cases, 2026-12-27. R1
 The review of the laws of the views, 2026-12-27 (F345, decisions#D168): a view that something it includes leads back to. Updated through the command: text.
 
 The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): a view has that itself now. Updated through the command: text.
+
+A new judge, 2026-12-27, round 3 of 6 (Q180) (J4). Updated through the command: text.
 
 ## K71
 
@@ -1498,6 +1502,8 @@ The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decision
 
 The review of 22525000, 2026-12-27 (F350): "seen" is what K66 says, and an answer gives something. Updated through the command: text.
 
+A new judge, 2026-12-27, round 3 of 6 (Q180) (J2): it is so for an included view as well. Updated through the command: text.
+
 ## R1203
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G10 of the plan. K26 says how it is until the switch.
@@ -1585,6 +1591,8 @@ The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): wh
 The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
 
 A new judge on the whole spec, 2026-12-27, first round (J3). Updated through the command: text.
+
+A new judge, 2026-12-27, round 3 of 6 (Q180) (J3). Updated through the command: text.
 
 ## R1211
 

@@ -321,8 +321,8 @@ flowchart TD
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R207** (induced) While a counted withdrawal of a withdrawal is not corrected, the state returns the fact again when it holds and no other counted correction of it stands (E202).
   <!-- ail sdd.from: UC6, dna-spec; sdd.decided-by: decisions#D35 -->
-- **R208** (assumed) A correction, a merge, or a fact that follows another changes each answer that it bears on of a question that counts its author, in whichever view it was recorded, and no answer of any other question (store#R12) (E200).
-  <!-- ail sdd.from: UC6, UC8, dna-spec; sdd.decided-by: decisions#{D19, D37, D221} -->
+- **R208** (assumed) A correction, a merge, or a fact that follows another changes each answer that it bears on, in whichever view it was recorded (store#R12) (E200).
+  <!-- ail sdd.from: UC6, UC8, dna-spec; sdd.decided-by: decisions#{D19, D37, D221, D233} -->
 - **R209** (induced) Each of the scope, the start, the end, the cause, the source (K19), and the followed fact that a replacement does not state itself is that of the fact it replaced (E202).
   <!-- ail sdd.from: UC6, dna-spec, store#K19; sdd.decided-by: decisions#D37 -->
 - **R1110** (assumed) A question for a state, and one for datums by their identities that names a view (R1060), can name some of the roles `starts at`, `ends at`, `claimed in`, `derived from`, and `follows`. Then the answer gives each datum that replaced another with `takes_over`. For each role that the question names, it has what the datum that it replaced names there, or else the nearest one before that which names something there. Of several that a datum replaced, only the one that it names first is followed. A role that none of them names is left out. A role that the datum names itself is given all the same, though its own counts (R209). An answer to a question that names no role has no `takes_over`. A question that names another role, or that names a role and no view when it is for datums by their identities, is refused as not understood (E202).
@@ -417,10 +417,10 @@ flowchart TD
   <!-- ail sdd.from: UC8, UC6, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R238** (induced) For a field read as "current", two counted, uncorrected facts from different sources (K19) that hold at the chosen world time, neither of which follows the other, are both returned, whichever was recorded later (E202, E208).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#D35 -->
-- **R239** (assumed) A question that names whose datums count counts those and no others, whatever the schema says (store#K18, store#R12). So `--only Hanna` gives of what is seen in the view what Hanna said, as Hanna said it, also after Ada corrected or withdrew it (E200, E217).
-  <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#{D19, D221} -->
-- **R240** (assumed) A question that asks for everyone is of the whole store (store#R12). It gives each fact with its author (E202, E217).
-  <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#{D19, D221} -->
+- **R239** (assumed) A question that names whose datums count picks from what was said, by who recorded it. A fact, a membership, a note, or another datum that it asks for is given when one of these people recorded it, it is seen in the view as a question for history sees it (store#R1202), or the question is also of the whole store, and none of them corrected or removed it (store#K60), unless what no longer holds is asked for too. Who replaces the replacement of somebody else also corrects what that one had corrected (store#K24), and what one of them corrected or removed stays so until one of them takes that back. What reads a field, and what ends another by following it, then goes by these datums alone, each about the thing that it names, also when that thing is merged. Of what anybody else recorded, only an erasure or a drop takes one away. Each is marked with what the whole store says became of it, and by whom. This stands in place of what other statements say of what was corrected, removed, ended, or merged. All else in the answer is as without these names, such as how a field is read, what a thing is called and found by, what a condition leaves out, what waits, and what is stale. So when Hanna says nurse, Ada replaces that with doctor, and Hanna replaces that with king, what Hanna said is king alone. When Ada merges Tom, whom Hanna called a nurse, with Thomas, whom Hanna called a cook, both are given (E200, E217).
+  <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#{D19, D221, D233} -->
+- **R240** (assumed) A question that asks for everyone is of the whole store (store#R12), also when it names whose datums count. It gives each fact with its author (E202, E217).
+  <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#{D19, D221, D233} -->
 - **R282** (assumed) Each fact that the state returns is given, under every reading rule, with its recording, which names its author, and with its source (K19), also when a replacement has the source of the fact it replaced (E202, E208).
   <!-- ail sdd.from: UC8 -->
 - **R286** (assumed) A question that is recorded by an earlier point or moment gives what was seen in the view then, so what was recorded, included, or taken out later changes nothing in it. For a point before an older store got its newer form, store#R1288 says what can differ (E217).
@@ -548,8 +548,8 @@ flowchart TD
 
 ### UC31
 
-- **R294** (assumed) A question for the members of a set, or for what connects a datum, can name conditions. A condition names a role and, when wanted, other datums, each with a role or with any role. It leaves a member or a match out when the question for what connects that member or match in that role, and those other datums so (R260), finds something under the same settings and in the same scope, also when that is not seen in the view (store#R12). One condition that does so is enough (E237, E239).
-  <!-- ail sdd.from: UC31; sdd.decided-by: decisions#{D87, D221} -->
+- **R294** (assumed) A question for the members of a set, or for what connects a datum, can name conditions. A condition names a role and, when wanted, other datums, each with a role or with any role. It leaves a member or a match out when the question for what connects that member or match in that role, and those other datums so (R260), finds something at the same moment and in the same scope, whoever recorded it, and also when it is not seen in the view (store#R12). One condition that does so is enough (E237, E239).
+  <!-- ail sdd.from: UC31; sdd.decided-by: decisions#{D87, D221, D233} -->
 - **R295** (assumed) A condition can name a step, which is a role. It then looks at the datums that the member or the match itself connects in that role, in place of the member or the match, and leaves it out when it finds something for one of them. A member or a match that connects none in that role is not left out by it (E237, E239).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 - **R296** (assumed) A condition can name the recording: with the role recorded, and an author in the role by, it leaves out what that author captured, whether or not that author counts, and in every scope the question asks about (E237, E239).

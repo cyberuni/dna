@@ -1076,6 +1076,8 @@ The switch, 2026-12-27 (decisions#D226): A name is looked for in the view in use
 
 Round 1 of the judge on the switch, 2026-12-28: J205: the exception was lost. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): Nobody could ask for all that Hanna said in the store. The reason to refuse it was that `--only` needed a view. Updated: text.
+
 ## R883
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an instance, so each command that reads one must be able to name it.
@@ -2575,3 +2577,7 @@ The switch, 2026-12-27 (decisions#D227): The word has a shorter name. Updated: t
 The switch, 2026-12-27 (decisions#D227): Without the note, a person who goes on typing `from` would not know why the older facts are elsewhere. Added.
 
 Review of the switch, 2026-12-27: F4: R888 says what is told of a new field, whether the store has older facts or not. Updated: text.
+
+## R1290
+
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): A reader of what Hanna said has to see that Ada corrected it since. Added.

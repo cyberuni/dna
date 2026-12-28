@@ -12,6 +12,8 @@ The specification, "Kept answers and staleness", use U4 of the plan, and the las
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): Whose datums count changes nothing in the answer (R813), and is no input any more. Updated: inputs.
+
 ## UC34.1
 
 Induced from the source it names.
@@ -138,6 +140,8 @@ The switch, 2026-12-27 (decisions#D221): What holds is asked of the whole store,
 
 Round 1 of the judge on the switch, 2026-12-28: J113: it leans on the one rule. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J13: What is stale is judged by the whole store in each question, so R816 is gone. Updated: text.
+
 ## R814
 
 "Who is Ann at chapter 10?" is the best test of the model.
@@ -153,6 +157,8 @@ A drop keeps what a dropped answer was derived from. Updated through the command
 A stranger who takes back the claim is not counted either, so DNA would say fresh and be wrong.
 
 The switch, 2026-12-27 (decisions#D221): Without that every source is counted, whatever the view. Updated: text.
+
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J13: What is stale is judged by the whole store (R813), so a source is not unknown because of who recorded it. Removed.
 
 ## R817
 
@@ -334,9 +340,13 @@ The switch, 2026-12-27 (decisions#D221): What holds is asked of the whole store.
 
 Round 1 of the judge on the switch, 2026-12-28: J113: it leans on the one rule. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): What holds in the place of a datum is judged by the whole store, whomever the question names. Updated: text.
+
 ## UC50
 
 Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is the agent's choice. Added.
+
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): Whose datums count changes nothing in the answer (R813), and is no input any more. Updated: inputs.
 
 ## UC50.1
 
@@ -351,6 +361,8 @@ Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is 
 Asked for by a cold judge of the spec, 2026-12-26 (decisions#D150). The form is the agent's choice. Added.
 
 Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
+
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): Whose datums count changes nothing here. Updated: text.
 
 ## R1152
 

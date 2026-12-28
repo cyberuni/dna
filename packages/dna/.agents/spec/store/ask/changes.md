@@ -192,6 +192,8 @@ The switch, 2026-12-27 (decisions#D221): Only a question that names whose datums
 
 Round 1 of the judge on the switch, 2026-12-28: J101 to J104: it leans on the one rule. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J101: It is so in each question. What a question picks by who recorded it, R239 says. Updated: text.
+
 ## R209
 
 The specification, "Capturing": a replacement stands in the place of what it replaced.
@@ -416,6 +418,8 @@ The switch, 2026-12-27 (decisions#D221): A question for one person looks in the 
 
 Round 1 of the judge on the switch, 2026-12-28: J101 to J104: it leans on the one rule. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J13, J17, J101, J114, J115: The first form made of such a question a store of its own, in which only these people count. So each rule on what holds needed an exception for it. Now it only picks, and the rest is as in any other question. The flag of the command line is gone from it. Updated: text.
+
 ## R240
 
 The specification: a reader who asks can see it.
@@ -427,6 +431,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 The switch, 2026-12-27 (decisions#D221): A question in a view counts everyone by itself, so asking for everyone now means the whole store. Updated: state, text.
 
 Round 1 of the judge on the switch, 2026-12-28: J102: it leans on the one rule, which says what a view beside it decides. Updated: text.
+
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): What Hanna said in the whole store can be asked for. Updated: text.
 
 ## R243
 
@@ -797,6 +803,8 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. A me
 decisions#D87
 
 The switch, 2026-12-27 (decisions#D221): A message that was answered in another view is answered. So the wait is over there too (K36), and a list of what is left and the inbox agree. Updated: text.
+
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J13: The same settings had the condition count only the people that the question names, and store#R12 the whole store. Updated: text.
 
 ## R295
 

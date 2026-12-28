@@ -255,8 +255,8 @@ flowchart TD
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D151, D221} -->
 - **R1132** (assumed) A request to remove a removal brings back what that removal took away, as far as nothing else removes it. When the removal had itself brought something back, that is removed again. Of several merged datums of which one was erased as a whole since, the others come back, and the erased one stays removed. The answer says which datums are there again and which are removed, and by what those still are (E910).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1133** (assumed) Anyone can remove what somebody else recorded, in whichever view, and the removal counts for every question but one that names whose datums count and does not name who removed it (ask#R239). It can be taken back by anyone (R1132) (E910).
-  <!-- ail sdd.from: UC51, ask#R1032; sdd.decided-by: decisions#{D151, D221, D222} -->
+- **R1133** (assumed) Anyone can remove what somebody else recorded, in whichever view, and the removal counts in every view. It can be taken back by anyone (R1132) (E910).
+  <!-- ail sdd.from: UC51, ask#R1032; sdd.decided-by: decisions#{D151, D221, D222, D233} -->
 - **R1134** (assumed) A request to remove is refused for a word of the starting vocabulary, a recording, a record of an erasure, a drop, or a copy (K35 of the parent), a merge, a part of a view, and a withdrawal. The refusal names the cause (E911).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1135** (assumed) A request to remove a datum that is in use as a field is refused. It is in use while some view reads it by a rule, or some fact in that field, whoever recorded it and in whatever scope, is now neither corrected nor removed by anybody, and is about something that is not now removed (E911).

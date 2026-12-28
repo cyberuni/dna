@@ -117,7 +117,7 @@ Risk: a port that is too generic hides what the engine is good at. Ports are nam
 asks, such as "what is attached to this datum in this role", not for tables.
 
 **D19. A query says whose datums count.** Agent, from F32 in [model findings](model-findings.md).
-A question counts everybody, unless it names whose datums count (D221).
+A question counts everybody, and can pick what some people said (D233).
 Why: a reader can still ask what one person said, whoever corrected it since.
 Alternative: let only a datum's owner attach corrections. Rejected because it ends openness, and because a
 rejected correction is still worth recording.
@@ -1042,7 +1042,7 @@ What would change it: people of one name who share a store and do not want to be
 
 **D163. `--all` needs no view.** Owner, on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221) and in [an answer there](https://github.com/cyberuni/dna/issues/100#issuecomment-8063912084): `--all`, before `--include-all`, counts what anyone recorded and works without a view. The owner had also asked there that the only view of a store be used without naming it, and decided otherwise later (D176).
 The agent chose the rest. A refusal for a view that is not named names views, and offers the same command with `--view`. The coordinator asked for this after trying it by hand. The owner then asked what happens with 50 views. So the refusal names 3 at most, and of more it takes the newest. Which view the offered commands name is now D232. Both messages counted the views at first, such as "the store has two views now". On 2026-12-27 the owner said of that: "maybe don't need to count and or maybe showing the hierarchy of views?" So they only say what to do, and the names and numbers stay in the rows below. The new words are the coordinator's. DNA does not go on in the first view by itself, because what was recorded would then be read by a view that nobody chose.
-Without a view, each field is read as a view that sets no rule reads it, and an alias, a name, and a field as anybody recorded them. `--only` still needs a view, because the persons it names are read in one. The request `get` takes `only: "every"` too, so that the command line can read names and what became of a datum in the same way.
+Without a view, each field is read as a view that sets no rule reads it, and an alias, a name, and a field as anybody recorded them. `--only` with `--all` needs none either (D233). The request `get` takes `only: "every"` too, so that the command line can read names and what became of a datum in the same way.
 What would change it: a store in which reading everything by default helps nobody.
 
 **D164. Each group of commands gets a page, and its options come from the help.** Owner, on 2026-12-26, who asked whether one page for the whole command line should be split, and agreed to a page for each group
@@ -1210,11 +1210,11 @@ Alternative: to keep it in the service, for the question as of now, until one of
 What would change it: a view through about 1,000 others, or one with a list of far more than 10,000 members, that people really ask.
 
 **D221. The view decides what is seen, and the whole store what holds.** Agent, on 2026-12-27, assumed but for what is named here. It is step 5 of the build that the owner chose on [dna#161](https://github.com/cyberuni/dna/issues/161), and puts D165 in force.
-Before, a view was a list of authors, and that list answered two questions at once: does this hold, and is it shown. Now every datum counts, unless the question names whose datums count (K18), and one rule says what a view does to an answer (R12 of the [store spec](../.agents/spec/store/README.md)): only what is seen there is given, and what is not seen still corrects, removes, merges, ends, and answers. So no statement of asking needs an exception of its own.
+Before, a view was a list of authors, and that list answered two questions at once: does this hold, and is it shown. Now every datum counts (K18), and one rule says what a view does to an answer (R12 of the [store spec](../.agents/spec/store/README.md)): only what is seen there is given, and what is not seen still corrects, removes, merges, ends, and answers. So no statement of asking needs an exception of its own.
 
 - A message that is answered in another view is answered. The wait is over in each view, and a list of what is left says the same as the inbox.
-- `--only Hanna` gives what Hanna said that is seen in the view asked, also after somebody else corrected it. The owner wanted the second (Q140). The first is the proposal of Q146, assumed (Q207 of the ask spec).
-- A note of Hanna that Ada withdrew brings itself into no view any more. `--only Hanna` gives what Hanna said, so it takes such a note as in the view, as a question for history does (R1202). Else it would hide what the owner wanted to see.
+- `--only Hanna` gives what Hanna said that is seen in the view asked, also after somebody else corrected it. The owner wanted the second (Q140). The first is the proposal of Q146, assumed (Q207 of the ask spec). How it does so is D233.
+- A note of Hanna that Ada withdrew brings itself into no view any more. `--only Hanna` gives what Hanna said, so it sees such a note as a question for history does (R1202). Else it would hide what the owner wanted to see.
 - `--all` asks for the whole store. A view that is named beside it says how a field is read, and where a name is looked for first.
 - What an answer or a text rests on is judged by the whole store. A text goes stale by a correction in another view, and an edit that names a source that ended there is refused. The rule in two steps for sources that a view did not count is gone.
 - A datum that is named by its identity counts as in the view for that one question, so what is said about it is found, and the answer says that it is not in the view (D230).
@@ -1327,6 +1327,20 @@ A command that needs a view and names none is refused, and offers the same comma
 Now one rule holds for each command (reach#R1183). In a store with one view the offer names it, because there is nothing to choose. With several the refusal lists views, and the offers have a placeholder. An erasure is offered without `--yes`.
 Alternatives: the command with each of the views, which makes long lists of offers; or a rule only for the commands that take something away, which leaves `DNA_VIEW`.
 What would change it: agents that fail to fill in the placeholder, though the views stand beside it.
+
+**D233. `--only` picks from what was said.** Agent, on 2026-12-28, assumed. Decided by the coordinating agent, after two rounds of the judge on the switch and a reviewer who tried to break the wording.
+The owner wants `--only Hanna` to give what Hanna said, also after somebody else corrected it (Q140). The first form made of such a question a store of its own, in which only Hanna counts. So each rule on what holds, on merges, on what is stale, and on conditions needed an exception for it, and two rounds of the judge found the gaps between them.
+Now the question works like any other, and only picks what these people recorded and did not take back themselves (ask#R239). What became of it since is marked, by the whole store, so nobody takes an old word of Hanna for what holds.
+
+- Ada merges Tom, whom Hanna called a nurse, with Thomas, whom Hanna called a cook. Both are given, because Hanna spoke of two people.
+- Hanna says nurse, Ada replaces it with doctor, and Hanna replaces that with king. Only king is given, because Hanna took nurse back by it.
+- Ada removes Tom, or withdraws a note of Hanna. What Hanna said is given, with the mark. What was erased stays gone, and what the view takes out is not given.
+- Hanna and Ben are one group: when Ben corrected Hanna, only the word of Ben is given.
+- `--all --only Hanna` gives all that Hanna said in the store. It was refused, because the names were read in a view, and that is so no more.
+- Whether a kept answer is stale does not depend on it, so derive#R816 is gone.
+
+Alternatives: the first form; or to give only what still holds of what Hanna said, which hides what the owner wants to see.
+What would change it: people who take a marked answer for what holds.
 
 ## Known tensions
 

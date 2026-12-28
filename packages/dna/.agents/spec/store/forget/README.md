@@ -146,8 +146,8 @@ flowchart TD
   <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D222 -->
 - **R417** (induced) A replaced fact to which anything else is attached stays after a drop, and can be read (E407).
   <!-- ail sdd.from: UC14, dna-spec -->
-- **R418** (assumed) A drop takes a fact only when it is corrected (K24) both in the whole store and for a question that counts only who recorded it (ask#R239). So what Hanna said, and somebody else replaced, stays, and a question for what Hanna said still gives it. And when Hanna replaced one value by another, and Ada withdrew the second, the first holds again and stays (E407).
-  <!-- ail sdd.from: UC14; sdd.decided-by: decisions#{D19, D221} -->
+- **R418** (assumed) A drop takes a fact only when it is corrected in the whole store (K24), and also by who recorded it, as ask#R239 has it. So what Hanna said, and somebody else replaced, stays, and a question for what Hanna said still gives it. And when Hanna replaced one value by another, and Ada withdrew the second, the first holds again and stays (E407).
+  <!-- ail sdd.from: UC14; sdd.decided-by: decisions#{D19, D221, D233} -->
 - **R419** (induced) A fact that was withdrawn with nothing in its place stays after a drop (E407).
   <!-- ail sdd.from: UC14, dna-spec -->
 - **R420** (induced) A question says that history was dropped when, before the drop, its answer would have held the dropped fact, or would have been different without it apart from what a replacement took over from it (E411).

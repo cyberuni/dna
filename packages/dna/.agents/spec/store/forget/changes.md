@@ -166,6 +166,8 @@ The switch, 2026-12-27 (decisions#D221): S2 of dna#161. By the old words, what s
 
 Review of the switch, 2026-12-27: F6: a drop could delete the value that holds now. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): It means the same as ask#R239 by what a person corrected. Updated: text.
+
 ## R419
 
 The specification lets an instance drop facts that were replaced, and no others.

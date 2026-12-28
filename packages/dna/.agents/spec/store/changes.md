@@ -372,6 +372,8 @@ An independent review found that a removal copied the value into a replacement, 
 
 The switch, 2026-12-27 (decisions#D221): The view decides what is seen, and not what counts. Updated: state, text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J3, J12 to J14: Who recorded a datum decides nothing about what counts. A question that names whose datums count picks from what was said (ask#R239). Updated: text.
+
 ## K19
 
 The specification, "Time". Its list of what a replacement takes over does not name the source. Without it, a correction by someone else would bring back the older fact that the corrected one had ended. Reported as a gap of the specification.
@@ -634,6 +636,8 @@ Round 1 of the judge on the switch, 2026-12-28 (decisions#D221): J3, J101 to J10
 
 Round 2 of the judge on the switch, 2026-12-28: J15: A question can also ask for what was corrected or removed, and gets it. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J12, J13, J17: This said for a question that names whose datums count what holds, what is seen, how a field is read, and which things are given. All of that is as in any other question now, and ask#R239 says what is picked. Updated: text.
+
 ## R13
 
 The specification, "Instances", and D23.
@@ -689,6 +693,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 The switch, 2026-12-27 (decisions#D222): Who says something gives no permission. Updated: state, text.
 
 Round 1 of the judge on the switch, 2026-12-28: J3: the reading rules of a view count in each question. Updated: text.
+
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J14: The exception it guarded against is gone. Updated: text.
 
 ## R19
 
@@ -1202,6 +1208,8 @@ The owner, 2026-12-27 (https://github.com/cyberuni/dna/issues/161#issuecomment-8
 
 The switch, 2026-12-27 (decisions#D221): The definition is in force, so the words about when it takes effect go. The term now names what the rest of it says. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J12: The exception is not needed, because no question works out a view by its own people. Updated: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1624,6 +1632,8 @@ Review of the switch, 2026-12-27: A full stop was missing. Updated: text.
 
 Round 1 of the judge on the switch, 2026-12-28 (decisions#D221): J3: a note of Hanna that Ada withdrew was in no view, so a question for what Hanna said did not give it, which the owner wanted (Q140). Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J12, J114: ask#R239 leans on this statement, and needs no place in it. Updated: text.
+
 ## R1203
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G10 of the plan. K26 says how it is until the switch.
@@ -1640,6 +1650,8 @@ The owner answered Q200, 2026-12-28 (decisions#D231): how a program records a su
 
 Round 1 of the judge on the switch, 2026-12-28: J3: the exception is named. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J3: A merge holds in each question. Updated: text.
+
 ## R1204
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to a border that leaves out who recorded something (Q115: "yes"), and that corrections and removals hold for the whole store (Q131: "yes to all").
@@ -1651,6 +1663,8 @@ Cold judge, 2026-12-27, second round: J14. The owner agreed to the rule, and the
 The switch, 2026-12-27 (decisions#D221): The definition is in force, so the words `In the new views` go. Updated: text.
 
 Round 1 of the judge on the switch, 2026-12-28 (decisions#D224): J3, J4: the two exceptions are named. Updated: text.
+
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J14: A question that names whose datums count is no exception any more. Updated: text.
 
 ## R1205
 

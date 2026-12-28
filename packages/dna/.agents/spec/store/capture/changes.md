@@ -472,6 +472,8 @@ the second round of the judge found it, after the review of dna#147 Updated thro
 
 The switch, 2026-12-27 (decisions#D221): A removal holds for the whole store, a view included, and gives way to nobody's permission. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): What a question picks by who recorded it, ask#R239 says. Updated: text.
+
 ## R1134
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.

@@ -446,6 +446,8 @@ As UC51. Added.
 
 The switch, 2026-12-27 (decisions#D222): Who asks decides nothing. Updated: text.
 
+After the first reading of the switch, 2026-12-27 (decisions#D229): As R1137. Updated: text.
+
 ## R1130
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -503,6 +505,8 @@ Independent review, 2026-12-27, F316: a view made by hand that includes nobody m
 The rethink after round 2 of the judge, 2026-12-27: what it said of a view that never included anybody is cut (Q78 of the parent). Updated: text.
 
 The switch, 2026-12-27 (decisions#D222): Who asks decides nothing. That the view in use is not removed guards against a mistake, and stays. Updated: text.
+
+After the first reading of the switch, 2026-12-27 (decisions#D229): A removal is recorded in the view that it removes, so a request may name that view. The guard is for the view that is fixed. Updated: text.
 
 ## R1138
 

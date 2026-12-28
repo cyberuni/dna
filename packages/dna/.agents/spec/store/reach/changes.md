@@ -1082,6 +1082,8 @@ Cold judge, 2026-12-27, seventh round: J1. The owner accepted the spec with this
 
 The switch, 2026-12-27 (decisions#D176): No view is used by default, also when there is only one. Updated: text.
 
+After the first reading of the switch, 2026-12-27 (decisions#D229): R1181 says it of what removes a view or brings it back. Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -2154,6 +2156,8 @@ The reviewer of the code tried it, 2026-12-27 (decisions#D158): the text said mo
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
+After the first reading of the switch, 2026-12-27 (decisions#D229): R1181 says it of a view. Updated: text.
+
 ## R1171
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -2294,6 +2298,8 @@ Cold judge, 2026-12-27, sixth round: J1. It needs no view in use, as DNA does it
 
 The switch, 2026-12-27 (decisions#D221): A view tells what it includes and takes out, and nobody is allowed to erase by it. Updated: text.
 
+After the first reading of the switch, 2026-12-27 (decisions#D229): No other view is needed to remove a view or to bring it back. Updated: text.
+
 ## R1181
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -2325,6 +2331,8 @@ Cold judge, 2026-12-27, after the rethink: J8, the first view stays also where n
 The rethink after round 2 of the judge, 2026-12-27: what it said of a view that never included anybody is cut (Q78 of the store). Updated: text.
 
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. That a view is removed from another one, and that the built-in one stays, guards against mistakes. The other view is chosen because the command is about views, and it is told in the answer, so it is no view used by default for what a person records. Updated: text.
+
+After the first reading of the switch, 2026-12-27 (decisions#D229): Without a named view, the command took the view that was set up first, which is a view by default (store#R1214). It is recorded in the removed view now, needs no view in use, and is not refused as `no-view`. Updated: text.
 
 ## R1182
 
@@ -2365,6 +2373,8 @@ F162 of the second review of dna#147 Updated through the command: text.
 the judge of the specs, in the round after the second review of dna#147 (J22) Updated through the command: text.
 
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
+
+After the first reading of the switch, 2026-12-27 (decisions#D229): What brings a view back needs no other view, so it is offered also when every view is removed. Updated: text.
 
 ## R1240
 
@@ -2461,6 +2471,8 @@ The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27.
 The final text of R1200 of the store, 2026-12-27: `view add --view` does not name a view for the recording. Asked for by the coordinating agent. Updated: text.
 
 The switch, 2026-12-27 (decisions#D175): What `--view` means there was decided by the owner (Q182 of dna#161). Updated: text.
+
+After the first reading of the switch, 2026-12-27 (decisions#D229): `view remove` takes no other view as the one in use. Updated: text.
 
 ## R1258
 

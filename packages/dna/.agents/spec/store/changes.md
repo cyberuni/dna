@@ -1540,6 +1540,8 @@ The switch, 2026-12-27 (decisions#D223): A request that sets up a view names no 
 
 The switch, 2026-12-27 (decisions#D228): The owner answered Q197 of dna#161 with a built-in view that saves the records of erasures, and agreed to its name `dna:erasures` (Q199). So an erasure has a line of its own before the view that a request names. That it comes before that one was asked and is answered by it. Updated: text.
 
+After the first reading of the switch, 2026-12-27 (decisions#D229): To remove a view and to bring it back is a change of that view too. Updated: text.
+
 ## R1201
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G9 of the plan.

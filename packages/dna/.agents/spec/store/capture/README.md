@@ -91,8 +91,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC51.2** (assumed) It is removed already, or is back already: refused (E912).
     <!-- ail -->
-  - **UC51.3** (assumed) The datum is the view in use, or the one that always stays: refused (E913).
-    <!-- ail sdd.decided-by: decisions#D222 -->
+  - **UC51.3** (assumed) The datum is the view that is fixed for the way into DNA, and the request names none, or it is the view that always stays: refused (E913).
+    <!-- ail sdd.decided-by: decisions#{D222, D229} -->
 
 ## Decision graph
 
@@ -121,7 +121,7 @@ flowchart TD
   Z -->|E910: it can be removed| z1[A removal of it]
   Z -->|E911: it is a word, a field in use, or something that a removal does not end| z2[Refused, saying why]
   Z -->|E912: it is removed already, or is a removal that is itself removed| z3[Refused, naming what removed it]
-  Z -->|E913: it is the view in use, or the view that always stays| z4[Refused, saying why]
+  Z -->|E913: it is the view that is fixed for the way into DNA, and the request names none, or the view that always stays| z4[Refused, saying why]
 ```
 
 ## Criteria
@@ -263,8 +263,8 @@ flowchart TD
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1136** (assumed) A request to remove what is removed already is refused, and names each removal with who recorded it and when. A datum whose merged whole is not removed is not refused as removed already (K60 of the parent). A request to remove a removal that is itself removed is refused in the same way. One for a datum that was corrected is refused, naming what is in its place. One for a datum that is in a scope with a timeline of its own is refused, because it cannot end now (E912).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D151, D221} -->
-- **R1137** (assumed) A request after which the view in use would be removed is refused, and nothing is recorded. In a request, the view that always stays comes before this (R1140, R1141) (E913).
-  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D151, D222} -->
+- **R1137** (assumed) A request that names no view, and after which the view that is fixed for its way into DNA (R24 of the parent) would be removed, is refused, and nothing is recorded. In a request, the view that always stays comes before this (R1140, R1141) (E913).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D151, D222, D229} -->
 - **R1138** (assumed) The answer to a request to remove gives the identity of the removal, the datums that it names, the point of the change, and how many facts link to them as their value, looking at no more than 100,000. For something that was brought back it gives each of its aliases that leads to another datum too by now, with that datum (E910).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1139** (assumed) The checks of a request to remove and the capture are one step, so of two such requests for one datum at once, one is refused (E912).

@@ -378,7 +378,14 @@ fn not_offered(commands: &[Vec<Word>], left_out: &[String], typed: &[String], sa
         let Some(link) = text.strip_prefix('@').filter(|link| link.starts_with('@')) else {
             continue;
         };
-        let was_link = typed.iter().any(|word| word.contains(link)) && !typed.iter().any(|word| word.contains(text));
+        // As a value or a word of its own: the same text inside another value says nothing of the link.
+        let is_typed = |text: &str| {
+            let mut values = typed
+                .iter()
+                .flat_map(|word| [Some(word.as_str()), pair(word).map(|(_, value)| value)]);
+            values.any(|value| value.is_some_and(|value| value.trim() == text))
+        };
+        let was_link = is_typed(link) && !is_typed(text);
         if was_link && !said.contains(text) && !links.contains(&link) {
             links.push(link);
             notes.push(format!("{link:?} does not link, so it is offered as a text, {text:?}"));

@@ -909,6 +909,8 @@ fn what_is_left_out_is_told_as_it_was_typed() {
     assert!(out.contains("\\\"x\\\" and \\\"é=3\\\" are left out"), "{out}");
     let out = told(&["datum", "add", "N", "é=@nobody", "a b=@who"]);
     assert!(out.contains("\\\"é=@nobody\\\" is left out"), "{out}");
+    let out = told(&["fact", "add", "tom", "a b=@nobody", "note=write @@nobody"]);
+    assert!(out.contains("\\\"@nobody\\\" does not link"), "{out}");
     let out = told(&["fact", "edit", "tom", "é", "3"]);
     assert!(
         out.contains("cannot be the name of a new field") && out.contains("begins with a letter"),

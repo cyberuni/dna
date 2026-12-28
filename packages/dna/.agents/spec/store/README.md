@@ -174,6 +174,8 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.decided-by: decisions#{D227, D228, D251} -->
 - **K75** (assumed) Name of a field: what follows `field:` in an alias that begins so, in whatever letter case. DNA finds a field by it (commands#R880). It fits when it is one letter from A to Z, in upper or lower case, and after it any number of such letters, digits from 0 to 9, `_`, and `-`, such as `due_date`. An identity, by which a field can be typed too, is no name.
   <!-- ail sdd.decided-by: decisions#D250 -->
+- **K85** (assumed) Field: a word of DNA (K74), a datum with an alias that begins with `field:`, or a datum that some datum names as a field or reads by a rule, in any scope and by whoever recorded it. So one that nobody used yet is a field too.
+  <!-- ail sdd.decided-by: decisions#{D123, D275} -->
 
 ## Goals
 
@@ -591,8 +593,8 @@ flowchart TD
   <!-- ail sdd.from: UC*; sdd.decided-by: decisions#{D227, D254} -->
 - **R1293** (assumed) No field gets a new name that does not fit (K75). A name is new for a field when the store holds no alias, in effect or not, that gave it to that field, in whatever letter case. A command, a request, or a capture, also a raw one, that would give a datum such an alias, for example `field:due date`, `field:github:state`, or `field:dna:sort`, is refused, and nothing is recorded. The refusal tells the text, and what is wrong with it: that nothing follows `field:`, that it does not begin with a letter from A to Z, or the first character that does not fit. A name that is not new works as before in every command, request, and view, also after the store got the form of R1255. Nothing else is checked for this: no other alias, also when it is one of a field, no name of a thing, a view, or a person, and no other text.
   <!-- ail sdd.from: UC*; sdd.decided-by: decisions#{D250, D252} -->
-- **R1294** (assumed) Nobody records a new fact in the field `dna:type`, because a later DNA settles what one says there. A command, a request, or a capture, also a raw one, that holds a datum which connects `dna:type` in the role `field` is refused, and nothing is recorded. So is an edit of a fact in that field. What a thing is can be said as before by a typing, which connects the roles `typed` and `type`. Nobody records a datum either that connects something in the role `may_erase`, or that replaces or follows one that does, because the role has no effect any more: a view allowed an erasure with it in DNA 0.1.0, and now anybody can erase (forget#R409). It is refused in the same way. What an older DNA recorded in `dna:type` or with `may_erase` stays, is shown and found as before, and can be removed and erased.
-  <!-- ail sdd.from: UC*; sdd.decided-by: decisions#{D254, D268} -->
+- **R1294** (assumed) Nobody records a new fact in the field `dna:type`, because a later DNA settles what one says there, or in `dna:by`, because DNA fills that one in itself (ask#R1330). A command, a request, or a capture, also a raw one, that holds a datum which connects one of the two in the role `field` is refused, and nothing is recorded. So is an edit of a fact in one of them. What a thing is can be said as before by a typing, which connects the roles `typed` and `type`. Nobody records a datum either that connects something in the role `may_erase`, or that replaces or follows one that does, because the role has no effect any more: a view allowed an erasure with it in DNA 0.1.0, and now anybody can erase (forget#R409). It is refused in the same way. What an older DNA recorded in `dna:type`, in `dna:by`, or with `may_erase` stays, is shown and found as before, and can be removed and erased.
+  <!-- ail sdd.from: UC*; sdd.decided-by: decisions#{D254, D268, D277} -->
 
 ## Open questions
 

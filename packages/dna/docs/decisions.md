@@ -1262,9 +1262,9 @@ The prefix is the name of the store that a name comes from, and `dna` is the sto
 What is built now is the prefixes `dna:` and `dna_log:` (D228), and that names which begin so are kept for DNA (R1279). Stores as things, and other prefixes, such as `github:`, are a direction only. They come with dna#205, after 0.2.0.
 `dna datum add Tom from=Oslo` put the fact in DNA's own word `from`, and said nothing. In the new views each word is in every view (D165), so that fact would be seen everywhere. The rest is the agent's, assumed (K74, R1279, R1280 of the store spec). That a word has `_` in place of a space is D251.
 
-DNA had 55 words, and has 57 with `excludes` and the view of erasures. That one has the prefix `dna_log:`, because it is of one store (D228). All others have `dna:`:
+DNA had 55 words, and has 58 with `description` (D276), `excludes` and the view of erasures. That one has the prefix `dna_log:`, because it is of one store (D228). All others have `dna:`:
 
-- What a thing is called, what a message says, and whom it is about: name, text, mentions.
+- What a thing is called, what it is for, what a message says, and whom it is about: name, description, text, mentions.
 - Facts and recordings: subject, field, value, because, added beside, recorded, by, recorded in, from, why.
 - Time and change: starts at, ends at, follows, timeline, replaces, withdraws, confirms, removes, happened, recorded wrongly.
 - Sets and identity: member, set, claimed in, alias, duplicate, of.
@@ -1527,6 +1527,43 @@ The judge found two offers that would be refused. `view show` offered `set show`
 With a wrong `DNA_VIEW`, what unsets it comes first, because that mends the cause. The other steps are those that are offered without that setting, and are run after it. So none names a view only because of the wrong setting: `view add` with `--view` would make the new view a part of that one.
 Alternative: a rule for each command that offers something, by which each new offer can be wrong again.
 What would change it: an offer that nobody can make so that it works.
+
+**D275. The fields of a view can be listed, and a field can be made before it is used.** The owner asked for it on 2026-12-27 ([dna#168](https://github.com/cyberuni/dna/issues/168)): "the user can ask within the view what kind of fields there are, and it should get the list of datums that are used as fields inside that view." To the group `dna field` with `list`, `show`, `add`, and `change` (Q129) the owner said "yes".
+The rest is the agent's, on 2026-12-28, assumed. A field is told by its alias or by its use, as before (store#K85), and has no type of its own. So one that nobody used yet is a field by its alias, and a store of 0.1.0 needs no change.
+The list is in the order of the names, because who looks for a field looks for a name, and because an order by use would count every field first. A count of a field stops at 1,000 facts, so a field of a million costs no more than one of a thousand.
+DNA's own fields are shown apart, and only those that are used there. Who asks which fields there are should learn that `dna:name` is there before making `title`. Between the others they would take places of the 30 that are shown, and all 58 words would hide the few that a person made.
+A field is found from every view, so the list says how many are not in this one.
+Room for the types of [dna#193](https://github.com/cyberuni/dna/issues/193) (D240): no option, column, or word called `type` or `value_type` is used here.
+Alternatives: a datum that says that something is a field, which would be a second way to tell the same; a column `built_in` in one table.
+What would change it: views with hundreds of fields, where words to look for would help more than a list.
+
+**D276. What a field is for is a fact in a word of its own, `dna:description`.** The owner on a field: "you have some description to describe what it is" ([dna#161](https://github.com/cyberuni/dna/issues/161), Q114). That it is a word of DNA is the agent's, on 2026-12-28, assumed.
+The plan had a plain field `description`, because a store of 0.1.0 may have one of that name. Since every word of DNA has its prefix (D227), the two do not meet. A plain field could also be renamed, or exist twice, and DNA would no longer know which one to show.
+Every datum can have a description, because a rule only for fields would be an exception. `datum search` finds a field by the words of its description, as it finds any thing by a fact.
+The store gets a newer form, because an older DNA does not know the word. If it comes in one release with another new word, one new form holds both.
+Alternative: `dna:text`, which needs no new word. But it holds what a message or a note says, so a note that is described would have two texts, and nobody could tell which is which.
+What would change it: a description that has to say more than words, such as an example that DNA checks.
+
+**D277. `dna:by` is a field that DNA fills in.** The owner on 2026-12-27: "What we could do is make the by field one of the built-in fields." To a built-in field that DNA fills in and nobody can change afterwards (Q149 of dna#161), the owner said "yes".
+The rest is the agent's, on 2026-12-28, assumed. The proposal of that day had it as plain `by`, and refused `fact add Milk by=Ben`. A day later the owner said of the prefix: "Let's not do no exceptions. Keep the data consistent." (D227). So the field of DNA is `dna:by`, that one is refused, and plain `by` is a field of the person, as `name` is. Whoever types it is told that DNA has a word of its own, and what it says.
+It is answered from the recording, and not recorded once more as a fact, because two places for one thing could differ. The fact that is shown is the recording, by its identity, because that is what says it.
+What a store of 0.1.0 holds in it stays and is shown beside it, by the rule for every such word (store#R1280).
+The refusal offers `by=Ben`, and not `author=Ben`, because it is the rule that `dna:type` has already.
+`recorded_at` is left out. It is no word of DNA, and a question for a day would need the comparisons of dna#193.
+Alternative: to keep plain `by` from everybody, which would be the one exception to the prefix.
+What would change it: people who record `by=Ben` and then read it as DNA's.
+
+**D278. A field that gets a new name is still found by the older one, and a second of one name is made only on purpose.** Agent, on 2026-12-28, assumed, but for the last part. To a field that normally exists once in the whole store, with a way to keep two apart on purpose (Q114 of dna#161), the owner said "yes".
+A program or an agent that knows the older name goes on typing it. If it led nowhere, the next `fact add` would make a second field, without a word, and part the facts. So it stays an alias, and `alias remove` frees it. The name that is shown is a fact in `dna:name`, as for every thing, so it has a history and is undone as any change.
+`--another` says that a second one is meant. It is refused where the first is in the view, because the text would then lead to several in that view, and no command could use it.
+Alternatives: the older name goes, as `alias change` does it, which is right for the alias of a thing, because a command that names it makes nothing; no `--another`, so that who wants two needs a raw capture.
+What would change it: many people who free the older name each time.
+
+**D279. DNA leads to the fields that are there, and does not ask for a description.** Agent, on 2026-12-28, assumed.
+An agent that records `occupation=nurse` where `job` is in use makes the mistake that costs most, because what is asked by `job` no longer finds it. So the answer that tells of a new field offers the list, where the descriptions are. The instructions say to look first.
+To suggest a description each time would be a line that most people pass over, for fields that are used once.
+Alternatives: to guess which field is meant by how its name is spelled, which does not find `job` for `occupation`; to refuse a new field until it is made with `field add`, which the owner's way to say a fact in one step speaks against (D123).
+What would change it: stores in which few fields have a description.
 
 ## Known tensions
 

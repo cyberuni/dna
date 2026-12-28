@@ -7,6 +7,7 @@ metadata:
   ail.imports.derive: ../derive/README.md
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
   ail.imports.datums: ../reach/datums/README.md
+  ail.imports.reach: ../reach/README.md
 ---
 
 # Ask
@@ -222,6 +223,18 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC52.2** (assumed) The question names a removed view by its name: refused (E922).
     <!-- ail -->
 
+### **UC53** (assumed) — See which fields there are (A6.1, A11.2)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D275; sdd.serves: store#{A6.1, A11.2} -->
+
+- **Trigger:** an actor is about to say something of a thing, or to ask by what was said, and wants to know in which field.
+- **Entry node:** `I`
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** the view in use, or the whole store; and, when wanted, one field, or how many and a field to go on after.
+- **Success:** each field, with what it is called, what it is for, and how often it is used.
+- **Extensions:**
+  - **UC53.1** (assumed) Nobody made a field there: the answer says so, and gives those of DNA (E929).
+    <!-- ail sdd.from: UC53 -->
+
 ## Decision graph
 
 ```mermaid
@@ -303,6 +316,9 @@ flowchart TD
   Y -->|E922: it names a removed view by its name| y3[Refused, giving its identity]
   Y -->|E923: the datum was brought back| y4[The answer from before the removal]
   Y -->|E924: it asks what is removed| y5[Each removal in effect]
+  I([A question for the fields])
+  I -->|E928: somebody made one that is there| i1[Each is given, with how often it is used]
+  I -->|E929: nobody did| i2[Told so, with the fields of DNA]
 ```
 
 ## Criteria
@@ -391,6 +407,9 @@ flowchart TD
   <!-- ail sdd.from: UC6, store#{K49, K36}; sdd.decided-by: decisions#{D119, D120} -->
 - **R1020** (assumed) The state of a field that is read for its facts says under `rule_set` whether a schema of the view sets a rule for the field, so that who reads it can tell a disagreement that an application expects from several values that may all be true (E208).
   <!-- ail sdd.from: UC6; sdd.decided-by: decisions#D147 -->
+
+- **R1330** (assumed) `dna:by` is a field that DNA fills in. Wherever a question names a field, `dna:by` holds one fact for the datum asked about: a link to who recorded it. So the state of Milk in that field gives Ada, and a search for the fact `dna:by` with Ada as its value gives each thing and note that Ada recorded, and none about which Ada only recorded a fact. That fact is the recording itself, by its identity. It has no start, and counts in every scope. Of datums that are merged, each has its own. A question for the state that names no field leaves it out, because each datum is given with its recording anyway. Nothing that changes, removes, or erases a fact acts on it. Facts that an older store holds in `dna:by` are given beside it (E208, E898).
+  <!-- ail sdd.from: UC6, UC9, UC49, dna-spec; sdd.decided-by: decisions#D277 -->
 
 ### UC7
 
@@ -594,8 +613,8 @@ flowchart TD
 
 ### UC48
 
-- **R1039** (assumed) A question for the newest things and notes gives the datums that somebody recorded for themselves, the one recorded last first (K25). A thing is a datum that connects nothing. A note is a datum of the kind `other` (R1040) that has a text or that answers another. What a datum is, is read from the datum and from what was recorded together with it, and nothing that anybody says of it later changes that. So a datum is neither when it is a fact, a membership, or `held`, whatever text it has, and when it is a part: when a datum of the same capture connects it as an alias, a field, a start, an end, a view, or how a view reads a field, or when the capture names it as its reason. A part, other than a reason, is a thing or a note all the same when that capture gives it a name or puts it in a set. A reason never is. An erased or dropped datum is not given. Where the view of erasures is asked, or one that includes it, also through others, the records of erasures in it are given too (store#R1278). With a view, only what is not corrected and not removed is given, and only what is in it (store#R1272) unless the question is of the whole store (store#R12), in whatever scope, with the state of each field that is asked for. Of those that were merged (E224) it then gives one: the first recorded of those that were merged into no other, or, when none of these is among them, the first recorded of the others. Where merges end in a circle, the first recorded of that circle counts as merged into no other. Without a view the whole store is looked at, nothing is merged, and no state is given (E896, E897).
-  <!-- ail sdd.from: UC48; sdd.decided-by: decisions#{D148, D221, D228} -->
+- **R1039** (assumed) A question for the newest things and notes gives the datums that somebody recorded for themselves, the one recorded last first (K25). A thing is a datum that connects nothing. A note is a datum of the kind `other` (R1040) that has a text or that answers another. What a datum is, is read from the datum and from what was recorded together with it, and nothing that anybody says of it later changes that. So a datum is neither when it is a fact, a membership, or `held`, whatever text it has, and when it is a part: when a datum of the same capture connects it as an alias, a field, a start, an end, a view, or how a view reads a field, when the same capture gives it an alias that begins with `field:`, or when the capture names it as its reason. A part, other than a reason, is a thing or a note all the same when that capture gives it a name or puts it in a set. A reason never is. An erased or dropped datum is not given. Where the view of erasures is asked, or one that includes it, also through others, the records of erasures in it are given too (store#R1278). With a view, only what is not corrected and not removed is given, and only what is in it (store#R1272) unless the question is of the whole store (store#R12), in whatever scope, with the state of each field that is asked for. Of those that were merged (E224) it then gives one: the first recorded of those that were merged into no other, or, when none of these is among them, the first recorded of the others. Where merges end in a circle, the first recorded of that circle counts as merged into no other. Without a view the whole store is looked at, nothing is merged, and no state is given (E896, E897).
+  <!-- ail sdd.from: UC48; sdd.decided-by: decisions#{D148, D221, D228, D275} -->
 - **R1052** (assumed) The answer for the newest things and notes says whether there are more, and gives the one to go on before. It gives 100 when the question names no number. A question can go on before any datum of the store, also one that is no thing or note. Read so to the end in a store that does not change, each is given once and none is left out (E896).
   <!-- ail sdd.from: UC48; sdd.decided-by: decisions#D148 -->
 - **R1053** (assumed) On a store of a DNA from before this question, it gives from the first request on the same answer as on a store that was made since (E896).
@@ -658,6 +677,15 @@ flowchart TD
   <!-- ail sdd.from: UC52; sdd.decided-by: decisions#{D151, D221, D222, D229} -->
 - **R1151** (assumed) A search and a question for words that also take what no longer holds find what is removed, and what goes with it, as before the removal. The answer says what removed each datum that is removed (R1145), and for what goes with one, what removed that one (E921).
   <!-- ail sdd.from: UC52, R1067; sdd.decided-by: decisions#D151 -->
+
+### UC53
+
+- **R1331** (assumed) A question for the fields gives each field (store#K85) that is in the view in use (store#K65), or, when it asks for the whole store, each that the store holds, but none that is removed, erased, or dropped. Those that are merged are one. They come in the order of their names, without regard to letter case, and those of one name in the order in which they were recorded. It gives 100 when the question names no number, and 1,000 at most, with the number of all as `count`, and can go on after one of them. DNA's own words are in every view, so they are not among these and are not counted. They come apart, as `built_in`: each in which a fact holds that is seen there, and always `dna:by`. When the store has fields that are not in the view, `not_in_view` says how many (E928, E929).
+  <!-- ail sdd.from: UC53; sdd.decided-by: decisions#D275 -->
+- **R1332** (assumed) Each field comes with its identity, its name as an answer calls it (reach#R1102), what holds for it in `dna:description`, and `used`: how many facts in it hold now, in whatever scope, and are seen in the view, or are in the store when that is asked. DNA looks at the 1,000 facts of a field that were recorded last. When there are more, `used` is what it found among these, and the answer says that it did not look at all. A word of DNA has the description that DNA gives it, and `dna:by` has no `used` (E928, E929).
+  <!-- ail sdd.from: UC53; sdd.decided-by: decisions#{D275, D276, D277} -->
+- **R1333** (assumed) A question for one field gives that one, also when it is not in the view, and says so then. Beside what R1332 says it has its aliases, its recording, the rule by which the view reads it, with whether the view sets that rule (R1020), and as `newest` the 5 facts recorded last of those that `used` counts (E928).
+  <!-- ail sdd.from: UC53; sdd.decided-by: decisions#D275 -->
 
 ## Open questions
 

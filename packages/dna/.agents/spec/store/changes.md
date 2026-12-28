@@ -2015,3 +2015,9 @@ Round 3 of the judge on the names of fields, 2026-12-28: J136: letter case makes
 The names of fields, 2026-12-28 (decisions#D254): The first of the [three refusals](https://github.com/cyberuni/dna/issues/161#issuecomment-8145884102) for the types of fields. Added.
 
 The commands on views, 2026-12-28 (decisions#D268): `may_erase` has no effect any more (F28 of the review of the switch). The same rule as for `dna:type`, so no new statement. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D277): the owner decided that nobody changes who recorded something (Q149 of [dna#161](https://github.com/cyberuni/dna/issues/161)). The same rule as for `dna:type`, so no new statement. Updated: text.
+
+## K85
+
+The commands on fields, 2026-12-28 (decisions#D275): commands#R880 had these words. The questions of ask need them too. Added.

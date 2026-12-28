@@ -130,6 +130,8 @@ Cold judge, 2026-12-27, seventh round: J2. The owner accepted the spec with this
 
 The commands on views, 2026-12-28 (decisions#D267): `thread` goes. How the point of `change list` is typed answers a part of Q203. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -220,6 +222,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The commands on views, 2026-12-28 (decisions#D261): What an item of the views shows has one home, and threads have no list. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -267,6 +271,8 @@ The owner asked on 2026-12-26 what a refusal says in a store with 50 views (deci
 Cold judge, 2026-12-26 (decisions#D163): two people could build it in two ways. Updated: text. Updated through the command: text.
 
 The commands on views, 2026-12-28 (decisions#D261): Threads have no list, and rows and views are not the same number in a tree. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
 
 ## R582
 
@@ -337,6 +343,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 The commands on views, 2026-12-28 (decisions#D267): `thread` goes. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
 
 ## R585
 
@@ -425,6 +433,8 @@ Review of the switch, 2026-12-27 (decisions#D230): F1, F2: R1282 says which text
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
 The commands on views, 2026-12-28 (decisions#D262): A thing that the view takes out does not come in. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D275): what a field is, is in store#K85. Updated: text.
 
 ## R1282
 

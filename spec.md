@@ -317,7 +317,7 @@ datum that stands for both.
 | Copies | copied |
 | Derivation | derived_from, part, answers |
 | Type | typed, type, and the type direction |
-| Common fields | name, text |
+| Common fields | name, text, description |
 | Attention | awaits, read_to, dealt_with |
 | Reference | mentions |
 
@@ -329,6 +329,9 @@ The table and this text leave the prefix out (D227, D228). A name has `_` where 
 
 `name` and `text` are fields, not roles. What a thing is called, and what a message says, are facts, so both can be edited while
 the thing stays the same. A datum with neither is shown by its own content.
+
+`description` is a field too. It says what something is or is for. Every datum can have one, and a field needs it most, because its name alone
+seldom tells it from another.
 
 `awaits`, `read_to` and `dealt_with` are fields too. They say that a message waits for a person, how far its author read a thread, and
 that a wait is over for the one it named. A message can wait for several people, each by a fact of its own. A later one leaves

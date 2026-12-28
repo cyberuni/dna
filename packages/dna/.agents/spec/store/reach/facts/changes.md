@@ -322,6 +322,8 @@ Round 1 of the judge on the names of fields, 2026-12-28: found in the same look:
 
 The rethink after round 2 of the judge on the names of fields, 2026-12-28: the two fields were named twice. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D276): a description is words too. Updated: text.
+
 ## R1043
 
 The owner approved that the answer says when a word is also an alias or a name, 2026-12-25 (decisions#D148). Where it stays silent is the agent's choice. Added.
@@ -329,6 +331,8 @@ The owner approved that the answer says when a word is also an alias or a name, 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D276): a description is words too. Updated: text.
 
 ## R1044
 
@@ -377,6 +381,8 @@ The review of the names of fields, 2026-12-28 (decisions#D253): `voice` and `ins
 Round 5 of the judge on the names of fields, 2026-12-28 (decisions#D253): J235, J236: the text said when a command speaks of the word, and not what holds when it is quiet. Then the text is as any other. Updated: text.
 
 The second review of the names of fields, 2026-12-28 (decisions#D253): F39: a person who had a value in a field `name` of their own was offered to rename the thing. The field that holds a value is the one that was meant. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D277): `dna:by` takes no new fact either, so the rule for `dna:type` is one for each such word. Updated: text.
 
 ## R1291
 

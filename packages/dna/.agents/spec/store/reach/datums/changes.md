@@ -302,6 +302,8 @@ The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. 
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D276): a description is words too. Updated: text.
+
 ## R1078
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

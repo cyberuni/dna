@@ -1090,6 +1090,8 @@ The switch, 2026-12-27 (decisions#D228): Such a record is `held`, so without thi
 
 Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a new thing outside of the view was given by store#R12 and not by this. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D275): a field that is made before it is used was a thing among the newest. Updated: text.
+
 ## R1052
 
 `dna datum` alone listed every datum that was stored, such as the text of an alias, and the owner approved that it shows the newest things and notes, 2026-12-25 (decisions#D148). What counts as one is the agent's choice. Added.
@@ -1399,3 +1401,27 @@ Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: Two
 ## UC15.4
 
 Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: The refusal of R1292. Added.
+
+## R1330
+
+The commands on fields, 2026-12-28 (decisions#D277): the owner decided it (Q149 of [dna#161](https://github.com/cyberuni/dna/issues/161)). Added.
+
+## UC53
+
+The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
+
+## UC53.1
+
+The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
+
+## R1331
+
+The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
+
+## R1332
+
+The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
+
+## R1333
+
+The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.

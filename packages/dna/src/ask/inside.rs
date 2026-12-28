@@ -338,7 +338,7 @@ impl Linked {
             if !any(&parts, |part| whole.stands(part))? {
                 continue;
             }
-            // Who is on a view as a list is among its own links.
+            // What is on a view as a list is among its own links.
             if any(&parts, |part| whole.is_view(part))? {
                 linked.inner.push(parts);
             } else {

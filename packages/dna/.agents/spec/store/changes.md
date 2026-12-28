@@ -1128,6 +1128,8 @@ The owner, 2026-12-27 (Q172): "yes, read dates as of the moment you ask3 That's 
 
 The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): the short form is one of them. Updated through the command: text.
 
+The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1258,6 +1260,8 @@ The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): a view gi
 
 The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): the same for a view that is a list. Updated through the command: text.
 
+The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
+
 ## K69
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
@@ -1313,6 +1317,10 @@ A new judge after the rethink of the place, 2026-12-27, first round (J1, J2). Up
 ## K73
 
 The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): the new views in five plain sentences, in front of what spells them out, and that a view takes out things by name only.
+
+The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
+
+The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
 
 ## R1192
 
@@ -1375,6 +1383,10 @@ Cold judge after the review, 2026-12-27, first round: J1. Updated through the co
 The boundary of a view and what is taken out with a list, 2026-12-27 (decisions#D168). Updated through the command: text.
 
 The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): a view that is a list. Updated through the command: text.
+
+The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
+
+The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
 
 ## R1198
 
@@ -1442,6 +1454,8 @@ The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its 
 
 The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): a view gives only itself and its links. Updated through the command: text.
 
+The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
+
 ## R1203
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G10 of the plan. K26 says how it is until the switch.
@@ -1479,6 +1493,8 @@ Independent review, 2026-12-27, F271.
 Cold judge after the review, 2026-12-27, first round: J1. Updated through the command: text.
 
 The owner, 2026-12-27 (Q172): "yes, read dates as of the moment you ask3 That's fine." So a question about a point of a story reads dates at the present, and not after every date. Updated through the command: text.
+
+The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
 
 ## R1207
 
@@ -1523,6 +1539,8 @@ The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is an
 The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
 
 The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
+
+The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
 
 ## R1211
 

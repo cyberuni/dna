@@ -822,7 +822,7 @@ impl Answers<'_> {
         let me = (self.now[view], How::Included);
         for at in all {
             if self.are_one_now(*at, view) {
-                links.extend(self.links_to_who_is_on(*at, me, all));
+                links.extend(self.links_to_what_is_on(*at, me, all));
             }
             if self.world.all[*at]
                 .view
@@ -843,14 +843,14 @@ impl Answers<'_> {
             }
             // A view has those itself.
             if !self.is_view_now[*at] {
-                links.extend(self.links_to_who_is_on(*at, there, all));
+                links.extend(self.links_to_what_is_on(*at, there, all));
             }
         }
         links
     }
 
     /// K67, K68. From a list to each datum on it, and from that to what it gives.
-    fn links_to_who_is_on(&self, list: At, from: (At, How), all: &[At]) -> BTreeSet<Hangs> {
+    fn links_to_what_is_on(&self, list: At, from: (At, How), all: &[At]) -> BTreeSet<Hangs> {
         let mut links = BTreeSet::new();
         for membership in all.iter().filter(|one| self.puts_on(**one)) {
             if !self.world.named(*membership, Role::Set).contains(&list) {

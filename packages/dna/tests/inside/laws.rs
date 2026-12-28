@@ -613,7 +613,7 @@ fn circle(story: &Story, [a, b, c]: [Key; 3], _: usize) -> Outcome {
     Holds
 }
 
-/// A view that nothing was recorded in, that nobody is on as a list, and that says nothing, has only itself.
+/// A view that nothing was recorded in, that nothing is on as a list, and that says nothing, has only itself.
 fn nothing(story: &Story, [a, ..]: [Key; 3], _: usize) -> Outcome {
     only_if!(VIEWS.contains(&a));
     let is_mine = |one: &Op| {

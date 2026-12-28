@@ -484,7 +484,7 @@ fn a_saying_that_is_taken_out_is_seen_while_what_it_is_about_is_there() {
 
 /// K67, R1197: the mission is a list too, with Tom on it. So it has Tom, whoever includes it, and whatever it takes out.
 #[test]
-fn a_view_has_who_is_on_it_as_a_list() {
+fn a_view_has_what_is_on_it_as_a_list() {
     let start = || {
         let (mut world, main, all) = views::<3>();
         let tom = world.thing(None);
@@ -555,7 +555,7 @@ fn a_view_gives_nobody_what_it_takes_out() {
 
 /// R1211: the crew is removed. A question about it is still told that Ben is on it, and whoever includes it has nothing by it.
 #[test]
-fn a_removed_view_still_has_who_is_on_it() {
+fn a_removed_view_still_has_what_is_on_it() {
     let (mut world, main, [mission, crew]) = views();
     let (ben, tom) = (world.thing(None), world.thing(Some(crew)));
     world.say(Some(main), &[(v::SET, crew), (v::MEMBER, ben)]);

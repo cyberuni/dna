@@ -1324,7 +1324,7 @@ What would change it: programs that merge on a guess, and people who have to tak
 
 **D232. An offer never picks a view.** Agent, on 2026-12-28, assumed. Decided by the coordinating agent, after round 2 of the judge on the switch.
 A command that needs a view and names none is refused, and offers the same command with `--view`. With 2 or 3 views the offer named the one that was set up first. So who followed it after `fact remove Tom job` removed the job in a view that nobody chose, and who followed the offer for `DNA_VIEW` did the same with each later command. Only `datum remove` and `datum erase` were kept from it (D230).
-Now one rule holds for each command (reach#R1183). In a store with one view the offer names it, because there is nothing to choose. With several the refusal lists views, and the offers have a placeholder. An erasure is offered without `--yes`.
+Now one rule holds for each command (reach#R1183). In a store with one view the offer names it, because there is nothing to choose. With several the refusal lists views, and the offers have a placeholder. An erasure is offered without `--yes`. It is so too for `init` in a store with several views (reach#R1177), and where something is found only in other views (reach#R1282, reach#R899).
 Alternatives: the command with each of the views, which makes long lists of offers; or a rule only for the commands that take something away, which leaves `DNA_VIEW`.
 What would change it: agents that fail to fill in the placeholder, though the views stand beside it.
 

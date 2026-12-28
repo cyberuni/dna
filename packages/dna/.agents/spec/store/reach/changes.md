@@ -1026,6 +1026,8 @@ After the review of the switch, 2026-12-27 (decisions#D230): F12: as R1241. Upda
 
 Second review of the switch, 2026-12-28 (decisions#D230): F14: as R1285. Updated: text.
 
+The switch, 2026-12-28 (decisions#D232): The offer took the view that was set up first when several have what the text leads to. Updated: text.
+
 ## R1285
 
 Second review of the switch, 2026-12-28 (decisions#D230): F14: `datum erase Ada --yes`, typed twice, erased the one with that alias, and then the other Ada. Added.
@@ -1393,6 +1395,8 @@ Cold judge, 2026-12-26, third round on dna#100 (decisions#D162, decisions#D163).
 Cold judge, 2026-12-27, seventh round: J3. The owner accepted the spec with this left open until step 6 ([dna#179](https://github.com/cyberuni/dna/pull/179#issuecomment-8140973613)). Q203 holds it, and the statement is as it was.
 
 Second review of the switch, 2026-12-28 (decisions#D221): F16: a person read that nothing is left to do. Updated: text.
+
+The switch, 2026-12-28 (decisions#D232): The offer took the view that was set up first of several. Updated: text.
 
 ## R900
 
@@ -2317,6 +2321,8 @@ the judge of the specs, in the round after the second review of dna#147 (J18, J2
 The switch, 2026-12-27 (decisions#D221): Who is included decides nothing any more, so all that was said of who is, and is not, goes. No view is used by default, also when there is only one. Updated: text.
 
 Round 1 of the judge on the switch, 2026-12-28: J208: a removed view is passed over. Updated: text.
+
+The switch, 2026-12-28 (decisions#D232): `init` took the view that was set up first when there were several. Updated: text.
 
 ## R1184
 

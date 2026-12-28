@@ -112,6 +112,8 @@ The commands on views, 2026-12-28 (decisions#D266): [dna#207](https://github.com
 
 The review of step 6, 2026-12-28 (decisions#D266): F43: the answer said that nothing else was on the set, when something was on it and was then removed, was erased, or was not in the view. The text told only of a place that was taken back. It now says what ends a row, whatever did it, and what is said of the rows that the view does not show. Updated: text.
 
+The judge on the review of step 6, 2026-12-28 (decisions#D266): J260: it was not said whether an end that was undone still ends a place. `before` tells who was on the set and is there no longer, so it does not. Updated: text.
+
 ## Q202
 
 The commands on views, 2026-12-28 (decisions#D267): `thread post` goes. Removed.

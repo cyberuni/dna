@@ -120,6 +120,42 @@ fn what_was_removed_or_erased_was_on_the_list_before() {
     assert_eq!(told["before"].as_array().unwrap().len(), 2, "{told}");
 }
 
+/// lists#R1313: what was undone ends no place, whatever ended it.
+#[test]
+fn an_end_that_was_undone_is_none() {
+    let (ada, [milk, bread, eggs]) = todo();
+    let place = |of: &str| {
+        let shown = ada.json(&["set", "show", "todo"]);
+        let all = shown["sets"][0]["members"].as_array().unwrap().clone();
+        all.iter().find(|one| one["id"] == *of).unwrap()["membership"].clone()
+    };
+    let capture = |connects: Value| {
+        let datums = json!([{ "connects": connects }]);
+        let ask = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
+        ada.json(&["do", &ask.to_string()])["ids"][0].clone()
+    };
+    let ends = [
+        capture(json!({ "withdraws": place(&milk) })),
+        capture(json!({ "removes": place(&bread) })),
+        capture(json!({ "removes": eggs })),
+    ];
+    assert_eq!(before(&ada, &[]).len(), 3);
+    for (at, end) in ends.iter().enumerate() {
+        // A withdrawal is withdrawn, and a removal removed.
+        capture(match at {
+            0 => json!({ "withdraws": end }),
+            _ => json!({ "removes": end }),
+        });
+        assert_eq!(
+            (before(&ada, &[]).len(), left(&ada, &[]).len()),
+            (2 - at, at + 1),
+            "{at}"
+        );
+    }
+    let told = ada.done(&["set", "show", "todo", "--history"]);
+    assert!(told.contains("nothing else was on it"), "{told}");
+}
+
 /// lists#R1313: what left the list and is not in the view is counted, and `--all` shows it.
 #[test]
 fn what_left_a_list_and_is_not_in_the_view_is_counted() {

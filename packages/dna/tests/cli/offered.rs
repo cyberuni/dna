@@ -685,6 +685,33 @@ fn a_view_and_what_was_removed() {
     }
 }
 
+/// store#{R32, K60}: a view that was merged with one that is there is not removed as a whole.
+#[test]
+fn one_of_two_merged_views_that_was_removed_can_be_included() {
+    let ada = Ada::new();
+    let [old, new] = ["old", "new"].map(|name| text(&ada.json(&["view", "add", name])["view"]));
+    ada.done(&["view", "change", "chat", "--exclude", &old, "--exclude", &new]);
+    let capture = |connects: Value| {
+        let datums = json!([{ "connects": connects }]);
+        let ask = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
+        ada.done(&["do", &ask.to_string()]);
+    };
+    capture(json!({ "duplicate": old, "of": new }));
+    // `datum remove` takes away both at once.
+    capture(json!({ "removes": old }));
+    ada.done(&["view", "change", "chat", "--include", &old]);
+    ada.done(&["view", "add", "more", "--include", &old]);
+    ada.done(&["view", "change", "chat", "--exclude", &old]);
+    capture(json!({ "removes": new }));
+    for typed in [
+        &["view", "change", "chat", "--include", &old][..],
+        &["view", "change", "chat", "--include", &new],
+        &["view", "add", "other", "--include", &old],
+    ] {
+        ada.refused(typed, "removed-view");
+    }
+}
+
 /// store#R27
 #[test]
 fn a_word_of_dna_is_no_thing_for_a_view() {

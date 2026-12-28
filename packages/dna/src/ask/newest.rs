@@ -136,7 +136,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// whatever scope they belong to. Those that were merged are one.
     pub fn newest(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
         newest_that(self.network, before, most, |id| {
-            Ok(self.is_there(id)? && self.stands_for_all(id)?)
+            Ok(self.is_wanted(id)? && self.is_there(id)? && self.stands_for_all(id)?)
         })
     }
 

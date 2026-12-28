@@ -342,7 +342,10 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         corrected_too: bool,
         scope: Option<Id>,
     ) -> Result<Option<Said>, Refusal> {
-        if !self.is_shown_by(id, by)? {
+        if corrected_too {
+            self.for_history();
+        }
+        if !self.is_given_by(id, by)? {
             return Ok(None);
         }
         let corrected = self.is_corrected(id)?;

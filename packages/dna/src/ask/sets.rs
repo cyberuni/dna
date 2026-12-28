@@ -61,13 +61,13 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             .map(|scope| {
                 let mut holding = vec![];
                 for id in &memberships {
-                    if self.is_shown_and_holds(*id, *scope)? {
+                    if self.is_given_and_holds(*id, *scope)? {
                         holding.push(*id);
                     }
                 }
                 let mut members = vec![];
                 for member in self.in_order(holding)? {
-                    if member.datum == set || !self.is_away(member.datum)? {
+                    if member.datum == set || self.is_shown(member.datum)? && !self.is_away(member.datum)? {
                         members.push(member);
                     }
                 }
@@ -116,7 +116,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut members = vec![];
         loop {
             for one in waiting.drain(..) {
-                if one.1.datum != set && self.is_away(one.1.datum)? || self.is_left_out(one.1.datum, scope)? {
+                let member = one.1.datum;
+                let is_gone = member != set && (!self.is_shown(member)? || self.is_away(member)?);
+                if is_gone || self.is_left_out(member, scope)? {
                     continue;
                 }
                 if members.len() == most {
@@ -144,6 +146,35 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 waiting.extend(self.members_at(set, *place, scope, way)?);
             }
         }
+    }
+
+    /// Whether the set has members in a scope that an answer leaves out only because they, or their memberships, are not seen
+    /// in the view (R1286).
+    pub fn hides_members(&self, set: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        let Some(inside) = self.sees()? else { return Ok(false) };
+        if scope.is_none() && inside.has_all_on(set) {
+            return Ok(false);
+        }
+        // A member can have one membership that is seen, and another that is not.
+        let (mut hidden, mut given) = (HashSet::new(), HashSet::new());
+        for membership in self.attached(set, v::SET)? {
+            if !self.is_wanted(membership)? || !self.holds(membership, scope)? {
+                continue;
+            }
+            let is_seen = self.is_shown(membership)?;
+            for member in self.held(membership)?.all(v::MEMBER) {
+                match is_seen && (member == set || self.is_shown(member)?) {
+                    true => given.insert(member),
+                    false => hidden.insert(member),
+                };
+            }
+        }
+        for member in hidden.difference(&given) {
+            if (*member == set || !self.is_away(*member)?) && !self.is_left_out(*member, scope)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// The threads in one scope, the one that gained a member last first, and whether there are more.
@@ -206,11 +237,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             let Some(last) = part.last() else { return Ok(None) };
             after = Some(*last);
             for id in part {
-                if !self.is_shown_and_holds(id, scope)? {
+                if !self.is_given_and_holds(id, scope)? {
                     continue;
                 }
                 for member in self.held(id)?.all(v::MEMBER) {
-                    if !self.is_away(member)? {
+                    if self.is_shown(member)? && !self.is_away(member)? {
                         return Ok(Some(id));
                     }
                 }
@@ -222,7 +253,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     pub fn types(&self, id: Id, scope: Option<Id>) -> Result<Vec<Id>, Refusal> {
         let mut types = vec![];
         for typing in self.attached(id, v::TYPED)? {
-            if self.is_shown_and_holds(typing, scope)? {
+            if self.is_given_and_holds(typing, scope)? {
                 types.extend(self.held(typing)?.all(v::TYPE));
             }
         }
@@ -238,7 +269,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         way: Toward,
     ) -> Result<Vec<(Place, Member)>, Refusal> {
         let membership = place.membership;
-        if !self.is_shown_and_holds(membership, scope)? {
+        if !self.is_given_and_holds(membership, scope)? {
             return Ok(vec![]);
         }
         let mut found: Vec<(Place, Member)> = vec![];
@@ -249,7 +280,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     .network
                     .together(&[(Some(v::MEMBER), datum), (Some(v::SET), set)])?
                 {
-                    if other != membership && self.is_shown_and_holds(other, scope)? {
+                    if other != membership && self.is_given_and_holds(other, scope)? {
                         first &= place.order(&Place::of(&*self.held(other)?)) == Ordering::Less;
                     }
                 }

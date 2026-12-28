@@ -483,14 +483,14 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         for (one, told) in proposed.iter().zip(self.network.telling(proposed)?) {
             let by = told.by.or(one.by);
             // When nothing bears on it, it holds, so only this is asked.
-            if !self.is_shown_by(one.datum, by)? {
+            if !self.is_given_by(one.datum, by)? {
                 continue;
             }
             if let Some((thing, is_name)) = told
                 .plain
                 .filter(|(_, is_name)| may_be_plain && (work.scope.is_none() || *is_name))
             {
-                let mut fits = self.is_recorded(thing)?;
+                let mut fits = self.is_shown(thing)?;
                 if let (Part::Kept(kept), true) = (part, fits) {
                     fits = self.is_kept_and_fits(kept, one.datum, work)?;
                 } else if fits && !one.certain {
@@ -529,7 +529,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     ) -> Result<Vec<Evidence>, Refusal> {
         let mut found = vec![];
         for id in of_it {
-            if self.is_shown(*id)? {
+            if self.is_given(*id)? {
                 let evidence = self.evidence(part, *id, work)?;
                 found.extend(evidence.into_iter().filter(|(of, _)| *of == thing).map(|(_, one)| one));
             }
@@ -814,12 +814,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             && !is_a_part(self.network, id)?)
     }
 
-    /// Whoever recorded it, as somebody who counts says something of it.
+    /// Whoever recorded it, as something that is seen says something of it.
     fn can_be_given(&self, id: Id, history: bool) -> Result<bool, Refusal> {
         if id.is_vocabulary() {
             return Ok(true);
         }
-        if !self.is_recorded(id)? || self.held(id)?.is_dropped() {
+        if !self.is_shown(id)? || self.held(id)?.is_dropped() {
             return Ok(false);
         }
         if history {

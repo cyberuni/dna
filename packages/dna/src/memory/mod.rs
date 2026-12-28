@@ -2,7 +2,7 @@
 
 mod bringing;
 
-use crate::ask::{newest::is_for_itself, search::is_equal, words::caseless, Made};
+use crate::ask::{inside::EntriesOf, newest::is_for_itself, search::is_equal, words::caseless, Made};
 use crate::{
     ask::{Network, Proposed, Refusal, Toward, Words},
     capture::{prepare, Capture, CaptureRefusal, Written},
@@ -342,16 +342,16 @@ impl Network for Memory {
         Ok(found)
     }
 
-    fn sources(&self, view: Id, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.held(|held| held.sources(view, thing, for_history, before, most))
+    fn sources(&self, of: EntriesOf, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.held(|held| held.sources(of, thing, for_history, before, most))
     }
 
-    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+    fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<EntriesOf>, Refusal> {
         self.held(|held| held.brought_into(thing, most))
     }
 
-    fn newest_in(&self, view: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.held(|held| held.newest_in(view, for_history, before, most))
+    fn newest_in(&self, of: EntriesOf, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.held(|held| held.newest_in(of, for_history, before, most))
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

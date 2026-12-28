@@ -5,15 +5,16 @@ use super::{
     line::{Beside, Lines},
     moment,
     replaced::Taken,
-    schema::{Parts, Times},
     state::{FieldState, Left, Other},
     within::{AsOf, Inside},
-    Network, Only, RecordedBy, Refusal, Schema, Settings, Whose, WorldTime,
+    before::judge_of_views,
+    schema::is_view,
+    Network, Only, RecordedBy, Refusal, Schema, Settings, WorldTime,
 };
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
 use std::{
-    cell::RefCell,
-    collections::{HashMap, HashSet},
+    cell::{Cell, OnceCell, RefCell},
+    collections::{BTreeSet, HashMap, HashSet},
     rc::Rc,
 };
 
@@ -25,8 +26,8 @@ pub(super) type InField = (Id, Id, Option<Id>);
 /// The facts of a field, for each scope that they are of.
 pub(super) type InScopes = HashMap<Option<Id>, Vec<Id>>;
 
-/// The points of a timeline, each with its place and the membership that gives it.
-type Points = HashMap<Id, (i64, Id)>;
+/// The points of a timeline, each with its place and the memberships that put it there.
+type Points = HashMap<Id, (i64, Vec<Id>)>;
 
 /// A datum in a scope, at a place on its timeline.
 type Placed = (Id, Option<Id>, i64);
@@ -36,16 +37,14 @@ pub struct Reader<'n, N: Network + ?Sized> {
     pub(super) network: &'n N,
     pub(super) cut: Id,
     pub(super) schema: Rc<Schema>,
-    /// What was ever said of the view, for the schemas of other moments. Without a view, everything counts.
-    parts: Option<Rc<Parts>>,
     pub(super) scopes: Vec<Option<Id>>,
     settings: Settings,
     /// Captures that count as recorded, though they came after the cut.
     also: Vec<Id>,
     pub(super) only: Only,
-    counts: Option<HashSet<Id>>,
-    /// The view that is asked about itself, and whom it included when, which then says who counts.
-    itself: Option<(Id, Rc<Times>)>,
+    /// What an older DNA recorded and has no effect in the view that this one judges (R1273).
+    left_out: Option<Rc<HashSet<Id>>>,
+    seeing: Rc<Seeing<'n, N>>,
     /// These are taken as removed, to find out what would be there without them.
     pub(super) without: Rc<Vec<Id>>,
     world_time: Option<WorldTime>,
@@ -91,6 +90,24 @@ pub struct Reader<'n, N: Network + ?Sized> {
     pub(super) others: Seen<InField, Rc<HashMap<Id, Other>>>,
 }
 
+/// What the question sees, which readers of other moments share. `None` in place of a view is the whole store.
+struct Seeing<'n, N: Network + ?Sized> {
+    view: Option<Id>,
+    /// The point of the question itself.
+    cut: Id,
+    present: i64,
+    world_time: Option<WorldTime>,
+    scopes: Vec<Option<Id>>,
+    /// Whose records are given, when the question names some (ask#R239).
+    only: Option<HashSet<Id>>,
+    /// It also takes what was corrected or removed (R1202).
+    is_for_history: Cell<bool>,
+    /// What the question names, which counts as in the view for it (R12).
+    named: RefCell<HashSet<Id>>,
+    now: OnceCell<Inside<'n, N>>,
+    history: OnceCell<Inside<'n, N>>,
+}
+
 /// A place in what was recorded, with the time that is the present there.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct Moment {
@@ -127,31 +144,35 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             Some(RecordedBy::Time(at)) => network.last_until(at)?.map_or(Id::BEFORE_MINTED, |last| last.id),
             Some(RecordedBy::Datum(id)) => network.recording(id)?.ok_or(Refusal::NotHeld(id))?.id,
         };
-        let parts = match (settings.view, &settings.whose) {
-            (Some(view), _) => Some(Rc::new(Parts::read(network, view)?)),
+        match settings.view {
+            Some(view) if !is_view(network, view, Id::AFTER_ALL)? => return Err(Refusal::NotAView(view)),
+            Some(view) if !view.is_vocabulary() && view > cut => return Err(Refusal::NotYetAView(view)),
             // Each field is then read as a view that sets no rule reads it (R16).
-            (None, Whose::Every) => None,
-            (None, _) => return Err(Refusal::NoView),
+            None if !settings.is_whole => return Err(Refusal::NoView),
+            _ => {}
+        }
+        let seeing = Seeing {
+            view: settings.view.filter(|_| !settings.is_whole),
+            cut,
+            present,
+            world_time: settings.world_time,
+            scopes: settings.scopes.clone(),
+            only: settings.only.as_ref().map(|only| only.iter().copied().collect()),
+            is_for_history: Cell::new(false),
+            named: RefCell::default(),
+            now: OnceCell::new(),
+            history: OnceCell::new(),
         };
-        let schema = parts
-            .as_ref()
-            .map_or_else(|| Ok(Rc::default()), |parts| parts.at(cut))?;
-        let counts = match &settings.whose {
-            Whose::Every => None,
-            Whose::Only(only) => Some(only.iter().copied().collect()),
-            Whose::Included => Some(schema.includes.clone()),
-        };
-        let reader = Reader {
+        let mut reader = Reader {
             network,
             cut,
-            schema,
-            parts,
+            schema: Rc::default(),
             scopes: settings.scopes.clone(),
             settings: settings.clone(),
             also: vec![],
             only: Only::default(),
-            counts,
-            itself: None,
+            left_out: None,
+            seeing: Rc::new(seeing),
             without: Rc::default(),
             world_time: settings.world_time,
             present,
@@ -182,10 +203,8 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             states: Seen::default(),
             others: Seen::default(),
         };
-        let only = match &settings.whose {
-            Whose::Only(only) => only.as_slice(),
-            _ => &[],
-        };
+        reader.schema = reader.schema_at()?;
+        let only = settings.only.as_deref().unwrap_or_default();
         // Here too, because a question can be about no scope at all.
         let point = match &settings.world_time {
             Some(WorldTime::Point(point)) => Some(point),
@@ -203,23 +222,34 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// The same question, with the network as it was at another moment. `also` names later captures that count as well.
     /// The schema is that of the moment, or this one when the view was set up later.
     pub fn at_moment(&self, moment: Moment, also: &[Id], world_time: Option<Id>) -> Result<Self, Refusal> {
-        let schema = match self.parts.as_ref().map(|parts| parts.at(moment.cut)) {
-            None | Some(Err(Refusal::NotYetAView(_))) => self.schema.clone(),
-            Some(schema) => schema?,
-        };
-        let counts = match &self.settings.whose {
-            Whose::Included => Some(schema.includes.clone()),
-            _ => self.counts.clone(),
-        };
-        Ok(Reader {
+        let mut reader = Reader {
             cut: moment.cut,
-            schema,
             also: also.to_vec(),
-            counts,
             world_time: world_time.map(WorldTime::Point),
             present: moment.present,
             ..self.afresh()
-        })
+        };
+        if self.settings.view.is_some_and(|view| view <= moment.cut) {
+            reader.schema = reader.schema_at()?;
+        }
+        Ok(reader)
+    }
+
+    /// How the view reads each field at the moment of this one.
+    fn schema_at(&self) -> Result<Rc<Schema>, Refusal> {
+        let Some(view) = self.settings.view.filter(|view| !view.is_vocabulary()) else {
+            return Ok(Rc::default());
+        };
+        let judge = judge_of_views(self, &BTreeSet::from([view]))?;
+        Ok(Rc::new(Schema::read(judge.as_ref().unwrap_or(self), view)?))
+    }
+
+    /// The same question, without what these say.
+    pub(super) fn leaving_out(&self, these: Rc<HashSet<Id>>) -> Self {
+        Reader {
+            left_out: Some(these),
+            ..self.afresh()
+        }
     }
 
     /// The same question. It shares what is the same at every moment, and has nothing else worked out yet.
@@ -228,13 +258,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             network: self.network,
             cut: self.cut,
             schema: self.schema.clone(),
-            parts: self.parts.clone(),
             scopes: self.scopes.clone(),
             settings: self.settings.clone(),
             also: self.also.clone(),
             only: Only::default(),
-            counts: self.counts.clone(),
-            itself: self.itself.clone(),
+            left_out: self.left_out.clone(),
+            seeing: self.seeing.clone(),
             without: self.without.clone(),
             world_time: self.world_time,
             present: self.present,
@@ -267,25 +296,27 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         }
     }
 
-    /// What a question about this view has to know of the whole store, whoever recorded it (K61). `takes_out` is the role in
-    /// which a view takes something out.
-    pub fn inside(&self, at: Looked, takes_out: Option<Id>) -> Result<Inside<'n, N>, Refusal> {
+    /// What a question about this view has to know of the whole store, whoever recorded it (K61).
+    pub fn inside(&self, at: Looked) -> Result<Inside<'n, N>, Refusal> {
+        let asked = &self.seeing;
         let whole = |scope: Option<Id>, world_time: Option<WorldTime>| Reader {
-            counts: None,
-            itself: None,
             scopes: vec![scope],
             world_time,
+            cut: asked.cut,
+            present: asked.present,
+            also: vec![],
+            left_out: None,
             ..self.afresh()
         };
         // Here it is chosen at which date all is read that has no scope. A point of a story is no date, so it is the present.
-        let date = match self.world_time {
+        let date = match asked.world_time {
             Some(WorldTime::Time(date)) => date,
-            _ => self.present,
+            _ => asked.present,
         };
         let dates = whole(None, Some(WorldTime::Time(date)));
-        let scopes = self.scopes.iter().flatten();
-        let scopes = scopes.map(|scope| (*scope, whole(Some(*scope), self.world_time)));
-        Inside::new(AsOf::new(dates, scopes.collect(), takes_out), at)
+        let scopes = asked.scopes.iter().flatten();
+        let scopes = scopes.map(|scope| (*scope, whole(Some(*scope), asked.world_time)));
+        Inside::new(AsOf::new(dates, scopes.collect()), at)
     }
 
     /// Comes right after all that can be recorded by the moment.
@@ -293,61 +324,23 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         self.also.iter().fold(self.cut, |last, one| last.max(*one)).later(1)
     }
 
-    /// A question to a view about itself: whether it is removed. What somebody recorded counts when the view included them
-    /// at that point, so whether the view is there does not change with whom it includes (R1147). Of a view that never
-    /// included anybody, only what its own author recorded counts (capture#R1250): who recorded the view itself, and not
-    /// who said that it is one.
+    /// The whole store, as one asks whether a view is removed. What an older DNA recorded about it without effect says
+    /// nothing here either (R1147, R1273).
     pub fn of_view_itself(network: &'n N, view: Id, now: i64) -> Result<Self, Refusal> {
-        let own = match Reader::new(network, &Settings::of(view, now)) {
-            Err(Refusal::NotAView(_)) => None,
-            reader => Some(reader?),
-        };
-        let times = own
-            .as_ref()
-            .and_then(|own| own.parts.as_ref())
-            .map(|parts| parts.times());
-        if let (Some(mut own), Some(times)) = (own, times.filter(|times| !times.is_nobody())) {
-            own.itself = Some((view, Rc::new(times)));
-            return Ok(own);
-        }
-        let recording = network.recording(view)?.ok_or(Refusal::NotAView(view))?;
-        let of_its_author = Settings {
-            view: None,
-            whose: Whose::Every,
-            ..Settings::of(view, now)
-        };
-        let mut reader = Reader::new(network, &of_its_author)?;
-        reader.itself = Some((view, Rc::new(Times::of_author(&recording))));
-        Ok(reader)
+        let reader = Reader::new(network, &Settings::of_all(now))?;
+        Ok(judge_of_views(&reader, &BTreeSet::from([view]))?.unwrap_or(reader))
     }
 
-    /// Whether what this one records about the view itself counts now, when a view is asked about itself.
-    pub fn is_decided_by(&self, by: Id) -> bool {
-        self.itself.as_ref().is_some_and(|(_, times)| times.count_now(by))
-    }
-
-    /// The reader that says whether a datum is removed when that is not this one: for a view, the view itself.
+    /// The reader that says whether a datum is removed when that is not this one: for a view about which an older DNA
+    /// recorded something that has no effect.
     pub(super) fn judge_of(&self, id: Id) -> Result<Option<Self>, Refusal> {
-        if self.itself.as_ref().is_some_and(|(view, _)| *view == id) || !self.has_role(id, v::TYPED)? {
+        let without_effect = self.network.without_effect(id)?;
+        let is_known = |one: &Id| self.left_out.as_ref().is_some_and(|known| known.contains(one));
+        if without_effect.iter().all(is_known) {
             return Ok(None);
         }
-        for said in self.attached(id, v::TYPED)? {
-            if self.held(said)?.one(v::TYPE) == Some(v::VIEW) {
-                let judge = Reader::of_view_itself(self.network, id, self.settings.now)?;
-                // It includes nobody, so what it is in other views is not its own to say. Anybody can call a datum a view, and
-                // that must not change for whom a removal of it counts.
-                if judge.itself.as_ref().is_some_and(|(_, times)| times.is_of_author()) {
-                    return Ok(None);
-                }
-                let moment = Moment {
-                    cut: self.cut,
-                    present: self.present,
-                };
-                let judge = judge.at_moment(moment, &self.also, None)?;
-                return Ok(Some(judge.taking_as_removed(self.without.clone())));
-            }
-        }
-        Ok(None)
+        let judge = self.leaving_out(Rc::new(without_effect.into_iter().collect()));
+        Ok(Some(judge))
     }
 
     /// The same question, as it would be answered if these were removed too.
@@ -358,10 +351,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         self
     }
 
-    /// The same question, when what everybody recorded counts.
+    /// The same question of the whole store.
     pub fn of_everybody(&self) -> Result<Self, Refusal> {
         let settings = Settings {
-            whose: Whose::Every,
+            is_whole: true,
+            only: None,
             ..self.settings.clone()
         };
         Reader::new(self.network, &settings)
@@ -395,25 +389,67 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                     .is_some_and(|recording| self.also.contains(&recording.id))))
     }
 
-    /// Whether the view includes its author, whenever it was recorded. No place asks this itself: see `stands` and
-    /// `is_shown`.
-    fn is_by_included(&self, id: Id) -> Result<bool, Refusal> {
-        if let Some((_, times)) = self.itself.as_ref().filter(|_| !id.is_vocabulary()) {
-            return Ok(self.recording(id)?.is_some_and(|recording| times.counts(&recording)));
-        }
-        let Some(counts) = self.counts.as_ref().filter(|_| !id.is_vocabulary()) else {
-            return Ok(true);
+    /// The question also takes what was corrected or removed, so it sees all that ever had a place in the view (R1202).
+    pub fn for_history(&self) {
+        self.seeing.is_for_history.set(true);
+    }
+
+    /// The view, as this question sees it. `None` when it asks the whole store.
+    pub fn sees(&self) -> Result<Option<&Inside<'n, N>>, Refusal> {
+        let Some(view) = self.seeing.view else { return Ok(None) };
+        let for_history = self.seeing.is_for_history.get();
+        let place = if for_history { &self.seeing.history } else { &self.seeing.now };
+        let inside = match place.get() {
+            Some(inside) => inside,
+            None => {
+                let inside = self.inside(Looked { view, for_history })?;
+                place.get_or_init(|| inside)
+            }
         };
-        Ok(self
-            .recording(id)?
-            .is_some_and(|recording| counts.contains(&recording.by)))
+        for id in self.seeing.named.borrow().iter() {
+            inside.count_as_in(*id);
+        }
+        Ok(Some(inside))
+    }
+
+    /// Whether the question names nobody whose records it wants, or this was recorded by one of them (ask#R239).
+    pub fn is_wanted(&self, id: Id) -> Result<bool, Refusal> {
+        let Some(only) = &self.seeing.only else { return Ok(true) };
+        Ok(self.recording(id)?.is_some_and(|recording| only.contains(&recording.by)))
+    }
+
+    /// Whether an answer gives this for itself: it is shown, and one of those whom the question names recorded it. `by` tells
+    /// who did, when that is at hand.
+    pub(super) fn is_given_by(&self, id: Id, by: Option<Id>) -> Result<bool, Refusal> {
+        let is_wanted = match (&self.seeing.only, by) {
+            (Some(only), Some(by)) => only.contains(&by),
+            _ => self.is_wanted(id)?,
+        };
+        Ok(is_wanted && self.is_shown(id)?)
+    }
+
+    pub fn is_given(&self, id: Id) -> Result<bool, Refusal> {
+        self.is_given_by(id, None)
+    }
+
+    /// Whether the question names whose records it wants.
+    pub fn is_filtered(&self) -> bool {
+        self.seeing.only.is_some()
     }
 
     /// A datum the question names. The question is refused when the store did not hold it at the chosen point.
     pub fn named(&self, id: Id) -> Result<Rc<Datum>, Refusal> {
         match self.datum(id)? {
             Some(datum) if datum.is_dropped() => Err(Refusal::Dropped(id)),
-            Some(datum) if id.is_vocabulary() || self.is_recorded(id)? => Ok(datum),
+            Some(datum) if id.is_vocabulary() || self.is_recorded(id)? => {
+                if self.seeing.view.is_some() && !id.is_vocabulary() && self.seeing.named.borrow_mut().insert(id) {
+                    // Who names what was removed asks for what it was (R1142).
+                    if self.has_role(id, v::REMOVES)? && !self.removals(id)?.is_empty() {
+                        self.for_history();
+                    }
+                }
+                Ok(datum)
+            }
             _ => Err(Refusal::NotHeld(id)),
         }
     }
@@ -446,23 +482,14 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(recording)
     }
 
-    /// Recorded by the chosen point, by an author whom the view includes. A word of DNA always is. Both of the questions
-    /// below go by this for now, so a place that asks one of them does not ask this.
-    pub fn counted(&self, id: Id) -> Result<bool, Refusal> {
-        if id.is_vocabulary() {
-            return Ok(true);
-        }
-        Ok(self.is_recorded(id)? && self.is_by_included(id)?)
-    }
-
     // Two questions are asked of an entry. "Does it hold" is asked where something is worked out: what corrects, removes,
-    // ends, merges or places what. "Is it shown" is asked of what an answer gives, or leads to. Both go by who recorded it
-    // for now, so they agree. No place may rest on that: what holds is going to be asked of the whole store, and then an
-    // entry that is not shown can end one that is. A place that needs both asks both.
+    // ends, merges or places what. The whole store answers it. "Is it shown" is asked of what an answer gives, or leads to,
+    // and the view answers it. So an entry that is not shown can end one that is. A place that needs both asks both.
 
     /// Does it hold: whether it has a say in what holds, unless it is corrected.
     fn has_a_say(&self, id: Id) -> Result<bool, Refusal> {
-        self.counted(id)
+        Ok(id.is_vocabulary()
+            || (self.is_recorded(id)? && !self.left_out.as_ref().is_some_and(|left_out| left_out.contains(&id))))
     }
 
     /// Does it hold: it has a say, and nobody corrected it. When and where it holds is asked with `holds`.
@@ -478,27 +505,20 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// Is it shown: whether an answer can give it. This says nothing of whether it holds, so a question for what was
     /// corrected asks it too.
     pub fn is_shown(&self, id: Id) -> Result<bool, Refusal> {
-        self.counted(id)
+        Ok(id.is_vocabulary() || (self.is_recorded(id)? && self.is_shown_whenever_recorded(id)?))
     }
 
-    /// Is it shown, whenever it was recorded.
+    /// Is it shown, whether or not it was recorded by the moment of this one.
     pub fn is_shown_whenever_recorded(&self, id: Id) -> Result<bool, Refusal> {
-        self.is_by_included(id)
-    }
-
-    /// Both questions.
-    pub(crate) fn is_shown_and_holds(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
-        Ok(self.is_shown(id)? && self.holds(id, scope)?)
-    }
-
-    /// Is it shown, where who recorded it is at hand.
-    pub(super) fn is_shown_by(&self, id: Id, by: Option<Id>) -> Result<bool, Refusal> {
-        match by {
-            Some(by) if !id.is_vocabulary() && self.itself.is_none() => {
-                Ok(self.is_recorded(id)? && self.counts.as_ref().is_none_or(|counts| counts.contains(&by)))
-            }
-            _ => self.is_shown(id),
+        match self.sees()? {
+            Some(inside) => inside.is_seen(id),
+            None => Ok(true),
         }
+    }
+
+    /// Whether an answer gives it for itself, and it holds.
+    pub(crate) fn is_given_and_holds(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        Ok(self.is_given(id)? && self.holds(id, scope)?)
     }
 
     /// How many datums are kept to be read again.
@@ -779,14 +799,16 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
                         places.push(id);
                     }
                 }
-                let members = self.in_order(places)?;
-                Some(Rc::new(
-                    members
-                        .iter()
-                        .zip(0..)
-                        .map(|(member, place)| (member.datum, (place, member.membership)))
-                        .collect(),
-                ))
+                let mut points = Points::new();
+                for (member, place) in self.in_order(places.clone())?.iter().zip(0..) {
+                    points.insert(member.datum, (place, vec![]));
+                }
+                for membership in places {
+                    for point in self.held(membership)?.all(v::MEMBER) {
+                        points.entry(point).and_modify(|(_, by)| by.push(membership));
+                    }
+                }
+                Some(Rc::new(points))
             }
         };
         self.lines.borrow_mut().insert(scope, line.clone());
@@ -800,9 +822,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             return Ok(None);
         };
         let mut points = vec![];
-        for (id, (place, membership)) in line.iter() {
-            if self.is_shown(*membership)? {
-                points.push((*place, *id));
+        for (id, (place, memberships)) in line.iter() {
+            for membership in memberships {
+                if self.is_shown(*membership)? && self.is_shown(*id)? {
+                    points.push((*place, *id));
+                    break;
+                }
             }
         }
         points.sort_unstable();

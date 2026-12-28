@@ -54,6 +54,8 @@ vocabulary! {
     READS = 60, "reads";
     BY_RULE = 61, "by rule";
     INCLUDES = 62, "includes";
+    // What a view takes out, until it includes that again (D165).
+    EXCLUDES = 63, "excludes";
 
     VIEW = 70, "view";
     EDITS_AS = 71, "edits as";
@@ -94,6 +96,9 @@ vocabulary! {
 
     HAPPENED = 210, "happened";
     RECORDED_WRONGLY = 211, "recorded wrongly";
+
+    // The view that DNA has for the records of erasures (D228).
+    ERASURES = 220, "dna_log:erasures";
 }
 
 /// The name of a datum of the vocabulary.

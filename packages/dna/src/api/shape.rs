@@ -315,7 +315,6 @@ fn reason(names: &Names<'_>, reason: &Reason) -> Value {
         Cause::CannotTell(why) => (
             "cannot-tell",
             Some(match why {
-                Why::NotCounted => "not-counted",
                 Why::NothingKnown => "nothing-known",
                 Why::UnusedPart => "unused-part",
                 Why::AnotherStore => "another-store",
@@ -367,6 +366,5 @@ pub fn gone(why: Gone) -> &'static str {
         Gone::Erased => "erased",
         Gone::Removed => "removed",
         Gone::Ended => "ended",
-        Gone::NotCounted => "not-counted",
     }
 }

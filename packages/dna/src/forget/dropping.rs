@@ -1,15 +1,13 @@
 use super::record;
 use crate::{
     ask::{person, Network, Reader, Refusal, Settings},
-    capture::{as_it_reads, runner, views, Written},
+    capture::Written,
     datum::{vocabulary as v, Id, Recording},
 };
 use std::collections::BTreeSet;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum DropRefusal {
-    /// Only the person who runs the store may.
-    NotTheRunner,
     /// The schema allows no field to be dropped.
     NotAllowed(Id),
     Asking(Refusal),
@@ -42,23 +40,9 @@ pub fn plan_drop<N: Network + ?Sized>(
     if network.find(by)?.is_none() {
         return Err(Refusal::NotHeld(by).into());
     }
-    if runner(network)? != Some(by) {
-        return Err(DropRefusal::NotTheRunner);
-    }
     if reader.schema().may_drop.is_empty() {
         return Err(DropRefusal::NotAllowed(view));
     }
-    // One view must not drop what still holds for another (R418).
-    let every: Vec<Reader<'_, N>> = views(network)?
-        .into_iter()
-        .map(|view| as_it_reads(network, view, now))
-        // Nothing holds in one that includes nobody.
-        .filter(|reader| {
-            reader
-                .as_ref()
-                .map_or(true, |reader| !reader.schema().includes.is_empty())
-        })
-        .collect::<Result<_, _>>()?;
     let mut dropped = BTreeSet::new();
     for field in &reader.schema().may_drop {
         for (_, id) in network.attached(*field, Some(v::FIELD))? {
@@ -70,11 +54,7 @@ pub fn plan_drop<N: Network + ?Sized>(
             {
                 continue;
             }
-            let mut corrected = true;
-            for reader in &every {
-                corrected = corrected && reader.is_corrected(id)?;
-            }
-            if corrected {
+            if reader.is_corrected(id)? {
                 dropped.insert(id);
             }
         }

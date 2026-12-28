@@ -6,11 +6,11 @@
 use super::{number, packed, stored::stored, Sqlite};
 use crate::{
     ask::{
-        inside::{brought_by, replaced_in, rests, Keys, KeysOf, Said},
-        Network, Refusal,
+        inside::{brought_by, replaced_in, rests, EntriesOf, Keys, KeysOf, Said},
+        name_of_view, view_made_by, Network, Refusal,
     },
     capture::Written,
-    datum::{vocabulary as v, Content, Datum, Id, Link},
+    datum::{vocabulary as v, Datum, Id, Link},
 };
 use rusqlite::{params, OptionalExtension};
 use std::collections::{BTreeSet, HashMap, HashSet};
@@ -29,20 +29,17 @@ create index view_called on view_name (text);
 pub(super) const COLUMN: &str = "alter table recording add column view integer";
 
 impl Sqlite {
-    /// The entry makes something a view when it says so, and this gives that with its text.
-    pub(super) fn view_made_by(&self, entry: &Datum) -> Result<Option<(Id, String)>, Refusal> {
-        let Some(view) = entry.one(v::TYPED).filter(|_| entry.connects(Some(v::TYPE), v::VIEW)) else {
+    /// The view that an entry makes one, with its text.
+    pub(super) fn named_by(&self, entry: &Datum) -> Result<Option<(Id, String)>, Refusal> {
+        let Some(view) = view_made_by(self, entry)? else {
             return Ok(None);
         };
-        Ok(match self.find(view)?.and_then(|datum| datum.content().cloned()) {
-            Some(Content::Text(text)) => Some((view, text)),
-            _ => None,
-        })
+        Ok(name_of_view(self, view)?.map(|text| (view, text)))
     }
 
     /// Notes the name of what the entry makes a view, so that it is found by it. Its text never changes, and can be erased.
     pub(super) fn name_view(&self, entry: &Datum) -> Result<(), Refusal> {
-        if let Some((view, text)) = self.view_made_by(entry)? {
+        if let Some((view, text)) = self.named_by(entry)? {
             let mut keep = self.file.prepare_cached("insert into view_name values (?, ?, ?)")?;
             keep.execute(params![stored(entry.id), stored(view), text])?;
         }
@@ -100,7 +97,7 @@ impl Sqlite {
         for one in found.keys().copied().collect::<BTreeSet<Id>>() {
             let own = match one.is_vocabulary() {
                 true => None,
-                false => self.recording(one)?.and_then(|recording| recording.view),
+                false => self.recording(one)?.map(|recording| self.entries_of(&recording)).transpose()?.flatten(),
             };
             let links = &found[&one];
             let before: Vec<&Said> = replaced_in(links).filter_map(|old| known.get(&old)).collect();
@@ -135,6 +132,7 @@ impl Sqlite {
             known.insert(id, keys.clone());
             Ok(keys)
         };
+        let own = self.entries_of(&written.recording)?;
         let (mut views, mut entries, mut said) = (vec![], vec![], HashMap::new());
         for datum in written.datums.iter().filter(|datum| datum.id != written.recording.id) {
             if replaced_in(&datum.links).next().is_some() {
@@ -143,7 +141,7 @@ impl Sqlite {
                     views.push(view);
                     entries.push((datum.id, says));
                 }
-            } else if let Some(view) = written.recording.view {
+            } else if let Some(view) = own {
                 views.push(view);
                 entries.push((datum.id, vec![Keys::of(datum)]));
             }
@@ -152,63 +150,107 @@ impl Sqlite {
             return Ok(());
         }
         let brought = brought_by(&entries, &mut keys_of)?;
-        let mut keep = self.file.prepare_cached("insert into brought values (?, ?, ?, ?)")?;
-        let mut way_back = self
-            .file
-            .prepare_cached("insert or ignore into brought_other values (?, ?)")?;
         for ((view, (entry, _)), things) in views.iter().zip(&entries).zip(brought) {
             // A word is in every view.
             for (thing, only_for_history) in things.into_iter().filter(|(thing, _)| !thing.is_vocabulary()) {
-                keep.execute(row(*view, thing, *entry, only_for_history))?;
-                way_back.execute([stored(thing), stored(*view)])?;
+                self.keep_row(*view, thing, *entry, only_for_history)?;
             }
         }
         Ok(())
     }
 
+    pub(super) fn keep_row(
+        &self,
+        of: EntriesOf,
+        thing: Id,
+        entry: Id,
+        only_for_history: bool,
+    ) -> Result<(), Refusal> {
+        let (keep, way_back) = match of {
+            EntriesOf::View(_) => (
+                "insert into brought values (?, ?, ?, ?)",
+                "insert or ignore into brought_other values (?, ?)",
+            ),
+            EntriesOf::Author(_) => (
+                "insert into brought_before values (?, ?, ?, ?)",
+                "insert or ignore into brought_before_other values (?, ?)",
+            ),
+        };
+        let row = row(of, thing, entry, only_for_history);
+        self.file.prepare_cached(keep)?.execute(row)?;
+        self.file.prepare_cached(way_back)?.execute([row[1], row[0]])?;
+        Ok(())
+    }
+
     pub(super) fn find_sources(
         &self,
-        view: Id,
+        of: EntriesOf,
         thing: Id,
         for_history: bool,
         before: Id,
         most: usize,
     ) -> Result<Vec<Id>, Refusal> {
-        let mut find = self.file.prepare_cached(
-            "select source from brought where view = ? and datum = ? and source < ? and history <= ?
-             order by source desc limit ?",
-        )?;
-        let asked = params![stored(view), stored(thing), stored(before), for_history, limit(most)];
+        let mut find = self.file.prepare_cached(match of {
+            EntriesOf::View(_) => {
+                "select source from brought where view = ? and datum = ? and source < ? and history <= ?
+                 order by source desc limit ?"
+            }
+            EntriesOf::Author(_) => {
+                "select source from brought_before where author = ? and datum = ? and source < ? and history <= ?
+                 order by source desc limit ?"
+            }
+        })?;
+        let asked = params![under(of), stored(thing), stored(before), for_history, limit(most)];
         let found = find.query_map(asked, |row| number(row, 0))?;
         Ok(found.collect::<Result<_, _>>()?)
     }
 
-    pub(super) fn find_views_of(&self, thing: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+    pub(super) fn find_brought_into(&self, thing: Id, most: usize) -> Result<Vec<EntriesOf>, Refusal> {
         let mut find = self
             .file
             .prepare_cached("select view from brought_other where datum = ? limit ?")?;
-        let found = find.query_map([stored(thing), limit(most)], |row| number(row, 0))?;
-        Ok(found.collect::<Result<_, _>>()?)
+        let found = find.query_map([stored(thing), limit(most)], |row| number(row, 0).map(EntriesOf::View))?;
+        let mut found: Vec<EntriesOf> = found.collect::<Result<_, _>>()?;
+        if self.find_last_before()?.is_some() && found.len() < most {
+            let mut find = self
+                .file
+                .prepare_cached("select author from brought_before_other where datum = ? limit ?")?;
+            let asked = [stored(thing), limit(most - found.len())];
+            let old = find.query_map(asked, |row| number(row, 0).map(EntriesOf::Author))?;
+            found.extend(old.collect::<Result<Vec<_>, _>>()?);
+        }
+        Ok(found)
     }
 
     /// Goes from one thing to the next, so one that a hundred thousand entries bring in takes no longer than another.
     pub(super) fn find_newest_in(
         &self,
-        view: Id,
+        of: EntriesOf,
         for_history: bool,
         before: Id,
         most: usize,
     ) -> Result<Vec<Id>, Refusal> {
-        let mut find = self.file.prepare_cached(
-            "with recursive thing (id) as (
-                 select (select max(datum) from brought where view = ?1 and datum < ?2)
-                 union all
-                 select (select max(datum) from brought where view = ?1 and datum < thing.id) from thing where thing.id is not null
-             )
-             select id from thing where id is not null
-                 and exists (select 1 from brought where view = ?1 and datum = thing.id and history <= ?3) limit ?4",
-        )?;
-        let asked = params![stored(view), stored(before), for_history, limit(most)];
+        let mut find = self.file.prepare_cached(match of {
+            EntriesOf::View(_) => {
+                "with recursive thing (id) as (
+                     select (select max(datum) from brought where view = ?1 and datum < ?2)
+                     union all
+                     select (select max(datum) from brought where view = ?1 and datum < thing.id) from thing where thing.id is not null
+                 )
+                 select id from thing where id is not null
+                     and exists (select 1 from brought where view = ?1 and datum = thing.id and history <= ?3) limit ?4"
+            }
+            EntriesOf::Author(_) => {
+                "with recursive thing (id) as (
+                     select (select max(datum) from brought_before where author = ?1 and datum < ?2)
+                     union all
+                     select (select max(datum) from brought_before where author = ?1 and datum < thing.id) from thing where thing.id is not null
+                 )
+                 select id from thing where id is not null
+                     and exists (select 1 from brought_before where author = ?1 and datum = thing.id and history <= ?3) limit ?4"
+            }
+        })?;
+        let asked = params![under(of), stored(before), for_history, limit(most)];
         let found = find.query_map(asked, |row| number(row, 0))?;
         Ok(found.collect::<Result<_, _>>()?)
     }
@@ -251,7 +293,13 @@ fn limit(most: usize) -> i64 {
     i64::try_from(most).unwrap_or(i64::MAX)
 }
 
-/// A row of `brought`.
-pub(super) fn row(view: Id, thing: Id, entry: Id, only_for_history: bool) -> [i64; 4] {
-    [stored(view), stored(thing), stored(entry), only_for_history.into()]
+fn under(of: EntriesOf) -> i64 {
+    match of {
+        EntriesOf::View(id) | EntriesOf::Author(id) => stored(id),
+    }
+}
+
+/// A row of `brought`, or of `brought_before`.
+pub(super) fn row(of: EntriesOf, thing: Id, entry: Id, only_for_history: bool) -> [i64; 4] {
+    [under(of), stored(thing), stored(entry), only_for_history.into()]
 }

@@ -16,7 +16,7 @@ pub use request::Request;
 use crate::{
     ask::{
         moment, newest, person, Aliased, Condition, FoundIn, Is, Listing, Made, Match, Member, Network, Only, Others,
-        Place, Reader, Reading, Refusal, Said, Search, Settings, Toward, Way, Which, Whose, Words, WorldTime,
+        Place, Reader, Reading, Refusal, Said, Search, Settings, Toward, Way, Which, Words, WorldTime,
         MOST_SCOPES, TAKEN_OVER,
     },
     capture::{
@@ -33,7 +33,7 @@ use crate::{
 use names::Names;
 use part::{After, Part};
 use request::{
-    Among, Asked, AskedCopy, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat,
+    Asked, AskedCopy, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat,
     AskedWithout, OneOrMany,
 };
 use serde_json::{json, Map, Value};
@@ -348,7 +348,6 @@ fn to_erasure(names: &Names<'_>, asked: &AskedErase) -> Result<forget::Request, 
         by: names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?,
         why: asked.why.as_deref().map(|why| names.id(why)).transpose()?,
         view: named.or(fixed),
-        recorded_in: named,
         what: match asked.what {
             None => What::Content,
             Some(AskedWhat::OnlyFields) => What::OnlyFields,
@@ -455,7 +454,6 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         Request::About {} => json!({
             "store": names.mark(),
             "last": store.last()?.map(|recording| shape::recording(&names, &recording)),
-            "runner": crate::capture::runner(store)?.map(|id| names.text(id)),
         }),
         Request::Check {} => {
             let checked = store.check()?;
@@ -495,8 +493,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     store,
                     &Settings {
                         view: names.view(view.as_deref())?,
-                        whose: Whose::Every,
-                        ..Settings::of(Id::BEFORE_MINTED, now)
+                        ..Settings::of_all(now)
                     },
                 )?),
             };
@@ -922,19 +919,10 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         Request::Named {
             name,
             any_case,
-            among,
             asked,
         } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
-            let text = (name.as_str(), *any_case);
-            let found = match among {
-                None => reader.by_name_as(name, *any_case)?,
-                Some(Among::Included(_)) => people::named_among(&names, store, &reader, None, text)?,
-                Some(Among::These(these)) => {
-                    let these: Vec<Id> = these.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?;
-                    people::named_among(&names, store, &reader, Some(&these), text)?
-                }
-            };
+            let found = reader.by_name_as(name, *any_case)?;
             let told = json!({ "datums": names.texts(&found) });
             used = Some(reader);
             told
@@ -1425,6 +1413,7 @@ fn to_post(store: &dyn Store, asked: &request::NewPost, now: i64) -> Result<Capt
         why: held(&asked.why)?,
         view: names.view_to_record_in(asked.view.as_deref())?,
         fixed_view: None,
+        changes: None,
         unless: to_unless(&names, &asked.unless, now)?,
     })
 }
@@ -1479,6 +1468,7 @@ pub fn to_capture(store: &dyn Store, asked: &request::NewCapture, now: i64) -> R
         why: named(&asked.why)?,
         view: names.view_to_record_in(asked.view.as_deref())?,
         fixed_view: names.view_to_record_in(asked.fixed_view.as_deref())?,
+        changes: None,
         unless: to_unless(&names, &asked.unless, now)?,
     })
 }
@@ -1586,11 +1576,11 @@ fn to_settings(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, F
         }
     };
     let one_of_them = |text: &String| Ok::<_, Failure>(person(names.id(text)?)?);
-    let whose = match &asked.only {
-        None => Whose::Included,
-        Some(OneOrMany::One(every)) if every == "every" => Whose::Every,
-        Some(OneOrMany::One(one)) => Whose::Only(vec![one_of_them(one)?]),
-        Some(OneOrMany::Many(only)) => Whose::Only(only.iter().map(one_of_them).collect::<Result<_, _>>()?),
+    let only = match &asked.only {
+        None => None,
+        Some(OneOrMany::One(every)) if every == "every" => None,
+        Some(OneOrMany::One(one)) => Some(vec![one_of_them(one)?]),
+        Some(OneOrMany::Many(only)) => Some(only.iter().map(one_of_them).collect::<Result<_, _>>()?),
     };
     let recorded_by = match asked.recorded_by.as_deref() {
         None => None,
@@ -1611,7 +1601,8 @@ fn to_settings(names: &Names<'_>, asked: &Asked, now: i64) -> Result<Settings, F
         recorded_by,
         world_time,
         scopes,
-        whose,
+        is_whole: asked.all || matches!(&asked.only, Some(OneOrMany::One(every)) if every == "every"),
+        only,
         now,
     })
 }

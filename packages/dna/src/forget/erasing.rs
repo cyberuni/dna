@@ -1,7 +1,7 @@
 use super::record;
 use crate::{
-    ask::{person, Made, Network, Refusal, Schema, Toward},
-    capture::{lasting_among, runner, Written},
+    ask::{person, Made, Network, Refusal, Toward},
+    capture::{lasting_among, Written},
     datum::{vocabulary as v, Content, Datum, Id, Link, Recording},
 };
 use std::collections::HashSet;
@@ -20,10 +20,8 @@ pub struct Request {
     pub fields: Vec<Id>,
     pub by: Id,
     pub why: Option<Id>,
-    /// The view that allows it, when that is what does.
+    /// The view in use, which is not erased as a whole.
     pub view: Option<Id>,
-    /// The view that the request names, in which the erasure is recorded (store#R1200).
-    pub recorded_in: Option<Id>,
     pub what: What,
 }
 
@@ -44,7 +42,7 @@ pub const TOLD_BY_LINK: Id = v::VALUE;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum EraseRefusal {
-    /// This person may not erase this datum, or nobody may.
+    /// Nobody may erase this datum (R414).
     NotAllowed(Id),
     NotHeld(Id),
     NoDatum,
@@ -174,12 +172,6 @@ pub fn plan_erasure<N: Network + ?Sized>(
         }
     }
     let last = network.last()?;
-    let allowed = match (request.view, &last) {
-        (Some(view), Some(last)) => Schema::read(network, view, last.id)?.may_erase.contains(&request.by),
-        (Some(view), None) => return Err(Refusal::NotAView(view).into()),
-        (None, _) => false,
-    };
-    let allowed = allowed || runner(network)? == Some(request.by);
     let named = datums.clone();
     if request.what != What::OnlyFields {
         if let Some(view) = lasting_among(network, &named)? {
@@ -213,10 +205,9 @@ pub fn plan_erasure<N: Network + ?Sized>(
     if request.what == What::OnlyFields {
         datums.clear();
     }
-    // What this person may not erase stays, and is named as left. Refusing would let anyone keep a person from erasing
-    // their own words (R431).
+    // What nobody may erase stays, and is named as left.
     for datum in std::mem::take(&mut found.goes) {
-        match may_erase(network, request.by, allowed, &datum)? {
+        match may_erase(network, &datum)? {
             true => datums.push(datum.id),
             false => found.stays.push(datum),
         }
@@ -225,7 +216,7 @@ pub fn plan_erasure<N: Network + ?Sized>(
     datums.dedup();
     let (going, mut texts) = (datums.clone(), vec![]);
     for text in texts_of(network, &going)? {
-        match may_erase(network, request.by, allowed, &text)? && is_needed_by_none(network, &text, &going)? {
+        match may_erase(network, &text)? && is_needed_by_none(network, &text, &going)? {
             true => texts.push(text.id),
             false => found.texts.push(text),
         }
@@ -243,7 +234,7 @@ pub fn plan_erasure<N: Network + ?Sized>(
     let is_going: HashSet<Id> = datums.iter().copied().collect();
     for id in datums {
         let datum = network.find(id)?.ok_or(EraseRefusal::NotHeld(id))?;
-        if !may_erase(network, request.by, allowed, &datum)? {
+        if !may_erase(network, &datum)? {
             return Err(EraseRefusal::NotAllowed(id));
         }
         if datum.is_erased() {
@@ -285,7 +276,8 @@ pub fn plan_erasure<N: Network + ?Sized>(
         by: request.by,
         from: None,
         why: request.why,
-        view: request.recorded_in,
+        // Whichever view the request names (store#R1277).
+        view: Some(v::ERASURES),
     };
     // One that was erased before and has nothing else is named again, so that the record says what it is.
     let named = match planned.erased.is_empty() {
@@ -609,13 +601,13 @@ fn has_words_in_facts<N: Network + ?Sized>(network: &N, datum: &Datum) -> Result
     Ok(false)
 }
 
-fn may_erase<N: Network + ?Sized>(network: &N, by: Id, allowed: bool, datum: &Datum) -> Result<bool, Refusal> {
+/// Whoever asks (R409). The words, the recordings and the records that DNA wrote stay (R414).
+fn may_erase<N: Network + ?Sized>(network: &N, datum: &Datum) -> Result<bool, Refusal> {
     let Some(recording) = network.recording(datum.id)? else {
         return Ok(false);
     };
     let by_dna = [v::ERASED, v::DROPPED, v::COPIED];
-    let written_by_dna = recording.id == datum.id || by_dna.iter().any(|role| datum.one(*role).is_some());
-    Ok(!written_by_dna && (allowed || recording.by == by))
+    Ok(recording.id != datum.id && !by_dna.iter().any(|role| datum.one(*role).is_some()))
 }
 
 /// A fact with a value tells something without content of its own.

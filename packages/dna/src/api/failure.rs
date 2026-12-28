@@ -114,13 +114,6 @@ impl Failure {
         Failure::about("not-held", "the store does not hold {}", &[id])
     }
 
-    fn nobody_left() -> Self {
-        Failure::new(
-            "nothing-included",
-            "nobody would be left in the view, and then it would include nothing that is recorded",
-        )
-    }
-
     /// The view that nobody can remove or erase (capture#R1141), and which of the two was asked.
     fn stays(view: Id, asked: &str) -> Self {
         let message = format!("{{}} is a built-in view and cannot be {asked}");
@@ -258,10 +251,20 @@ impl From<CaptureRefusal> for Failure {
                 let message = format!("{{}} does not hold, or ends with this edit, so it is no source. {instead}");
                 Failure::about("source-ended", &message, &[vec![source], now].concat())
             }
-            CaptureRefusal::NothingIncluded => {
-                Failure::new("nothing-included", "a view needs to include at least one datum")
-            }
-            CaptureRefusal::NobodyLeft => Failure::nobody_left(),
+            CaptureRefusal::ViewAndNew(id) => Failure::about(
+                "new-view-and-view",
+                "a new view is recorded in itself, so this cannot be recorded in {} too. Create the view first",
+                &[id],
+            ),
+            CaptureRefusal::SeveralViews => Failure::new(
+                "several-views",
+                "this sets up several views, and what is captured is recorded in one view at most. Create each view by itself",
+            ),
+            CaptureRefusal::TypedAsView(id) => Failure::about(
+                "typed-as-view",
+                "{} was recorded before, so it cannot become a view. A new view is made with its name",
+                &[id],
+            ),
             CaptureRefusal::NameInUse(_) => Failure::new("name-in-use", "another view has this name"),
             CaptureRefusal::Stays(view) => Failure::stays(view, "removed"),
             CaptureRefusal::AlreadyThere { question, found } => Failure {
@@ -321,12 +324,6 @@ impl From<RemoveRefusal> for Failure {
                 "{} is the view in use. Name another view to remove it from",
                 &[id],
             ),
-            RemoveRefusal::ViewOfOthers(id) => Failure::about(
-                "not-allowed",
-                "only somebody whom the view {} includes can remove it or bring it back, or who recorded it, when it never included \
-                 anybody",
-                &[id],
-            ),
             RemoveRefusal::NoEnd(id) => Failure::about(
                 "no-end",
                 "{} is in a scope that counts time by points of its own, so it cannot end now",
@@ -340,11 +337,17 @@ impl From<RemoveRefusal> for Failure {
 impl From<ChangeRefusal> for Failure {
     fn from(refusal: ChangeRefusal) -> Self {
         match refusal {
-            ChangeRefusal::NobodyNamed => Failure::new(
+            ChangeRefusal::NothingNamed => Failure::new(
                 "not-understood",
-                "a change of a view names somebody to include or to exclude",
+                "a change of a view names something to include or to take out",
             ),
-            ChangeRefusal::NotIncluded(id) => Failure::about("not-included", "the view does not include {}", &[id]),
+            ChangeRefusal::NotInside(id) => Failure::about("not-in-view", "{} is not in the view", &[id]),
+            ChangeRefusal::Saying(id) => Failure::about(
+                "only-says",
+                "{} only says something of what is in the view, so it is not taken out. Remove it, or take out what it is about",
+                &[id],
+            ),
+            ChangeRefusal::Itself(id) => Failure::about("not-understood", "{} is the view, and is not taken out of itself", &[id]),
             ChangeRefusal::Included(id) => Failure {
                 about: vec![id],
                 ..Failure::new(ALREADY_THERE, "the view includes this one already")
@@ -352,7 +355,6 @@ impl From<ChangeRefusal> for Failure {
             ChangeRefusal::Both(id) => {
                 Failure::about("not-understood", "{} is named both to include and to exclude", &[id])
             }
-            ChangeRefusal::Empty => Failure::nobody_left(),
             ChangeRefusal::Capturing(refusal) => refusal.into(),
         }
     }
@@ -374,7 +376,7 @@ impl From<FreshRefusal> for Failure {
 impl From<EraseRefusal> for Failure {
     fn from(refusal: EraseRefusal) -> Self {
         match refusal {
-            EraseRefusal::NotAllowed(id) => Failure::about("not-allowed", "this person may not erase {}", &[id]),
+            EraseRefusal::NotAllowed(id) => Failure::about("not-allowed", "nobody may erase {}, because DNA wrote it", &[id]),
             EraseRefusal::NotHeld(id) => Failure::not_held(id),
             EraseRefusal::Stays(view) => Failure::stays(view, "erased"),
             EraseRefusal::ViewInUse(id) => Failure::about(
@@ -407,9 +409,6 @@ impl From<CopyRefusal> for Failure {
 impl From<DropRefusal> for Failure {
     fn from(refusal: DropRefusal) -> Self {
         match refusal {
-            DropRefusal::NotTheRunner => {
-                Failure::new("not-allowed", "only the person who runs the store may drop facts")
-            }
             DropRefusal::NotAllowed(_) => Failure::new("nothing-may-drop", "the schema of the view allows no drop"),
             DropRefusal::Asking(refusal) => refusal.into(),
         }

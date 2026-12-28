@@ -26,7 +26,7 @@ pub fn word(old: &str) -> Option<&'static str> {
 pub fn is_new_word(text: &str) -> bool {
     matches!(
         text,
-        "view" | "includes" | "added beside" | "removes" | "recorded in view"
+        "view" | "includes" | "excludes" | "added beside" | "removes" | "recorded in view"
     )
 }
 

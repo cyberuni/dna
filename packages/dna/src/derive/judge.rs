@@ -212,7 +212,7 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
         let named = self.now.scopes_of(source)?;
         let of_answer = or_none(self.now.scopes_of(answer)?);
         if is_reading {
-            twice.itself(source, own)?;
+            twice.look_for_erased(source, true, own)?;
             if sources(&self.now, source)?.is_some() {
                 own.rests_on.push((source, source));
             }
@@ -290,17 +290,6 @@ fn or_none(scopes: Vec<Id>) -> Vec<Option<Id>> {
 }
 
 impl<N: Network + ?Sized> Twice<'_, N> {
-    /// Whether the author of a source counts at one of the two moments (R816), and whether the source was erased, which
-    /// is told also when the author does not count (R803).
-    fn itself(&self, source: Id, own: &mut Own) -> Result<bool, Refusal> {
-        let counts = self.now.is_shown_whenever_recorded(source)? || self.then.is_shown_whenever_recorded(source)?;
-        if !counts {
-            own.reasons.push(cannot_tell(source, Why::NotCounted));
-        }
-        self.look_for_erased(source, true, own)?;
-        Ok(counts)
-    }
-
     fn reading(&self, reading: &Datum, scopes: &[Option<Id>], own: &mut Own) -> Result<(), Refusal> {
         let parts: Vec<Id> = reading.all(v::PART).collect();
         let (mut then, mut now) = (Given::default(), Given::default());
@@ -336,9 +325,7 @@ impl<N: Network + ?Sized> Twice<'_, N> {
 
     fn fact(&self, fact: &Datum, scopes: &[Option<Id>], own: &mut Own) -> Result<(), Refusal> {
         let id = fact.id;
-        if !self.itself(id, own)? {
-            return Ok(());
-        }
+        self.look_for_erased(id, true, own)?;
         let (mut stood, mut had_ended) = (false, false);
         for scope in scopes {
             let (then, now) = (gives(&self.then, fact, *scope)?, gives(&self.now, fact, *scope)?);
@@ -406,20 +393,15 @@ impl<N: Network + ?Sized> Twice<'_, N> {
         let id = thing.id;
         // A datum that connects nothing, such as a person, makes no claim, whoever captured it.
         if !thing.links.is_empty() {
-            if !self.now.is_shown_whenever_recorded(id)? && !self.then.is_shown_whenever_recorded(id)? {
-                own.reasons.push(cannot_tell(id, Why::NotCounted));
-            } else {
-                for scope in own_scopes {
-                    let stands = |reader: &Reader<'_, N>| {
-                        Ok::<_, Refusal>(reader.stands(id)? && reader.holds_in_time(id, *scope)?)
-                    };
-                    let (then, now) = (stands(&self.then)?, stands(&self.now)?);
-                    // That it was removed is told already.
-                    let is_told = own.reasons.iter().any(|one| one.source == id && one.was == [id]);
-                    if then != now && !(then && is_told) {
-                        let only = |is: bool| if is { vec![id] } else { vec![] };
-                        own.reasons.push(changed(id, only(then), only(now)));
-                    }
+            for scope in own_scopes {
+                let stands =
+                    |reader: &Reader<'_, N>| Ok::<_, Refusal>(reader.stands(id)? && reader.holds_in_time(id, *scope)?);
+                let (then, now) = (stands(&self.then)?, stands(&self.now)?);
+                // That it was removed is told already.
+                let is_told = own.reasons.iter().any(|one| one.source == id && one.was == [id]);
+                if then != now && !(then && is_told) {
+                    let only = |is: bool| if is { vec![id] } else { vec![] };
+                    own.reasons.push(changed(id, only(then), only(now)));
                 }
             }
         }

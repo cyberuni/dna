@@ -750,3 +750,56 @@ fn an_older_name_of_a_word_is_told_only_where_a_fact_is_there() {
     let told = ada.run(&["datum", "search", "voice=tenor"]);
     assert!(!told.out.contains("dna:includes"), "R1281: {}", told.out);
 }
+
+/// reach#R983: in a request too, a name that a word had is refused with the name of today.
+#[test]
+fn a_request_with_an_older_name_is_told_the_name_of_today() {
+    let ada = Ada::new();
+    let m1 = ada.add(&["m1"]);
+    for (connects, now) in [
+        (json!({ "subject": m1, "field": "read to" }), "dna:read_to"),
+        (json!({ "subject": m1, "field": "voice" }), "dna:includes"),
+        (
+            json!({ "subject": m1, "field": "dna:text", "starts at": m1 }),
+            "starts_at",
+        ),
+    ] {
+        let raw = json!({ "by": ada.me, "datums": [{ "content": "x", "connects": connects }] });
+        let refused = ada.refused(&["do", &captured(&raw.to_string())], "not-an-identity");
+        let message = refused["message"].as_str().unwrap();
+        assert!(message.contains(&format!("the word is now {now:?}")), "R983: {message}");
+    }
+}
+
+/// reach#R890: a fact that is about another thing too is not offered to be changed.
+#[test]
+fn a_fact_about_two_things_is_only_shown() {
+    let ada = Ada::new();
+    let m1 = ada.add(&["m1", "status=open"]);
+    let m2 = ada.add(&["m2"]);
+    let field = ada.json(&["alias", "show", "field:status"])["datum"].clone();
+    ada.done(&["fact", "remove", "m1", "status"]);
+    let raw = json!({ "by": ada.me, "datums": [
+        { "content": "late", "connects": { "subject": [m1, m2], "field": field } },
+    ] });
+    ada.done(&["do", &captured(&raw.to_string())]);
+    let refused = ada.refused(&["fact", "change", "m1", "status=done", "a b=1"], "not-a-name");
+    assert_eq!(
+        short(&refused),
+        ["fact add m1 a_b=1".to_owned(), format!("fact show {m1} status")],
+        "R890"
+    );
+}
+
+/// reach#R1075: a link in a search stays a link where it is offered.
+#[test]
+fn a_search_with_dots_in_a_link_offers_the_link() {
+    let ada = Ada::new();
+    let ann = ada.add(&["Ann", "--alias", "a..b"]);
+    ada.add(&["m1", "due=@a..b"]);
+    let told = ada.run(&["datum", "search", "due=@a..b"]);
+    assert_eq!(told.status, 2, "R1075: {}", told.out);
+    let link = format!("datum search due=@{ann}");
+    assert!(told.help().iter().any(|one| one.contains(&link)), "R1075: {}", told.out);
+    assert!(ada.done(&["datum", "search", &format!("due=@{ann}")]).contains("m1"));
+}

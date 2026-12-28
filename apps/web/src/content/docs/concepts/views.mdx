@@ -12,11 +12,14 @@ dna view list
 ```
 
 ```text
-views[1]{id,name,includes}:
-  0frshajj/1,notebook,""
+views[2]{id,name,included_in,built_in}:
+  wxz2emrk/1,notebook,"",true
+  "dna_log:erasures","dna_log:erasures","",true
 help[1]:
   dna view show notebook
 ```
+
+`dna_log:erasures` is in every store. DNA records there what was erased, and only DNA records in it.
 
 Name the view with `--view notebook`, or once for all commands with `DNA_VIEW`. DNA never picks one for you, also when the store has only one.
 
@@ -55,7 +58,9 @@ dna view change notebook --include family --by Ada
 
 `--include` takes an identity, an alias, or a name, also of a view. It has to exist. For somebody new, use `dna datum add Tomm --view notebook`: what you record in a view is in it. When a name leads to several, the command is refused and lists them.
 
-`--exclude` takes something out, with what came only through it. It stays in the store. Anybody who uses the store can change a view.
+`dna view list` tells under `included_in` which views include each view, and `dna datum show` tells the same of any thing. A view that you add with `--view notebook`, or while `DNA_VIEW` names one, becomes a part of that view.
+
+`--exclude` takes something out, with what came only through it. It stays in the store. `dna datum show` then tells who took it out of the view and when. Anybody who uses the store can change a view.
 
 ## How a view reads
 

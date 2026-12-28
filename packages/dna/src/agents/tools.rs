@@ -180,7 +180,8 @@ fn without() -> Value {
                     }
                 },
                 "step": text("Look at what the member or match itself connects in this role, in place of itself"),
-                "author": text("Count only what was captured by one that the member or match itself connects in this role, also with a step, or by a datum merged with such a one")
+                "author": text("Count only what was captured by one that the member or match itself connects in this role, also with a step, or by a datum merged with such a one"),
+                "content": content("Count only a fact with this value. It goes with a datum in the role `field`")
             },
             "required": ["role"]
         }
@@ -355,7 +356,7 @@ pub fn all() -> Vec<Value> {
             }),
             adds(),
         ),
-        tool("dna_get", "Show datums", "Show datums as they were captured.", &["ids"], json!({ "ids": texts("Identities"), "view": text("The view to read names in") }), reads()),
+        tool("dna_get", "Show datums", "Show datums as they were captured.", &["ids"], json!({ "ids": texts("Identities"), "view": text("The view to read names in"), "views_too": { "type": "boolean", "description": "Tell which views include each, what kind it is, and whether `view` takes it out" } }), reads()),
         tool(
             "dna_state",
             "What holds for a thing",
@@ -456,6 +457,7 @@ pub fn all() -> Vec<Value> {
                     }
                 },
                 "corrected_too": { "type": "boolean", "description": "Also give what was corrected or removed" },
+                "ended_too": { "type": "boolean", "description": "With `corrected_too`: also what ran out by its own end" },
                 "without": without(),
                 "kind": kind("Only the datums of this kind"),
                 "not_kind": kind("Leave out the datums of this kind, such as `fact`, to get the notes about a thing. Not with `kind`"),

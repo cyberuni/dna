@@ -433,3 +433,5 @@ Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the ow
 Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J245, J246: `left_empty` had words of its own, and it was not clear whether `stays` is given when nothing can go. Updated: text.
 
 What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). Updated: text.
+
+Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J253: one table for all that is different then, with a word for each kind. Updated: text.

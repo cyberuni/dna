@@ -1433,3 +1433,5 @@ The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [
 ## R1344
 
 What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). Tried in a store: without this, Eve is a pilot and a captain at once. Added.
+
+Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J147: a fact that follows one that is passed over, and that one followed nothing, could be read as a plain one, and then end others. Updated: text.

@@ -698,6 +698,8 @@ Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions
 
 What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). The removal also withdraws what it names, so it needs no new word and no list of cases. Updated: text.
 
+Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J146: what Bot had corrected or removed itself was not named, so it came back in the place of what Ada had said. Updated: text.
+
 ## R1340
 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D281): the owner agreed to the command (Q120). Added.
@@ -705,6 +707,8 @@ Removing what one person recorded in a view, 2026-12-28 (decisions#D281): the ow
 Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J141 to J144, a rethink: what failed is that a datum stays while something that stays is about it, which goes in a circle. It begins at what somebody else recorded now, and goes one way from there. Updated: text.
 
 What comes back, 2026-12-28 (decisions#D281): the coordinating agent decided that what others point to stays, in whichever role, and not only what they say something about (C2). the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). So what this person took away, merged, or included goes too. Updated: text.
+
+Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): the coordinating agent decided it, a rethink: one rule for what is named cannot fit things and sayings alike, because a summary by Ada kept a wrong value of Bot in place. Updated: text.
 
 ## R1341
 
@@ -714,8 +718,12 @@ Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions
 
 What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). Updated: text.
 
+Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J252: that a removal by Bot is taken back is said, and the last sentence is cut, because R1339 and ask#R1032 make it clear. Updated: text.
+
 ## R1342
 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.
 
 What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). The answer names them. Updated: text.
+
+Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J253: the preview told values and things only, and not what comes or goes by an inclusion, an exclusion, or a merge. Updated: text.

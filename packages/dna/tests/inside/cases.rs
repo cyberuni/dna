@@ -6,7 +6,7 @@ use crate::{
 };
 use dna::{
     ask::{
-        inside::{about, can_take_out, is_in, members_seen, view_of_capture, Keys},
+        inside::{about, can_take_out, is_in, members_seen, view_of_capture, Keys, Whole},
         Refusal,
     },
     datum::{vocabulary as v, Id},
@@ -418,6 +418,20 @@ fn a_capture_that_names_no_view_goes_to_the_only_one() {
     assert_eq!(view_of_capture(Some(mission), &[main, mission]), Ok(Some(mission)));
     // `there` has no view that is removed. One that is named is taken all the same.
     assert_eq!(view_of_capture(Some(mission), &[main]), Ok(Some(mission)));
+    // Two that are merged are still two that are not removed, so it is refused as well.
+    let two = [main, mission].map(|id| world.ids.iter().position(|one| *one == id).unwrap());
+    world.say(None, &[(v::DUPLICATE, two[1]), (v::OF, two[0])]);
+    let there: Vec<Id> = {
+        let (told, now) = (world.told(world.now()), world.now());
+        let answers = world.model.at(now);
+        assert!(answers.are_one(two[0], two[1]));
+        let stands = |at: &usize| {
+            assert_eq!(told.stands(world.ids[*at]).unwrap(), answers.stands(*at));
+            answers.stands(*at)
+        };
+        two.into_iter().filter(stands).map(|at| world.ids[at]).collect()
+    };
+    assert_eq!(view_of_capture(None, &there), Err(Refusal::NoView));
     // What was recorded in no view is in none, until somebody includes it or says something of it there.
     let loose = world.thing(None);
     for view in (0..world.ids.len()).filter(|view| *view != loose) {

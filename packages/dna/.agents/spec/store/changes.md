@@ -1402,6 +1402,8 @@ The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): w
 
 The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how they work together is said once, in K24, for every datum and as it is today. The statements on views lean on it. Updated through the command: text.
 
+A new judge, 2026-12-27, round 1 of 6 (Q180) (J2): the other one has to be there for that as well. Updated through the command: text.
+
 ## R1197
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to the first sentence (Q122: "yes"). The second is G6 of the plan.
@@ -1457,6 +1459,8 @@ The design of the new views and the plan for them, 2026-12-27 ([dna#161](https:/
 Cold judge, 2026-12-27, first round: J9. Updated through the command: text.
 
 Independent review, 2026-12-27, F275. Updated through the command: text.
+
+A new judge, 2026-12-27, round 1 of 6 (Q180) (J1): the function refuses it, and the words say so when each view is taken as one datum. Updated through the command: text.
 
 ## R1201
 

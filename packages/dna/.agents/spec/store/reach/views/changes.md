@@ -330,6 +330,8 @@ The commands on views, 2026-12-28 (decisions#D262): One statement for each comma
 
 The owner answered Q230, 2026-12-28 (decisions#D269): `--include` with a name that nobody has is refused. One rule for each place where a view is told what to include or to take out. Added.
 
+The commands on views, round 4 of the judge, 2026-12-28 (decisions#D269): J237, J238, and J239: a removed view gets only what R1242 offers, no step is offered that would be refused, and the search is in the whole store. Updated: text.
+
 ## Q230
 
 The commands on views, 2026-12-28 (decisions#D269): Two things that the owner said speak against each other here. Added.

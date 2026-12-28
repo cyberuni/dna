@@ -8,7 +8,7 @@ use super::{
     names::{can_be_given, is_identity, Names},
     run::{content, Cli, Stop, Told, SHOWN},
     steps::{self, Word, NAME},
-    word_beside::{self, For, WordBeside},
+    word_beside::{self, WordBeside},
 };
 use crate::service::caseless;
 use serde_json::{json, Map, Value};
@@ -340,7 +340,7 @@ impl Add {
         let names = cli.names(self.view.as_deref());
         // A `name=Tom` in the place of the name can be meant for a word of DNA as much as one after it (reach#R1281).
         let all: Vec<String> = self.name.iter().chain(&self.pairs).cloned().collect();
-        let beside = WordBeside::all_of(&all);
+        let beside = WordBeside::all_of(&all, &names, || None);
         self.add(cli, &names, &beside)
             .map_err(|stop| word_beside::refused(&beside, &names, None, stop))
     }
@@ -474,7 +474,7 @@ impl Add {
             links::tell_could(cli, names, &kept, &self.by, &mut lead, &mut answer, &mut steps)?;
         }
         let ends = |words| with_by(with_sources(words, &self.derived_from), &self.by);
-        let (said, offered) = word_beside::told(beside, names, &id, For::Value("change"), &ends, &|_| false)?;
+        let (said, offered) = word_beside::told(beside, names, &id, &ends)?;
         notes.extend(said);
         for words in offered {
             steps.command(&words, names.view_if_any());

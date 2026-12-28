@@ -483,7 +483,7 @@ fn a_capture_that_names_no_view_is_refused_when_there_is_one() {
     let mut world = World::in_both();
     let plain = Next::default();
     assert_eq!(recorded_in(&world, false, &plain), Ok(None));
-    let main = world.view();
+    world.view();
     assert_eq!(recorded_in(&world, true, &plain), Err(()));
     let mission = world.view();
     assert_eq!(recorded_in(&world, true, &plain), Err(()));

@@ -33,7 +33,7 @@ use crate::{
 use names::Names;
 use part::{After, Part};
 use request::{
-    Asked, AskedCopy, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat,
+    Asked, AskedCopy, AskedDrop, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat,
     AskedWithout, OneOrMany,
 };
 use serde_json::{json, Map, Value};
@@ -192,18 +192,27 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             let erased = store.erase(&request, now)?;
             told_of_erasure(store, asked, &erased)
         }
-        Request::Drop(asked) => {
-            let (view, by) = {
-                let names = Names::of(store)?;
-                let by = names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?;
-                (names.view(asked.view.as_deref())?, by)
-            };
+        Request::Drop(asked) if !asked.only_tell => {
+            let (view, by) = to_drop(&Names::of(store)?, asked)?;
             let dropped = store.drop_replaced(view, by, now)?;
-            let names = Names::of(store)?;
-            Ok(json!({ "dropped": names.texts(&dropped.dropped), "record": dropped.record.map(|id| names.text(id)) }))
+            Ok(told_of_drop(&Names::of(store)?, asked, &dropped))
         }
         _ => answer(store, request, now),
     }
+}
+
+fn to_drop(names: &Names<'_>, asked: &AskedDrop) -> Result<(Option<Id>, Id), Failure> {
+    let by = names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?;
+    Ok((names.view(asked.view.as_deref())?, by))
+}
+
+/// What was dropped, or would be.
+fn told_of_drop(names: &Names<'_>, asked: &AskedDrop, dropped: &forget::Dropped) -> Value {
+    json!({
+        "dropped": names.texts(&dropped.dropped),
+        "record": dropped.record.map(|id| names.text(id)),
+        "only_told": asked.only_tell,
+    })
 }
 
 /// How many facts are looked at that link to what is removed.
@@ -769,7 +778,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 for member in &members {
                     shown.push(shape::member(&names, &reader, member, scope, &fields)?);
                 }
-                sets.push(json!({ "scope": scope.map(|id| names.text(id)), "members": shown }));
+                sets.push(json!({
+                    "scope": scope.map(|id| names.text(id)),
+                    "members": shown,
+                    // Whether the view leaves some out only because it does not have them, or what says that they are members.
+                    "members_outside": reader.hides_members(set, scope)?,
+                }));
                 Ok(())
             };
             if let Some(part) = part {
@@ -1108,7 +1122,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             most,
             asked,
         } => {
-            let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            let settings = to_settings(&names, asked, now)?;
+            if settings.only.is_some() {
+                let why = "a question that follows connections takes no names in `only`";
+                return Err(Failure::new("not-understood", why));
+            }
+            let reader = Reader::new(store, &settings)?;
             let ways = ways
                 .iter()
                 .map(|way| to_way(&names, way))
@@ -1304,8 +1323,21 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             told.record = None;
             return told_of_erasure(store, asked, &told);
         }
+        Request::Drop(asked) if asked.only_tell => {
+            let (view, by) = to_drop(&names, asked)?;
+            let (mut told, _) = forget::plan_drop(store, Id::BEFORE_MINTED, now, view, by)?;
+            told.record = None;
+            return Ok(told_of_drop(&names, asked, &told));
+        }
         _ => return Err(Failure::new("needs-writing", "this request changes the store")),
     };
+    let mut told = told;
+    if let Some(reader) = &used {
+        let outside = reader.named_from_outside()?;
+        if !outside.is_empty() {
+            told["not_in_view"] = names.texts(&outside).into();
+        }
+    }
     let holds_only = matches!(request, Request::State { .. } | Request::Members { .. });
     names.with_names(told, used.as_ref(), holds_only)
 }

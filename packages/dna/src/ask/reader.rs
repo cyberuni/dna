@@ -432,6 +432,20 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         self.is_given_by(id, None)
     }
 
+    /// What the question names by its identity and the view that it names does not have, so that it is there only for this
+    /// question (R12).
+    pub fn named_from_outside(&self) -> Result<Vec<Id>, Refusal> {
+        let Some(inside) = self.sees()? else { return Ok(vec![]) };
+        let mut outside = vec![];
+        for id in self.seeing.named.borrow().iter() {
+            if !inside.is_seen_unnamed(*id)? {
+                outside.push(*id);
+            }
+        }
+        outside.sort_unstable();
+        Ok(outside)
+    }
+
     /// Whether the question names whose records it wants.
     pub fn is_filtered(&self) -> bool {
         self.seeing.only.is_some()

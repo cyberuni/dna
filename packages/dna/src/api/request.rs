@@ -260,8 +260,9 @@ impl Request {
         use Request::{Capture, ChangeView, Copy, Drop, Edit, Erase, NewView, Post, Remove};
         match self {
             Erase(asked) => !asked.only_tell,
+            Drop(asked) => !asked.only_tell,
             Remove(asked) => !asked.only_tell,
-            NewView(_) | ChangeView(_) | Capture(_) | Post(_) | Edit(_) | Drop(_) | Copy(_) => true,
+            NewView(_) | ChangeView(_) | Capture(_) | Post(_) | Edit(_) | Copy(_) => true,
             _ => false,
         }
     }
@@ -630,6 +631,9 @@ pub enum AskedWhat {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AskedDrop {
+    /// Drops nothing, and answers what would be dropped.
+    #[serde(default)]
+    pub only_tell: bool,
     pub view: Option<String>,
     pub by: Option<String>,
 }

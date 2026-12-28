@@ -1355,7 +1355,7 @@ What would change it: programs of 0.1.0 that cannot be updated.
 - "Took back" in capture#R418 means a withdrawal that still stands, by the same author.
 - An edit that names as its source a datum whose place is the fact that it changes is refused as `source-ended`. A new value cannot rest on what it takes the place of.
 - With `--history` on one fact, `--only` filters what gave way to that fact, and never the fact itself, because the person named it.
-- A new view is among its own newest things, because it is recorded in itself (ask#R1039).
+- A new view that includes nothing is among its own newest things, because it is recorded in itself. One that is made with somebody in it is not, because what is recorded with it connects it as a view, and that makes it a part (ask#R1039).
 - A removed view goes on standing in the list of what another view includes. That list is what was recorded, and the removal can be taken back.
 - Two new names in one change of a view that differ only by case are one person, when the request does not regard case.
 
@@ -1408,6 +1408,7 @@ What would change it: a use that has to drop in the whole store, which would the
 
 - `datum erase --field text` is refused when the thing has nothing in the person's field `text`, and says that nothing was erased (reach#R1281). "Erased: nothing", with success, left a secret in `dna:text` that the person took for gone. Of several things, one that has nothing there is enough to refuse all. When something is there, it goes, and the answer says that what is in `dna:text` stays.
 - Whom `--only` names is checked to be held, and is otherwise a plain filter (ask#R239). Naming a removed person asks for no history.
+- A form 7 was never released. Only a build from `main` between two releases wrote one. There an erasure that named a view stays in that view after the raise, and is not in the view of erasures. That is left so.
 
 ## Known tensions
 

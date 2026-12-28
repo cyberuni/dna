@@ -25,8 +25,12 @@ impl<S: Store> World<S> {
         world
     }
 
-    fn try_run(&mut self, request: Value) -> Result<Value, &'static str> {
+    fn try_run(&mut self, mut request: Value) -> Result<Value, &'static str> {
         self.now += 1_000_000;
+        let needs = ["capture", "edit", "remove"].iter().any(|one| request["do"] == *one);
+        if needs && request["view"].is_null() {
+            request["view"] = "nb".into();
+        }
         let request = serde_json::from_value(request).unwrap();
         api::run(&mut self.store, &request, self.now).map_err(|failure| failure.cause)
     }
@@ -39,6 +43,13 @@ impl<S: Store> World<S> {
     fn capture(&mut self, datums: Value) -> Value {
         let by = self.me.clone();
         self.run(json!({ "do": "capture", "by": by, "datums": datums }))
+    }
+
+    /// Captures in another view, which the one that is asked does not have.
+    fn capture_elsewhere(&mut self, datums: Value) {
+        let by = self.me.clone();
+        let _ = self.try_run(json!({ "do": "new-view", "name": "elsewhere", "by": by }));
+        self.run(json!({ "do": "capture", "by": by, "datums": datums, "view": "elsewhere" }));
     }
 
     /// Captures one datum, and gives its identity.
@@ -216,9 +227,8 @@ fn a_match_is_the_datum_that_says_the_words<S: Store>(mut w: World<S>) {
     assert_eq!(w.found("subject"), [""; 0], "R935");
     assert_eq!(w.found("zzz"), [""; 0], "R938");
     assert_eq!(next(&w.words("zzz", json!({}))), None, "R938");
-    // An author who does not count, until everyone is counted.
-    let stranger = w.say("stranger");
-    w.run(json!({ "do": "capture", "by": stranger, "datums": [{ "content": "bread is bad" }] }));
+    // What another view has, until the whole store is asked.
+    w.capture_elsewhere(json!([{ "content": "bread is bad" }]));
     assert_eq!(w.found("bad"), [""; 0], "R935");
     let every = json!({ "asked": { "only": "every" } });
     assert_eq!(contents(&w.words("bad", every)), ["bread is bad"], "R935");
@@ -390,13 +400,10 @@ fn matches_come_in_parts_the_newest_first<S: Store>(mut w: World<S>) {
 }
 
 fn a_part_ends_after_ten_thousand_that_are_no_match<S: Store>(mut w: World<S>) {
-    let stranger = w.say("stranger");
     w.say("grain oldest");
     let many = |w: &mut World<S>, count: usize| {
-        let datums: Vec<Value> = (0..count)
-            .map(|_| json!({ "content": "grain nobody counts" }))
-            .collect();
-        w.run(json!({ "do": "capture", "by": stranger, "datums": datums }));
+        let datums: Vec<Value> = (0..count).map(|_| json!({ "content": "grain elsewhere" })).collect();
+        w.capture_elsewhere(datums.into());
     };
     many(&mut w, 10_000);
     w.say("grain newest");
@@ -424,9 +431,9 @@ fn a_part_ends_after_ten_thousand_that_are_no_match<S: Store>(mut w: World<S>) {
     );
     // Nothing is left after the ten thousandth.
     many(&mut w, 10_000);
-    let nothing = w.words("nobody", json!({}));
+    let nothing = w.words("elsewhere", json!({}));
     assert_eq!(nothing["answers"][0]["more"], true);
-    let all = read_all(&mut w, "nobody", "first", 100, |_| {});
+    let all = read_all(&mut w, "elsewhere", "first", 100, |_| {});
     assert_eq!(all, [""; 0], "R937, R938");
 }
 
@@ -434,7 +441,7 @@ fn a_dropped_fact_that_could_have_matched_is_told<S: Store>(mut w: World<S>) {
     let note = w.say("note");
     let me = w.me.clone();
     // Only who set up the first view may drop, and only where a schema allows it.
-    w.run(json!({ "do": "new-view", "name": "may", "by": me, "include": [me], "may_drop": [note] }));
+    w.run(json!({ "do": "new-view", "name": "may", "by": me, "include": ["nb"], "may_drop": [note] }));
     let thing = w.say("thing");
     let story = w.say("the long road");
     w.say("unrelated words");
@@ -489,7 +496,7 @@ fn old_world(folder: &Path, name: &str) -> World<Sqlite> {
         me: String::new(),
         now: NOW * 2,
     };
-    w.me = text(&w.run(json!({ "do": "about" }))["runner"]);
+    w.me = text(&w.run(json!({ "do": "about" }))["last"]["by"]);
     w
 }
 
@@ -591,12 +598,9 @@ fn a_store_from_before_words_were_kept_answers_the_same_while_it_is_prepared() {
 /// What is done to a store while it is prepared has the same outcome as on one that is prepared.
 /// F7 of the review: that there may be more is said only when something is left to look at.
 fn a_part_says_no_more_when_nothing_is_left<S: Store>(mut w: World<S>) {
-    let stranger = w.say("stranger");
     for count in [9_999, 1] {
-        let datums: Vec<Value> = (0..count)
-            .map(|_| json!({ "content": "grain nobody counts" }))
-            .collect();
-        w.run(json!({ "do": "capture", "by": stranger, "datums": datums }));
+        let datums: Vec<Value> = (0..count).map(|_| json!({ "content": "grain elsewhere" })).collect();
+        w.capture_elsewhere(datums.into());
     }
     for part in [json!({}), json!({ "most": 1 }), json!({ "from": "last" })] {
         let told = w.words("grain", json!({ "part": part }));
@@ -793,7 +797,7 @@ fn no_word_of_an_erased_or_a_dropped_datum_is_in_any_file() {
     let mut w = World::new(store);
     let note = w.say("note");
     let me = w.me.clone();
-    w.run(json!({ "do": "new-view", "name": "may", "by": me, "include": [me], "may_drop": [note] }));
+    w.run(json!({ "do": "new-view", "name": "may", "by": me, "include": ["nb"], "may_drop": [note] }));
     let thing = w.say("thing");
     // Enough of them that the index has many pages, and words on them that are next to each other.
     let mut erased = vec![];

@@ -1,5 +1,7 @@
 //! Requests as a caller writes them.
 
+mod in_use;
+
 use dna::ask::Network;
 use dna::{api, memory::Memory};
 use serde_json::{json, Value};
@@ -7,6 +9,7 @@ use serde_json::{json, Value};
 const NOW: i64 = 1_800_000_000_000_000;
 
 fn ask(store: &mut Memory, request: Value) -> Result<Value, String> {
+    let request = in_use::in_the_only_view(store, request, NOW);
     let request: api::Request = serde_json::from_value(request).map_err(|error| error.to_string())?;
     api::run(store, &request, NOW).map_err(|failure| failure.cause.into())
 }
@@ -206,7 +209,6 @@ fn each_refusal_has_its_own_cause() {
             json!({ "do": "new-view", "name": "x", "by": me, "include": [me] }),
             "name-in-use",
         ),
-        (json!({ "do": "new-view", "name": "z", "by": me }), "nothing-included"),
         (json!({ "do": "new-view", "name": "z", "include": [me] }), "no-author"),
         (
             json!({ "do": "new-view", "name": "z", "by": "memory/9999", "include": [me] }),
@@ -414,13 +416,13 @@ fn a_post_comes_last_and_threads_come_newest_first() {
             .collect()
     };
     assert_eq!(listed(store), [b.clone(), a.clone()]);
-    // The view does not count this new person, so the order of the threads stays.
+    // Who posted does not matter, so the thread of this new person comes first.
     let guest = ok(
         store,
         json!({ "do": "post", "thread": a, "text": "hi", "by": "guest", "answers": first["message"] }),
     );
     assert_ne!(guest["by"], me);
-    assert_eq!(listed(store), [b, a.clone()]);
+    assert_eq!(listed(store), [a.clone(), b]);
 
     let read =
         |only: Value| json!({ "do": "members", "set": a, "fields": ["text"], "asked": { "view": "x", "only": only } });
@@ -614,7 +616,7 @@ fn an_erasure_takes_the_facts_of_the_named_fields_along() {
 }
 
 #[test]
-fn an_erasure_through_a_field_leaves_what_is_not_theirs_and_names_it() {
+fn an_erasure_through_a_field_takes_what_anybody_said_and_leaves_what_is_about_something_else() {
     // R431, R432.
     let store = &mut Memory::default();
     let (me, other, _) = a_message(store);
@@ -624,14 +626,17 @@ fn an_erasure_through_a_field_leaves_what_is_not_theirs_and_names_it() {
     );
     let theirs = json!({ "do": "capture", "by": me, "datums": [{ "content": "said by another", "connects": { "subject": mine["ids"][0], "field": "text" } }] });
     let theirs = ok(store, theirs);
+    let about_both = json!({ "do": "capture", "by": other, "datums": [{ "content": "of both", "connects": { "subject": [mine["ids"][0], me], "field": "text" } }] });
+    let about_both = ok(store, about_both);
     let erase = json!({ "do": "erase", "datums": [mine["ids"][0]], "fields": ["text"], "by": other });
     let answer = ok(store, erase.clone());
-    assert_eq!(answer["erased"], json!([mine["ids"][0], mine["ids"][1]]));
-    let left = json!([{ "id": theirs["ids"][0], "what": "fact", "alias": null, "role": "subject", "field": "text", "by": me, "also_about": [] }]);
-    assert_eq!(answer["left"], left, "it is by someone else, so it stays");
-    let mut named = erase.clone();
-    named["datums"] = theirs["ids"].clone();
-    assert_eq!(ask(store, named), Err("not-allowed".into()), "R410");
+    assert_eq!(
+        answer["erased"],
+        json!([mine["ids"][0], mine["ids"][1], theirs["ids"][0]]),
+        "whoever said it"
+    );
+    let left = json!([{ "id": about_both["ids"][0], "what": "fact", "alias": null, "role": "subject", "field": "text", "by": other, "also_about": [me] }]);
+    assert_eq!(answer["left"], left, "it is about something else too, so it stays");
     let mut misspelled = erase;
     misspelled["fields"] = json!(["memory/99999"]);
     assert_eq!(ask(store, misspelled), Err("not-held".into()));
@@ -710,7 +715,7 @@ fn a_capture_is_refused_when_a_question_finds_something() {
     let (me, _, message) = a_message(store);
     let words = the_text(store, &message)["id"].clone();
     let asked = json!({ "view": "chat" });
-    let first = json!({ "do": "capture", "by": me, "datums": [
+    let first = json!({ "do": "capture", "view": "chat", "by": me, "datums": [
         { "key": "it" },
         { "key": "alias", "content": "job:1" },
         { "connects": { "alias": "#alias", "of": "#it" } },
@@ -743,7 +748,7 @@ fn a_capture_is_refused_when_a_question_finds_something() {
             held[4].clone(),
         ),
     ] {
-        let capture = json!({ "do": "capture", "by": me, "datums": [{ "content": 1 }], "unless": [nothing, question] });
+        let capture = json!({ "do": "capture", "view": "chat", "by": me, "datums": [{ "content": 1 }], "unless": [nothing, question] });
         let answer = refused(store, capture);
         assert_eq!(
             (&answer["question"], &answer["found"]),
@@ -765,17 +770,16 @@ fn a_question_that_must_find_nothing_is_refused_when_it_cannot_say_so() {
     let (me, other, message) = a_message(store);
     let set = json!({ "do": "new-view", "name": "sums", "by": me, "include": [me], "reads": { "name": "sum" } });
     ok(store, set);
-    let fact = |by: &Value, more: Value| {
+    let fact = |by: &Value, view: &str, more: Value| {
         let mut connects = json!({ "subject": message, "field": "name" });
         connects
             .as_object_mut()
             .unwrap()
             .extend(more.as_object().unwrap().clone());
-        json!({ "do": "capture", "by": by, "datums": [{ "content": 2, "connects": connects }] })
+        json!({ "do": "capture", "by": by, "view": view, "datums": [{ "content": 2, "connects": connects }] })
     };
     let unless = |asked: Value| json!([{ "do": "state", "thing": message, "field": "name", "asked": asked }]);
-    let post =
-        |asked: Value| json!({ "do": "capture", "by": me, "datums": [{ "content": 1 }], "unless": unless(asked) });
+    let post = |asked: Value| json!({ "do": "capture", "by": me, "view": "chat", "datums": [{ "content": 1 }], "unless": unless(asked) });
     ok(store, post(json!({ "view": "sums" })));
     for (asked, cause) in [
         (json!({ "view": "sums", "recorded_by": "2020-01-01" }), "about-the-past"),
@@ -784,19 +788,26 @@ fn a_question_that_must_find_nothing_is_refused_when_it_cannot_say_so() {
     ] {
         assert_eq!(ask(store, post(asked)), Err(cause.into()));
     }
-    // Only those that count are seen, unless all are asked for.
-    ok(store, fact(&other, json!({})));
-    ok(store, post(json!({ "view": "sums" })));
+    // Only what is in the view is seen, unless the whole store is asked.
+    // A thing that a question names counts as in the view (store#R12), so what is said about it is found.
+    let said = ok(store, fact(&other, "chat", json!({})))["ids"][0].clone();
+    let named = refused(store, post(json!({ "view": "sums" })));
+    assert_eq!(named["found"], json!([message]));
     let total = refused(store, post(json!({ "view": "sums", "only": "every" })));
     assert_eq!(total["found"], json!([message]), "a total is named by its thing");
+    let withdraw = json!([{ "connects": { "withdraws": said } }]);
+    ok(
+        store,
+        json!({ "do": "capture", "by": other, "view": "chat", "datums": withdraw }),
+    );
 
     // A fact that starts at no date is unplaced, so nobody can tell whether it holds.
     let odd = ok(
         store,
-        json!({ "do": "capture", "by": me, "datums": [{ "content": "some day" }] }),
+        json!({ "do": "capture", "by": me, "view": "sums", "datums": [{ "content": "some day" }] }),
     )["ids"][0]
         .clone();
-    ok(store, fact(&me, json!({ "starts at": odd })));
+    ok(store, fact(&me, "sums", json!({ "starts at": odd })));
     assert_eq!(ask(store, post(json!({ "view": "sums" }))), Err("cannot-tell".into()));
 }
 
@@ -809,7 +820,8 @@ fn a_message_is_posted_only_when_nobody_answered() {
         ok(store, json!({ "do": "threads", "asked": { "view": "chat" } }))["answers"][0]["threads"][0]["id"].clone();
     let answer = |by: &Value| {
         let question = json!({ "do": "connecting", "connects": [{ "to": message, "role": "answers" }], "asked": { "view": "chat" } });
-        json!({ "do": "post", "thread": thread, "text": "I will", "by": by, "answers": message, "unless": [question] })
+        json!({ "do": "post", "thread": thread, "text": "I will", "by": by, "answers": message, "unless": [question],
+            "view": "chat" })
     };
     let first = ok(store, answer(&me))["message"].clone();
     assert_eq!(refused(store, answer(&other))["found"], json!([first]));
@@ -1124,7 +1136,7 @@ fn a_question_begins_after_a_datum() {
     // R298, R299.
     let store = &mut Memory::default();
     let (me, stranger, _) = a_message(store);
-    let capture = |by: &Value, datums: Value| json!({ "do": "capture", "by": by, "datums": datums });
+    let capture = |by: &Value, datums: Value| json!({ "do": "capture", "by": by, "datums": datums, "view": "chat" });
     let place =
         |key: &str, at: i64| json!({ "content": at, "connects": { "member": format!("#{key}"), "set": "#set" } });
     let datums = json!([
@@ -1146,8 +1158,6 @@ fn a_question_begins_after_a_datum() {
     assert_eq!(ask(store, request), Err("after-and-last".into()));
 
     // Someone who does not count cannot move the place.
-    let set = json!({ "do": "new-view", "name": "mine", "by": me, "include": [me] });
-    ok(store, set);
     let far = json!([{ "content": 1000, "connects": { "member": keys["x"], "set": keys["set"] } }]);
     ok(store, capture(&stranger, far));
     let mut request = after("x");
@@ -1358,14 +1368,14 @@ fn a_word_of_dna_is_never_a_person() {
     for word in ["awaits", "read-to", "every"] {
         let capture = json!({ "do": "capture", "by": word, "datums": [{ "content": "x" }] });
         let post = |by: &Value, awaits: Value| json!({ "do": "post", "thread": thread, "text": "hi", "by": by, "awaits": awaits });
-        let new = |by: &Value, include: Value, may_erase: Value| json!({ "do": "new-view", "name": "other", "by": by, "include": include, "may_erase": may_erase });
+        let new =
+            |by: &Value, include: Value| json!({ "do": "new-view", "name": "other", "by": by, "include": include });
         let refused = [
             capture,
             post(&json!(word), json!([])),
             post(&me, json!([word])),
-            new(&json!(word), json!([me]), json!([])),
-            new(&me, json!([me, word]), json!([])),
-            new(&me, json!([me]), json!([word])),
+            new(&json!(word), json!([me])),
+            new(&me, json!([me, word])),
             json!({ "do": "erase", "datums": [said], "by": word }),
             json!({ "do": "drop", "view": chat, "by": word }),
             json!({ "do": "state", "thing": thread, "asked": { "view": "chat", "only": [word] } }),
@@ -2074,7 +2084,7 @@ fn a_replaced_text_is_in_no_name_of_what_holds() {
 
 #[test]
 fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
-    for ben in ["corrects", "corrects, and the edit names the first", "plans", "removes"] {
+    for ben in ["corrects", "corrects, and the edit names the first", "plans"] {
         let store = &mut Memory::default();
         let new_view = |store: &mut Memory, name: &str, by: Value, include: Value| {
             ok(
@@ -2085,15 +2095,15 @@ fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
         };
         let me = new_view(store, "mine", json!("me"), json!(["me"]));
         let bens = new_view(store, "bens", json!("Ben"), json!(["Ben"]));
-        new_view(store, "both", me.clone(), json!([me, bens]));
+        new_view(store, "both", me.clone(), json!(["mine", "bens"]));
         let made = ok(
             store,
-            json!({ "do": "capture", "by": me, "datums": [{ "key": "ada", "content": "Ada" }, { "key": "job", "content": "job" }] }),
+            json!({ "do": "capture", "view": "mine", "by": me, "datums": [{ "key": "ada", "content": "Ada" }, { "key": "job", "content": "job" }] }),
         );
         let (ada, field) = (&made["keys"]["ada"], &made["keys"]["job"]);
         let posted = ok(
             store,
-            json!({ "do": "capture", "by": bens, "datums": [
+            json!({ "do": "capture", "view": "bens", "by": bens, "datums": [
             { "key": "job", "content": "nurse", "connects": { "subject": ada, "field": field } },
         ] }),
         );
@@ -2103,28 +2113,16 @@ fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
             edit["meaning"] = "happened".into();
             edit["starts"] = "2031-01-01".into();
         }
-        // Nothing holds then, also not for who counts Ben.
-        let removal = json!({ "do": "capture", "by": bens, "datums": [{ "connects": { "removes": job, "starts at": "#recording" } }] });
-        let corrected = ok(
-            store,
-            if ben == "removes" {
-                json!({ "do": "about" })
-            } else {
-                edit
-            },
-        );
+        let corrected = ok(store, edit);
         let named = if ben == "corrects" { &corrected["fact"] } else { job };
         let made = ok(
             store,
-            json!({ "do": "capture", "by": me, "datums": [
+            json!({ "do": "capture", "view": "mine", "by": me, "datums": [
                 { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "text", "derived from": job } },
             ] }),
         );
         let text = &made["keys"]["text"];
-        if ben == "removes" {
-            ok(store, removal);
-        }
-        // The view counts only me, so it does not tell of the fact of Ben, which my edit follows all the same.
+        // The view does not have what Ben said there, which my edit follows all the same.
         let done = ok(
             store,
             json!({ "do": "edit", "fact": text, "content": "A pilot", "by": me, "view": "mine", "meaning": "happened",

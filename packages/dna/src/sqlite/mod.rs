@@ -1495,6 +1495,7 @@ mod tests {
         let capture = Capture {
             datums,
             by: Some(new_view.recording.by.into()),
+            view: new_view.recording.view,
             ..Default::default()
         };
         let written = store.capture(&capture, 2).unwrap();
@@ -1510,6 +1511,7 @@ mod tests {
         let capture = Capture {
             datums: vec![NewDatum::saying("京都と東京"); 500],
             by: Some(by.into()),
+            view: Some(view),
             ..Default::default()
         };
         store.capture(&capture, 3).unwrap();

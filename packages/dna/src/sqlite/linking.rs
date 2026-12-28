@@ -477,10 +477,11 @@ mod tests {
     }
 
     fn capture(store: &mut Sqlite, datums: Vec<NewDatum>) -> Vec<Id> {
-        let by = store.last().unwrap().unwrap().by;
+        let last = store.last().unwrap().unwrap();
         let capture = Capture {
             datums,
-            by: Some(by.into()),
+            by: Some(last.by.into()),
+            view: last.view,
             ..Default::default()
         };
         store.capture(&capture, 1).unwrap().ids()

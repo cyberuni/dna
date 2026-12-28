@@ -14,6 +14,8 @@ const MOST: usize = 100;
 const AT_MOST: usize = 1000;
 /// The newest facts that are given with one field.
 const NEWEST: usize = 5;
+/// After so many fields the facts that were looked at are forgotten. Each can have `MOST_FACTS`.
+const AT_ONCE: usize = 10;
 
 type Reads<'s> = Reader<'s, dyn Store + 's>;
 
@@ -50,13 +52,15 @@ pub(super) fn all<'s>(
     let more = found.len() > most;
     found.truncate(most);
     let next = found.last().filter(|_| more).map(|(_, id)| names.text(*id));
-    let shown = found.iter().map(|(_, id)| fields.one(*id, &reader.used(*id, 0)?));
-    let shown = shown.collect::<Result<Vec<_>, Failure>>()?;
+    let found: Vec<Id> = found.into_iter().map(|(_, id)| id).collect();
+    let mut shown = vec![];
+    for (id, used) in used(reader, &found)? {
+        shown.push(fields.one(id, &used)?);
+    }
     let mut words: Vec<Id> = v::ALL.iter().map(|(word, _)| *word).collect();
     words.sort_unstable_by_key(|word| v::named_as(*word));
     let mut built_in = vec![];
-    for word in words {
-        let used = reader.used(word, 0)?;
+    for (word, used) in used(reader, &words)? {
         if word == v::BY || used.count > 0 {
             built_in.push(fields.one(word, &used)?);
         }
@@ -66,6 +70,17 @@ pub(super) fn all<'s>(
         told["not_in_view"] = outside.into();
     }
     Ok(told)
+}
+
+fn used(reader: &Reads<'_>, fields: &[Id]) -> Result<Vec<(Id, Used)>, Failure> {
+    let mut all = vec![];
+    for some in fields.chunks(AT_ONCE) {
+        let apart = reader.anew()?;
+        for &id in some {
+            all.push((id, apart.used(id, 0)?));
+        }
+    }
+    Ok(all)
 }
 
 /// One field, also when it is not in the view.

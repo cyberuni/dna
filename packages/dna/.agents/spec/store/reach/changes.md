@@ -2628,6 +2628,8 @@ Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J212 to J215: T
 
 Round 4 of the judge on the switch, 2026-12-28: J216: A refused correction offered a change. J217: R906 has offers of its own, which stay. J218: Two offers fitted a field that is read as "every" and has several facts. Updated: text.
 
+Round 5 of the judge on the switch, 2026-12-28: J221: After a correction that was done, the offer was still a change. Updated: text.
+
 ## R1291
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): `--only` gives nothing that was corrected, and a reader has to see how to get it. It takes the place of R1290, which marked what no longer holds. Added.

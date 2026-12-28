@@ -426,6 +426,8 @@ Round 4 of the judge on the switch, 2026-12-28: J122: Aliases, merges, and remov
 
 After round 4 of the judge on the switch, 2026-12-28: A message of Hanna whose text Ada replaced was given without its text. The name and the text are what a thing is shown by, whoever recorded them. Updated: text.
 
+Round 5 of the judge on the switch, 2026-12-28: J124: The ways to find a thing were a closed list, without a name or an alias. J125: What became of a datum is told as for every question, and this points to it. What repeated is cut. Updated: text.
+
 ## R240
 
 The specification: a reader who asks can see it.

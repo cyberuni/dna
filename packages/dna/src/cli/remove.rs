@@ -6,16 +6,13 @@ use super::{
     names::{is_identity, Names},
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
-    steps::Word,
+    steps::{Word, ERASURES},
     views::{cause, not_in_use},
     word_beside::WordBeside,
 };
 use crate::service::for_a_reader;
 use clap::Args;
 use serde_json::{json, Value};
-
-/// The view that every erasure is recorded in (store#R1277).
-const ERASURES: &str = "dna_log:erasures";
 
 #[derive(Args)]
 pub struct Remove {

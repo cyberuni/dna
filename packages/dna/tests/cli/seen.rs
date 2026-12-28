@@ -198,3 +198,28 @@ fn a_thing_keeps_its_name_where_only_what_somebody_recorded_is_shown() {
         assert_eq!(place.json(typed)["name"], "Tom", "ask#R239");
     }
 }
+
+#[test]
+fn the_view_of_erasures_offers_nothing_that_records() {
+    let place = started();
+    place.run(&["datum", "add", "Gone", "--by", "Ada"]).done();
+    for _ in 0..2 {
+        for typed in [
+            &["datum"][..],
+            &["thread", "list"],
+            &["datum", "show", "Tom"],
+            &["datum", "search", "x"],
+        ] {
+            let told = place.run_in("dna_log:erasures", typed);
+            for line in told.help() {
+                for verb in [" add ", " change ", " correct ", " remove ", " post "] {
+                    assert!(
+                        !line.contains(verb) || line.contains("dna view "),
+                        "R583: {typed:?}: {line}"
+                    );
+                }
+            }
+        }
+        place.run(&["datum", "erase", "Gone", "--yes", "--by", "Ada"]);
+    }
+}

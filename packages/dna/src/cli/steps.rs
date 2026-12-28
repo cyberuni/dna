@@ -96,6 +96,9 @@ const VALUED: [&str; 27] = [
     "--view",
 ];
 
+/// The view that every erasure is recorded in, and nothing else (store#R1277).
+pub const ERASURES: &str = "dna_log:erasures";
+
 #[derive(Clone, Copy)]
 pub struct Typed<'a> {
     /// The words after the name of the program.
@@ -169,6 +172,10 @@ impl<'a> Steps<'a> {
 
     /// A command, with the view it is to read in, when it takes one.
     pub fn offer(&mut self, words: &[&str], view: Option<&str>) {
+        // Only DNA records in this one, so it would be refused.
+        if view == Some(ERASURES) && records(words) {
+            return;
+        }
         if !words.iter().all(|word| can_be_written(word)) || names_no_field(words) {
             return;
         }
@@ -360,6 +367,12 @@ pub fn names_a_view(words: &[String]) -> bool {
 /// A shell has no way to write a line break at the end of a word without breaking the line.
 fn can_be_written(word: &str) -> bool {
     !word.ends_with('\n')
+}
+
+/// Whether a command records something in the view in use.
+fn records(words: &[&str]) -> bool {
+    let verbs = ["add", "change", "correct", "remove", "move", "post"];
+    words.first() != Some(&"view") && words.get(1).is_some_and(|verb| verbs.contains(verb))
 }
 
 /// Whether a command names a field by an empty text, which is refused.

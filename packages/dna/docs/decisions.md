@@ -1134,6 +1134,7 @@ So views stand beside each other until one includes another, and `main` has noth
 
 - A capture that names a view is recorded there, since a program that says so means it. It is so for a new view as well, which the owner was not asked about (Q77).
 - One capture that sets up several views is recorded in the first, since a recording names one view at most.
+- A new view that becomes a part of the mission takes two recordings: the view in itself, and in the mission that the mission includes it. DNA writes both or none. In one recording, what is said of the mission would bring the mission into the new view (K64), and the owner expects that one to be empty.
 - A view that is fixed for the way into DNA does not take in a new view. It takes in the other captures of that way. Else an agent that is fixed to the crew could record no note.
 - The record of a copy is in no view, because a copy is of the whole store. The other option was the only view, and none with several. It was dropped, since the same command would give another result by how many views there are.
 - An erasure that names no view is recorded in none, since it is allowed without one, and must not fail for want of one.

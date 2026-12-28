@@ -499,6 +499,36 @@ fn a_capture_that_names_no_view_is_refused_when_there_is_one() {
     }
 }
 
+/// R1200, R1213: a new view that becomes a part of the mission. It is recorded in itself, and the mission says apart from that
+/// that it includes the view.
+#[test]
+fn a_new_view_that_is_a_part_of_another_one_is_empty() {
+    let (mut world, main, mission) = two_views();
+    let ben = world.thing(Some(mission));
+    world.include(mission, ben);
+    let scratch = world.ids.len();
+    let typing = Entry {
+        date: None,
+        links: vec![(v::TYPED, To::New(0)), (v::TYPE, To::There(world.word(v::VIEW)))],
+    };
+    let made = world.capture(Some(scratch), &[Entry::default(), typing]);
+    assert_eq!(made[0], scratch);
+    let inclusion = world.include(mission, scratch);
+
+    // Beside the words of DNA, which are in every view, it has itself, its type, and its recording.
+    let words = 0..world.ada;
+    for at in (0..world.ids.len()).filter(|at| !words.contains(at)) {
+        assert_eq!(world.sees(scratch, at), made.contains(&at), "{at}");
+    }
+    assert!(world.sees(mission, scratch) && world.sees(mission, inclusion));
+
+    let note = world.thing(Some(scratch));
+    assert!(world.sees(scratch, note) && world.sees(mission, note));
+    let other = world.thing(Some(mission));
+    assert!(world.sees(mission, other) && !world.sees(scratch, other));
+    world.check(world.now(), &[main, mission, scratch], "a part of another one");
+}
+
 /// R1201 (G9): two sayings of one capture that are about each other.
 #[test]
 fn sayings_in_a_circle_are_not_seen_and_bring_nothing_in() {

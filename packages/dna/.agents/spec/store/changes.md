@@ -1480,6 +1480,8 @@ The owner, 2026-12-27 (Q182, https://github.com/cyberuni/dna/issues/161): a new 
 
 The owner, 2026-12-27 (https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804, decisions#D176): the only view is not taken by itself any more. The refusal is of the owner. What a capture does in a store with no view stays assumed. Updated through the command: text.
 
+The coordinating agent, 2026-12-27, assumed (decisions#D175): a new view that is a part of another one takes two recordings, so that it is empty, as the owner expects. Updated through the command: text.
+
 ## R1201
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G9 of the plan.

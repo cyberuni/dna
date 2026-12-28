@@ -219,7 +219,9 @@ pub fn all() -> Vec<Value> {
     let by = || text("Who says it: an identity. Not needed when this connection already knows who you are");
     vec![
         tool("dna_about", "About this store", "Show the store and the last thing recorded.", &[], json!({}), reads()),
-        tool("dna_views", "List views", "List the views, with what each includes.", &[], json!({}), reads()),
+        tool("dna_views", "List views", "List the views, with what each includes.", &[], json!({
+            "built_in_too": { "type": "boolean", "description": "Also the view of erasures, which shows what was erased, when and by whom" }
+        }), reads()),
         tool(
             "dna_view",
             "Show a view",
@@ -242,6 +244,7 @@ pub fn all() -> Vec<Value> {
                 "reads": { "type": "object", "description": "Field to reading rule: current, every, or sum" },
                 "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded_wrongly" },
                 "may_drop": texts("Fields whose replaced facts may be dropped"),
+                "part_of": text("A view that includes the new one from the start, by name or identity"),
                 "any_case": any_case(),
                 "view": text("The view in use, by name or identity. It changes nothing: the new view is recorded in itself")
             }),

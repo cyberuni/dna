@@ -155,6 +155,7 @@ fn what_was_taken_out_stays_out_and_is_said_to_be() {
     let ada = Ada::new();
     let tom = ada.add(&["Tom"]);
     ada.done(&["datum", "add", "Team"]);
+    ada.done(&["datum", "add", "Crew"]);
     let change = |what: &str| ada.json(&["view", "change", "chat", what, &tom]);
     let out = change("--exclude");
     let back = format!("view change chat --include {tom} --by");
@@ -179,6 +180,7 @@ fn what_was_taken_out_stays_out_and_is_said_to_be() {
         &["fact", "change", fact.as_str().unwrap(), "doctor"],
         &["alias", "add", "Tom", "tommy"],
         &["set", "add", "Team", "Tom"],
+        &["set", "move", &tom, "--from", "Team", "--to", "Crew"],
         &["fact", "remove", &tom, "town"],
     ] {
         let told = ada.run(typed);
@@ -198,6 +200,22 @@ fn what_was_taken_out_stays_out_and_is_said_to_be() {
         .contains("excluded_"));
     change("--include");
     assert!(!ada.done(&["datum", "show", "Tom"]).contains("excluded_"));
+}
+
+/// views#R1312: two that were merged are one, so what took out the one took out the other.
+#[test]
+fn what_was_merged_with_what_was_taken_out_is_out_too() {
+    let ada = Ada::new();
+    let (tom, thomas) = (ada.add(&["Tom"]), ada.add(&["Thomas"]));
+    let merges = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": [
+        { "connects": { "duplicate": thomas, "of": tom } },
+    ] });
+    ada.done(&["do", &merges.to_string()]);
+    ada.done(&["view", "change", "chat", "--exclude", &tom]);
+    for one in [&tom, &thomas] {
+        let told = ada.done(&["datum", "show", one]);
+        assert!(told.contains(&format!("excluded_by: Ada ({})", ada.me)), "{told}");
+    }
 }
 
 /// views#R1180: the first kind that fits.
@@ -320,4 +338,14 @@ fn nothing_new_is_said_with_may_erase() {
     let withdraws = json!({ "connects": { "withdraws": before } });
     let told = ask(json!({ "do": "capture", "by": by, "view": "chat", "datums": [withdraws] }));
     assert_eq!(told.status, 0, "{}", told.err);
+}
+
+/// views#R1311: the view of erasures is not counted, in the heading either.
+#[test]
+fn the_view_of_erasures_is_not_counted() {
+    let (ada, _) = nested();
+    let views = ada.json(&["view", "list"])["views"].as_array().unwrap().len();
+    let told = ada.done(&["view", "list", "--format", "text"]);
+    assert!(told.contains("dna_log:erasures"), "{told}");
+    assert!(told.starts_with(&format!("views ({}):", views - 1)), "{told}");
 }

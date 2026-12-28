@@ -220,9 +220,19 @@ impl Out<'_> {
     }
 
     pub fn shown(&self, shown: Shown<'_>) {
+        self.shown_beside(shown, None);
+    }
+
+    /// The same for what a command changed, with a part that also shows what it did not change. Nothing is offered for a
+    /// removed view or list that is only there.
+    pub fn shown_beside(&self, shown: Shown<'_>, beside: Option<&str>) {
         let (value, mut steps) = shown.value();
         if let Some((client, view)) = &*self.asks.borrow() {
-            gone::offer(&Names::new(client, None), &value, view.as_deref(), &mut steps);
+            let mut of_it = value.clone();
+            if let (Some(of_it), Some(beside)) = (of_it.as_object_mut(), beside) {
+                of_it.shift_remove(beside);
+            }
+            gone::offer(&Names::new(client, None), &of_it, view.as_deref(), &mut steps);
         }
         self.print(&value, steps.all());
     }
@@ -1288,19 +1298,20 @@ fn newest_datums(cli: &Cli<'_>, view: Option<&str>, before: Option<&str>) -> Res
     if let (true, Some(last)) = (answer["more"] == true, answer["next"].as_str()) {
         shown.steps.offer(&["datum", "--before", last], view);
     }
+    // Nothing is recorded in a view that was removed.
+    let is_removed = view.is_some() && names.view_entry().is_err();
     if let Some(first) = first {
         shown.steps.offer(&["datum", "show", first], view);
-        match has_views {
-            true => shown
-                .steps
-                .offer(&["datum", "add", NAME, "--by", IDENTITY], view.or(Some(VIEW))),
-            false => shown.steps.command(&init::command(), None),
-        }
-    } else if view.is_some() {
-        shown.steps.offer(&["datum", "add", NAME, "--by", IDENTITY], view);
-    } else if shown.steps.is_empty() {
+    }
+    match (has_views, view) {
+        (_, Some(view)) if is_removed => shown.steps.offer(&["view", "show", &steps::written(view)], None),
+        (true, view) if view.is_some() || first.is_some() => shown
+            .steps
+            .offer(&["datum", "add", NAME, "--by", IDENTITY], view.or(Some(VIEW))),
+        (false, _) if first.is_some() => shown.steps.command(&init::command(), None),
         // In a new store there is nobody yet who could say something.
-        shown.steps.command(&init::command(), None);
+        _ if shown.steps.is_empty() => shown.steps.command(&init::command(), None),
+        _ => {}
     }
     cli.out.shown(shown);
     Ok(())

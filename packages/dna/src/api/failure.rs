@@ -182,7 +182,7 @@ impl From<Refusal> for Failure {
             Refusal::NotHeld(id) => Failure::not_held(id),
             Refusal::NotAPerson(id) => Failure::about(
                 "not-a-person",
-                "{} is a word of DNA itself, and no person. Use another name, or the identity of the person",
+                "{} is a word of DNA itself. Use another name, or the identity of the one you mean",
                 &[id],
             ),
             Refusal::Dropped(id) => Failure::about("dropped", "{} was dropped", &[id]),
@@ -410,7 +410,12 @@ impl From<ChangeRefusal> for Failure {
                 "{} only says something of what is in the view, so it is not taken out. Remove it, or take out what it is about",
                 &[id],
             ),
-            ChangeRefusal::Itself(id) => Failure::about("not-understood", "{} is the view, and is not taken out of itself", &[id]),
+            ChangeRefusal::Itself { id, includes: false } => {
+                Failure::about("not-understood", "{} is the view, and is not taken out of itself", &[id])
+            }
+            ChangeRefusal::Itself { id, includes: true } => {
+                Failure::about("not-understood", "{} is the view, and does not include itself", &[id])
+            }
             ChangeRefusal::Included(id) => Failure {
                 about: vec![id],
                 ..Failure::new(ALREADY_THERE, "the view includes this one already")

@@ -102,6 +102,8 @@ struct Seeing<'n, N: Network + ?Sized> {
     only: Option<HashSet<Id>>,
     /// It also takes what was corrected or removed (R1202).
     is_for_history: Cell<bool>,
+    /// It asks for that beside what it would give without it (R1064).
+    is_history_too: Cell<bool>,
     /// What the question names, which counts as in the view for it (R12).
     named: RefCell<HashSet<Id>>,
     now: OnceCell<Inside<'n, N>>,
@@ -159,6 +161,7 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             scopes: settings.scopes.clone(),
             only: settings.only.as_ref().map(|only| only.iter().copied().collect()),
             is_for_history: Cell::new(false),
+            is_history_too: Cell::new(false),
             named: RefCell::default(),
             now: OnceCell::new(),
             history: OnceCell::new(),
@@ -398,10 +401,18 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         self.seeing.is_for_history.set(true);
     }
 
+    /// The same, and `is_shown_without_history_too` still tells what it would see without that.
+    pub(super) fn history_too(&self) {
+        self.seeing.is_history_too.set(true);
+    }
+
     /// The view, as this question sees it. `None` when it asks the whole store.
     pub fn sees(&self) -> Result<Option<&Inside<'n, N>>, Refusal> {
+        self.sees_as(self.seeing.is_for_history.get() || self.seeing.is_history_too.get())
+    }
+
+    fn sees_as(&self, for_history: bool) -> Result<Option<&Inside<'n, N>>, Refusal> {
         let Some(view) = self.seeing.view else { return Ok(None) };
-        let for_history = self.seeing.is_for_history.get();
         let place = if for_history {
             &self.seeing.history
         } else {
@@ -534,6 +545,18 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// corrected asks it too.
     pub fn is_shown(&self, id: Id) -> Result<bool, Refusal> {
         Ok(id.is_vocabulary() || (self.is_recorded(id)? && self.is_shown_whenever_recorded(id)?))
+    }
+
+    /// Is it shown to the same question when that does not ask for the history too.
+    pub(super) fn is_shown_without_history_too(&self, id: Id) -> Result<bool, Refusal> {
+        if id.is_vocabulary() {
+            return Ok(true);
+        }
+        Ok(self.is_recorded(id)?
+            && match self.sees_as(self.seeing.is_for_history.get())? {
+                Some(inside) => inside.is_seen(id)?,
+                None => true,
+            })
     }
 
     /// Is it shown, whether or not it was recorded by the moment of this one.

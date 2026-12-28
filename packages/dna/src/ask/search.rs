@@ -166,7 +166,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// The things and notes that fit, in each scope that the question is about.
     pub fn search(&self, search: &Search<'_>) -> Result<Vec<FoundIn>, Refusal> {
         if search.history_too {
-            self.for_history();
+            self.history_too();
         }
         self.scopes.iter().map(|scope| self.search_in(search, *scope)).collect()
     }
@@ -808,20 +808,24 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// Whether the newest things and notes would have it, but for others that it was merged with.
     fn is_listed(&self, id: Id) -> Result<bool, Refusal> {
         let datum = self.held(id)?;
-        Ok(self.is_shown(id)?
-            && !datum.is_gone()
+        Ok(!datum.is_gone()
             && self.stands(id)?
             && self.can_be_given(id, false)?
             && is_for_itself(&datum)
             && !is_a_part(self.network, id)?)
     }
 
-    /// Whoever recorded it, as something that is seen says something of it.
+    /// Whoever recorded it, as something that is seen says something of it. Without `history` it says whether the search would
+    /// give it that does not ask for the history, so what only the history shows is not given then.
     fn can_be_given(&self, id: Id, history: bool) -> Result<bool, Refusal> {
         if id.is_vocabulary() {
             return Ok(true);
         }
-        if !self.is_shown(id)? || self.held(id)?.is_dropped() {
+        let is_shown = match history {
+            true => self.is_shown(id)?,
+            false => self.is_shown_without_history_too(id)?,
+        };
+        if !is_shown || self.held(id)?.is_dropped() {
             return Ok(false);
         }
         if history {

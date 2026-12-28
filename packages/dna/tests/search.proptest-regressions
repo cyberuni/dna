@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1ba1647736cdc95877a0c5e5ee0665e0cede4e5375fd925081b9cdba21839c8b # shrinks to steps = [Thing { by: 0, name: 0, alias: None, plain: false }, Fact { by: 0, thing: 163, field: 0, content: 0, value: None, how: 0, other: 0 }, Join(0, 0, 200, 357), Join(0, 2, 48, 0)], seed = 4502

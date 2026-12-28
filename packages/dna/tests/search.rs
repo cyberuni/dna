@@ -353,6 +353,8 @@ struct Plain<'r, 'n, N: Network + ?Sized> {
     /// Each recording with the reason that it names.
     reasons: Vec<(Id, Id)>,
     listed: Vec<Id>,
+    /// The same search without the history.
+    without: &'r Reader<'n, N>,
 }
 
 /// A datum, whether it holds, and whether it says what the thing is called.
@@ -490,8 +492,9 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         }
         all.retain(|one| !one.is_vocabulary() && self.may_be_given(*one));
         let listed = all.iter().copied().find(|one| self.listed.contains(one));
-        // What is old never takes the place of what is there.
-        let there = all.iter().copied().filter(|one| !self.is_gone(*one)).min();
+        // What is old never takes the place of what the search gives without the history.
+        let is_there = |one: &Id| self.without.is_shown(*one).unwrap() && !self.is_gone(*one);
+        let there = all.iter().copied().filter(is_there).min();
         listed.or(there).or(all.into_iter().min())
     }
 
@@ -759,6 +762,11 @@ fn compare(
         ..settings.clone()
     };
     let of_anybody = Reader::new(memory, &of_anybody).unwrap();
+    let now = Asked {
+        history_too: false,
+        ..asked.clone()
+    };
+    let (_, without) = searched(memory, settings, &now, Limits::default());
     let plain = Plain {
         reader: &reader,
         judge,
@@ -767,6 +775,7 @@ fn compare(
         all,
         reasons,
         listed: of_anybody.newest(None, 9999).unwrap(),
+        without: &without,
     };
     let mut every = 0;
     for one in &found {
@@ -1031,6 +1040,52 @@ fn a_removed_one_of_the_merged_is_not_given_for_one_that_is_there() {
             let found: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
             assert_eq!(found, given, "R1064: {asked:?}");
         }
+    }
+}
+
+/// R1064: those that were merged and that only the history shows are given by the first recorded of them, because without the
+/// history the search gives none.
+#[test]
+fn what_only_the_history_shows_of_the_merged_gives_the_first_recorded() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        // Ada and the nurse are in the first view. The second one is about them only by what is recorded here.
+        let world = new_world(store.as_mut());
+        let (ada, nurse) = (world.things[0], world.things[1]);
+        let put = |store: &mut dyn Store, datum: NewDatum| {
+            let capture = Capture {
+                datums: vec![datum],
+                by: Some(world.people[0].into()),
+                view: Some(world.view),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().datums[0].id
+        };
+        let merge = put(
+            store.as_mut(),
+            NewDatum::new().link(v::DUPLICATE, ada).link(v::OF, nurse),
+        );
+        let found = |store: &dyn Store, words, history_too| -> Vec<Id> {
+            let asked = Asked {
+                words: Some(words),
+                history_too,
+                ..Default::default()
+            };
+            let (found, ..) = searched(store, &Settings::of(world.view, NOW), &asked, Limits::default());
+            found[0].found.iter().map(|one| one.datum).collect()
+        };
+        put(store.as_mut(), NewDatum::new().link(v::REMOVES, merge));
+        // A removed merge still makes them one (store#R1203), and brings neither into the view (store#K64).
+        assert_eq!(found(store.as_ref(), "nurse", false), []);
+        assert_eq!(found(store.as_ref(), "nurse", true), [ada], "R1064");
+        // Once something else brings one in, the search gives the same with the history as without it.
+        put(store.as_mut(), NewDatum::fact(nurse, world.fields[0]).with("cook"));
+        assert_eq!(found(store.as_ref(), "nurse", false), [nurse]);
+        assert_eq!(found(store.as_ref(), "nurse", true), [nurse], "R1064");
     }
 }
 

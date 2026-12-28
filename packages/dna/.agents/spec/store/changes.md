@@ -1138,6 +1138,8 @@ The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decision
 
 A new judge, 2026-12-27, round 3 of 6 (Q180) (J1): the function and the model have it so. Updated through the command: text.
 
+The owner, 2026-12-27 (Q181, decisions#D175): a new view is recorded in itself (R1213). Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1468,6 +1470,8 @@ A new judge, 2026-12-27, round 1 of 6 (Q180) (J1): the function refuses it, and 
 
 The rethink after round 2 of 6, 2026-12-27 (J3, Q180): one rule for a capture that sets up a view, and which view a command names is left to reach. Updated through the command: text.
 
+The owner, 2026-12-27 (Q181, decisions#D175): a new view is recorded in itself (R1213). Updated through the command: text.
+
 ## R1201
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G9 of the plan.
@@ -1619,3 +1623,7 @@ The judge after R1212, 2026-12-27, (J1): a removed person of whom something was 
 ## R1212
 
 The owner, 2026-12-27 (Q179, decisions#D174, https://github.com/cyberuni/dna/issues/161#issuecomment-8135390357). Proposed by the agent as O22. The owner: "Agree with o22."
+
+## R1213
+
+The owner, 2026-12-27 (Q181, decisions#D175, https://github.com/cyberuni/dna/issues/161#issuecomment-8136504773). Proposed by the agent as O24. The owner: "yes, always record a new view in itself". The exception is of the coordinating agent, assumed (R1200).

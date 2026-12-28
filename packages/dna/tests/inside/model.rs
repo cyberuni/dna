@@ -725,11 +725,14 @@ impl Answers<'_> {
         })
     }
 
-    /// R1200. In which view the next capture is recorded, by the view that it names and those that it sets up. `Err` when it is
+    /// R1200, R1213. In which view the next capture is recorded, by the view that it names and those that it sets up. `Err` when it is
     /// refused. A view that was corrected or merged is one still, and only its own removal takes it away.
     pub fn view_of_next(&self, named: Option<At>, sets_up: &[At]) -> Result<Option<At>, ()> {
         if named.is_some() {
             return Ok(named);
+        }
+        if !sets_up.is_empty() {
+            return Ok(Some(sets_up[0]));
         }
         let is_made_a_view = |view: At| {
             self.recorded().any(|entry| {
@@ -744,9 +747,6 @@ impl Answers<'_> {
             .collect();
         if there.len() == 1 {
             return Ok(Some(there[0]));
-        }
-        if !sets_up.is_empty() {
-            return Ok(Some(sets_up[0]));
         }
         if there.is_empty() {
             Ok(None)

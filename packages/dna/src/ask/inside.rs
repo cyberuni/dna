@@ -696,15 +696,14 @@ pub fn can_take_out(whole: &impl Whole, view: Id, id: Id) -> Result<bool, Refusa
     Ok(said.iter().any(|(parts, includes)| *includes && parts.contains(&id)))
 }
 
-/// The view that a capture is recorded in (R1200): the one that it names, also a removed one, or else the only one that is
-/// there. When none or several are there, it is the first one that it sets up. Without that it is in none, or is refused.
-/// `there` has the views that are not removed just before, and `sets_up` those that the capture makes.
+/// The view that a capture is recorded in (R1200, R1213): the one that it names, also a removed one, or else the first one that
+/// it sets up, or else the only one that is there. Without any it is in none, and with several it is refused. `there` has the
+/// views that are not removed just before, and `sets_up` those that the capture makes.
 pub fn view_of_capture(named: Option<Id>, there: &[Id], sets_up: &[Id]) -> Result<Option<Id>, Refusal> {
-    match (named, there, sets_up) {
-        (Some(_), ..) => Ok(named),
-        (None, [only], _) => Ok(Some(*only)),
-        (None, _, [first, ..]) => Ok(Some(*first)),
-        (None, [], []) => Ok(None),
-        (None, ..) => Err(Refusal::NoView),
+    match (named.or(sets_up.first().copied()), there) {
+        (Some(view), _) => Ok(Some(view)),
+        (None, []) => Ok(None),
+        (None, [only]) => Ok(Some(*only)),
+        (None, _) => Err(Refusal::NoView),
     }
 }

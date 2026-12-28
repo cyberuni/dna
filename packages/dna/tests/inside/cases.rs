@@ -407,7 +407,7 @@ fn a_saying_goes_with_what_it_is_about() {
     assert_eq!(refused, Err(Refusal::NotHeld(world.ids[fact])));
 }
 
-/// R1200 (G8): the view of a capture that names none, as the function and the model have it.
+/// R1200 (G8), R1213: the view of a capture that names none, as the function and the model have it.
 #[test]
 fn a_capture_that_names_no_view_goes_to_the_only_one_or_to_the_one_that_it_sets_up() {
     let asks = |world: &World, there: &[usize], named: Option<usize>, sets_up: &[usize]| {
@@ -424,9 +424,10 @@ fn a_capture_that_names_no_view_goes_to_the_only_one_or_to_the_one_that_it_sets_
     assert_eq!(asks(&world, &[], None, &[]), Ok(None));
     assert_eq!(asks(&world, &[], None, &new), Ok(Some(new[0])));
     let main = world.view(None);
-    for sets_up in [&[][..], &new] {
-        assert_eq!(asks(&world, &[main], None, sets_up), Ok(Some(main)));
-    }
+    assert_eq!(asks(&world, &[main], None, &[]), Ok(Some(main)));
+    // A new view is recorded in itself also beside the only other one, unless the capture names that one.
+    assert_eq!(asks(&world, &[main], None, &new), Ok(Some(new[0])));
+    assert_eq!(asks(&world, &[main], Some(main), &new), Ok(Some(main)));
     let mission = world.view(Some(main));
     let both = [main, mission];
     assert_eq!(asks(&world, &both, None, &[]), Err(()));

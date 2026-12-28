@@ -1590,6 +1590,8 @@ The names of fields, 2026-12-28 (decisions#D250): `alias add due field:dna:sort`
 
 The names of fields, 2026-12-28 (decisions#D250): One that is there has to be removable. Updated: text.
 
+Round 3 of the judge on the names of fields, 2026-12-28: J135: a name that the field had already may be given again. Updated: text.
+
 ## R988
 
 So that two of one name can be told apart without another option (decisions#D145). Added. Offers `alias add` (decisions#D145).
@@ -2677,6 +2679,8 @@ The names of fields, 2026-12-28 (decisions#D254): `dna:type` takes no new fact, 
 Round 1 of the judge on the names of fields, 2026-12-28: J224, J225: the offer with `type` was refused when `type` holds nothing, and it was not clear whether `fact add` stays. What is offered for no fact or several is now in R890. A full stop was missing. Updated: text.
 
 The rethink after round 2 of the judge on the names of fields, 2026-12-28: J227, J228: the one home of what is offered for a plain and for an old name of a word, by the kind of command. Updated: text.
+
+Round 3 of the judge on the names of fields, 2026-12-28: J229: the pair for the word can need another command than the one that was typed. Updated: text.
 
 ## R1291
 

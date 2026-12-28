@@ -1994,6 +1994,8 @@ Round 1 of the judge on the names of fields, 2026-12-28: J132: a removal of an o
 
 The rethink after round 2 of the judge on the names of fields, 2026-12-28: J132, J134: a list of the ways by which an old name comes back was never whole. What is new is said instead. Updated: text.
 
+Round 3 of the judge on the names of fields, 2026-12-28: J136: letter case makes no name new. Updated: text.
+
 ## R1294
 
 The names of fields, 2026-12-28 (decisions#D254): The first of the [three refusals](https://github.com/cyberuni/dna/issues/161#issuecomment-8145884102) for the types of fields. Added.

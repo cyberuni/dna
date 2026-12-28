@@ -12,7 +12,7 @@ use super::{
     offers,
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
-    steps::{self, Word, DATUM, FIELD, IDENTITY, VALUE},
+    steps::{self, Word, DATUM, FIELD, IDENTITY, VALUE, VIEW},
     word_beside::{self, WordBeside},
 };
 use crate::service::{caseless, why_no_fact};
@@ -1098,6 +1098,10 @@ impl Change {
         let names = cli.names(self.view.as_deref());
         let beside = WordBeside::all_of(&self.words[1..], &names, || names.changed(&self.words[0]).ok());
         self.change(cli, verb, &names).map_err(|stop| {
+            let stop = elsewhere(&names, stop, None, &|target| {
+                let words = std::iter::once(target).chain(self.words[1..].iter().map(String::as_str));
+                self.typed(verb, &words.collect::<Vec<_>>())
+            });
             let thing = names.changed(&self.words[0]).ok();
             word_beside::refused(&beside, &names, thing.as_deref(), stop)
         })
@@ -1570,6 +1574,37 @@ pub(super) fn also_about(names: &Names<'_>, fact: &str, thing: &str) -> Result<V
     Ok(things)
 }
 
+/// A thing that is not in the view in use, with what can be done with it in each view that has it. `typed` makes the
+/// command for the thing named so. Where it takes a `field` that holds nothing there, the thing is shown.
+fn elsewhere(names: &Names<'_>, stop: Stop, field: Option<&str>, typed: &dyn Fn(&str) -> Vec<Word>) -> Stop {
+    let (refused, text, each) = match stop {
+        Stop::Offered(refused, next) => match *next {
+            Told::Elsewhere(text, each) => (refused, text, each),
+            other => return Stop::offered(refused, other),
+        },
+        other => return other,
+    };
+    let field = field.map(|field| names.field_if_any(field).ok().flatten().unwrap_or_default());
+    let commands = each.into_iter().map(|(id, views)| {
+        let view = match views.as_slice() {
+            [] => names.view_if_any(),
+            [one] => Some(one.as_str()),
+            _ => None,
+        };
+        let there = view.map_or_else(|| names.of_whole_store(), |view| names.within(view));
+        // Its identity is taken in every view.
+        let target = if views.is_empty() { &id } else { &text };
+        let holds = |field: &String| holding(&there, &id, field).is_ok_and(|held| !held.is_empty());
+        let words = match field.as_ref().is_none_or(holds) {
+            true => typed(target),
+            false => [command(&["datum", "show"]), written(&[target])].concat(),
+        };
+        let view = view.map_or(VIEW.into(), steps::written);
+        [words, vec!["--view".into(), view]].concat()
+    });
+    Stop::offered(refused, Told::Commands(commands.collect(), None))
+}
+
 impl Remove {
     /// The removal of one fact, as `datum remove` asks for it.
     pub fn one(fact: &str, by: &str, view: Option<String>) -> Self {
@@ -1611,6 +1646,10 @@ impl Remove {
             .and_then(|text| WordBeside::of_thing(text, &names, thing));
         let beside: Vec<WordBeside> = beside.into_iter().collect();
         self.remove(cli, &names, &beside).map_err(|stop| {
+            let stop = elsewhere(&names, stop, self.words.get(1).map(String::as_str), &|target| {
+                let words = std::iter::once(target).chain(self.words[1..].iter().map(String::as_str));
+                self.typed(&words.collect::<Vec<_>>())
+            });
             let thing = names.changed(&self.words[0]).ok();
             word_beside::refused(&beside, &names, thing.as_deref(), stop)
         })

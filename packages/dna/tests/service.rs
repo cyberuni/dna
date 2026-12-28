@@ -3071,6 +3071,21 @@ fn an_agent_sets_up_the_view_that_it_was_started_with() {
     let chat = agent.call("dna_new_view", &json!({ "name": "chat", "by": me, "include": [me] }));
     assert_eq!(chat["isError"], false, "R1257: {chat}");
     assert_eq!(recorded_in(&place), chat["structuredContent"]["view"], "capture#R1251");
+    // Another view can include the new one from the start (reach#R1179), and the view of erasures is listed on request.
+    let part = agent.call("dna_new_view", &json!({ "name": "part", "by": me, "part_of": "chat" }));
+    assert_eq!(part["isError"], false, "{part}");
+    let whole = agent.call("dna_view", &json!({ "view": "chat" }))["structuredContent"]["includes"].clone();
+    let part = &part["structuredContent"]["view"];
+    assert!(
+        whole.as_array().unwrap().iter().any(|one| one["datum"] == *part),
+        "{whole}"
+    );
+    let mut views = |asked: Value| {
+        let views = agent.call("dna_views", &asked)["structuredContent"]["views"].clone();
+        views.as_array().unwrap().last().unwrap()["id"].clone()
+    };
+    assert_eq!(views(json!({})), *part);
+    assert_eq!(views(json!({ "built_in_too": true })), "dna_log:erasures");
     agent.end();
     // With a view in the store, one that is not there is refused.
     let mut agent = Agent::new(&place, &["--view", "nothing"]);

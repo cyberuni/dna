@@ -7,7 +7,7 @@ use super::{
     links::{settled, Reads},
     names::{is_identity, Names},
     run::{Stop, Told},
-    steps::{unwritten, Word, FIELD},
+    steps::{unwritten, Word, FIELD, VIEW},
     word_beside::WordBeside,
 };
 use crate::service::{is_named_so, why_no_fact, why_no_field_name, Client, A_FIELD_NAME};
@@ -405,11 +405,21 @@ fn not_offered(commands: &[Vec<Word>], left_out: &[String], typed: &[String], sa
 pub fn settled_in(client: Option<&Client>, named: Option<&str>, typed: &[String], stop: Stop) -> Stop {
     let mend = |refused: &mut Value, next: Box<Told>| match *next {
         Told::Commands(commands, view) => {
-            let names = client.map(|client| Names::new(client, view.as_deref().or(named)));
+            // A command that names a view of its own is done there.
+            let names_for = |words: &[Word]| {
+                let at = words.iter().position(|word| word == "--view");
+                let own = at.and_then(|at| words.get(at + 1));
+                client.map(|client| match own {
+                    Some(own) if *own == VIEW => Names::new(client, None).of_all(),
+                    Some(own) => Names::new(client, Some(unwritten(own).unwrap_or(own))),
+                    None => Names::new(client, view.as_deref().or(named)),
+                })
+            };
             let mut all: Vec<Vec<Word>> = vec![];
             let mut left_out: Vec<String> = vec![];
             let mut lost_cause = false;
             for words in commands {
+                let names = names_for(&words);
                 let mended = mended(names.as_ref(), &words).or_else(|_| mended(None, &words));
                 let mended = mended.unwrap_or_default();
                 lost_cause |= mended.lost_cause;

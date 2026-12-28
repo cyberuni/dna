@@ -48,7 +48,7 @@ dna fact add server:web owner=@<user> offset=-5
 dna datum show server:web
 ```
 
-The name comes first. Each fact is `field=value`; the first `=` parts them. A field that is not there is made. `field add` says what it is for. Its name has only letters A to Z, digits, `_` and `-`: `due_date`. Quote a value with spaces. A longer text goes in `dna:text`. `name` alone is a field of a person. An `@` before the value links to a datum: `owner=@ann`. Without it the value is only the word, so link whenever you mean a datum. A text that starts with an `@` takes two: `@@ann`. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`. Put `--` before a value that starts with a dash, after all options.
+The name comes first. Each fact is `field=value`; the first `=` parts them. A new field is made; `field add` says what it is for. Its name has only letters A to Z, digits, `_` and `-`: `due_date`. Quote a value with spaces. Longer text goes in `dna:text`. `name` alone is a field of a person. An `@` before the value links to a datum: `owner=@ann`. Without it the value is only the word, so link whenever you mean a datum. A text that starts with an `@` takes two: `@@ann`. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`. Put `--` before a value that starts with a dash, after all options.
 
 ### Change a fact without losing the old one
 
@@ -98,13 +98,14 @@ dna set show list:groceries --without done=true
 A thread is a list of messages.
 
 ```sh
+dna datum add Plans --alias list:plans
 dna datum add 'Ship it?' dna:text='Shall we ship?' dna:awaits=@<person> --alias ask:ship
 dna set add list:plans ask:ship
 dna set show list:plans --part last --most 20
 dna inbox
 ```
 
-`inbox` lists what waits for you, and offers the request that answers it. To end a wait without an answer, run `dna datum show <message>`, take the identity under `fact` in the row whose field is `dna:awaits`, and run `dna fact add <fact> 'dna:dealt_with'=true`.
+`inbox` lists what waits for you, and offers the request that answers it. To end a wait without an answer, take the identity under `fact` in the row `dna:awaits` of `dna datum show <message>`, and run `dna fact add <fact> dna:dealt_with=true`.
 
 ### Keep what you worked out
 

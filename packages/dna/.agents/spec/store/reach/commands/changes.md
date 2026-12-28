@@ -748,6 +748,8 @@ Cold judge, 2026-12-27, a new judge, first round (F3): no rule decided a removed
 
 Round 1 of the judge on the switch, 2026-12-28 (decisions#D230): J203: as R1285. Updated: text.
 
+The review of step 6, 2026-12-28 (decisions#D269): F47: by its identity, a removed view was said to be included already, and one that was not was included. Updated: text.
+
 ## R1246
 
 Agent's choice, 2026-12-27 (decisions#D172). An independent review of 8dacf042 found a write that was recorded and told as failed.
@@ -761,6 +763,8 @@ Cold judge, 2026-12-27, a new judge, second round (F9): the hint of R999 was cit
 The commands on views, 2026-12-28 (decisions#D266): Agreed with Q179 of dna#161, and left for this step. Added.
 
 The commands on views, round 1 of the judge, 2026-12-28 (decisions#D266): J231: both commands are offered, and it is said here only. Updated: text.
+
+The review of step 6, 2026-12-28 (decisions#D266): F48: each change of a view offered to bring back all that it includes and that was removed, whatever the change was about. Updated: text.
 
 ## Q201
 

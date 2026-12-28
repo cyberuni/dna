@@ -1070,6 +1070,8 @@ The switch, 2026-12-27 (decisions#D228): The view of erasures is a word that a v
 
 Review of the switch, 2026-12-27: It read as if the view of erasures could be an author. Updated: text.
 
+The review of step 6, 2026-12-28 (decisions#D269): F53: "no person" was said of a word that somebody would have a view include, where a thing is meant as well. Updated: text.
+
 ## K49
 
 From D119, 2026-12-23.
@@ -1163,6 +1165,8 @@ Review of the switch, 2026-12-27: F7: a program that included `crew` made a new 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
 
 The switch, 2026-12-27 (decisions#D222): These refusals guard against mistakes and stay. Those that asked who acts, or whether somebody is left, go. Updated: text.
+
+The review of step 6, 2026-12-28 (decisions#D269): F47: a thing that was removed could not be taken out any more, though the view still includes it, and a removed view was said to be included. F50: a view could include itself, which says nothing. Updated: text.
 
 ## R33
 

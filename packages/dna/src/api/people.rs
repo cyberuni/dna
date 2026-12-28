@@ -250,6 +250,18 @@ pub(super) fn things_saying(
 /// How many datums a refusal tells of.
 const MOST_TOLD: usize = 5;
 
+/// Refuses to include a view that was removed, by its identity as by its name (store#R32, reach#R1242).
+fn no_removed_view(store: &dyn Store, include: &[Who]) -> Result<(), Failure> {
+    for who in include {
+        if let Who::Held(id) = who {
+            if crate::capture::is_view(store, *id)? && is_removed_view(store, *id)? {
+                return Err(Names::of(store)?.removed_view(*id, None));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// A new view, with each person that a name stands for.
 pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<Vec<Capture>, Failure> {
     if asked.name.trim().is_empty() {
@@ -280,7 +292,8 @@ pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<Vec
     let may_drop = asked.may_drop.iter().map(|field| names.id(field));
     new.may_drop = may_drop.collect::<Result<_, _>>()?;
     let part_of = names.view_to_record_in(asked.part_of.as_deref())?;
-    let new = new.capture(store).map_err(|refusal| name_taken(store, refusal));
+    let new = no_removed_view(store, &new.include)
+        .and_then(|()| new.capture(store).map_err(|refusal| name_taken(store, refusal)));
     if !missing.is_empty() {
         return Err(Failure::missing(once(missing), new.is_ok()));
     }
@@ -392,9 +405,13 @@ pub fn change_view(store: &mut dyn Store, asked: &AskedChange, now: i64) -> Answ
             include: held(&asked.include)?,
             exclude: held(&asked.exclude)?,
         };
+        let include: Vec<Who> = change.include.iter().copied().map(Who::Held).collect();
+        let is_there = no_removed_view(store, &include);
         if !missing.is_empty() {
-            return Err(Failure::missing(once(missing), change.capture(store).is_ok()));
+            let is_done = is_there.is_ok() && change.capture(store).is_ok();
+            return Err(Failure::missing(once(missing), is_done));
         }
+        is_there?;
         let changing = change.capture(store).map_err(|refusal| match &refusal {
             // It is told as it was named (reach#R881).
             ChangeRefusal::NotInside(id) => {

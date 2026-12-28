@@ -64,6 +64,15 @@ fn as_text(text: &str) -> String {
     format!("@{text}")
 }
 
+/// How a text is typed as a value, so that it is kept letter by letter and as a text.
+pub fn typed_as_text(text: &str) -> String {
+    match text.starts_with('@') {
+        true => as_text(text),
+        false if content(text) == *text => text.to_owned(),
+        false => Value::from(text).to_string(),
+    }
+}
+
 /// What a value means for a field. The field is an identity or a word, or none when it is new.
 pub fn meant(names: &Names<'_>, field: Option<&str>, text: &str) -> Result<Result<Meant, NoLink>, Stop> {
     let Some(to) = linked(text) else {

@@ -999,8 +999,7 @@ impl<'a> Names<'a> {
     }
 
     pub fn not_a_person(word: &str) -> Stop {
-        let message =
-            format!("{word} is a word of DNA itself, and no person. Use another name, or the identity of the person");
+        let message = format!("{word} is a word of DNA itself. Use another name, or the identity of the one you mean");
         Stop::refused("not-a-person", message)
     }
 

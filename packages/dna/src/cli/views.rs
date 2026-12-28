@@ -149,15 +149,20 @@ pub fn bring_back(names: &Names<'_>, id: &str, by: Option<&str>) -> Vec<Vec<Word
     .collect()
 }
 
-/// A text that stands for several, with the same command for each of them.
-fn each_named(stop: Stop, typed: impl Fn(&dyn Fn(&String) -> String) -> Vec<Word>, view: Option<&str>) -> Stop {
+/// A text that stands for several, with the same command for each of them for which `can` says that it would be done.
+fn each_named(
+    stop: Stop,
+    typed: impl Fn(&dyn Fn(&String) -> String) -> Vec<Word>,
+    can: impl Fn(&dyn Fn(&String) -> bool, &str) -> bool,
+    view: Option<&str>,
+) -> Stop {
     let refused = match &stop {
         Stop::Refused(refused) | Stop::Offered(refused, _) if cause(&stop) == "several-named" => refused,
         _ => return stop,
     };
     let is_it = |text: &String| message(&stop).starts_with(&format!("{text:?} "));
     let found = strings(&refused["found"]);
-    let commands = found.iter().take(MOST_OFFERED).map(|id| {
+    let commands = found.iter().filter(|id| can(&is_it, id)).take(MOST_OFFERED).map(|id| {
         typed(&|text: &String| match is_it(text) {
             true => id.clone(),
             false => text.clone(),
@@ -377,7 +382,7 @@ impl Add {
             let include: Vec<String> = self.include.iter().map(put).collect();
             self.typed(&include, &put(&self.by))
         };
-        each_named(stop, typed, self.whole())
+        each_named(stop, typed, |_, _| true, self.whole())
     }
 }
 
@@ -397,7 +402,27 @@ impl Change {
             let each = |all: &[String]| all.iter().map(put).collect::<Vec<_>>();
             with_by(self.typed(&each(&self.include), &each(&self.exclude)), &put(&self.by))
         };
-        self.change(cli).map_err(|stop| each_named(stop, typed, None))
+        self.change(cli).map_err(|stop| {
+            let names = cli.names(Some(&self.view));
+            // What the view includes is included once, and what it does not have is not taken out.
+            let shown = names
+                .ask(&json!({ "do": "view", "view": self.view }))
+                .unwrap_or_default();
+            let includes = |id: &str| {
+                shown["includes"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .any(|one| one["datum"] == id)
+            };
+            let is_outside = |id: &str| names.not_in_view(&[id.to_owned()]).is_ok_and(|all| !all.is_empty());
+            let can = |is_it: &dyn Fn(&String) -> bool, id: &str| {
+                let is_included = includes(id);
+                !(self.include.iter().any(is_it) && (is_included || shown["view"] == id)
+                    || self.exclude.iter().any(is_it) && !is_included && is_outside(id))
+            };
+            each_named(stop, typed, can, None)
+        })
     }
 
     /// What does not exist, with this command without it, and with what makes each new one in the view.
@@ -463,12 +488,19 @@ impl Change {
                 "what is excluded is no longer in the view, with what came only through it. It stays in the store",
             );
         }
+        cli.out.is_about(view);
         told.steps
             .command(&[command(&["view", "show"]), vec![written(view)]].concat(), None);
         if !gone.is_empty() {
-            told.steps.command(&with_by(self.typed(&gone, &[]), &self.by), None);
+            let removed = answer["removed"].as_object();
+            let is_gone =
+                |id: &String| answer["kinds"][id] == "view" && removed.is_some_and(|removed| removed.contains_key(id));
+            let back: Vec<String> = gone.into_iter().filter(|id| !is_gone(id)).collect();
+            if !back.is_empty() {
+                told.steps.command(&with_by(self.typed(&back, &[]), &self.by), None);
+            }
         }
-        cli.out.shown(told);
+        cli.out.shown_beside(told, Some("includes"));
         Ok(())
     }
 }

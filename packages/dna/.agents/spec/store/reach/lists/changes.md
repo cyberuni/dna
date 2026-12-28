@@ -20,6 +20,8 @@ Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw
 
 The commands on views, 2026-12-28 (decisions#D267): The group is not understood any more. It is said as R1083 does it for `answer`. Updated: text.
 
+The review of step 6, 2026-12-28 (decisions#D267): F44: the offer for `x=1` recorded `=x=1`, and the one for `@Ada` was refused. F49: a list that is not there was offered. F54: `thread zork` offered the help of a group that is gone. Updated: text.
+
 ## R899
 
 Agent's choice, 2026-12-24 (decisions#D123). `set` is the model's word, and a list is read with a command about sets. It replaces `datum members`.
@@ -107,6 +109,8 @@ Review of the switch, 2026-12-27 (decisions#D230): F10: as R903. Updated: text.
 ## R1313
 
 The commands on views, 2026-12-28 (decisions#D266): [dna#207](https://github.com/cyberuni/dna/issues/207): what Ada took off a list was found nowhere. Added.
+
+The review of step 6, 2026-12-28 (decisions#D266): F43: the answer said that nothing else was on the set, when something was on it and was then removed, was erased, or was not in the view. The text told only of a place that was taken back. It now says what ends a row, whatever did it, and what is said of the rows that the view does not show. Updated: text.
 
 ## Q202
 

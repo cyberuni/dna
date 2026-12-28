@@ -103,14 +103,17 @@ pub struct ChangeView {
 #[derive(Clone, Debug, PartialEq)]
 pub enum ChangeRefusal {
     NothingNamed,
-    /// It is to be taken out, and is not in the view.
+    /// It is to be taken out, and is neither in the view nor included.
     NotInside(Id),
     Included(Id),
     Both(Id),
     /// A single saying, such as a fact, is removed and not taken out (store#R1199).
     Saying(Id),
-    /// It is to be taken out of itself.
-    Itself(Id),
+    /// It is the view itself, or what is one with it. `includes` is so when it is to be included.
+    Itself {
+        id: Id,
+        includes: bool,
+    },
     Capturing(CaptureRefusal),
 }
 
@@ -148,6 +151,12 @@ impl ChangeView {
             return Err(Refusal::NoView.into());
         };
         for one in &held {
+            if inside.is_itself(*one) {
+                return Err(ChangeRefusal::Itself {
+                    id: *one,
+                    includes: true,
+                });
+            }
             if inside.last_word(*one)? == Some(true) {
                 return Err(ChangeRefusal::Included(*one));
             }
@@ -160,9 +169,13 @@ impl ChangeView {
             }
             person(*one)?;
             if inside.is_itself(*one) {
-                return Err(ChangeRefusal::Itself(*one));
+                return Err(ChangeRefusal::Itself {
+                    id: *one,
+                    includes: false,
+                });
             }
-            if !inside.is_seen(*one)? {
+            // What was removed gives the view nothing, and the view still includes it.
+            if inside.last_word(*one)? != Some(true) && !inside.is_seen(*one)? {
                 return Err(ChangeRefusal::NotInside(*one));
             }
             if !can_take_out(inside.whole(), self.view, *one)? {

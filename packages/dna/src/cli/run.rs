@@ -9,7 +9,9 @@ use super::{
     setting::{self, Setting, UNSET},
     shown::{self, who, How, Shown},
     steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, VALUE, VIEW},
-    teach, views, was_member, ChangeDo, Control, DatumDo, Format, StoreDo, Typed, ViewDo, What,
+    teach, views,
+    was_member::{self, Before},
+    ChangeDo, Control, DatumDo, Format, StoreDo, Typed, ViewDo, What,
 };
 use crate::{
     agents, install,
@@ -218,9 +220,19 @@ impl Out<'_> {
     }
 
     pub fn shown(&self, shown: Shown<'_>) {
+        self.shown_beside(shown, None);
+    }
+
+    /// The same for what a command changed, with a part that also shows what it did not change. Nothing is offered for a
+    /// removed view or list that is only there.
+    pub fn shown_beside(&self, shown: Shown<'_>, beside: Option<&str>) {
         let (value, mut steps) = shown.value();
         if let Some((client, view)) = &*self.asks.borrow() {
-            gone::offer(&Names::new(client, None), &value, view.as_deref(), &mut steps);
+            let mut of_it = value.clone();
+            if let (Some(of_it), Some(beside)) = (of_it.as_object_mut(), beside) {
+                of_it.shift_remove(beside);
+            }
+            gone::offer(&Names::new(client, None), &of_it, view.as_deref(), &mut steps);
         }
         self.print(&value, steps.all());
     }
@@ -263,6 +275,27 @@ fn form_of(path: &[String], asked: Option<Format>) -> Format {
     })
 }
 
+/// A group of 0.1.0 that is gone, typed alone with the settings that were typed with it (lists#R894, datums#R1083).
+fn gone_group(path: &[String], words: &[String]) -> Option<Vec<String>> {
+    let group = path
+        .first()
+        .filter(|one| ["answer", "thread"].contains(&one.as_str()))?;
+    let mut alone = vec![group.clone()];
+    let mut words = words.iter();
+    while let Some(word) = words.next() {
+        match word.split_once('=').map_or(word.as_str(), |(flag, _)| flag) {
+            "--store" | "--view" | "--format" => {
+                alone.push(word.clone());
+                if !word.contains('=') {
+                    alone.extend(words.next().cloned());
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(alone)
+}
+
 /// The form that was asked for, in words that were not understood as a whole.
 fn asked_form(words: &[String]) -> Option<Format> {
     let mut words = words.iter();
@@ -298,7 +331,13 @@ pub fn run() -> ExitCode {
     let programs = is_for_programs(&path, &words);
     let command = examples::shown(Typed::command());
     let (mut reads_old, mut view, mut by) = (false, None, None);
-    let parsed = command.clone().try_get_matches().and_then(|matches| {
+    // Whatever follows the name of a group that is gone, it is told as the group alone.
+    let parsed = command.clone().try_get_matches().or_else(|error| {
+        let alone = gone_group(&path, &words).filter(|_| error.use_stderr());
+        let alone = alone.map(|alone| [vec!["dna".to_owned()], alone].concat());
+        alone.map_or(Err(error), |alone| command.clone().try_get_matches_from(alone))
+    });
+    let parsed = parsed.and_then(|matches| {
         reads_old = reads_old_variable(&command, &matches);
         view = view_typed(&matches);
         by = by_typed(&matches);
@@ -1020,13 +1059,8 @@ impl<'a> Cli<'a> {
         self.answer_with(request, names, None)
     }
 
-    /// The same for a list, with what was on it before: the rows, and what their identities are called.
-    pub fn answer_with(
-        &self,
-        request: Value,
-        names: &Names<'_>,
-        before: Option<(Vec<Value>, Value)>,
-    ) -> Result<(), Stop> {
+    /// The same for a list, with what was on it before.
+    pub fn answer_with(&self, request: Value, names: &Names<'_>, before: Option<Before>) -> Result<(), Stop> {
         answer(self.client, self.out, request, false, Some(names), before)
     }
 
@@ -1268,19 +1302,20 @@ fn newest_datums(cli: &Cli<'_>, view: Option<&str>, before: Option<&str>) -> Res
     if let (true, Some(last)) = (answer["more"] == true, answer["next"].as_str()) {
         shown.steps.offer(&["datum", "--before", last], view);
     }
+    // Nothing is recorded in a view that was removed.
+    let is_removed = view.is_some() && names.view_entry().is_err();
     if let Some(first) = first {
         shown.steps.offer(&["datum", "show", first], view);
-        match has_views {
-            true => shown
-                .steps
-                .offer(&["datum", "add", NAME, "--by", IDENTITY], view.or(Some(VIEW))),
-            false => shown.steps.command(&init::command(), None),
-        }
-    } else if view.is_some() {
-        shown.steps.offer(&["datum", "add", NAME, "--by", IDENTITY], view);
-    } else if shown.steps.is_empty() {
+    }
+    match (has_views, view) {
+        (_, Some(view)) if is_removed => shown.steps.offer(&["view", "show", &steps::written(view)], None),
+        (true, view) if view.is_some() || first.is_some() => shown
+            .steps
+            .offer(&["datum", "add", NAME, "--by", IDENTITY], view.or(Some(VIEW))),
+        (false, _) if first.is_some() => shown.steps.command(&init::command(), None),
         // In a new store there is nobody yet who could say something.
-        shown.steps.command(&init::command(), None);
+        _ if shown.steps.is_empty() => shown.steps.command(&init::command(), None),
+        _ => {}
     }
     cli.out.shown(shown);
     Ok(())
@@ -1388,7 +1423,7 @@ fn answer(
     mut request: Value,
     as_written: bool,
     names: Option<&Names<'_>>,
-    before: Option<(Vec<Value>, Value)>,
+    before: Option<Before>,
 ) -> Result<(), Stop> {
     let shows = out.format != Format::Json;
     if shows && !as_written {
@@ -1428,8 +1463,11 @@ fn answer(
     if let (false, Some(placed)) = (shows, &placed) {
         placed.put_json(&mut answer);
     }
-    if let (false, Some((rows, known))) = (shows, &before) {
+    if let (false, Some(Before { rows, outside, known })) = (shows, &before) {
         answer["before"] = rows.clone().into();
+        if *outside > 0 {
+            answer["before_outside"] = (*outside).into();
+        }
         if let (Some(all), Some(known)) = (answer["names"].as_object_mut(), known["names"].as_object()) {
             all.extend(known.clone());
         }
@@ -1477,12 +1515,25 @@ fn answer(
     });
     let outside: Vec<Value> = outside.iter().map(|id| shown::who(&answer, id)).collect();
     shown::show(&action, answer, &how, &mut shown);
-    if let Some((rows, known)) = &before {
+    if let Some(Before { rows, outside, known }) = &before {
         let all = was_member::told(rows, known);
         let count = all.len();
         let most = if out.full { count } else { SHOWN };
         let told = shown::filled(all.into_iter().take(most).collect(), &["ended_by"]);
-        shown.list("before", told, "nothing else was on it");
+        let none = match outside {
+            0 => "nothing else was on it",
+            _ => "nothing that is in this view",
+        };
+        shown.list("before", told, none);
+        if *outside > 0 {
+            let more = if *outside == 1 {
+                "1 more is"
+            } else {
+                &format!("{outside} more are")
+            };
+            shown.put("before_outside", format!("{more} not in this view"));
+            shown.steps.again_of_all(out.typed.words);
+        }
         if count > most {
             shown.put("before_count", count);
             shown.steps.again_full(names.and_then(Names::view_if_any));

@@ -10,7 +10,8 @@ use super::{
     run::{hides_members, tell_outside, Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     steps::{written, Word},
-    was_member, word_beside, Asked, Part,
+    was_member::Before,
+    word_beside, Asked, Part,
 };
 use crate::service::for_a_reader;
 use clap::{Args, Subcommand};
@@ -386,6 +387,12 @@ impl Show {
             "do": "members", "set": set, "fields": fields, "part": self.part.json(), "asked": asked,
             "after": names.optional(self.after.as_ref())?,
         });
+        // A field that is not there is told before what a value of it leads to.
+        for text in &self.without {
+            names
+                .field(pair(text).map_or(text.as_str(), |(field, _)| field))
+                .map_err(instead)?;
+        }
         let with_values: Vec<String> = self
             .without
             .iter()
@@ -413,7 +420,7 @@ impl Show {
             .map(|text| self.condition(&names, text).map_err(instead));
         request["without"] = without.collect::<Result<Vec<_>, Stop>>()?.into();
         if self.history {
-            let before = was_member::rows(cli, &names, &set, &asked)?;
+            let before = Before::of(cli, &names, &set, &asked)?;
             return cli.answer_with(request, &names, Some(before));
         }
         match self.depth {

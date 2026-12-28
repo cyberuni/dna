@@ -512,3 +512,187 @@ fn each_offered_step_can_be_run() {
     let failed = failed.into_inner().unwrap();
     assert!(failed.is_empty(), "R583: {}: {}", failed.len(), failed.join("\n---\n"));
 }
+
+/// commands#R583: with a name of several, only those are offered for which the command would be done.
+#[test]
+fn one_of_several_is_offered_only_where_it_can_be() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "mission"]);
+    let there = ada.add(&["Kim", "--view", "mission"]);
+    let included = ada.add(&["Kim"]);
+    let other = text(&ada.json(&["datum", "add", "Kim"])["datum"]);
+    ada.done(&["view", "change", "mission", "--include", &included]);
+    let offered = |way: &str| offers(&ada.run(&["view", "change", "mission", way, "Kim"]));
+    let of = |way: &str, id: &str| format!("dna view change mission {way} {id} --by Ada");
+    // In the view, a name leads first to what is there.
+    assert_eq!(
+        offered("--exclude"),
+        [of("--exclude", &there), of("--exclude", &included)]
+    );
+    assert_eq!(offered("--include"), [of("--include", &there)]);
+    ada.done(&["view", "change", "mission", "--exclude", &there, "--exclude", &included]);
+    assert!(offered("--exclude").is_empty(), "none of them is in it");
+    let offered = offered("--include");
+    assert_eq!(offered.len(), 3, "{offered:?}");
+    assert!(offered.contains(&of("--include", &other)), "{offered:?}");
+}
+
+/// commands#R1282, R583: what is offered in another view can be done there.
+#[test]
+fn what_is_offered_in_another_view_fits_what_holds_there() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "mission"]);
+    let tom = ada.add(&["Tom", "age=3"]);
+    let mut all = vec![];
+    for (typed, offer) in [
+        (
+            &["fact", "change", "Tom", "job=x"][..],
+            "dna fact add Tom job=x --by Ada --view chat",
+        ),
+        (
+            &["fact", "correct", "Tom", "job=x", "age=4"],
+            "dna fact add Tom job=x --by Ada --view chat",
+        ),
+        (
+            &["fact", "change", "Tom", "age=4"],
+            "dna fact change Tom age=4 --by Ada --view chat",
+        ),
+        (
+            &["fact", "remove", "Tom", "age"],
+            "dna fact remove Tom age --by Ada --view chat",
+        ),
+        (&["fact", "remove", "Tom", "job"], "dna datum show Tom --view chat"),
+    ] {
+        let typed = [typed, &["--view", "mission"]].concat();
+        ada.refused(&typed, "not-in-view");
+        let told = ada.run(&typed);
+        assert_eq!(offers(&told)[0], offer, "{typed:?}");
+        all.push(told);
+    }
+    for told in &all {
+        ada.follow_all(told);
+    }
+    // In no view, its identity is what is taken.
+    ada.done(&["view", "change", "chat", "--exclude", &tom]);
+    let told = ada.run(&["fact", "change", "Tom", "town=x", "--view", "mission"]);
+    assert_eq!(
+        offers(&told),
+        [format!("dna fact add {tom} town=x --by Ada --view mission")]
+    );
+    ada.follow_all(&told);
+}
+
+/// commands#R1314: for 5 of them at most, and what is no view and no list counts for none.
+#[test]
+fn only_the_first_few_that_were_removed_are_offered() {
+    let ada = Ada::new();
+    let tom = ada.add(&["Tom"]);
+    ada.done(&["view", "change", "chat", "--include", &tom]);
+    ada.done(&["datum", "remove", "Tom"]);
+    let views: Vec<String> = (0..6)
+        .map(|at| text(&ada.json(&["view", "add", &format!("v{at}")])["view"]))
+        .collect();
+    for at in 0..6 {
+        ada.done(&["view", "remove", &format!("v{at}")]);
+    }
+    let told = ada.run(&["view", "show", "chat"]);
+    let shows: Vec<String> = offers(&told)
+        .into_iter()
+        .filter(|one| {
+            one.contains("datum --view v") || views.iter().any(|id| one.ends_with(&format!("datum --view {id}")))
+        })
+        .collect();
+    let first: Vec<String> = views[..5].iter().map(|id| format!("dna datum --view {id}")).collect();
+    assert_eq!(shows, first, "{}", told.out);
+}
+
+/// commands#R1314: a change offers back only what it changed.
+#[test]
+fn a_change_offers_back_only_what_it_is_about() {
+    let ada = Ada::new();
+    ada.add(&["Kim"]);
+    let side = text(&ada.json(&["view", "add", "side"])["view"]);
+    ada.done(&["view", "remove", "side"]);
+    let told = ada.run(&["view", "change", "chat", "--include", "Kim"]);
+    assert!(told.out.contains("side (removed)"), "{}", told.out);
+    assert_eq!(offers(&told), ["dna view show chat"]);
+    // It names the view that it knows.
+    let team = ada.add(&["Team"]);
+    ada.done(&["set", "add", "Team", "Kim"]);
+    ada.done(&["view", "change", "chat", "--include", &team]);
+    ada.done(&["datum", "remove", "Team"]);
+    let told = ada
+        .place
+        .run_in("", &["view", "change", "chat", "--exclude", &team, "--by", "Ada"]);
+    assert!(
+        !told.out.contains("<view>") && !offers(&told).concat().contains(&side),
+        "{}",
+        told.out
+    );
+    assert!(
+        offers(&told).contains(&format!("dna set show {team} --view chat")),
+        "{}",
+        told.out
+    );
+    ada.follow_all(&told);
+}
+
+/// store#R32, commands#R1242: what was removed can still be taken out, a removed view is not included, and no view
+/// includes itself.
+#[test]
+fn a_view_and_what_was_removed() {
+    let ada = Ada::new();
+    let chat = text(&ada.json(&["view", "show", "chat"])["view"]);
+    let side = text(&ada.json(&["view", "add", "side"])["view"]);
+    let tom = ada.add(&["Tom"]);
+    ada.done(&["view", "change", "chat", "--include", &tom]);
+    ada.done(&["view", "remove", "side"]);
+    ada.done(&["datum", "remove", "Tom"]);
+    let includes = || {
+        ada.json(&["view", "show", "chat"])["includes"]
+            .as_array()
+            .unwrap()
+            .len()
+    };
+    assert_eq!(includes(), 2);
+    for typed in [
+        &["view", "change", "chat", "--include", &side][..],
+        &["view", "change", "chat", "--include", "side"],
+        &["view", "add", "new", "--include", &side],
+    ] {
+        let refused = ada.refused(typed, "removed-view");
+        assert!(
+            refused["message"]
+                .as_str()
+                .unwrap()
+                .contains("the view \"side\" was removed"),
+            "{refused}"
+        );
+    }
+    // Nothing is offered to be recorded in a view that was removed.
+    let told = ada.run(&["datum", "--view", &side]);
+    assert!(told.status == 0 && !told.out.contains("datum add"), "{}", told.out);
+    let told = ada.run(&["view", "change", "chat", "--exclude", &side, "--exclude", &tom]);
+    assert!(told.status == 0 && includes() == 0, "{}{}", told.out, told.err);
+    ada.refused(&["view", "change", "chat", "--exclude", &side], "not-in-view");
+
+    for this in ["chat", &chat] {
+        let refused = ada.refused(&["view", "change", "chat", "--include", this], "not-understood");
+        assert!(
+            refused["message"].as_str().unwrap().contains("does not include itself"),
+            "{refused}"
+        );
+    }
+}
+
+/// store#R27
+#[test]
+fn a_word_of_dna_is_no_thing_for_a_view() {
+    let ada = Ada::new();
+    let refused = ada.refused(&["view", "change", "chat", "--include", "dna:name"], "not-a-person");
+    let message = refused["message"].as_str().unwrap();
+    assert!(
+        message.starts_with("dna:name is a word of DNA itself. ") && !message.contains("person"),
+        "{message}"
+    );
+}

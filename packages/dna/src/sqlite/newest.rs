@@ -28,12 +28,13 @@ const PAIRS: [(Id, Id); 8] = [
 
 /// `alone` holds the datums that connect nothing, and `loose` those that connect something and do not begin as a fact, a
 /// membership, an alias or a merge does. `longer` holds the memberships, aliases and merges that connect more than the
-/// two of their pair. Like `derivation`, they need no later form.
+/// two of their pair. `recorder` leads from a person to what they recorded. Like `derivation`, they need no later form.
 pub(super) fn indexes() -> String {
     format!(
         "create index if not exists alone on datum (id) where links = x'';
          create index if not exists loose on datum (id, links) where {};
-         create index if not exists longer on datum (id, links) where {}",
+         create index if not exists longer on datum (id, links) where {};
+         create index if not exists recorder on recording (by)",
         is_loose(),
         is_longer()
     )
@@ -104,6 +105,38 @@ impl Sqlite {
         let most = i64::try_from(most).unwrap_or(i64::MAX);
         let found = find.query_map([stored(before), most], |row| number(row, 0))?;
         Ok(found.collect::<Result<_, _>>()?)
+    }
+
+    /// The things and notes that one of these recorded, the newest first. It goes through their recordings, and not through what
+    /// everybody recorded. The end of a run is one bound: with two, SQLite can seek by the other one, and then goes from the
+    /// end of the store to each recording.
+    pub(super) fn find_recorded_by(&self, by: &[Id], before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        let mut find = self.file.prepare_cached(&format!(
+            "select datum.id from recording cross join datum on datum.id >= recording.first and datum.id < min(recording.id, ?)
+             where recording.by = ? and recording.first < ? and (links = x'' or {})
+             order by recording.id desc, datum.id desc",
+            is_loose()
+        ))?;
+        for one in by {
+            let mut given = 0;
+            let mut ids = find.query([stored(before), stored(*one), stored(before)])?;
+            while let Some(row) = ids.next()? {
+                let id = number(row, 0)?;
+                if self.find(id)?.is_some_and(|datum| is_for_itself(&datum)) {
+                    found.push(id);
+                    given += 1;
+                    if given == most {
+                        break;
+                    }
+                }
+            }
+        }
+        found.sort_unstable();
+        found.dedup();
+        found.reverse();
+        found.truncate(most);
+        Ok(found)
     }
 
     pub(super) fn find_newest(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

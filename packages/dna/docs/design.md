@@ -74,6 +74,8 @@ only goes up**. The numbers begin at 1, and none is ever reused, also after a dr
   Whether the entry still stands is asked when somebody asks. A mark tells a row that holds only for a question about history. **`brought_other`** is the way back
   from a thing to its views. A replacement has rows in the views of what it replaced too. No answer reads these two yet. What will read them is under [What is in a view](#what-is-in-a-view). They hold no row for a word, and none that says that a recording is in its own view.
 - **`view_name`** finds a view by its name. It has one row for each entry that makes something a view.
+- **`named_field`** holds each datum that some datum makes a field: a fact in it, a rule by which it is read, or an alias that begins with `field:`. Whether it is still one is asked when
+  somebody asks. The index `recorder` finds the recordings of one person, for a search in `dna:by`.
 - **`alias`** finds a datum by a text, also a recording by its time, **`place`** finds members by their order, **`newest`** finds the sets in which something
   was said by their newest member (D90), **`erasing`** holds
   what is not yet gone from every file, and **`mark`** holds the store's own ID.
@@ -81,7 +83,7 @@ only goes up**. The numbers begin at 1, and none is ever reused, also after a dr
   A capture can be very large, so a question that wants only the recording never goes through the run. What does go through a long one first looks whether it can
   be real, in a few steps however long it is, because damage can make a recording name any number.
 
-The file has a **form**, a number that rises when an older DNA would read a store wrongly or not at all: the tables change (D127), or a new word is added, because an older program cannot read a store that holds a word it does not know. It is 7 since D181, which added the word `recorded in view`, the view of a recording, the two tables of what is brought into a view, and the names of the views. It was 6 since D147, with the words `added_beside` and `removes`. The first release wrote 5. A store of a later form is refused, and so is one of the forms 1 to 3.
+The file has a **form**, a number that rises when an older DNA would read a store wrongly or not at all: the tables change (D127), or a new word is added, because an older program cannot read a store that holds a word it does not know. It is 9 since D276, with the word `dna:description` and the list of the fields. It was 8 since a view is what is seen, and no more a list of authors. It was 7 since D181, which added the word `recorded in view`, the view of a recording, the two tables of what is brought into a view, and the names of the views. It was 6 since D147, with the words `added_beside` and `removes`. The first release wrote 5. A store of a later form is refused, and so is one of the forms 1 to 3.
 Only a DNA from before the first release wrote the forms 1 to 4. A store of form 4, or of one that a release wrote, is given the newest one when it is opened (D138). All of that is one transaction, so a store is raised whole or stays as it was.
 So a unit test plays the later DNA, and nothing can show yet that a service keeps such a store in its list (D115).
 

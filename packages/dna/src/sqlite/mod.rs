@@ -4,6 +4,7 @@ mod bringing;
 mod checking;
 mod copying;
 mod erasing;
+mod fields;
 mod folding;
 mod linking;
 mod names;
@@ -51,7 +52,7 @@ use std::{
 };
 
 /// The form of the file. A store written in a later form is refused and left alone (R10).
-pub const FORM: i64 = 8;
+pub const FORM: i64 = 9;
 /// The oldest form that is read. Every form before 5 was written only before the first release. Form 4 is given the newest
 /// one, and forms 1 to 3 are refused (R26, D117).
 const EARLIEST_FORM: i64 = 4;
@@ -73,6 +74,8 @@ create table copying (token text primary key, place text not null, device intege
 const VIEWS_FORM: i64 = 7;
 /// The form in which a view is what is seen, and no more a list of authors.
 const SEEN_FORM: i64 = 8;
+/// The form that brought the word `dna:description`, and the list of the fields.
+const FIELDS_FORM: i64 = 9;
 
 /// Holds only the few datums that connect something in the role `derived_from`. SQLite keeps it up by itself, also for an
 /// older DNA that does not know it, so it needs no later form.
@@ -364,6 +367,9 @@ impl Sqlite {
         if form < SEEN_FORM && newest >= SEEN_FORM {
             file.execute_batch(raising::TABLES)?;
         }
+        if form < FIELDS_FORM && newest >= FIELDS_FORM {
+            file.execute_batch(fields::TABLE)?;
+        }
         if form < newest {
             // A store of an earlier form lacks the words that came later, and has older names for the others. A word keeps its
             // identity, whatever its name.
@@ -400,6 +406,9 @@ impl Sqlite {
         };
         if form > 0 && form < SEEN_FORM && newest >= SEEN_FORM {
             store.raise_views()?;
+        }
+        if form > 0 && form < FIELDS_FORM && newest >= FIELDS_FORM {
+            store.list_fields()?;
         }
         if form < newest {
             store.file.pragma_update(None, "user_version", newest)?;
@@ -533,6 +542,9 @@ impl Sqlite {
                 let mut keep = self.file.prepare_cached("insert or ignore into handle values (?, ?)")?;
                 keep.execute(params![text, stored(alias)])?;
             }
+        }
+        for datum in &written.datums {
+            self.note_fields(datum)?;
         }
         Ok(())
     }
@@ -1272,6 +1284,14 @@ impl Network for Sqlite {
 
     fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
         self.find_newest(before, most)
+    }
+
+    fn recorded_by(&self, by: &[Id], before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_recorded_by(by, before, most)
+    }
+
+    fn fields(&self) -> Result<Vec<Id>, Refusal> {
+        self.find_fields()
     }
 
     fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {

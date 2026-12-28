@@ -543,3 +543,24 @@ fn a_drop_takes_only_what_is_seen_in_the_view_in_use() {
     said.capture(&ada, "scratch", include);
     assert_eq!(said.both.ask(drop)["dropped"], json!([king]), "forget#R416");
 }
+
+#[test]
+fn a_drop_leaves_what_its_author_stands_by_again() {
+    let mut said = Said::new();
+    let (ada, bo) = (said.ada.clone(), said.bo.clone());
+    let new = json!({ "do": "new-view", "name": "lean", "by": ada, "include": ["main"], "may_drop": [said.job] });
+    said.both.ask(new);
+    let cook = said.fact(&bo, "main", "cook");
+    let over = |fact: &str, says: &str, tom: &str, job: &str| json!([{ "content": says, "connects": { "subject": tom, "field": job, "replaces": fact } }]);
+    let (tom, job) = (said.tom.clone(), said.job.clone());
+    let baker = text(&said.capture(&bo, "main", over(&cook, "baker", &tom, &job))["ids"][0]).to_owned();
+    said.capture(&bo, "main", json!([{ "connects": { "withdraws": baker } }]));
+    said.capture(&ada, "main", over(&cook, "judge", &tom, &job));
+    assert_eq!(said.jobs(json!({ "view": "main" })), ["judge"]);
+    let drop = json!({ "do": "drop", "by": ada, "view": "lean" });
+    let dropped = said.both.ask(drop.clone())["dropped"].clone();
+    assert_eq!(dropped, json!([]), "forget#R418: Bo took the correction back");
+    said.capture(&bo, "main", over(&cook, "pilot", &tom, &job));
+    let dropped = said.both.ask(drop)["dropped"].clone();
+    assert_eq!(dropped, json!([cook]), "forget#R418: now Bo corrected it too");
+}

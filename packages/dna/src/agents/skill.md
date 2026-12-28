@@ -30,23 +30,25 @@ Nothing is recorded or shown without a view. For a person, such as in `--by`, gi
 dna datum search web server
 dna datum show server:web
 dna change recent
+dna field list
 ```
 
 `datum search` finds each thing and note that fits all that you give. A word also finds longer words that begin with it. `field=value` finds by a fact: `dna datum search ship owner=@ann`. `--history` also finds what held before.
 
-`dna datum show <thing>` shows all about it. `dna datum` lists the newest things and notes. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `dna:name` holds. An exact match comes first, and else letter case is not regarded. When a name leads to several, give one an alias with `dna alias add <identity> <alias>`.
+`dna datum show <thing>` shows all about it. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `dna:name` holds. Letter case matters only when several fit. When a name leads to several, give one an alias with `dna alias add <identity> <alias>`.
 
 ### Record a thing and facts about it
 
 Give each thing, and each new person, an alias of the form kind:name.
 
 ```sh
+dna field add ubuntu_version --description 'What Ubuntu it runs'
 dna datum add 'web server' ubuntu_version=22.04 --alias server:web
 dna fact add server:web owner=@<user> offset=-5
 dna datum show server:web
 ```
 
-The name comes first. Each fact is `field=value`; the first `=` parts them. The name of a new field has only letters A to Z, digits, `_` and `-`: `due_date`. Quote a value with spaces. A longer text goes in `dna:text`. `name` alone is a field of a person. An `@` before the value links to a datum: `owner=@ann`. Without it the value is only the word, so link whenever you mean a datum. A text that starts with an `@` takes two: `@@ann`. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`. A new value of one fact stands alone: put `--` before a value that starts with a dash, after all options.
+The name comes first. Each fact is `field=value`; the first `=` parts them. A field that is not there is made. `field add` says what it is for. Its name has only letters A to Z, digits, `_` and `-`: `due_date`. Quote a value with spaces. A longer text goes in `dna:text`. `name` alone is a field of a person. An `@` before the value links to a datum: `owner=@ann`. Without it the value is only the word, so link whenever you mean a datum. A text that starts with an `@` takes two: `@@ann`. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`. Put `--` before a value that starts with a dash, after all options.
 
 ### Change a fact without losing the old one
 
@@ -113,8 +115,6 @@ dna fact add server:web summary='Runs Ubuntu 24.04' --derived-from <fact>
 dna datum search --stale
 dna fact change server:web summary='Runs Ubuntu 26.04'
 ```
-
-A text derived from a whole thing goes stale with each new fact about it.
 
 `stale` says why. For `unsure`, look yourself. Say it again with `fact change`: its sources are then what holds now.
 

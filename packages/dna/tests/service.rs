@@ -509,7 +509,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 28);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 29);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -1877,6 +1877,7 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "changes",
                 "connecting",
                 "derived",
+                "fields",
                 "fresh",
                 "get",
                 "members",

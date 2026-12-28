@@ -8,7 +8,7 @@ Everything in DNA is a datum. A datum never changes. To say something about a da
 - What a thing holds is a fact: the thing, a field and a value. Always say `dna:name` for what a thing is called, and `dna:text` for what a message says, as facts. `name` alone would be a field of your own. A fact can be edited. A datum cannot.
 - An alias is a text, such as `server:web`, that finds a datum again. Give one to every thing and field that you will need later.
 - Whoever a view includes, such as the user or you, is a datum already. Never add it again. Only other people get an alias of their own.
-- Search for what is there before you record it, so that one thing does not get two datums.
+- Search for what is there before you record it, so that one thing does not get two datums. Look at the fields too before you make one, and say what a new one is for.
 - To change what holds, edit the fact. Do not record the same fact again, and do not change the thing. Say that the world changed when it did, and that it was recorded wrongly when it was a mistake.
 - A field can hold several values. Say that a value is one more, or it takes the place of what you said before in that field.
 - A text that you worked out, such as a summary, names the facts it was derived from. When it is stale and is a fact, edit it: it is then derived from what holds now. One that is a datum of its own is captured again and `replaces` the old one, and never `follows` it.

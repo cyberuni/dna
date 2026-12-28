@@ -34,6 +34,7 @@ const ACTIONS: &[&str] = &[
     "alias",
     "named",
     "aliases",
+    "fields",
     "words",
     "search",
     "connecting",
@@ -61,8 +62,8 @@ pub fn has_author(action: &str) -> bool {
 
 pub fn place_of_view(action: &str) -> Place {
     match action {
-        "state" | "members" | "threads" | "alias" | "named" | "aliases" | "words" | "search" | "connecting"
-        | "steps" | "fresh" | "derived" | "newest" | "removed" => Place::Settings,
+        "state" | "members" | "threads" | "alias" | "named" | "aliases" | "fields" | "words" | "search"
+        | "connecting" | "steps" | "fresh" | "derived" | "newest" | "removed" => Place::Settings,
         "capture" | "post" | "new-view" | "edit" | "remove" | "erase" | "drop" | "get" | "changes" | "recent" => {
             Place::Request
         }
@@ -401,6 +402,16 @@ pub fn all() -> Vec<Value> {
             "List the aliases that lead somewhere, each with its datum and the datum that connects the two. To remove one, capture a datum that `withdraws` that connection.",
             &[],
             json!({ "alias": text("Only this alias, exactly"), "any_case": any_case(), "of": text("Only those of this datum, by identity, and of all merged with it"), "without_fields": { "type": "boolean", "description": "Leave out the aliases that begin with `field:`, and count them" }, "part": part(), "asked": asked() }),
+            reads(),
+        ),
+        tool(
+            "dna_fields",
+            "List fields",
+            "List the fields that there are: what each is called, what it is for, and how many facts are in it. Look here \
+             before you make a field. DNA's own that are used are apart, under `built_in`. With `field`, all about that one, \
+             with the newest facts in it.",
+            &[],
+            json!({ "field": text("Only this field: its identity, or a word such as dna:name"), "after": text("Go on after this field, the `next` of the part before"), "most": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "At most this many. 100 without it" }, "asked": asked() }),
             reads(),
         ),
         tool(

@@ -1258,3 +1258,27 @@ GitHub's machines bring a Rust of their own, and an update there can make a chec
 The cost: once GitHub's machines bring a newer one, each run first loads the pinned one, and somebody has to raise it.
 Alternatives: the version of the machine, as before; or `stable`, which changes by itself every six weeks.
 What would change it: loading it takes so long that it holds up the checks.
+
+**D240. A field has a type, which is a fact about the field.** Owner and agent, on 2026-12-28, on [dna#193](https://github.com/cyberuni/dna/issues/193). To build after 0.2.0. The design in full is [there](https://github.com/cyberuni/dna/issues/193#issuecomment-8146321663).
+The owner on 2026-12-27: "One thing a type brings is a comparer. That would be useful in deciding orders." The fact is in a field of its own, `dna:value type` (the owner, asked between this and `dna:type`: "Yes, I think it makes sense."). `dna:type` says what a thing is. A field is a thing too, so one fact there would have two meanings, and a search for persons would find the field `owner`.
+
+- A field has one type, and a second one has to replace it (Q199, the owner: "yes"). To take what fits either of two makes their union, and to take what fits both makes their intersection. Each is a type that nobody chose.
+- One value, several, or several in order is part of the type, as in `dna:set[topic]` and `dna:list[place]`. The owner: "Whether the values in a field have order or not depends on the field.", and on writing it: "I will draw inspiration from just-func".
+- `date` and `moment` are two types (Q200, the owner: "o48"). A day has no zone, and as a moment in UTC it begins the evening before in New York.
+- `priority=@high` is a reference to a member of a list, and a plain word is none (the owner: "may be it should be `priority=@high`"). So D148 stays as it is.
+- The type belongs to the field and not to a view, and holds for the whole store, in every scope and at every world time. Agent. As an ordinary fact it would be missing in each question about a story.
+- A type is always one datum. A limit such as 0 to 100 later becomes a type with a name, so no field has to change. Agent, from the [research on type systems](../../../.research/type-systems/conclusion.md).
+
+Alternatives: the type as a part of the schema of a view, where reading rules are, so that two views could differ; options such as `--many` beside the type; and `text` as the type of a field that has none, which sorts 10 before 9 and refuses each reference.
+What would change it: two people in a real store who need different types for one field.
+
+**D241. The command line refuses a value that does not fit, and nothing recorded is changed.** Owner and agent, on 2026-12-28. The first designs only told of such a value. The owner: "Shouldn't cli rejects the call?" The rest is the agent's.
+An option records it all the same, and a request records it and says that it does not fit, unless it asks to be refused. A type holds for everybody, whoever gave it. If each way in refused, one wrong type could stop everybody, and what was refused is lost, while a correction can be undone. So the types of DNA's own fields are fixed as well.
+Values from before the type stay as they are, and are told as not fitting. Notion and Airtable convert them, and Airtable makes 0.15 of "approx. 15".
+A second value in a field that takes one is refused by `fact add`, which offers `fact change` and `fact correct`. The owner: "Technically, add can do a change under the hook. But I don't think we would like to do that in the early phase. We will keep things explicit." For a field without a type, D147 stays.
+What would change it: stores that fill with values that do not fit, because programs pass over what they are told.
+
+**D242. A field with an order can be compared, as `due=..2026` and as `"1 < a < 3"`.** Owner, on 2026-12-28 (Q203: "ok", Q205: "o60"). The first includes both ends and needs no quotes. The second can leave an end out. Without a type there is no order, and DNA says how to give one (agent).
+A year is the whole year, and what cannot be compared, such as `2026` with a day in it, is told apart and not guessed (agent). A type that was released never reads a value differently later, or the same question would get another answer (agent).
+Alternative: words such as `before`, as in Asana, which take names from the fields of people.
+Who is there at chapter 6 is left out. The owner: "We can derive a field called presence and use and calculate based on arrive in and leaves in", which needs functions ([dna#189](https://github.com/cyberuni/dna/issues/189)). `starts at`, `ends at` and the timeline of a story stay as they are.

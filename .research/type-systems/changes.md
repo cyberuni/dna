@@ -13,3 +13,9 @@
 - Why: the owner pointed out that taking what fits either type makes the field wider, and so another type.
 - Conclusion changed materially: yes, point 4.
 - Trigger: the owner's comment.
+
+## 2026-12-28
+
+- What changed: nothing here. The design that rests on this is decided, in D240 to D242 of the decision log.
+- Conclusion changed materially: no.
+- Trigger: dna#193.

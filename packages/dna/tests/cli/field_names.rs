@@ -662,4 +662,15 @@ fn an_offered_change_has_no_cause_and_changes_a_field_once() {
         refused["message"].as_str().unwrap().contains("takes no `--because`"),
         "R1281: {refused}"
     );
+    // Also after a command that was done.
+    let told = ada.run(&["fact", "add", "m1", "name=X", "mentions=@Ben", "--because", &ben]);
+    let changes: Vec<String> = told.help().into_iter().filter(|one| one.contains("dna:")).collect();
+    assert_eq!(changes.len(), 2, "R1281: {}", told.out);
+    assert!(
+        changes
+            .iter()
+            .all(|one| one.contains(" fact add ") == one.contains("--because")),
+        "R1281: {changes:?}"
+    );
+    ada.follow_all(&told);
 }

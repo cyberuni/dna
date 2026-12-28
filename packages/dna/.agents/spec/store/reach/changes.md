@@ -732,6 +732,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
 
+Cold judge, 2026-12-27, seventh round: J2. The owner accepted the spec with this left open until step 6 ([dna#179](https://github.com/cyberuni/dna/pull/179#issuecomment-8140973613)). Q202 holds it, and the statement is as it was.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -1064,6 +1066,8 @@ The coordinating agent asked for it after round 6, 2026-12-27: no statement said
 
 The coordinating agent, 2026-12-27: one list of the commands that ignore a wrong `DNA_VIEW`, as DNA does today. Each command was tried. Updated: text.
 
+Cold judge, 2026-12-27, seventh round: J1. The owner accepted the spec with this left open until step 6 ([dna#179](https://github.com/cyberuni/dna/pull/179#issuecomment-8140973613)). Q201 holds it, and the statement is as it was.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -1301,6 +1305,8 @@ Agent's choice, 2026-12-24 (decisions#D123). `set` is the model's word, and a li
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 Cold judge, 2026-12-26, third round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-27, seventh round: J3. The owner accepted the spec with this left open until step 6 ([dna#179](https://github.com/cyberuni/dna/pull/179#issuecomment-8140973613)). Q203 holds it, and the statement is as it was.
 
 ## R900
 

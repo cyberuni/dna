@@ -7,10 +7,4 @@
 
 | Spec | Sections | Judge | Date | Commit | Inputs |
 | --- | --- | --- | --- | --- | --- |
-| README.md | all | claude-sonnet-5-6 | 2026-12-27 | beba05d7 | README.md@08af99c9c980 |
-
-## Review rounds
-
-| Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 1, 1 | J1, R883 and R1180: no statement says whether view show needs a view in use, and what a DNA_VIEW does there that the store does not hold (undecided) | claude-sonnet-5-6 |  |  |  | 190ee8da6ae8 | 2026-12-27 | f2eadaa4 |
+| README.md | all | claude-sonnet-5-6; findings left: Q201, Q202, Q203; accepted by the Council: https://github.com/cyberuni/dna/pull/179#issuecomment-8140973613 | 2026-12-27 | 2b317d0d | README.md@d80f3424e9ba |

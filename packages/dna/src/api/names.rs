@@ -8,7 +8,6 @@ use crate::{
     store::Store,
 };
 use serde_json::{Map, Value};
-use std::rc::Rc;
 
 /// The most of a text that is shown as the name of a datum.
 const LONGEST_NAME: usize = 80;
@@ -207,6 +206,18 @@ impl<'s> Names<'s> {
         }))
     }
 
+    /// What an answer calls a datum: its name, or else what it holds. The reader is one of everybody.
+    pub(super) fn called<N: Network + ?Sized>(
+        &self,
+        reader: &Reader<'_, N>,
+        id: Id,
+    ) -> Result<Option<String>, Failure> {
+        if let Some(name) = joined(&names_of(reader, id)) {
+            return Ok(Some(name));
+        }
+        Ok(reader.datum(id)?.and_then(|datum| as_text(datum.content()?)))
+    }
+
     /// Adds the short texts of the datums an answer mentions, so a reader need not ask for each one. In an answer that
     /// tells what holds, `holds_only`, a fact that is mentioned only as one that another took the place of, or stands
     /// beside, has none, since nothing beside the text would say that it may not hold.
@@ -236,14 +247,10 @@ impl<'s> Names<'s> {
                     removed.insert(self.text(id), self.texts(&by).into());
                 }
             }
-            let mut name = reader.and_then(|reader| joined(&names_of(reader, id)));
-            if name.is_none() {
-                let known = match reader {
-                    Some(reader) => reader.datum(id)?,
-                    None => self.store.find(id)?.map(Rc::new),
-                };
-                name = known.and_then(|datum| as_text(datum.content()?));
-            }
+            let name = match reader {
+                Some(reader) => self.called(reader, id)?,
+                None => self.store.find(id)?.and_then(|datum| as_text(datum.content()?)),
+            };
             if let Some(name) = name {
                 names.insert(self.text(id), name.into());
             }

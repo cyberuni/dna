@@ -2,7 +2,7 @@
 
 use super::{names::Names, Failure};
 use crate::{
-    ask::{moment, FieldState, Found, Member, Network, Other, Reader, Reading},
+    ask::{fields::by_recording, moment, FieldState, Found, Member, Network, Other, Reader, Reading},
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
     derive::{self, Cause, Gone, Judge, Reason, Report, State, Why},
     follow::{Change, Kind},
@@ -129,7 +129,8 @@ pub fn field<N: Network + ?Sized>(
 
 /// A field read as "every" has several facts, and they do not contradict each other.
 pub fn disagree<N: Network + ?Sized>(reader: &Reader<'_, N>, state: &FieldState) -> bool {
-    let is_current = reader.schema().rule(state.field).0 == v::CURRENT;
+    // Who recorded each of those that were merged is no dispute.
+    let is_current = state.field != v::BY && reader.schema().rule(state.field).0 == v::CURRENT;
     is_current && matches!(&state.reading, Reading::Facts(facts) if facts.len() > 1)
 }
 
@@ -273,6 +274,11 @@ pub fn found<N: Network + ?Sized>(
     let mut fits = vec![];
     for fit in &found.fits {
         let mut shown = captured(fit.datum)?;
+        if let (Some(thing), Some(recording)) = (fit.recorded, reader.network().recording(fit.datum)?) {
+            let held = by_recording(thing, fit.datum, recording.by);
+            shown = datum(names, &held);
+            shown["recording"] = self::recording(names, &recording);
+        }
         shown["holds"] = fit.holds.into();
         if let Some(connection) = fit.alias {
             shown["alias"] = names.text(connection).into();

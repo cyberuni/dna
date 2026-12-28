@@ -279,3 +279,107 @@ fn the_group_thread_is_gone_and_leads_on() {
     assert!(ada.done(&["inbox", "--by", "Ben"]).contains("0 messages wait"));
     assert!(ada.done(&["set", "show", "todo"]).contains("Yes"));
 }
+
+/// lists#R894: the offer records the message letter by letter, as a text.
+#[test]
+fn a_post_that_is_offered_keeps_the_message_as_a_text() {
+    let (ada, _) = todo();
+    for text in [
+        "x=1", "=x", "@Ada", "@@Ada", "12", "1.0", "true", "\"q\"", " it is ", "-x", "a\nb",
+    ] {
+        let told = ada.run(&["thread", "post", "todo", "--awaits", "Ben", "--", text]);
+        let offered = told.help()[0].replace("<name>", "Said");
+        let new = ada.follow(&format!("{offered} --format json")).done();
+        let new: Value = serde_json::from_str(&new).unwrap();
+        let shown = ada.json(&["fact", "show", new["keys"]["it"].as_str().unwrap(), "dna:text"]);
+        assert_eq!(
+            shown["state"][0]["facts"][0]["content"],
+            json!(text),
+            "R894: {offered}: {shown}"
+        );
+    }
+}
+
+/// lists#R894, commands#R583: what leads to nothing is a placeholder, in a command and in a request.
+#[test]
+fn what_was_typed_for_a_thread_and_is_not_there_is_no_part_of_an_offer() {
+    let (ada, _) = todo();
+    for typed in [
+        &["thread", "post", "Nolist", "hi"][..],
+        &["thread", "post", "Nolist", "hi", "--answers", "X", "--awaits", "Nobody"],
+        &["thread", "post", "todo", "hi", "--claimed-in", "X", "--by", "Zed"],
+        &["thread", "read", "Nolist"],
+        &["thread", "zork"],
+        &["thread", "read", "todo", "--zork"],
+        &["thread", "zork", "--view", "chat"],
+        &["answer", "zork"],
+    ] {
+        ada.not_understood(typed);
+        let told = ada.run(typed);
+        for gone in ["Nolist", "\"X\"", "Nobody", "Zed", "zork", "--help", "unrecognized"] {
+            assert!(!told.out.contains(gone), "{typed:?}: {}", told.out);
+        }
+        for next in told.help() {
+            // A request takes identities.
+            let next = next
+                .replace("\"<datum>\"", &json!(ada.me).to_string())
+                .replace("<name>", "Said");
+            ada.follow(&next).done();
+        }
+    }
+}
+
+/// lists#R900, ask#R294: a value fits as in a search.
+#[test]
+fn a_value_that_is_left_out_is_compared_as_in_a_search() {
+    let (ada, [milk, bread, eggs]) = todo();
+    ada.done(&["fact", "add", "Milk", "n=2", "state=done"]);
+    ada.done(&["fact", "add", "Bread", "n=2.0", "state=Done"]);
+    ada.done(&["fact", "add", "Eggs", "n=3", "state=undone"]);
+    for (value, rest) in [
+        ("n=2", vec![&eggs]),
+        ("n=2.0", vec![&eggs]),
+        ("n=3", vec![&milk, &bread]),
+        ("state=DONE", vec![&eggs]),
+    ] {
+        assert_eq!(
+            left(&ada, &["--without", value]).iter().collect::<Vec<_>>(),
+            rest,
+            "{value}"
+        );
+        let found = ada.json(&["datum", "search", value]);
+        assert_eq!(found["answers"][0]["count"], 3 - rest.len(), "{value}: {found}");
+    }
+}
+
+/// lists#R900, facts#R1281, commands#R583: what is not there is told of the field, with the word that fits.
+#[test]
+fn a_field_that_is_not_there_is_told_before_its_value() {
+    let (ada, _) = todo();
+    let refused = ada.refused(&["set", "show", "todo", "--without", "who=@Nobody"], "not-named");
+    assert!(refused["message"].as_str().unwrap().contains("\"who\""), "{refused}");
+    ada.follow_all(&ada.run(&["set", "show", "todo", "--without", "who=@Nobody"]));
+    for (typed, offer) in [("name=Milk", "--without dna:name=Milk"), ("name", "--without dna:name")] {
+        let told = ada.run(&["set", "show", "todo", "--without", typed]);
+        assert!(told.help()[0].contains(offer), "{}", told.out);
+        ada.follow_all(&told);
+    }
+}
+
+/// teach#R923: what the instructions say of a list of messages can be done in that order.
+#[test]
+fn the_instructions_for_a_message_can_be_followed() {
+    let ada = Ada::new();
+    ada.done(&["datum", "add", "Ben"]);
+    let skill = include_str!("../../src/agents/skill.md");
+    let (_, rest) = skill.split_once("A thread is a list of messages.").unwrap();
+    let block = rest.split("```").nth(1).unwrap();
+    let lines: Vec<&str> = block.lines().filter(|line| line.starts_with("dna ")).collect();
+    assert!(lines.len() > 3, "{block}");
+    for line in &lines[..lines.len() - 1] {
+        let store = format!("dna --store '{}' ", ada.place.store().display());
+        ada.follow(&line.replace("<person>", "Ben").replacen("dna ", &store, 1))
+            .done();
+    }
+    assert!(ada.done(&["inbox", "--by", "Ben"]).contains("Shall we ship?"));
+}

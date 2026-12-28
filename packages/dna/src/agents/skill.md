@@ -96,13 +96,14 @@ dna set show list:groceries --without done=true
 A thread is a list of messages.
 
 ```sh
+dna datum add Plans --alias list:plans
 dna datum add 'Ship it?' dna:text='Shall we ship?' dna:awaits=@<person> --alias ask:ship
 dna set add list:plans ask:ship
 dna set show list:plans --part last --most 20
 dna inbox
 ```
 
-`inbox` lists what waits for you, and offers the request that answers it. To end a wait without an answer, run `dna datum show <message>`, take the identity under `fact` in the row whose field is `dna:awaits`, and run `dna fact add <fact> 'dna:dealt_with'=true`.
+`inbox` lists what waits for you, and offers the request that answers it. To end a wait without an answer, take the identity under `fact` in the row `dna:awaits` of `dna datum show <message>`, and run `dna fact add <fact> dna:dealt_with=true`.
 
 ### Keep what you worked out
 

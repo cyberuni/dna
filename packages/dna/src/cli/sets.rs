@@ -387,6 +387,12 @@ impl Show {
             "do": "members", "set": set, "fields": fields, "part": self.part.json(), "asked": asked,
             "after": names.optional(self.after.as_ref())?,
         });
+        // A field that is not there is told before what a value of it leads to.
+        for text in &self.without {
+            names
+                .field(pair(text).map_or(text.as_str(), |(field, _)| field))
+                .map_err(instead)?;
+        }
         let with_values: Vec<String> = self
             .without
             .iter()

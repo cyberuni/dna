@@ -3,7 +3,8 @@
 
 use super::{
     facts::{command, with_by, written},
-    names::Names,
+    links::typed_as_text,
+    names::{is_identity, Names},
     run::{Stop, Told},
     steps::{Word, DATUM, IDENTITY, NAME, TEXT, VIEW},
     Asked, Part,
@@ -99,6 +100,22 @@ fn asked(of: &Asked, names: Option<&Names<'_>>, is_aside: bool) -> Map<String, V
     said
 }
 
+/// The datum that a text leads to. In a question of the whole store when no view is in use.
+fn led(names: &Names<'_>, text: &str) -> Option<String> {
+    match names.view_if_any() {
+        Some(_) => names.datum(text).ok(),
+        None => names.of_whole_store().datum(text).ok(),
+    }
+}
+
+/// A list in a command that is offered: as it was typed, unless it leads to nothing.
+fn list(names: Option<&Names<'_>>, text: Option<&String>) -> Vec<Word> {
+    match text {
+        Some(text) if names.is_none_or(|names| led(names, text).is_some()) => written(&[text]),
+        _ => vec![DATUM.into()],
+    }
+}
+
 /// The group typed alone.
 pub fn alone(view: Option<&String>) -> Stop {
     let asked = match view {
@@ -114,18 +131,18 @@ impl ThreadDo {
     pub fn told(&self, names: Option<&Names<'_>>, is_aside: bool) -> Stop {
         match self {
             ThreadDo::List(list) => gone(vec![threads(list.most, asked(&list.asked, names, is_aside))], None),
-            ThreadDo::Read(read) => read.told(),
+            ThreadDo::Read(read) => read.told(names),
             ThreadDo::Post(post) => post.told(names, is_aside),
         }
     }
 }
 
 impl Read {
-    fn told(&self) -> Stop {
-        let Some(thread) = &self.thread else {
+    fn told(&self, names: Option<&Names<'_>>) -> Stop {
+        if self.thread.is_none() {
             return gone(vec![command(&["set", "show", "--help"])], None);
-        };
-        let mut words = [command(&["set", "show"]), written(&[thread])].concat();
+        }
+        let mut words = [command(&["set", "show"]), list(names, self.thread.as_ref())].concat();
         if let Some(after) = &self.after {
             words.extend(command(&["--after", after]));
         }
@@ -142,59 +159,60 @@ impl Post {
             Some(by) => with_by(words, by),
             None => [words, vec!["--by".into(), IDENTITY.into()]].concat(),
         };
-        let thread = match &self.thread {
-            Some(thread) => written(&[thread]),
-            None => vec![DATUM.into()],
-        };
         let is_plain = !self.direction && self.answers.is_none() && self.claimed_in.is_none() && self.unless.is_empty();
         if !is_plain {
             return gone(vec![self.captured(names, view)], None);
         }
         let mut words = [command(&["datum", "add"]), vec![NAME.into()]].concat();
         match &self.text {
-            Some(text) => words.extend(written(&[&format!("dna:text={}", super::facts::as_value(text))])),
+            Some(text) => words.extend(written(&[&format!("dna:text={}", typed_as_text(text))])),
             None => return gone(vec![command(&["datum", "add", "--help"])], None),
         }
         for person in &self.awaits {
             words.extend(written(&[&format!("dna:awaits=@{person}")]));
         }
+        let thread = list(names, self.thread.as_ref());
         let add = [command(&["set", "add"]), thread, vec![DATUM.into()]].concat();
         gone(vec![by(words), by(add)], view)
     }
 
-    /// The same as a capture, for what no command says. Who acts and each datum are named there by an identity.
+    /// The same as a capture, for what no command says. Who acts and each datum are named there by an identity, and what
+    /// leads to nothing by a placeholder.
     fn captured(&self, names: Option<&Names<'_>>, view: Option<&String>) -> Vec<Word> {
-        let id = |text: &str| -> String {
-            let found = names.and_then(|names| match names.view_if_any() {
-                Some(_) => names.datum(text).ok(),
-                None => names.of_whole_store().datum(text).ok(),
+        let id = |text: Option<&String>, other: &str| -> String {
+            let found = text.and_then(|text| match names {
+                Some(names) => led(names, text),
+                None => Some(text.clone()).filter(|text| is_identity(text)),
             });
-            found.unwrap_or_else(|| text.to_owned())
+            found.unwrap_or_else(|| other.to_owned())
         };
-        let or = |text: &Option<String>, other: &str| text.clone().unwrap_or_else(|| other.to_owned());
         let mut datums = vec![json!({ "key": "it" })];
         let mut says = |field: &str, put: &dyn Fn(&mut Value)| {
             let mut fact = json!({ "connects": { "subject": "#it", "field": field } });
             put(&mut fact);
             datums.push(fact);
         };
-        says("dna:text", &|fact| fact["content"] = or(&self.text, TEXT).into());
+        says("dna:text", &|fact| {
+            fact["content"] = self.text.as_deref().unwrap_or(TEXT).into()
+        });
         for person in &self.awaits {
-            says("dna:awaits", &|fact| fact["connects"]["value"] = id(person).into());
+            says("dna:awaits", &|fact| {
+                fact["connects"]["value"] = id(Some(person), DATUM).into()
+            });
         }
         if self.direction {
             datums.push(json!({ "connects": { "typed": "#it", "type": "dna:direction" } }));
         }
         if let Some(answered) = &self.answers {
-            datums[0]["connects"]["answers"] = id(answered).into();
+            datums[0]["connects"]["answers"] = id(Some(answered), DATUM).into();
         }
         if let Some(claimed) = &self.claimed_in {
             for datum in &mut datums {
-                datum["connects"]["claimed_in"] = id(claimed).into();
+                datum["connects"]["claimed_in"] = id(Some(claimed), DATUM).into();
             }
         }
-        datums.push(json!({ "connects": { "member": "#it", "set": id(&or(&self.thread, DATUM)) } }));
-        let mut request = json!({ "do": "capture", "by": id(&or(&self.by, IDENTITY)), "datums": datums });
+        datums.push(json!({ "connects": { "member": "#it", "set": id(self.thread.as_ref(), DATUM) } }));
+        let mut request = json!({ "do": "capture", "by": id(self.by.as_ref(), IDENTITY), "datums": datums });
         request["view"] = view.map_or(VIEW, String::as_str).into();
         let unless: Vec<Value> = self
             .unless

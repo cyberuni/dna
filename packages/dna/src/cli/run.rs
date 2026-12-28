@@ -265,6 +265,27 @@ fn form_of(path: &[String], asked: Option<Format>) -> Format {
     })
 }
 
+/// A group of 0.1.0 that is gone, typed alone with the settings that were typed with it (lists#R894, datums#R1083).
+fn gone_group(path: &[String], words: &[String]) -> Option<Vec<String>> {
+    let group = path
+        .first()
+        .filter(|one| ["answer", "thread"].contains(&one.as_str()))?;
+    let mut alone = vec![group.clone()];
+    let mut words = words.iter();
+    while let Some(word) = words.next() {
+        match word.split_once('=').map_or(word.as_str(), |(flag, _)| flag) {
+            "--store" | "--view" | "--format" => {
+                alone.push(word.clone());
+                if !word.contains('=') {
+                    alone.extend(words.next().cloned());
+                }
+            }
+            _ => {}
+        }
+    }
+    Some(alone)
+}
+
 /// The form that was asked for, in words that were not understood as a whole.
 fn asked_form(words: &[String]) -> Option<Format> {
     let mut words = words.iter();
@@ -300,7 +321,13 @@ pub fn run() -> ExitCode {
     let programs = is_for_programs(&path, &words);
     let command = examples::shown(Typed::command());
     let (mut reads_old, mut view, mut by) = (false, None, None);
-    let parsed = command.clone().try_get_matches().and_then(|matches| {
+    // Whatever follows the name of a group that is gone, it is told as the group alone.
+    let parsed = command.clone().try_get_matches().or_else(|error| {
+        let alone = gone_group(&path, &words).filter(|_| error.use_stderr());
+        let alone = alone.map(|alone| [vec!["dna".to_owned()], alone].concat());
+        alone.map_or(Err(error), |alone| command.clone().try_get_matches_from(alone))
+    });
+    let parsed = parsed.and_then(|matches| {
         reads_old = reads_old_variable(&command, &matches);
         view = view_typed(&matches);
         by = by_typed(&matches);

@@ -210,9 +210,14 @@ pub fn again(stop: Stop, typed: &[String], options: &[&str], names: &Names<'_>) 
                 continue;
             }
         };
-        let with = WordBeside::of(text, None).map(|one| one.word);
+        let (field, value) = pair(text).map_or((text, None), |(field, value)| (field, Some(value)));
+        let with = WordBeside::of(field, None).map(|one| one.word);
         is_other |= with.is_some();
-        words.push(format!("{before}{}", with.unwrap_or(text)));
+        words.push(match (with, value) {
+            (Some(word), Some(value)) => format!("{before}{word}={value}"),
+            (Some(word), None) => format!("{before}{word}"),
+            (None, _) => word.clone(),
+        });
     }
     match stop {
         Stop::Refused(refused) | Stop::Offered(refused, _) if is_other => {

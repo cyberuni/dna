@@ -45,13 +45,18 @@ fn renamed(value: &Value) -> Value {
 }
 
 /// Whether `answer` says all that `before` said. A later DNA may give a part that 0.1.0 did not, and changes none.
+///
+/// Who recorded something does not decide any more what a view shows (store#R1204). So a list can hold more than it did,
+/// and facts that agreed can disagree with one that was not shown. What was shown still is, in the same order.
 fn says_all(answer: &Value, before: &Value) -> bool {
     match (answer, before) {
-        (Value::Object(answer), Value::Object(before)) => before
-            .iter()
-            .all(|(name, value)| answer.get(name).is_some_and(|now| says_all(now, value))),
+        (Value::Object(answer), Value::Object(before)) => before.iter().all(|(name, value)| {
+            let says = |now| says_all(now, value) || name == "disagree" && *now == true;
+            answer.get(name).is_some_and(says)
+        }),
         (Value::Array(answer), Value::Array(before)) => {
-            answer.len() == before.len() && answer.iter().zip(before).all(|(now, was)| says_all(now, was))
+            let mut answer = answer.iter();
+            before.iter().all(|was| answer.any(|now| says_all(now, was)))
         }
         _ => answer == before,
     }
@@ -91,7 +96,11 @@ fn a_store_that_0_1_0_wrote_answers_the_same() {
     let views = ask(&mut store, &json!({ "do": "views" })).unwrap();
     let (chat, me) = (&views["views"][0]["id"], &views["views"][0]["includes"][0]);
     let datums = json!([{ "key": "new", "content": "new" }, { "connects": { "view": chat, "includes": "#new" } }]);
-    let added = ask(&mut store, &json!({ "do": "capture", "by": me, "datums": datums })).unwrap();
+    let added = ask(
+        &mut store,
+        &json!({ "do": "capture", "by": me, "view": chat, "datums": datums }),
+    )
+    .unwrap();
     let views = ask(&mut store, &json!({ "do": "views" })).unwrap();
     let includes = views["views"][0]["includes"].as_array().unwrap();
     assert!(includes.contains(&added["keys"]["new"]), "{views}");
@@ -108,7 +117,11 @@ fn a_word_with_a_new_name_can_be_a_handle_in_a_store_that_0_1_0_wrote() {
     let views = ask(&mut store, &json!({ "do": "views" })).unwrap();
     let (chat, me) = (&views["views"][0]["id"], &views["views"][0]["includes"][0]);
     let datums = json!([{ "key": "new", "content": "new" }, { "connects": { "alias": "includes", "of": "#new" } }]);
-    let added = ask(&mut store, &json!({ "do": "capture", "by": me, "datums": datums })).unwrap();
+    let added = ask(
+        &mut store,
+        &json!({ "do": "capture", "by": me, "view": chat, "datums": datums }),
+    )
+    .unwrap();
     let asked = json!({ "do": "alias", "alias": "includes", "asked": { "view": chat } });
     let found = ask(&mut store, &asked).unwrap();
     assert_eq!(found["datums"], json!([added["keys"]["new"]]));
@@ -143,9 +156,73 @@ fn a_store_whose_recordings_name_no_view_answers_the_same() {
     let mut store = Sqlite::open(&path).unwrap();
     assert!(store.is_raised);
     assert_eq!(store.check().unwrap().problems, vec![], "R725");
+    let ada = &told[17]["asked"]["ids"][0];
     for one in told.as_array().unwrap() {
-        let answer = ask(&mut store, &one["asked"]).unwrap();
-        assert_eq!(without_views(&answer), one["answer"], "R28, R1255: {}", one["asked"]);
+        let mut answer = without_views(&ask(&mut store, &one["asked"]).unwrap());
+        let mut before = one["answer"].clone();
+        if one["asked"]["do"] == "view" {
+            // What a view had by who it included is gone, and it tells more of itself.
+            for (told, parts) in [
+                (&mut answer, &["built_in", "excludes", "before"][..]),
+                (&mut before, &["excluded", "may_erase"]),
+            ] {
+                let told = told.as_object_mut().unwrap();
+                parts
+                    .iter()
+                    .for_each(|part| assert!(told.remove(*part).is_some(), "{part}"));
+            }
+        }
+        match one["asked"]["do"].as_str().unwrap() {
+            // Bot, whom `main` never included, changed what is said of its things. `main` gives them as they are from now
+            // on (store#R1204), which is as `mission` gave them, whose people were both.
+            "state" | "members" if one["asked"]["asked"]["view"] == "main" => {
+                let mut as_mission = one["asked"].clone();
+                as_mission["asked"]["view"] = "mission".into();
+                let all = told.as_array().unwrap();
+                let other = all.iter().find(|other| other["asked"] == as_mission).unwrap();
+                before = other["answer"].clone();
+            }
+            // Bot ended the fact, and what else it said is in no view that this question names.
+            "get" if one["asked"]["view"] == "main" => {
+                let (fact, by_bot) = (
+                    &told[4]["answer"]["state"][1]["facts"][0]["id"],
+                    &one["asked"]["ids"][6],
+                );
+                before["not_in_view"] = json!([by_bot]);
+                let ended = before["datums"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .find(|one| one["id"] == *fact);
+                let followed_by = &answer["datums"][5]["followed_by"];
+                assert_eq!(followed_by.as_array().unwrap().len(), 1);
+                ended.unwrap()["followed_by"] = followed_by.clone();
+                before["names"][followed_by[0].as_str().unwrap()] = "doctor".into();
+            }
+            // What tells of an erasure is seen among the erasures only (store#R1278).
+            "connecting" if one["asked"]["connects"][0]["to"] == *ada => {
+                let last = before["answers"][0]["datums"].as_array_mut().unwrap().pop().unwrap();
+                before["names"]
+                    .as_object_mut()
+                    .unwrap()
+                    .remove(last["id"].as_str().unwrap());
+                let erasure = ask(&mut store, &json!({ "do": "get", "ids": last["connects"]["recorded"] })).unwrap();
+                assert!(erasure["datums"][0]["connects"].get("erased").is_some(), "{erasure}");
+            }
+            _ => {}
+        }
+        for set in answer
+            .get_mut("sets")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            assert_eq!(
+                set.as_object_mut().unwrap().remove("members_outside"),
+                Some(false.into())
+            );
+        }
+        assert_eq!(answer, before, "R28, R1255: {}", one["asked"]);
     }
 
     // What is recorded now names its view, also what takes the place of something old.

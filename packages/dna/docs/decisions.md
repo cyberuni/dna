@@ -1383,28 +1383,28 @@ reach#R1283 has an agent read what would go before it erases or drops. The reque
 Alternatives: `only_tell` stays and a second part beside it, which gives two ways to say one thing; a refusal without `yes`, which tells nothing of what would go.
 What would change it: agents that always send `yes` at once.
 
-**D240. With `--only`, an answer says that a fact no longer holds, and not what it said.** Agent, on 2026-12-28, assumed.
+**D245. With `--only`, an answer says that a fact no longer holds, and not what it said.** Agent, on 2026-12-28, assumed.
 reach#R1291 asks that the answer says so. It says `1 fact of what Hanna recorded no longer holds, so it is not shown`, and offers the same command with `--history`. The old value itself is not in the answer, because an agent could take it for what holds.
 Alternatives: the old value beside the note.
 What would change it: people who always ask for the history next.
 
-**D241. A search asks the store once for the texts that hold its words.** Agent, on 2026-12-28.
+**D246. A search asks the store once for the texts that hold its words.** Agent, on 2026-12-28.
 SQLite gathers all texts that hold the beginning of a word each time it is asked, about 11 ms for 100,000. A search that asked for a few and then for more paid that twice. It now asks at once for all that it may look at (R937). This shows most for a word whose texts are all in another view, where each has to be looked at.
 Alternatives: an index of words for each view, which every change of a view would have to write again.
 What would change it: a store in which searches that find nothing in the view are common and slow.
 
-**D242. A word that no longer word begins with is asked for as a whole.** Agent, on 2026-12-28.
+**D247. A word that no longer word begins with is asked for as a whole.** Agent, on 2026-12-28.
 SQLite gives the texts of a whole word one by one, and gathers all texts of a beginning before it gives the first. Many words are the beginning of no other. So the index is first asked whether it has a longer word, and only then for all that begins so. A beginning of up to three characters is kept apart in the index, and gains nothing.
 Alternatives: the datums are read many at once, which was built and measured, and saved about a twentieth, because most of the time goes to other work; an index that keeps longer beginnings apart, which makes the file larger and has to be made anew in each store.
 What would change it: a version of SQLite that gives the texts of a beginning one by one.
 
-**D243. A drop takes only what is seen in the view in use.** Agent, on 2026-12-28, assumed.
+**D248. A drop takes only what is seen in the view in use.** Agent, on 2026-12-28, assumed.
 The independent review of the switch found that a view with neither the thing nor the field could drop a replaced fact of another view, for good (F21). The other view allowed no drop, and nothing told of it there. The owner said of questions, on 2026-12-28: "Query within a view can only reach what the view can reach". The agent carries that over to a drop. The owner did not say it of a drop.
 A fact that both views see goes, whichever of them asks. What holds is still decided by the whole store (D221).
 Alternatives: only facts that were recorded in the view, which keeps what an included view has; or every view that sees the fact has to allow it, so a new view could block the drop of another.
 What would change it: a use that has to drop in the whole store, which would then ask for that by name.
 
-**D244. What the review of the switch changed in the build.** Agent, on 2026-12-28, assumed.
+**D249. What the review of the switch changed in the build.** Agent, on 2026-12-28, assumed.
 
 - `datum erase --field text` is refused when the thing has nothing in the person's field `text`, and says that nothing was erased (reach#R1281). "Erased: nothing", with success, left a secret in `dna:text` that the person took for gone. Of several things, one that has nothing there is enough to refuse all. When something is there, it goes, and the answer says that what is in `dna:text` stays.
 - Whom `--only` names is checked to be held, and is otherwise a plain filter (ask#R239). Naming a removed person asks for no history.

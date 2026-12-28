@@ -18,6 +18,8 @@ The rename of 2026-12-25 (decisions#D144) changed the names of two words. R28 ke
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
+The switch, 2026-12-27 (decisions#D227): The owner agreed to the prefix (Q198 of dna#161). Updated: text.
+
 ## G1
 
 Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
@@ -1790,6 +1792,10 @@ The switch, 2026-12-27 (decisions#D224): What entries from before are part of is
 
 The switch, 2026-12-27 (decisions#D228): An older erasure is in the view of erasures alone. Updated: text.
 
+The switch, 2026-12-27 (decisions#D227): No new word can meet a name that somebody gave, so R1279 says it once for all. Updated: text.
+
+The switch, 2026-12-27 (decisions#D224): an earlier moment of an older store gets the new rule too, which ask#R231 would else deny. Updated: text.
+
 ## R1256
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -1829,3 +1835,15 @@ The switch, 2026-12-27 (decisions#D228): The owner answered Q197 of dna#161 with
 ## R1278
 
 The switch, 2026-12-27 (decisions#D228): What is seen there follows from the definition and needs no change of it. That a view can include it is the agent's. Added.
+
+## K74
+
+The switch, 2026-12-27 (decisions#D227): The owner agreed to the prefix (Q198 of dna#161). That three are plain, and which, is the agent's, and so is the rest. Added.
+
+## R1279
+
+The switch, 2026-12-27 (decisions#D227): The owner agreed to it (Q198 and, for views, Q186 of dna#161). What a raw capture may hold follows R27. Added.
+
+## R1280
+
+The switch, 2026-12-27 (decisions#D227): The point was left open on dna#161: what a person sees who has both, and whether old facts can be moved. Added.

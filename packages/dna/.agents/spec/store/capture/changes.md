@@ -580,6 +580,8 @@ The rethink after round 2 of the judge, 2026-12-27: what only a raw request can 
 
 The switch, 2026-12-27 (decisions#D221): A capture that names no view is refused, also when there is only one. Updated: text.
 
+The switch, 2026-12-27 (decisions#D227): The prefix makes the long name needless: as a datum the word is `dna:recorded in`. Updated: text.
+
 ## R1251
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -657,3 +659,5 @@ Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorde
 The rethink after round 2 of the judge, 2026-12-27: what only repeated the first sentence is cut. Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): In which view something was recorded decides now what is seen there, and store#K64 says how. Updated: text.
+
+The switch, 2026-12-27 (decisions#D227): The prefix makes the long name needless: as a datum the word is `dna:recorded in`. Updated: text.

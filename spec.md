@@ -303,7 +303,7 @@ datum that stands for both.
 | For | Roles |
 | --- | --- |
 | Facts | subject, field, value, because, added beside |
-| Recording | recorded, by, recorded in view, from, why |
+| Recording | recorded, by, recorded in, from, why |
 | World time | starts at, ends at, follows, timeline |
 | Correction and removal | replaces, withdraws, confirms, removes |
 | Sets and scope | member, set, claimed in |
@@ -318,6 +318,9 @@ datum that stands for both.
 | Common fields | name, text |
 | Attention | awaits, read to, dealt with |
 | Reference | mentions |
+
+As a datum or a field, each word has a name that begins with `dna:`, such as `dna:from`, so that it never meets a name that a person
+gave. `name`, `text` and `mentions` are plain. The table and this text leave the prefix out (D227).
 
 `name` and `text` are fields, not roles. What a thing is called, and what a message says, are facts, so both can be edited while
 the thing stays the same. A datum with neither is shown by its own content.

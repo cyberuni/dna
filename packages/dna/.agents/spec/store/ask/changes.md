@@ -1150,6 +1150,8 @@ Revised on 2026-12-26: a text that was said again could keep a source that had e
 
 Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
 
+The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. Updated: text.
+
 ## R1063
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

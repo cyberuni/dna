@@ -996,6 +996,8 @@ Cold judge, 2026-12-27, a new judge, first round (F6): the last sentence lost wh
 
 The switch, 2026-12-27 (decisions#D226): A name is looked for in the view in use and then in the whole store, and nobody has to be included to act. Updated: text.
 
+The switch, 2026-12-27 (decisions#D227): A new word begins with `dna:`, so it meets no alias of anybody, and the refusal for that goes. Updated: text.
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.
@@ -1153,6 +1155,8 @@ A field that differs only by case is used, and the answer names it (decisions#D1
 A field that was used was named only when it was the only one, found by a review, 2026-12-25 (decisions#D147). Updated: text.
 
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
+
+The switch, 2026-12-27 (decisions#D227): A person's field may have the text of an older word. R1281 says what the answer then tells. Updated: text.
 
 ## R889
 
@@ -1473,6 +1477,8 @@ The rename of 2026-12-25 (decisions#D144). An old name that was ignored without 
 Independent spec judge, 2026-12-25, after the rename (decisions#D144). A handle may have the old name of a word, `view new` and the tools for agents were left out, and so was E507.
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
+The switch, 2026-12-27 (decisions#D227): All words but three have another name than in 0.1.0. Updated: text.
 
 ## R984
 
@@ -1798,6 +1804,8 @@ Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorde
 
 The switch, 2026-12-27 (decisions#D221): What a view takes out is a part of the view, as what it includes is. Updated: text.
 
+The switch, 2026-12-27 (decisions#D227): The word has a shorter name. Updated: text.
+
 ## R1047
 
 The brief of the work asked that a long list stops at 30 with the total, 2026-12-25 (decisions#D148). The limits of the count and of JSON are the agent's choice. Added.
@@ -1890,6 +1898,8 @@ Revised on 2026-12-26: a text that was said again could keep a source that had e
 
 Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
 
+The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. Updated: text.
+
 ## R1076
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1904,6 +1914,8 @@ Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a s
 
 The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
 
+The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. Updated: text.
+
 ## R1077
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1917,6 +1929,8 @@ Revised on 2026-12-26: a text that was said again could keep a source that had e
 Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
 
 Revised on 2026-12-26 after a cold judge of the spec, and to say `derived from` as the option does (decisions#D150). Updated: text.
+
+The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. Updated: text.
 
 ## R1078
 
@@ -2457,3 +2471,9 @@ Cold judge, 2026-12-27, first round: J8. Updated: text.
 Cold judge, 2026-12-27, third round: J17. Updated: text.
 
 Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorded in`, so the role is `recorded in view`. Updated: text.
+
+The switch, 2026-12-27 (decisions#D227): The word has a shorter name. Updated: text.
+
+## R1281
+
+The switch, 2026-12-27 (decisions#D227): Without the note, a person who goes on typing `from` would not know why the older facts are elsewhere. Added.

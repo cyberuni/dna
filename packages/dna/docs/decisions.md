@@ -687,7 +687,7 @@ The agent chose that the options have no short form, that the requests, the caus
 A store that 0.1.0 wrote keeps the old text of the two words in its file. A word is read by the name this DNA gives it, so the file is not changed. The numbers of the service protocol rise (D107).
 Alternatives: `instance`, which reads as a copy or a profile; `viewpoint`, for the reason above; `author`, which reads as the author of the view; `trust`, which says a judgment about who is included; `--from`, which reads as what something came from; `--add`, which does not say what is added to what; `app`, `space`, `world` or `context` for the view.
 What would change it: readers who take a view for a page or for a database view.
-A review found that 0.1.0 let a person name a field or a datum `view` or `includes`. The command line now refuses such a text and lists both, so that it never takes the word for it without saying so. `instance` stays free as a field, because people use the word, unless the store has facts under the old word.
+What happens to a field that a person named like a word is D227.
 A program of 0.1.0 that meets a service of this DNA is told to update, because it can neither name a view nor follow the refusal.
 
 **D135. `main` is tested on macOS each night.** Owner and agent, on 2026-12-24. The owner:
@@ -721,7 +721,7 @@ for the kind, which makes each index larger; or words without numbers in the fil
 **D118. A word of DNA is never a person.** Agent, on 2026-12-23, who found that `--by awaits` recorded the word `awaits` as the author, while `--by mentions` made a person with that name. A request that
 names a person now refuses a word. The rule is store#R27. What somebody captures as plain datums is not checked for this. D125 checks a replacement of a fact.
 Alternatives: make a person with the name of the word, which leaves two datums that a request cannot tell apart by that name; or ask for a sign before a name, which makes every ordinary use longer.
-What would change it: names of people that are often words of DNA.
+What would change it: names of people that are often words of DNA. Since D227 only `name`, `text` and `mentions` can be such a name.
 
 **D119. `mentions` is a word of DNA, and is read as "every".** The agent asked the owner whether to build `mentions` in, with the rule `every` as part of it, as one of three things to do now. The owner, on 2026-12-23: "merge and continue here".
 Earlier in the same session the owner had said: "`mention` is essentially a one-way link. The relation datum is two-way. we can consider it.", and: "dna wouldn't know which `Ben` it is referring to. It can be zero, one, or many. And generally, the application code that in the
@@ -1156,7 +1156,7 @@ A correction of what a view said leaves the rest as it was, role by role (K72). 
 What would change it: somebody who corrects two lists into one, and is surprised who is in a view then.
 
 **D180. A recording says in which view it was made.** Agent, on 2026-12-27, all assumed but where a new view is recorded, which the owner decided. It is step 2 of the build that the owner chose on [dna#161](https://github.com/cyberuni/dna/issues/161), and what the new views (D165) need first. No answer about what holds changes by it.
-The word is `recorded in view`. People name a field `recorded in`, for a year or a place, and that has to go on leading to their field. It is a role of its own, and not `view`, because `view` gathers the parts of a view, and reading those would then read every recording made there. The view is on the recording and not on each entry, since all that was captured together was made in one place.
+The word is `recorded in`, and `dna:recorded in` as a datum (D227). It is a role of its own, and not `view`, because `view` gathers the parts of a view, and reading those would then read every recording made there. The view is on the recording and not on each entry, since all that was captured together was made in one place.
 
 - A new view is recorded in itself, whichever view is in use. The owner, on 2026-12-27 (Q181): "yes, always record a new view in itself". What was recorded before this keeps what it names.
 - A capture that names no view is refused in a store that has one (D176, R1200).
@@ -1238,6 +1238,7 @@ What would change it: a program that has to make many views in one step.
 **D224. An old view keeps what it had.** Agent, on 2026-12-27, assumed. The owner has not answered Q147 of [dna#161](https://github.com/cyberuni/dna/issues/161), so its proposal holds.
 What an older DNA recorded names no view. Ada and Ben use `work`, which includes Ada from the start and Ben since March. What Ben recorded in January is shown there today. So an old entry belongs to each view that included its author when it was recorded, and to each that included its author at the update (R1255). It is worked out once, with form 8 of the store. Nothing that was recorded is changed.
 Somebody who was excluded before the update is a case that people will meet. What they recorded while they were included comes back into the view, because it was recorded there.
+A question about a moment before the update is answered by the new rule too, so it can differ from what was answered then. To keep the old rule for old moments would keep the whole old code.
 What had no effect in a view because of who said it gets none now (R1273). Else an old removal of a view by a stranger would take the view away on the day of the update.
 Two proposals pull apart in one place. An old view keeps what it shows, and a correction holds for the whole store. When Ben, whom `work` never included, had corrected a fact of Ada, `work` showed the old one and now shows the new one. The rule of the owner (Q131) goes before the proposal (Q204 of the store spec).
 Alternatives: only the views that included the author at the time, by which what Ben recorded in January goes; or to write a view into the old recordings, which changes what was recorded.
@@ -1253,6 +1254,33 @@ A name was looked for among those whom the view includes, and for a new view amo
 A name after `--include` that leads to nothing still makes a new datum. Whether that should be refused is for step 6, with the one error for what does not exist.
 Alternatives: only the view, by which a fact about somebody of another view needs an identity; or the whole store at once, by which a second Tom elsewhere has every command refused.
 What would change it: people who write about somebody of another view without knowing it.
+
+**D227. DNA's own words begin with `dna:`.** Owner, on 2026-12-27 (Q198 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8142059096)). Of the long word `recorded in view` the owner said: "That's basically a preserved keyword issue. We need to either create some conventions or prohibits user from using certain fields." Asked whether DNA's own words should get the prefix `dna:`, with a short fixed list left plain (O44), the owner: "o44".
+`dna datum add Tom from=Oslo` put the fact in DNA's own word `from`, and said nothing. In the new views each word is in every view (D165), so that fact would be seen everywhere. The rest is the agent's, assumed (K74, R1279, R1280 of the store spec).
+
+DNA had 55 words, and has 57 with `excludes` and `dna:erasures` (D228). Three are plain and kept for DNA:
+
+- `name`: a person fills it in with nearly every thing, and each answer shows it.
+- `text`: the same, for what a note or a message says.
+- `mentions`: a person or an app records it with `fact add`, and no option or request does it for them (D119).
+
+All others have the prefix:
+
+- Facts and recordings: subject, field, value, because, added beside, recorded, by, recorded in, from, why.
+- Time and change: starts at, ends at, follows, timeline, replaces, withdraws, confirms, removes, happened, recorded wrongly.
+- Sets and identity: member, set, claimed in, alias, duplicate, of.
+- Views: view, reads, by rule, includes, excludes, edits as, may drop, may erase, current, every, sum, newest from its owner, erasures.
+- Other stores, forgetting, and derivation: observed, version, seen at, erased, dropped, copied, derived from, part, answers.
+- Types and attention: typed, type, direction, awaits, read to, dealt with.
+
+`type` was close. But a type is said by a role of a raw capture, and somebody who types `type=bug` means a field of their own. `awaits`, `read to` and `dealt with` are filled in by options and requests that have names for them. `current date` comes with the step that builds it, which has to say which side it is on.
+Roles, reading rules and meanings of an edit have places of their own in a request, where nothing else can stand, so they stay plain there. Else every raw capture would be written anew, and nothing would be clearer.
+A store of an older DNA can have facts of a person in `dna:from`. They stay, and new ones go to `from`. A person then sees two fields, and the command says so. DNA cannot tell which of the old ones were meant for its own word, so it moves none.
+Since no word can meet a name that a person gave, a new word needs no refusal of its own any more: `is_new_word` in the code goes. That a field was refused when the store had facts under the old name of a word (D144) goes too.
+Programs that name `awaits` as a field, such as cynapse, have to write `dna:awaits`. The refusal tells them (reach#R983).
+
+Alternatives: to refuse every word as a field (O45), which forbids common names, and by which each new word can still meet a field that a store has; or to leave more words plain, by which each is one more name that nobody may use.
+What would change it: a word that people type so often that the prefix is in the way.
 
 **D228. The records of erasures are in a view of their own.** Owner, on 2026-12-27 (Q197 of [dna#161](https://github.com/cyberuni/dna/issues/161)), asked whether the record of an erasure should belong to no view, even when the request names one: "Let's create a built-in view to save all these datums. maybe `dna:erase_records`?" The agent proposed the name `dna:erasures` (O46), because an erasure is what DNA calls it already, and `erase records` reads as a command. The owner: "ok" (Q199). The owner had also said that everything under `dna:` is only read.
 Rejected names: `dna:erased`, which sounds as if the erased things were still there, and `dna:erasure_log`, because `log` is planned as a command.

@@ -10,7 +10,7 @@ pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
 pub use view::{
     as_it_reads, is_removed_view, is_view, lasting_among, runner, view_replaced_by, view_to_record_in, views,
-    views_there, would_be_removed, ChangeRefusal, ChangeView, NewView, RecordIn, Who,
+    views_there, would_be_removed, ChangeRefusal, ChangeView, NewView, Who,
 };
 
 use crate::{
@@ -239,9 +239,9 @@ pub fn prepare<N: Network + ?Sized>(
         from: capture.from.map(|from| named(v::FROM, from)).transpose()?,
         why: capture.why.map(|why| named(v::WHY, why)).transpose()?,
         view: match view_to_record_in(network, capture.view)? {
-            // The first view of a store is recorded in itself (R1251).
-            RecordIn::NoneYet => first_view_of(&datums),
-            found => found.view(),
+            // With none in use, a new view is recorded in itself (R1251).
+            None => first_view_of(&datums),
+            found => found,
         },
     };
     if left_empty(network, (recording.by, recording.id, &datums))?.is_some() {

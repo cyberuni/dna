@@ -1048,6 +1048,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
+The brief of the work, 2026-12-27: no statement said what an empty `DNA_VIEW` is, and it was refused as a view that the store does not have. A view cannot have an empty name (store#R25). Decided by the coordinating agent. Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -2331,6 +2333,8 @@ Cold judge, 2026-12-27, last round: J21. Updated: text.
 Read again before the judge, 2026-12-27, against a later withdrawal, removal and replacement: a view that lost everybody is not one that never included anybody, and what is said at the edges. Updated: text.
 
 Cold judge, 2026-12-27, by the rule of [Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576): passed, with wording left (J3). Updated: text.
+
+Merge of the final definition, 2026-12-27: R1200 has a capture that sets up a view go to that view also when several are there and none is named. Decided by the coordinating agent. Updated: text.
 
 ## R1258
 

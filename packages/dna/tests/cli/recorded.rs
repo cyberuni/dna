@@ -92,3 +92,50 @@ fn a_view_does_not_list_what_was_recorded_in_it() {
     let told = ada.done(&["datum", "show", chat]);
     assert!(!told.contains("recorded in view"), "R1258: {told}");
 }
+
+#[test]
+fn a_view_that_is_added_with_none_in_use_is_recorded_in_itself() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ann"]).done();
+    place.run(&["view", "add", "mission", "--by", "Ann"]).done();
+    // Ann, of whom two views know, and Bo, whom the new view makes.
+    let told = place
+        .run(&[
+            "view",
+            "add",
+            "scratch",
+            "--by",
+            "Ann",
+            "--include",
+            "Ann",
+            "--include",
+            "Bo",
+        ])
+        .done();
+    let changes = place.json(&["do", &json!({ "do": "recent", "most": 9 }).to_string()])["changes"].clone();
+    let scratch = place.json(&["do", &json!({ "do": "view", "view": "scratch" }).to_string()])["view"].clone();
+    assert_eq!(newest(&place), scratch, "R1257: {told}");
+    let nowhere = changes.as_array().unwrap().iter();
+    let nowhere = nowhere.filter(|change| change["recording"]["view"].is_null());
+    assert_eq!(nowhere.count(), 0, "R1257: {changes}");
+    assert_eq!(place.json(&["store", "check"])["whole"], true);
+}
+
+/// reach#R883: a variable that is set to an empty text is not set.
+#[test]
+fn an_empty_variable_names_no_view() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ann"]).done();
+    let main = newest(&place);
+    place.run_in("", &["datum", "add", "Tea", "--by", "Ann"]).done();
+    assert_eq!(newest(&place), main, "the only view is in use");
+    place.run_in("", &["datum"]).done();
+    place.run_in("", &["view", "add", "two", "--by", "Ann"]).done();
+    assert_eq!(newest(&place), main);
+    let several = ["datum", "add", "Milk", "--by", "Ann"];
+    let [empty, unset] = [place.run_in("", &several), place.run(&several)];
+    assert!(empty.out.contains("cause: no-view"), "R1183: {}", empty.out);
+    assert_eq!(empty.out, unset.out);
+    let typed = place.run_in("", &["datum", "--view", ""]);
+    assert!(typed.out.contains("cause: not-a-view"), "{}", typed.out);
+}

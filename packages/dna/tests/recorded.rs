@@ -242,6 +242,41 @@ fn a_capture_that_sets_up_views_itself_is_recorded_in_the_first() {
     assert_eq!(both.last()["view"], made["keys"]["one"], "R1251");
 }
 
+/// One that sets up a view with several there and none named is recorded in that view, and any other one in none yet.
+#[test]
+fn with_several_views_and_none_named_a_new_view_is_recorded_in_itself() {
+    let (mut both, main, mission, ada) = Both::two();
+    let scratch = both.view("scratch", None);
+    assert_eq!(both.last()["view"], json!(scratch), "R1251, R1253: the request");
+    let typed = |of: &str| json!({ "connects": { "typed": of, "type": "view" } });
+    let datums = json!([
+        { "key": "a", "content": "a" }, { "key": "b", "content": "b" }, typed("#b"), typed("#a"),
+        { "connects": { "view": "#a", "includes": ada } },
+    ]);
+    let capture = json!({ "do": "capture", "by": ada, "datums": datums });
+    let made = both.ask(capture.clone());
+    assert_eq!(
+        both.last()["view"],
+        made["keys"]["b"],
+        "R1251: the first that it makes a view"
+    );
+    let mut named = capture;
+    named["view"] = json!(mission);
+    named["datums"][0]["content"] = "c".into();
+    named["datums"][1]["content"] = "d".into();
+    both.ask(named);
+    assert_eq!(both.last()["view"], json!(mission), "R1250: the one that is named");
+    both.say(&ada, None);
+    assert_eq!(both.last()["view"], Value::Null, "R1250: it sets up none");
+    both.ask(json!({ "do": "change-view", "view": "main", "by": ada, "include": ["Cy"] }));
+    assert_eq!(both.last()["view"], json!(main), "R1253: the one that is changed");
+    // With one view left it is that one, also for a capture that sets up another.
+    let mut both = Both::new();
+    let main = both.view("main", None);
+    both.view("mission", None);
+    assert_eq!(both.last()["view"], json!(main), "R1250");
+}
+
 /// Both stores find a view by its name alike, whatever was captured by hand (capture#R1252, ask#R1147).
 #[test]
 fn the_name_of_a_view_leads_to_the_first_one_that_has_it() {

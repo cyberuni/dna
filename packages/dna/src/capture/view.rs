@@ -291,32 +291,13 @@ pub fn view_replaced_by<N: Network + ?Sized>(network: &N, id: Id) -> Result<Opti
     Ok(None)
 }
 
-/// The view in which something is recorded.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum RecordIn {
-    /// The one that is named, or the only one that is there.
-    View(Id),
-    /// None is named, and several are there.
-    NoneOfSeveral,
-    /// No view is there.
-    NoneYet,
-}
-
-impl RecordIn {
-    pub fn view(self) -> Option<Id> {
-        match self {
-            RecordIn::View(view) => Some(view),
-            _ => None,
-        }
-    }
-}
-
-/// The view in which DNA records something for a request that names this one (R1250, R1252). With several there and none
-/// named it is recorded in none. The new views will refuse that (`ask::inside::view_of_capture`).
-pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) -> Result<RecordIn, Refusal> {
+/// The view in which DNA records something for a request that names this one (R1250, R1252): that one, or else the only one
+/// that is there. With none or several there it is `None`, and what sets up a view is then recorded in that (R1251). The new
+/// views will refuse anything else when there are several (`ask::inside::view_of_capture`).
+pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) -> Result<Option<Id>, Refusal> {
     if let Some(named) = named {
         return match view_replaced_by(network, named)? {
-            Some(_) => Ok(RecordIn::View(named)),
+            Some(_) => Ok(Some(named)),
             None => Err(Refusal::NotAView(named)),
         };
     }
@@ -328,11 +309,7 @@ pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) ->
         }
         Ok(are_several)
     })?;
-    Ok(match only {
-        Some(_) if are_several => RecordIn::NoneOfSeveral,
-        Some(only) => RecordIn::View(only),
-        None => RecordIn::NoneYet,
-    })
+    Ok(only.filter(|_| !are_several))
 }
 
 /// The person who runs the store: the author of the first view (R20).

@@ -8,6 +8,7 @@ use super::{
     shown::{self, Shown},
     steps::Word,
     views::{cause, not_in_use},
+    word_beside::WordBeside,
 };
 use crate::service::for_a_reader;
 use clap::Args;
@@ -32,8 +33,8 @@ pub struct Remove {
 pub struct Erase {
     #[arg(required = true, value_name = "DATUM")]
     ids: Vec<String>,
-    /// Erase only the facts about the datums in this field, in every version, such as `--field text` for the words of a
-    /// message
+    /// Erase only the facts about the datums in this field, in every version, such as `--field dna:text` for the
+    /// words of a message
     #[arg(long = "field")]
     fields: Vec<String>,
     /// Erase it. Without this, the command only says what would be erased
@@ -236,14 +237,79 @@ fn what_it_is(left: &Value) -> String {
 impl Erase {
     /// This command for these datums. Without `--yes` it only says what it would erase.
     fn typed(&self, ids: &[String]) -> Vec<Word> {
+        self.typed_with(ids, &self.fields)
+    }
+
+    fn typed_with(&self, ids: &[String], fields: &[String]) -> Vec<Word> {
         let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
         let mut words = command(&["datum", "erase"]);
         words.extend(written(&ids));
-        for field in &self.fields {
+        for field in fields {
             words.extend(command(&["--field"]));
             words.extend(written(&[field]));
         }
         with_by(words, &self.by)
+    }
+
+    /// The fields. One that was typed by the plain name of a word of DNA is refused when it holds nothing for one of the
+    /// datums (reach#R1281). What was meant can be in the field of DNA, and nobody is to think that it is gone.
+    fn fields_of(&self, names: &Names<'_>, ids: &[String], request: &Value) -> Result<Vec<String>, Stop> {
+        let mut fields = vec![];
+        let mut empty: Vec<(WordBeside, &String)> = vec![];
+        let mut instead = self.fields.clone();
+        for (at, text) in self.fields.iter().enumerate() {
+            let Some(beside) = WordBeside::of(text, None) else {
+                fields.push(names.field(text)?);
+                continue;
+            };
+            let without = match names.field(text) {
+                Ok(field) => {
+                    let without = self.first_without(names, ids, &field, request)?;
+                    fields.push(field);
+                    without
+                }
+                Err(stop) if cause(&stop) == "not-named" => Some(0),
+                Err(stop) => return Err(stop),
+            };
+            if let Some(without) = without {
+                instead[at] = beside.word().into();
+                empty.push((beside, &self.ids[without]));
+            }
+        }
+        if empty.is_empty() {
+            return Ok(fields);
+        }
+        let mut said = vec!["Nothing was erased".to_owned()];
+        for (beside, id) in &empty {
+            said.push(format!("{id:?} has nothing in the field {:?}", beside.text()));
+            said.push(beside.stays(names, None)?);
+        }
+        let refused = json!({ "cause": "no-fact", "message": said.join(". ") });
+        let offered = vec![self.typed_with(&self.ids, &instead)];
+        let view = names.view_if_any().map(Into::into);
+        Err(Stop::offered(refused, Told::Commands(offered, view)))
+    }
+
+    /// The place of the first datum of which this field alone would erase nothing, and of which nothing is gone already.
+    fn first_without(
+        &self,
+        names: &Names<'_>,
+        ids: &[String],
+        field: &str,
+        request: &Value,
+    ) -> Result<Option<usize>, Stop> {
+        for (at, id) in ids.iter().enumerate() {
+            let mut request = request.clone();
+            request["datums"] = json!([id]);
+            request["fields"] = json!([field]);
+            request["only_tell"] = true.into();
+            let answer = names.ask(&request)?;
+            let parts = ["erased", "already_erased", "already_dropped", "linked"];
+            if parts.iter().all(|part| is_none(&answer[part])) {
+                return Ok(Some(at));
+            }
+        }
+        Ok(None)
     }
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
@@ -258,8 +324,17 @@ impl Erase {
             names.taken_away(text, true, &instead)
         });
         let ids: Vec<String> = taken.collect::<Result<_, _>>()?;
-        let fields = names.fields(&self.fields)?;
-        let what = if fields.is_empty() { "whole" } else { "only-fields" };
+        let what = if self.fields.is_empty() { "whole" } else { "only-fields" };
+        let mut request = json!({ "do": "erase", "datums": ids, "what": what, "only_tell": !self.yes, "by": by });
+        // Only a view that the command itself names takes the record of it (store#R1200).
+        request[if cli.out.names_a_view() { "view" } else { "fixed_view" }] = self.view.clone().into();
+        let fields = self.fields_of(&names, &ids, &request)?;
+        request["fields"] = json!(fields);
+        let beside: Vec<WordBeside> = self
+            .fields
+            .iter()
+            .filter_map(|text| WordBeside::of(text, None))
+            .collect();
         // Afterwards nothing knows how they were called.
         let ids_of = |ids: &[String]| -> Vec<Value> { ids.iter().map(|id| id.as_str().into()).collect() };
         let all_named = cli.named(&names, &ids_of(&ids))?;
@@ -271,11 +346,6 @@ impl Erase {
                 .map(|one| format!("{of} of {}", one.as_str().unwrap_or_default()).into())
                 .collect();
         }
-        let mut request = json!({
-            "do": "erase", "datums": ids, "fields": fields, "what": what, "only_tell": !self.yes, "by": by,
-        });
-        // Only a view that the command itself names takes the record of it (store#R1200).
-        request[if cli.out.names_a_view() { "view" } else { "fixed_view" }] = self.view.clone().into();
         let mut answer = names.ask(&request)?;
         if !answer["record"].is_null() {
             answer["recorded_in"] = ERASURES.into();
@@ -301,6 +371,15 @@ impl Erase {
             true => "this store was copied from another one, which can still hold it. DNA cannot tell whether other texts say the same",
             false => "DNA cannot tell whether other texts say the same",
         };
+        let only = match ids.as_slice() {
+            [one] => Some(one.as_str()),
+            _ => None,
+        };
+        let stays: Vec<String> = beside
+            .iter()
+            .map(|one| one.stays(&names, only))
+            .collect::<Result<_, _>>()?;
+        let note = stays.into_iter().chain([note.into()]).collect::<Vec<_>>().join(". ");
         let about = answer["about"].as_array().into_iter().flatten();
         let known = left.iter().flat_map(|one| [&one["id"], &one["by"], &one["also_about"]]);
         let known = cli.people_of(&names, known.chain(about.clone()))?;
@@ -426,6 +505,10 @@ impl Erase {
                 told.steps.command(&words, view);
             }
             false => told.steps.offer(&["datum", "show", &ids[0]], view),
+        }
+        if !beside.is_empty() {
+            let of_dna: Vec<String> = beside.iter().map(|one| one.word().into()).collect();
+            told.steps.command(&self.typed_with(&ids, &of_dna), view);
         }
         cli.out.shown(told);
         Ok(())

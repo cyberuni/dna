@@ -1398,6 +1398,10 @@ SQLite gives the texts of a whole word one by one, and gathers all texts of a be
 Alternatives: the datums are read many at once, which was built and measured, and saved about a twentieth, because most of the time goes to other work; an index that keeps longer beginnings apart, which makes the file larger and has to be made anew in each store.
 What would change it: a version of SQLite that gives the texts of a beginning one by one.
 
+**D244. What the review of the switch changed in the build.** Agent, on 2026-12-28, assumed.
+
+- `datum erase --field text` is refused when the thing has nothing in the person's field `text`, and says that nothing was erased (reach#R1281). "Erased: nothing", with success, left a secret in `dna:text` that the person took for gone. Of several things, one that has nothing there is enough to refuse all. When something is there, it goes, and the answer says that what is in `dna:text` stays.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

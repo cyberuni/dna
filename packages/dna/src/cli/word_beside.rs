@@ -63,6 +63,23 @@ impl WordBeside {
         Ok(note)
     }
 
+    pub fn text(&self) -> &str {
+        &self.text
+    }
+
+    pub fn word(&self) -> &'static str {
+        self.word
+    }
+
+    /// The same, for a command that erases only what is in the field of the person.
+    pub fn stays(&self, names: &Names<'_>, thing: Option<&str>) -> Result<String, Stop> {
+        Ok(format!(
+            "{}. What is in {:?} stays",
+            self.note(names, thing)?,
+            self.word
+        ))
+    }
+
     /// The command that puts the value where it was meant, or shows what is there. `ends` adds the options that were typed.
     pub fn instead(
         &self,

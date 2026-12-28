@@ -236,3 +236,57 @@ fn a_field_of_a_person_and_the_word_of_dna_are_two_fields() {
         "R1280: {shown}"
     );
 }
+
+/// F18 of the review of the switch: a secret in `dna:text` is not told to be gone when a person typed `text`.
+#[test]
+fn an_erase_of_a_field_with_the_plain_name_of_a_word_never_says_that_the_word_is_gone() {
+    let ada = Ada::new();
+    let note = ada.add(&["Note", "dna:text=my secret is 1234"]);
+    let other = ada.add(&["Other"]);
+    let there = |ada: &Ada| ada.done(&["datum", "search", "secret"]).contains("Note");
+    let expected = "dna datum erase Note --field dna:text";
+    let refuses = |ada: &Ada, field: &str| {
+        for more in [&[][..], &["--yes"]] {
+            let typed = [&["datum", "erase", "Note", "--field", field], more].concat();
+            ada.refused(&typed, "no-fact");
+            let (_, told) = said(ada, &typed);
+            assert!(told.contains("Nothing was erased"), "R1281: {told}");
+            assert!(told.contains("dna:text") && told.contains("stays"), "R1281: {told}");
+            assert_eq!(offered(ada, &typed), [expected], "R1281");
+        }
+        assert!(there(ada));
+    };
+    // There is no field `text` of a person yet, then one that only something else has.
+    refuses(&ada, "text");
+    ada.done(&["fact", "add", &other, "text=mine"]);
+    refuses(&ada, "text");
+    refuses(&ada, "Text");
+    let two = ["datum", "erase", "Other", "Note", "--field", "text", "--yes"];
+    ada.refused(&two, "no-fact");
+    assert!(
+        ada.done(&["fact", "show", "Other", "text"]).contains("mine"),
+        "none of two is erased"
+    );
+
+    // What is in the field of the person goes, and the answer says what stays.
+    ada.done(&["fact", "add", &note, "text=also mine"]);
+    for more in [&[][..], &["--yes"]] {
+        let typed = [&["datum", "erase", "Note", "--field", "text"], more].concat();
+        let told = ada.run(&typed);
+        assert_eq!(told.status, 0, "{}", told.out);
+        assert!(
+            told.out.contains("What is in \\\"dna:text\\\" stays"),
+            "R1281: {}",
+            told.out
+        );
+        let offer = told.help().into_iter().find(|one| one.contains("--field dna:text"));
+        assert!(!offer.expect("R1281: it offers the word").contains("--yes"));
+    }
+    assert!(there(&ada));
+    assert!(!ada
+        .run(&["fact", "show", "Note", "text", "--history"])
+        .out
+        .contains("also mine"));
+    ada.done(&["datum", "erase", "Note", "--field", "dna:text", "--yes"]);
+    assert!(!there(&ada));
+}

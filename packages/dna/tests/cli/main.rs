@@ -772,5 +772,5 @@ fn help_lists_what_is_used_every_day_first_and_keeps_erase_short() {
         .unwrap();
     assert!(line.ends_with("Erase all about a datum for good"), "{line}");
     let whole = place.run(&["datum", "erase", "--help"]).done();
-    assert!(whole.contains("--field text"), "{whole}");
+    assert!(whole.contains("--field dna:text"), "{whole}");
 }

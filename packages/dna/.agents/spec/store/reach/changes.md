@@ -1568,6 +1568,8 @@ Round 1 of the judge on the names of fields, 2026-12-28: J223: `dealt with` was 
 
 The rethink after round 2 of the judge on the names of fields, 2026-12-28: J227: R983 and R1281 both said what is offered. Only R1281 does now. Updated: text.
 
+Round 5 of the judge on the names of fields, 2026-12-28 (decisions#D253): J235: a command that is given `voice` as a field was to tell the name of today, also where R1281 is quiet. Updated: text.
+
 ## R984
 
 The owner approved `alias add` as the command, 2026-12-25 (decisions#D145). Added.
@@ -2685,6 +2687,8 @@ Round 3 of the judge on the names of fields, 2026-12-28: J229: the pair for the 
 The rethink after round 3 of the judge on the names of fields, 2026-12-28: J229: which command puts a value right depends on the field and on what the thing holds there, so each pair follows its own rule. Updated: text.
 
 The review of the names of fields, 2026-12-28 (decisions#D253): `voice` and `instance` are likely names for a field of a person, and nearly nobody means the word of DNA by them. They follow the rule that `type` has. Updated: text.
+
+Round 5 of the judge on the names of fields, 2026-12-28 (decisions#D253): J235, J236: the text said when a command speaks of the word, and not what holds when it is quiet. Then the text is as any other. Updated: text.
 
 ## R1291
 

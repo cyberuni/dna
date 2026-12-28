@@ -803,3 +803,34 @@ fn a_search_with_dots_in_a_link_offers_the_link() {
     assert!(told.help().iter().any(|one| one.contains(&link)), "R1075: {}", told.out);
     assert!(ada.done(&["datum", "search", &format!("due=@{ann}")]).contains("m1"));
 }
+
+/// reach#R1281, R983, R1031: where no fact is in the field of the word, a command treats an older name as any other text.
+#[test]
+fn an_older_name_of_a_word_is_else_any_other_text() {
+    let ada = Ada::new();
+    ada.add(&["Tom"]);
+    let told = |typed: &[&str], cause: &str, text: &str| {
+        let refused = ada.refused(typed, cause).to_string();
+        refused.replace(text, "TEXT").replace(&text.replace(' ', "_"), "TEXT")
+    };
+    for text in ["voice", "instance", "type"] {
+        for verb in ["show", "remove"] {
+            assert_eq!(
+                told(&["fact", verb, "Tom", text], "not-named", text),
+                told(&["fact", verb, "Tom", "colour"], "not-named", "colour"),
+                "R1281, R983: {verb} {text}"
+            );
+        }
+    }
+    let text = "recorded in view";
+    for verb in ["add", "change", "correct"] {
+        let typed = ["fact", verb, "Tom", "recorded in view=x"];
+        let refused = ada.refused(&typed, "not-a-name");
+        assert_eq!(short(&refused), ["fact add Tom recorded_in_view=x"], "R1031");
+        assert_eq!(
+            told(&typed, "not-a-name", text),
+            told(&["fact", verb, "Tom", "made of wood=x"], "not-a-name", "made of wood"),
+            "R1281, R1031: {verb}"
+        );
+    }
+}

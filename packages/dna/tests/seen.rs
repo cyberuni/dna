@@ -563,6 +563,31 @@ fn a_drop_takes_what_is_about_a_membership_or_a_fact_that_the_view_sees() {
     assert_eq!(drop(&mut said, "lean"), json!(of_both), "forget#R416");
 }
 
+/// J131: `work` sees the field by the job of Ann, and only its history still has Tom there. So the job of Tom is not seen in it.
+#[test]
+fn a_drop_leaves_a_fact_of_which_the_view_sees_only_the_field() {
+    let mut said = Said::new();
+    let ada = said.ada.clone();
+    let king = said.fact(&ada, "main", "king");
+    said.both.ask(json!({ "do": "edit", "fact": king, "content": "queen", "meaning": "recorded wrongly", "by": ada, "view": "main" }));
+    said.both
+        .ask(json!({ "do": "new-view", "name": "work", "by": ada, "may_drop": [said.job] }));
+    let ann = said.one("work", json!({ "content": "Ann" }));
+    let judge = json!({ "content": "judge", "connects": { "subject": ann, "field": said.job } });
+    let judge = said.one("work", judge);
+    let jester = said.fact(&ada, "work", "jester");
+    said.both
+        .ask(json!({ "do": "remove", "datum": jester, "by": ada, "view": "work" }));
+    let drop = json!({ "do": "drop", "by": ada, "view": "work" });
+    assert_eq!(said.both.ask(drop.clone())["dropped"], json!([]), "forget#R416");
+
+    // The job of Ann is seen there, by its thing and its field.
+    said.both.ask(json!({ "do": "edit", "fact": judge, "content": "pilot", "meaning": "recorded wrongly", "by": ada, "view": "work" }));
+    assert_eq!(said.both.ask(drop)["dropped"], json!([judge]), "forget#R416");
+    let got = said.both.ask(json!({ "do": "get", "ids": [king] }));
+    assert_eq!(got["datums"][0]["content"], "king", "forget#R416");
+}
+
 /// F21 of the review of the switch.
 #[test]
 fn a_drop_takes_only_what_is_seen_in_the_view_in_use() {
@@ -588,10 +613,17 @@ fn a_drop_takes_only_what_is_seen_in_the_view_in_use() {
         .ask(json!({ "do": "remove", "datum": said_there, "by": ada, "view": "scratch" }));
     assert_eq!(said.both.ask(drop.clone())["dropped"], json!([]), "forget#R416");
 
-    // Once both views see it, it goes.
+    // It goes once both views see it: the thing and the field.
     let scratch = said.both.ask(json!({ "do": "view", "view": "scratch" }))["view"].clone();
-    let include = json!([{ "connects": { "view": scratch, "includes": said.tom } }]);
-    said.capture(&ada, "scratch", include);
+    let include = |what: &str| json!([{ "connects": { "view": scratch, "includes": what } }]);
+    let (tom, job) = (include(&said.tom), include(&said.job));
+    said.capture(&ada, "scratch", tom);
+    assert_eq!(
+        said.both.ask(drop.clone())["dropped"],
+        json!([]),
+        "forget#R416: the field is not there"
+    );
+    said.capture(&ada, "scratch", job);
     assert_eq!(said.both.ask(drop)["dropped"], json!([king]), "forget#R416");
 }
 

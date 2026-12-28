@@ -154,6 +154,8 @@ Independent review of the build of the switch, 2026-12-28 (decisions#D248): F21:
 
 Judge on that text, 2026-12-28 (decisions#D248): J129: it did not say when, and it is at the drop. J130: "a thing" left out a saying, so the status of a task on one list would never be dropped. Updated: text.
 
+Judge on that text, 2026-12-28 (decisions#D248): J131: the field alone could meet "about something that is seen". It now says "seen", which store#K66 defines. So a view that no longer has the thing or the field drops nothing of it. Updated: text.
+
 ## R417
 
 The specification, "Forgetting", dropping.

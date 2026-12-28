@@ -1400,7 +1400,7 @@ What would change it: a version of SQLite that gives the texts of a beginning on
 
 **D248. A drop takes only what is seen in the view in use.** Agent, on 2026-12-28, assumed.
 The independent review of the switch found that a view with neither the thing nor the field could drop a replaced fact of another view, for good (F21). The other view allowed no drop, and nothing told of it there. The owner said of questions, on 2026-12-28: "Query within a view can only reach what the view can reach". The agent carries that over to a drop. The owner did not say it of a drop.
-A fact that both views see goes, whichever of them asks. What holds is still decided by the whole store (D221).
+"Seen" is what store#K66 says, at the drop. A fact that both views see goes, whichever of them asks. What holds is still decided by the whole store (D221).
 Alternatives: only facts that were recorded in the view, which keeps what an included view has; or every view that sees the fact has to allow it, so a new view could block the drop of another.
 What would change it: a use that has to drop in the whole store, which would then ask for that by name.
 

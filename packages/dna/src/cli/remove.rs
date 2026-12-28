@@ -305,18 +305,35 @@ impl Erase {
         request: &Value,
     ) -> Result<Option<usize>, Stop> {
         for (at, id) in ids.iter().enumerate() {
-            let mut request = request.clone();
-            request["datums"] = json!([id]);
-            request["fields"] = json!([field]);
-            request["only_tell"] = true.into();
-            let answer = names.ask(&request)?;
             let parts = ["erased", "already_erased", "already_dropped", "linked"];
-            let stays = answer["left"].as_array().is_some_and(|left| !left.is_empty());
-            if !stays && parts.iter().all(|part| is_none(&answer[part])) {
+            if !has_any(names, id, field, request, &parts)? {
                 return Ok(Some(at));
             }
         }
         Ok(None)
+    }
+
+    /// The words of DNA that were typed without their prefix, and in whose fields this erase leaves something (reach#R1175).
+    fn words_left(
+        &self,
+        names: &Names<'_>,
+        ids: &[String],
+        fields: &[String],
+        request: &Value,
+    ) -> Result<Vec<WordBeside>, Stop> {
+        let mut left = vec![];
+        for one in self.fields.iter().filter_map(|text| WordBeside::of_any(text, None)) {
+            if fields.iter().any(|field| field == one.word()) {
+                continue;
+            }
+            for id in ids {
+                if has_any(names, id, one.word(), request, &["erased"])? {
+                    left.push(one);
+                    break;
+                }
+            }
+        }
+        Ok(left)
     }
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
@@ -337,12 +354,7 @@ impl Erase {
         request[if cli.out.names_a_view() { "view" } else { "fixed_view" }] = self.view.clone().into();
         let fields = self.fields_of(&names, &ids, &request)?;
         request["fields"] = json!(fields);
-        let beside: Vec<WordBeside> = self
-            .fields
-            .iter()
-            .filter_map(|text| WordBeside::of_any(text, None))
-            .filter(|one| ids.iter().any(|id| one.is_of(&names, Some(id))))
-            .collect();
+        let beside = self.words_left(&names, &ids, &fields, &request)?;
         // Afterwards nothing knows how they were called.
         let ids_of = |ids: &[String]| -> Vec<Value> { ids.iter().map(|id| id.as_str().into()).collect() };
         let all_named = cli.named(&names, &ids_of(&ids))?;
@@ -521,4 +533,16 @@ impl Erase {
         cli.out.shown(told);
         Ok(())
     }
+}
+
+/// Whether an erase of this one field of a datum would name something in one of these `parts`, or something that stays because
+/// it is also about something else.
+fn has_any(names: &Names<'_>, id: &str, field: &str, request: &Value, parts: &[&str]) -> Result<bool, Stop> {
+    let mut request = request.clone();
+    request["datums"] = json!([id]);
+    request["fields"] = json!([field]);
+    request["only_tell"] = true.into();
+    let answer = names.ask(&request)?;
+    let stays = answer["left"].as_array().is_some_and(|left| !left.is_empty());
+    Ok(stays || parts.iter().any(|part| !is_none(&answer[part])))
 }

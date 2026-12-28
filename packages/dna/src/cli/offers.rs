@@ -102,12 +102,8 @@ fn meant(names: Option<&Names<'_>>, thing: Option<&str>, typed: &str) -> Result<
         Some(names) => WordBeside::of_thing(text, names, || thing.map(Into::into)),
         None => WordBeside::of(text, None),
     };
-    // `dna:type` takes no value, and a field of the person that holds one for the thing is what was meant.
-    let is_of_person = |one: &WordBeside| {
-        let there = names.zip(thing);
-        there.is_some_and(|(names, thing)| one.is_of_person(names, thing, &[]))
-    };
-    if let Some(beside) = beside.filter(|one| one.word() != TYPE && !is_of_person(one)) {
+    // `dna:type` takes no value.
+    if let Some(beside) = beside.filter(|one| one.word() != TYPE) {
         let word = format!("{}={value}", beside.word());
         return Ok(Some(Meant {
             word: match names {

@@ -393,6 +393,12 @@ fn an_old_fact_in_the_type_of_dna_is_shown_and_removed_and_not_changed() {
         offers.contains(&format!("fact show {tom} dna:type")),
         "R1281: {offers:?}"
     );
+    // With a value in both, the field of the person is the one that is meant.
+    for (verb, more, status) in [("change", None, 0), ("change", Some("due=1"), 1)] {
+        let typed: Vec<&str> = ["fact", verb, "tom", "type=pirate"].into_iter().chain(more).collect();
+        let (said, offers) = old.by(&typed, status);
+        assert!(!(said + &offers.concat()).contains("dna:type"), "R1281: {typed:?}");
+    }
     old.by(&["fact", "remove", "tom", "dna:type"], 0);
     let (said, _) = old.by(&["fact", "change", "tom", "type=pirate"], 0);
     assert!(!said.contains("dna:type"), "R1281: {said}");
@@ -695,10 +701,8 @@ fn a_refused_name_is_told_once_and_is_no_field() {
         message.contains("DNA has a word of its own for \"read to\", \"dna:read_to\""),
         "R1281: {message}"
     );
-    for typed in [["fact", "add", "m1", "name=M"], ["fact", "change", "m1", "name=N"]] {
-        let said = ada.done(&typed);
-        assert!(said.contains("is a field of a person"), "R1281: {said}");
-    }
+    let said = ada.done(&["fact", "add", "m1", "name=M"]);
+    assert!(said.contains("is a field of a person"), "R1281: {said}");
 }
 
 /// reach#R1281: an older name of a word, such as `voice`, is told only where a fact is in the field of the word.
@@ -841,41 +845,59 @@ fn an_older_name_of_a_word_is_else_any_other_text() {
     }
 }
 
-/// reach#R1281, facts#R1031: a field of the person that holds a value for the thing is what was meant, whatever DNA has.
+/// reach#R1281: where the thing holds a value in the field of the person, nothing is said of the word of DNA.
 #[test]
-fn a_value_goes_to_the_field_of_the_person_that_holds_one() {
+fn a_field_of_the_person_that_holds_a_value_is_one_like_any_other() {
     let ada = Ada::new();
     let m1 = ada.add(&["m1"]);
-    ada.add(&["m2"]);
-    // The field is new with this value, so the name of the thing may be meant.
+    let speaks = |typed: &[&str]| {
+        let told = ada.run(typed);
+        assert_eq!(told.status, 0, "{typed:?}: {}", told.out);
+        told.out.contains("dna:name")
+    };
+    // Nothing is in the field yet.
     let told = ada.run(&["fact", "add", "m1", "name=own"]);
     assert!(told.done().contains(&format!("fact change {m1} dna:name=own")), "R1281");
     for typed in [
         &["fact", "change", "m1", "name=other"][..],
         &["fact", "correct", "m1", "name=own"],
+        &["fact", "show", "m1", "name"],
+        &["fact", "add", "m1", "name=two"],
+        &["fact", "remove", "m1", "name=own"],
     ] {
-        let told = ada.run(typed);
-        assert_eq!(told.status, 0, "{typed:?}: {}", told.out);
-        let renames = told.help().iter().any(|one| one.contains("dna:name="));
-        assert!(!renames, "R1281: {typed:?}: {}", told.out);
-        assert!(told.out.contains("a word of its own"), "R1281: {typed:?}: {}", told.out);
+        if typed[1] == "remove" {
+            // It takes no value, and which of the two is meant is not told.
+            let refused = ada.refused(&["fact", "remove", "m1", "name"], "several-facts");
+            assert!(!refused.to_string().contains("dna:name"), "R1281: {refused}");
+            continue;
+        }
+        assert!(!speaks(typed), "R1281: {typed:?}");
     }
-    ada.done(&["fact", "add", "m2", "name=one"]);
-    let told = ada.done(&["fact", "add", "m2", "name=two"]);
-    assert!(!told.contains("dna:name="), "R1281: it held one before");
-    let refused = ada.refused(&["fact", "change", "m1", "name=new", "due=1"], "no-fact");
-    assert_eq!(
-        short(&refused),
-        ["fact change m1 name=new", "fact add m1 due=1"],
-        "R1281"
+    let m2 = ada.add(&["m2", "name=one"]);
+    for (typed, cause, expected) in [
+        (
+            ["change", "m2", "name=new", "due=1"],
+            "no-fact",
+            ["fact change m2 name=new", "fact add m2 due=1"],
+        ),
+        (
+            ["correct", "m2", "name=new", "a b=1"],
+            "not-a-name",
+            ["fact correct m2 name=new", "fact add m2 a_b=1"],
+        ),
+    ] {
+        let refused = ada.refused(&[&["fact"], &typed[..]].concat(), cause);
+        assert_eq!(short(&refused), expected, "R1281");
+        assert!(!refused.to_string().contains("dna:name"), "R1281: {refused}");
+    }
+    ada.follow_all(&ada.run(&["fact", "change", "m2", "name=new", "due=1"]));
+    assert!(!speaks(&["fact", "remove", "m2", "name"]), "R1281: it held one");
+    // What was removed is no longer held, so it is as if the field were new.
+    let told = ada.done(&["fact", "add", "m2", "name=again"]);
+    assert!(
+        told.contains(&format!("fact change {m2} dna:name=again")),
+        "R1281: {told}"
     );
-    let refused = ada.refused(&["fact", "correct", "m1", "name=new", "a b=1"], "not-a-name");
-    assert_eq!(
-        short(&refused),
-        ["fact correct m1 name=new", "fact add m1 a_b=1"],
-        "R1281"
-    );
-    ada.follow_all(&ada.run(&["fact", "change", "m1", "name=new", "due=1"]));
 }
 
 /// facts#R1031: `spaced-0.1.0.dna` is `typed-0.1.0.dna`, where 0.1.0 gave Tom also the fields `x `, `x`, and ` name`.

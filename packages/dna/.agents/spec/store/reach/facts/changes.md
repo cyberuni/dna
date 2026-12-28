@@ -382,6 +382,10 @@ Round 5 of the judge on the names of fields, 2026-12-28 (decisions#D253): J235, 
 
 The second review of the names of fields, 2026-12-28 (decisions#D253): F39: a person who had a value in a field `name` of their own was offered to rename the thing. The field that holds a value is the one that was meant. Updated: text.
 
+The rethink after round 4 of the judge, 2026-12-28 (decisions#D253): J240 to J243. What failed: that the person's own field needs offers of its own. Those said nothing of a done `fact add` or of `fact remove`, a value removed long ago could count, and `type` had two answers. The field needs none, because it is a field like any other once the thing holds a value in it. The sentence on `voice` and `type` says it for all, and the exception is cut. Updated: text.
+
+The same rethink, 2026-12-28 (decisions#D253): what an erase leaves is told where the answer of an erase is specified. Updated: text.
+
 The commands on fields, 2026-12-28 (decisions#D277): `dna:by` takes no new fact either, so the rule for `dna:type` is one for each such word. Updated: text.
 
 Round 1 of the judge on the commands on fields, 2026-12-28: J250, J251: one sentence for `type` and `by`, and an offer with `dna:by` links. Updated: text.

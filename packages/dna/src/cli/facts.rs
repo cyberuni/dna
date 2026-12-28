@@ -12,7 +12,7 @@ use super::{
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     steps::{self, Word, DATUM, FIELD, IDENTITY, VALUE},
-    word_beside::{self, For, WordBeside},
+    word_beside::{self, WordBeside},
 };
 use crate::service::{caseless, IN_TYPE};
 use clap::{Args, Subcommand};
@@ -449,7 +449,7 @@ impl Add {
 
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.view.as_deref());
-        let beside = WordBeside::all_of(&self.pairs);
+        let beside = WordBeside::all_of(&self.pairs, &names, || names.datum(&self.thing).ok());
         self.add(cli, &names, &beside).map_err(|stop| {
             let thing = names.datum(&self.thing).ok();
             word_beside::refused(&beside, &names, thing.as_deref(), stop)
@@ -595,9 +595,7 @@ impl Add {
         }
         links::tell(cli, names, &kept, &self.by, &mut lead, answer, &mut steps)?;
         let ends = |words| self.with_options(words, &self.derived_from);
-        let made: Vec<&str> = kept.iter().map(|one| one.fact.as_str()).collect();
-        let is_of_person = |one: &WordBeside| one.is_of_person(names, thing, &made);
-        let (said, offered) = word_beside::told(beside, names, thing, For::Value("change"), &ends, &is_of_person)?;
+        let (said, offered) = word_beside::told(beside, names, thing, &ends)?;
         notes.extend(said);
         for words in offered {
             steps.command(&words, Some(view));
@@ -1093,7 +1091,7 @@ impl Change {
 
     fn run(&self, cli: &Cli<'_>, verb: &'static str) -> Result<(), Stop> {
         let names = cli.names(self.view.as_deref());
-        let beside = WordBeside::all_of(&self.words[1..]);
+        let beside = WordBeside::all_of(&self.words[1..], &names, || names.changed(&self.words[0]).ok());
         self.change(cli, verb, &names).map_err(|stop| {
             let thing = names.changed(&self.words[0]).ok();
             word_beside::refused(&beside, &names, thing.as_deref(), stop)
@@ -1443,16 +1441,6 @@ impl Change {
             .collect();
         let mut linked = vec![];
         links::tell(cli, names, &kept, &self.by, &mut linked, &mut answer, &mut steps)?;
-        let typed = WordBeside::all_of(&self.words[1..]);
-        if let (false, Some(thing)) = (typed.is_empty(), &thing) {
-            // Each field held the value that was changed.
-            let ends = |words| self.ended(words);
-            let (notes, offered) = word_beside::told(&typed, names, thing, For::Value(verb), &ends, &|_| true)?;
-            add_note(&mut linked, &mut answer, &notes.join(". "));
-            for words in offered {
-                steps.command(&words, Some(&view));
-            }
-        }
         cli.tell_entered(names, &mut linked, &mut answer);
         let things: Vec<&str> = thing.as_deref().into_iter().collect();
         cli.tell_taken_out(names, (&things, &self.by), &mut linked, &mut answer, &mut steps);
@@ -1656,15 +1644,15 @@ impl Remove {
                     }
                 }
                 // What the word of DNA holds is only shown, and never offered to be taken away.
-                let shows = |mut lines: Vec<Vec<Word>>| -> Result<Told, Stop> {
-                    lines.extend(word_beside::told(beside, names, &held, For::Removal, &|words| words, &|_| false)?.1);
-                    Ok(Told::Commands(lines, Some(view.clone())))
+                let shows = |mut lines: Vec<Vec<Word>>| {
+                    lines.extend(beside.iter().map(|one| one.shows(&held)));
+                    Told::Commands(lines, Some(view.clone()))
                 };
                 let field = match names.field_if_any(text)? {
                     None if !beside.is_empty() => {
                         let message = format!("there is no field {text:?}");
                         let refused = json!({ "cause": "not-named", "message": message });
-                        return Err(Stop::offered(refused, shows(vec![])?));
+                        return Err(Stop::offered(refused, shows(vec![])));
                     }
                     Some(field) => field,
                     None => names.field(text)?,
@@ -1676,7 +1664,7 @@ impl Remove {
                         let message = format!("no fact holds now in {text:?} for {target:?}");
                         let refused = json!({ "cause": "no-fact", "message": message });
                         let history = history_of(target, text, &Value::Null);
-                        return Err(Stop::offered(refused, shows(vec![history])?));
+                        return Err(Stop::offered(refused, shows(vec![history])));
                     }
                     [one] => one.clone(),
                     _ => return Err(several(cli, names, (target, text), facts, &|id| self.typed(&[id]))?),
@@ -1727,11 +1715,7 @@ impl Remove {
             &history_of(&names.said(&thing), &names.typed(&field), &scope),
             Some(&view),
         );
-        let (notes, offered) = word_beside::told(beside, names, &thing_id, For::Removal, &|words| words, &|_| false)?;
-        for words in offered {
-            steps.command(&words, Some(&view));
-        }
-        let mut notes = notes;
+        let mut notes: Vec<String> = vec![];
         let mut lead = vec![("removed", said_by(cli, names, vec![was])?.into())];
         if self.words.len() == 1 {
             lead.push(("about", cli.labels(names, std::slice::from_ref(&thing))?.into()));

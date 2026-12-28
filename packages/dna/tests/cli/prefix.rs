@@ -136,19 +136,12 @@ fn who_changes_or_removes_by_a_name_without_its_beginning_is_told_of_the_word() 
     );
 
     ada.done(&["fact", "add", &tom, "name=Thomas"]);
-    let out = ada.done(&["fact", "correct", &tom, "name=Thom"]);
-    assert!(out.contains("dna:name"), "R1281: {out}");
-    // The field of the person held a value, so it was meant, and nothing else is offered.
-    let all = offered(&ada, &["fact", "correct", &tom, "name=Tommy"]);
-    assert!(!all.iter().any(|one| one.contains("dna:name")), "R1281: {all:?}");
+    // The field of the person held a value, so it is one like any other.
+    let out = ada.done(&["fact", "correct", &tom, "name=Tommy"]);
+    assert!(!out.contains("dna:name"), "R1281: {out}");
     let told = ada.run(&["fact", "remove", &tom, "name"]);
     assert_eq!(told.status, 0, "{}", told.out);
-    let shown = format!("fact show {tom} dna:name");
-    assert!(
-        told.help().iter().any(|one| one.contains(&shown)),
-        "R1281: {}",
-        told.out
-    );
+    assert!(!told.out.contains("dna:name"), "R1281: {}", told.out);
     // With nothing left there, it is refused and still says it.
     ada.refused(&["fact", "remove", &tom, "name"], "no-fact");
     let all = offered(&ada, &["fact", "remove", &tom, "name"]);
@@ -207,12 +200,12 @@ fn a_question_that_finds_nothing_offers_itself_with_the_word() {
         &["set", "show", &set, "--field", "name"],
         &format!("dna set show {set} --field dna:name"),
     );
-    // One that finds something says it too.
+    // Once the thing holds a value there, it is a field like any other.
     ada.done(&["fact", "add", &tom, "name=Thomas"]);
     let (_, out) = said(&ada, &["fact", "show", &tom, "name"]);
-    assert!(out.contains("Thomas") && out.contains("dna:name"), "R1281: {out}");
+    assert!(out.contains("Thomas") && !out.contains("dna:name"), "R1281: {out}");
     let answer = ada.json(&["fact", "show", &tom, "name"]);
-    assert!(answer["note"].as_str().unwrap().contains("dna:name"), "R1281: {answer}");
+    assert!(answer["note"].is_null(), "R1281: {answer}");
 }
 
 /// A thing can have a field of a person and the word of DNA beside it, and neither contradicts the other (R1280).
@@ -275,19 +268,32 @@ fn an_erase_of_a_field_with_the_plain_name_of_a_word_never_says_that_the_word_is
         assert_eq!(told.status, 0, "{}", told.out);
         assert!(
             told.out.contains("What is in \\\"dna:text\\\" stays"),
-            "R1281: {}",
+            "R1175: {}",
             told.out
         );
         let offer = told.help().into_iter().find(|one| one.contains("--field dna:text"));
-        assert!(!offer.expect("R1281: it offers the word").contains("--yes"));
+        assert!(!offer.expect("R1175: it offers the word").contains("--yes"));
     }
     assert!(there(&ada));
     assert!(!ada
         .run(&["fact", "show", "Note", "text", "--history"])
         .out
         .contains("also mine"));
-    ada.done(&["datum", "erase", "Note", "--field", "dna:text", "--yes"]);
+    // An old fact there still holds the secret. With both fields named, nothing stays.
+    ada.done(&["fact", "remove", &note, "dna:text"]);
+    ada.done(&["fact", "add", &note, "text=more"]);
+    let told = ada.done(&["datum", "erase", "Note", "--field", "text"]);
+    assert!(told.contains("What is in \\\"dna:text\\\" stays"), "R1175: {told}");
+    let both = [
+        "datum", "erase", "Note", "--field", "text", "--field", "dna:text", "--yes",
+    ];
+    let told = ada.done(&both);
+    assert!(!told.contains("stays"), "R1175: {told}");
     assert!(!there(&ada));
+    // Nothing is left there, so nothing is said of it.
+    ada.done(&["fact", "add", &note, "text=last"]);
+    let told = ada.done(&["datum", "erase", "Note", "--field", "text", "--yes"]);
+    assert!(!told.contains("dna:text"), "R1175: {told}");
 }
 
 /// F30 of the review of the switch: a fact that is about something else too is in the field, stays, and is named.
@@ -313,7 +319,7 @@ fn an_erase_of_a_field_names_the_fact_there_that_is_also_about_something_else() 
             "forget#R432: {told}"
         );
         assert!(!told.contains("has nothing in the field"), "forget#R431: {told}");
-        assert!(told.contains("dna:text") && told.contains("stays"), "R1281: {told}");
+        assert!(!told.contains("dna:text"), "R1281: {told}");
     }
     assert!(ada.done(&["fact", "show", "Note", "text"]).contains("shared"));
 }

@@ -307,6 +307,8 @@ flowchart TD
   <!-- ail sdd.from: UC27, issue, ask#R246 -->
 - **R644** (assumed) A thread of more than 100 messages opens with the newest 100, and the person can go back to the first, part by part (E621).
   <!-- ail sdd.from: UC27, store#K21, ask#{R269, R271, R275}; sdd.decided-by: decisions#D57 -->
+- **R1287** (assumed) Wherever the dashboard lists the members of a set, such as the messages of a thread, and some are left out because they are not seen in the view (ask#R1286), the page says so, also when it shows none (E621).
+  <!-- ail sdd.from: UC27, ask#R1286; sdd.decided-by: decisions#D221 -->
 - **R645** (assumed) The text of a message is shown from its field `text`, or, when it has no such fact, from its own content. When several facts hold for that field, all of them are shown, each with its author, and as a disagreement only as R614 says (E621).
   <!-- ail sdd.from: UC27, store#Q6, dna-spec; sdd.decided-by: decisions#{D21, D56, D147} -->
 - **R646** (induced) A message whose text was replaced shows the text that holds, is marked as edited, and leads to the earlier texts (E621).

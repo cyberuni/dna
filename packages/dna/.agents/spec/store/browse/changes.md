@@ -352,6 +352,10 @@ Threads of agents grow long. The number is an agent choice. Asked in the parent,
 
 Rests on the parts that Ask now gives, read from the last member (D57). Updated through the command: added sdd.from ask#R269; added sdd.from ask#R271; added sdd.from ask#R275; added sdd.decided-by decisions#D57.
 
+## R1287
+
+Second review of the switch, 2026-12-28 (decisions#D221): F16: a list of another view looked as if it were empty. Added.
+
 ## R645
 
 The parent takes the first form for granted (Q6), and nothing keeps an application from using the second.

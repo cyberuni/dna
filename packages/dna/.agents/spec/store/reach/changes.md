@@ -1022,6 +1022,8 @@ Second review of the switch, 2026-12-28 (decisions#D230): F14: as R1285. Updated
 
 Second review of the switch, 2026-12-28 (decisions#D230): F14: `datum erase Ada --yes`, typed twice, erased the one with that alias, and then the other Ada. Added.
 
+Second review of the switch, 2026-12-28 (decisions#D230): F17: an erasure takes one of several merged datums, so the same command, typed again, erased the next. Updated: text.
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.

@@ -74,17 +74,26 @@ fn renamed_in(value: &Value, names_datums: bool) -> Value {
 
 /// Whether `answer` says all that `before` said. A later DNA may give a part that 0.1.0 did not, and changes none.
 ///
-/// Who recorded something does not decide any more what a view shows (store#R1204). So a list can hold more than it did,
-/// and facts that agreed can disagree with one that was not shown. What was shown still is, in the same order.
-fn says_all(answer: &Value, before: &Value) -> bool {
+/// Who recorded something does not decide any more what a view shows (store#R1204). So a list can also have what somebody
+/// recorded whom the view does not include, such as Bob, who says that he is a baker, and that fact can disagree with those
+/// that were shown. Nothing else is added, and what was shown still is, in the same order.
+fn says_all(answer: &Value, before: &Value, included: &[Value]) -> bool {
     match (answer, before) {
         (Value::Object(answer), Value::Object(before)) => before.iter().all(|(name, value)| {
-            let says = |now| says_all(now, value) || name == "disagree" && *now == true;
+            let says = |now| says_all(now, value, included) || name == "disagree" && *now == true;
             answer.get(name).is_some_and(says)
         }),
         (Value::Array(answer), Value::Array(before)) => {
-            let mut answer = answer.iter();
-            before.iter().all(|was| answer.any(|now| says_all(now, was)))
+            let is_new = |now: &Value| {
+                let by = &now["recording"]["by"];
+                by.is_string() && !included.contains(by)
+            };
+            let mut before = before.iter().peekable();
+            let is_told = |now: &Value| match before.next_if(|was| says_all(now, was, included)) {
+                Some(_) => true,
+                None => is_new(now),
+            };
+            answer.iter().all(is_told) && before.peek().is_none()
         }
         _ => answer == before,
     }
@@ -104,11 +113,20 @@ fn a_store_that_0_1_0_wrote_answers_the_same() {
     let mut store = Sqlite::open(&path).unwrap();
     assert!(store.check().unwrap().is_whole());
 
+    let views = ask(&mut store, &json!({ "do": "views" })).unwrap();
+    let included = |view: &Value| -> Vec<Value> {
+        let all = views["views"].as_array().unwrap();
+        let named = all.iter().find(|one| one["name"] == *view);
+        named.map_or(vec![], |one| one["includes"].as_array().unwrap().clone())
+    };
     for one in told.as_array().unwrap() {
         let asked = renamed(&one["asked"]);
         let answer = ask(&mut store, &asked).unwrap();
         let before = renamed(&one["answer"]);
-        assert!(says_all(&answer, &before), "{asked}\nbefore: {before}\nnow: {answer}");
+        assert!(
+            says_all(&answer, &before, &included(&asked["asked"]["view"])),
+            "{asked}\nbefore: {before}\nnow: {answer}"
+        );
     }
 
     // A word is asked for by its new name only, and the refusal of the old one says it.
@@ -272,7 +290,7 @@ fn a_store_whose_recordings_name_no_view_answers_the_same() {
 /// The older forms that a released DNA, or one before the release, wrote.
 #[test]
 fn a_store_of_each_older_form_is_whole_once_it_is_opened() {
-    for name in ["before-words.dna", "by-0.1.0.dna", "form-6.dna"] {
+    for name in ["before-words.dna", "by-0.1.0.dna", "form-6.dna", "form-7.dna"] {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("old.dna");
         fs::copy(fixture(name), &path).unwrap();
@@ -281,9 +299,62 @@ fn a_store_of_each_older_form_is_whole_once_it_is_opened() {
         let store = Sqlite::open(&path).unwrap();
         assert_eq!(store.check().unwrap().problems, vec![], "{name}");
         for change in store.changes(dna::follow::BEGINNING, usize::MAX).unwrap() {
-            assert_eq!(change.recording.view, None, "R1255: {name}");
+            // Only a form 7 kept already in which view something was recorded.
+            assert_eq!(change.recording.view.is_some(), before == 7, "R1255: {name}");
         }
         drop(store);
         assert_eq!(dna::sqlite::form_of(&path), Ok(Some(dna::sqlite::FORM)), "{name}");
+    }
+}
+
+/// `form-7.dna` was written by a DNA between two releases, which kept already what each entry of a view brings in. In `main`,
+/// Bot said that Tom is a chef and made a note, and then `main` excluded Bot. Ada corrected what Kim is, removed one thing and
+/// erased another.
+#[test]
+fn a_store_of_form_7_is_raised_by_what_its_entries_say_now() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("old.dna");
+    fs::copy(fixture("form-7.dna"), &path).unwrap();
+    assert_eq!(dna::sqlite::form_of(&path), Ok(Some(7)));
+    let mut store = Sqlite::open(&path).unwrap();
+    assert!(store.is_raised);
+    let mut names = |request: Value| -> Vec<String> {
+        let answer = ask(&mut store, &request).unwrap();
+        let datums = answer["datums"].as_array().unwrap();
+        let name = |one: &Value| {
+            let facts = one["state"][0]["facts"].as_array()?;
+            Some(facts.first()?["content"].as_str()?.to_owned())
+        };
+        datums.iter().filter_map(name).collect()
+    };
+    let newest = |view: &str| json!({ "do": "newest", "fields": ["dna:name"], "asked": { "view": view } });
+    assert_eq!(
+        names(newest("main")),
+        ["Note of Bot", "Kim", "Tom", "Bot", "Ada"],
+        "store#R1204"
+    );
+    assert_eq!(names(newest("mission")), ["Only in the mission", "Ada"], "store#R1204");
+    assert_eq!(store.check().unwrap().problems, vec![], "R725");
+}
+
+/// The words of DNA have other names than an older DNA gave them. A raised file has those of a new one (decisions#D237).
+#[test]
+fn the_words_in_a_raised_file_have_their_names_of_today() {
+    let folder = tempfile::tempdir().unwrap();
+    let words = |path: &Path| -> Vec<(i64, String)> {
+        drop(Sqlite::open(path).unwrap());
+        let file = rusqlite::Connection::open(path).unwrap();
+        let mut find = file
+            .prepare("select id, content from datum where id < 0 order by id")
+            .unwrap();
+        let found = find.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
+        found.map(Result::unwrap).collect()
+    };
+    let new = words(&folder.path().join("new.dna"));
+    assert!(new.iter().any(|(_, name)| name == "dna:name"));
+    for name in ["before-words.dna", "by-0.1.0.dna", "form-6.dna", "form-7.dna"] {
+        let path = folder.path().join(name);
+        fs::copy(fixture(name), &path).unwrap();
+        assert_eq!(words(&path), new, "{name}");
     }
 }

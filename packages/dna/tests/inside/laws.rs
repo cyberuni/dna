@@ -338,7 +338,15 @@ fn say_of(rng: &mut Dice, story: &Story, key: Key) -> Op {
             (Value, rng.one(&PEOPLE)),
         ],
         4 if !said.is_empty() => vec![(Subject, rng.one(&said)), (Field, rng.one(&FIELDS))],
-        5..=7 => vec![(Set, rng.one(&LISTS)), (Member, member(rng))],
+        5..=7 => {
+            // A view can be a list too.
+            let list = if rng.chance(3) {
+                rng.one(&VIEWS)
+            } else {
+                rng.one(&LISTS)
+            };
+            vec![(Set, list), (Member, member(rng))]
+        }
         8..=11 => vec![(View, rng.one(&VIEWS)), (Includes, any(rng))],
         12..=14 => vec![(View, rng.one(&VIEWS)), (TakesOut, any(rng))],
         15 if !said.is_empty() => {
@@ -605,12 +613,13 @@ fn circle(story: &Story, [a, b, c]: [Key; 3], _: usize) -> Outcome {
     Holds
 }
 
-/// A view that nothing was recorded in, and that says nothing, has only itself.
+/// A view that nothing was recorded in, that nothing is on as a list, and that says nothing, has only itself.
 fn nothing(story: &Story, [a, ..]: [Key; 3], _: usize) -> Outcome {
     only_if!(VIEWS.contains(&a));
     let is_mine = |one: &Op| {
         one.place == Some(a)
             || names(one, View).contains(&a)
+            || names(one, Set).contains(&a)
             || names(one, Duplicate).contains(&a)
             || names(one, Of).contains(&a)
     };

@@ -267,7 +267,8 @@ impl World {
             };
             Reader::new(&*self.store, &settings).expect("a question")
         };
-        let date = moment.chapter.map_or(moment.date, |_| i64::MAX);
+        // A chapter is no date, so dates are read at the present for it (K61).
+        let date = moment.date;
         let dates = reader(None, Some(WorldTime::Time(date)));
         let mut scopes = vec![];
         for scope in moment.scopes.iter().flatten() {

@@ -407,17 +407,38 @@ fn a_saying_goes_with_what_it_is_about() {
     assert_eq!(refused, Err(Refusal::NotHeld(world.ids[fact])));
 }
 
-/// R1200 (G8): the view of a capture that names none.
+/// R1200 (G8): the view of a capture that names none, as the function and the model have it.
 #[test]
-fn a_capture_that_names_no_view_goes_to_the_only_one() {
-    let (mut world, main, mission) = two_views();
-    let (main, mission) = (world.ids[main], world.ids[mission]);
-    assert_eq!(view_of_capture(None, &[]), Ok(None));
-    assert_eq!(view_of_capture(None, &[main]), Ok(Some(main)));
-    assert_eq!(view_of_capture(None, &[main, mission]), Err(Refusal::NoView));
-    assert_eq!(view_of_capture(Some(mission), &[main, mission]), Ok(Some(mission)));
-    // `there` has no view that is removed. One that is named is taken all the same.
-    assert_eq!(view_of_capture(Some(mission), &[main]), Ok(Some(mission)));
+fn a_capture_that_names_no_view_goes_to_the_only_one_or_to_the_one_that_it_sets_up() {
+    let asks = |world: &World, there: &[usize], named: Option<usize>, sets_up: &[usize]| {
+        let ids = |those: &[usize]| -> Vec<Id> { those.iter().map(|at| world.ids[*at]).collect() };
+        let told = view_of_capture(named.map(|at| world.ids[at]), &ids(there), &ids(sets_up));
+        let answer = world.model.at(world.now()).view_of_next(named, sets_up);
+        assert_eq!(told.clone().ok(), answer.ok().map(|at| at.map(|at| world.ids[at])));
+        assert!(told.is_ok() || told == Err(Refusal::NoView));
+        answer
+    };
+    // Any datum can stand for the views that the next capture makes.
+    let mut world = World::new(Box::new(Memory::default()));
+    let new = [world.thing(None), world.thing(None)];
+    assert_eq!(asks(&world, &[], None, &[]), Ok(None));
+    assert_eq!(asks(&world, &[], None, &new), Ok(Some(new[0])));
+    let main = world.view(None);
+    for sets_up in [&[][..], &new] {
+        assert_eq!(asks(&world, &[main], None, sets_up), Ok(Some(main)));
+    }
+    let mission = world.view(Some(main));
+    let both = [main, mission];
+    assert_eq!(asks(&world, &both, None, &[]), Err(()));
+    assert_eq!(asks(&world, &both, None, &new), Ok(Some(new[0])));
+    assert_eq!(asks(&world, &both, Some(mission), &new), Ok(Some(mission)));
+    // Two that are merged are still two that are not removed.
+    world.say(None, &[(v::DUPLICATE, mission), (v::OF, main)]);
+    assert_eq!(asks(&world, &both, None, &[]), Err(()));
+    // One that is removed is not there. When it is named, it is taken all the same.
+    world.say(None, &[(v::REMOVES, mission)]);
+    assert_eq!(asks(&world, &[main], None, &[]), Ok(Some(main)));
+    assert_eq!(asks(&world, &[main], Some(mission), &[]), Ok(Some(mission)));
     // What was recorded in no view is in none, until somebody includes it or says something of it there.
     let loose = world.thing(None);
     for view in (0..world.ids.len()).filter(|view| *view != loose) {
@@ -601,31 +622,87 @@ fn a_list_in_a_story_is_read_on_the_timeline_of_that_story() {
     assert_eq!(sees([Some(story), Some(other)], None), [true, true, true, true]);
 }
 
-/// K61: what the view itself says is of no scope, and a chapter is after all dates.
+/// K61: what the view itself says is of no scope. A chapter is no date, so dates are read at the present for it. The mission
+/// includes the crew. Tom is on it until 2079, Ann is included until then, and Eve from 2093 on. The only fact about Mara is
+/// removed until 2079.
 #[test]
-fn what_a_view_says_is_the_same_in_a_story() {
+fn dates_are_read_at_the_present_when_a_chapter_is_asked_about() {
     let (mut world, main, mission) = two_views();
-    let [ann, ben] = [(); 2].map(|()| world.thing(Some(main)));
-    let (story, chapters, _) = world.story(Some(main), 2);
-    let date = Entry {
-        date: Some(100 * 86_400_000_000),
+    let [crew, tom, ann, eve, mara, ben] = [(); 6].map(|()| world.thing(Some(main)));
+    let (story, chapters, _) = world.story(Some(main), 3);
+    let day = |day: i64| Entry {
+        date: Some(day * 86_400_000_000),
         links: vec![],
     };
-    let date = world.capture(None, &[date])[0];
-    let included = [(v::VIEW, mission), (v::INCLUDES, ann), (v::CLAIMED_IN, story)];
-    world.say(Some(mission), &included);
+    let dates = world.capture(None, &[day(40_000), day(45_000)]);
+    world.include(mission, crew);
+    let until = |links: [(Id, usize); 2]| [&links[..], &[(v::ENDS_AT, dates[0])]].concat();
+    world.say(None, &until([(v::SET, crew), (v::MEMBER, tom)]));
+    world.say(None, &until([(v::VIEW, mission), (v::INCLUDES, ann)]));
     world.say(
-        Some(mission),
-        &[(v::VIEW, mission), (v::INCLUDES, ben), (v::STARTS_AT, date)],
+        None,
+        &[(v::VIEW, mission), (v::INCLUDES, eve), (v::STARTS_AT, dates[1])],
     );
-    let early = Moment { date: 0, ..world.now() };
-    let in_story = Moment {
-        scopes: [Some(story), None],
-        chapter: Some(chapters[0]),
-        ..early
-    };
-    assert!(world.sees_at(early, mission, ann) && !world.sees_at(early, mission, ben));
-    assert!(world.sees_at(in_story, mission, ann) && world.sees_at(in_story, mission, ben));
+    // What a view says is regarded whatever its scope is.
+    world.say(None, &[(v::VIEW, mission), (v::INCLUDES, ben), (v::CLAIMED_IN, story)]);
+    let fact = world.fact(Some(mission), mara, crew);
+    world.say(None, &[(v::REMOVES, fact), (v::ENDS_AT, dates[0])]);
+    for (present, expected) in [
+        (20_000, [true, true, false, false, true]),
+        (42_000, [false, false, false, true, true]),
+        (50_000, [false, false, true, true, true]),
+    ] {
+        let today = Moment {
+            date: present * 86_400_000_000,
+            ..world.now()
+        };
+        let in_story = Moment {
+            scopes: [Some(story), None],
+            ..today
+        };
+        let in_chapter = Moment {
+            chapter: Some(chapters[1]),
+            ..in_story
+        };
+        for moment in [today, in_story, in_chapter] {
+            let seen = [tom, ann, eve, mara, ben].map(|at| world.sees_at(moment, mission, at));
+            assert_eq!(seen, expected, "{moment:?}");
+        }
+    }
+}
+
+/// K61 (ask#R223): a word of a view and two removals of the story start or end at a chapter. A chapter is no date, so none of
+/// them ever holds, whatever is asked: Tom is not in, and Ann and Ben are.
+#[test]
+fn what_starts_or_ends_at_a_chapter_does_not_hold_on_dates() {
+    let (mut world, main, mission) = two_views();
+    let [tom, eve, ann, ben] = [(); 4].map(|()| world.thing(Some(main)));
+    let (story, chapters, _) = world.story(Some(main), 3);
+    for (who, role) in [(tom, v::STARTS_AT), (eve, v::ENDS_AT)] {
+        let word = [(v::VIEW, mission), (v::INCLUDES, who)];
+        world.say(
+            None,
+            &[&word[..], &[(v::CLAIMED_IN, story), (role, chapters[1])]].concat(),
+        );
+    }
+    for (who, role) in [(ann, v::STARTS_AT), (ben, v::ENDS_AT)] {
+        world.include(mission, who);
+        world.say(None, &[(v::REMOVES, who), (v::CLAIMED_IN, story), (role, chapters[1])]);
+    }
+    for chapter in [None, Some(chapters[0]), Some(chapters[1]), Some(chapters[2])] {
+        for scope in [None, Some(story)] {
+            if chapter.is_some() && scope.is_none() {
+                continue;
+            }
+            let moment = Moment {
+                scopes: [scope, None],
+                chapter,
+                ..world.now()
+            };
+            let seen = [tom, eve, ann, ben].map(|at| world.sees_at(moment, mission, at));
+            assert_eq!(seen, [false, false, true, true], "{moment:?}");
+        }
+    }
 }
 
 /// K65: what is said of a view is seen in it, wherever it was recorded.

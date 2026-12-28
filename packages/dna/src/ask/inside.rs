@@ -1,4 +1,4 @@
-//! What is in a view and what is seen in it, as the new views have it (K61 to K72, D165). It is the definition in code,
+//! What is in a view and what is seen in it, as the new views have it (K61 to K73, D165). It is the definition in code,
 //! written to be read and not to be fast.
 //!
 //! DNA does not use it yet: no answer, request or command changes by it. What a view includes today is in `schema`.
@@ -10,8 +10,9 @@ use std::collections::{btree_map::Entry, BTreeMap, BTreeSet, HashMap, HashSet, V
 /// What the definition has to know of a store, for the moment that a question asks about. All of it is so in the whole
 /// store: no view and no author changes it. An implementation only finds and tells what holds. It decides nothing about views.
 ///
-/// Two of these read the timeline of dates (K61): `stands` and `holds`. They read it at the date of the question, or at
-/// its end when the question is about a point of a story. Only `members` regards the scopes of the question.
+/// Two of these read the timeline of dates (K61): `stands` and `holds`. They read it at the date of the question, or at the
+/// present when the question names none, as one about a point of a story does. Only `members` regards the scopes of the
+/// question.
 pub trait Whole {
     /// The datum, or `None` when it was not recorded by the moment.
     fn find(&self, id: Id) -> Result<Option<Datum>, Refusal>;
@@ -428,30 +429,25 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
         return Ok(true);
     }
     let mut views: BTreeMap<Id, Linked> = BTreeMap::new();
-    let (mut has, mut inner_first) = (HashSet::new(), vec![]);
+    let mut inner_first = vec![];
     let mut open = vec![(first.clone(), false)];
     while let Some((view, is_done)) = open.pop() {
         let name = key(&view);
         if is_done {
             inner_first.push(name);
         } else if let Entry::Vacant(place) = views.entry(name) {
-            let linked = place.insert(Linked::of(whole, at, &view, &one, &mut has)?);
+            let linked = place.insert(Linked::of(whole, at, &view, &one)?);
             let inner = linked.inner.iter().map(|inner| (inner.clone(), false));
             open.extend([(view, true)].into_iter().chain(inner));
         }
     }
-    // Mostly nothing is taken out that could lead to something. Then all that the walk came by is there.
-    let leads: HashSet<Id> = views
-        .values()
-        .flat_map(|view| &view.links)
-        .map(|(_, to)| to.0)
-        .collect();
-    if has.is_empty()
-        || views
-            .values()
-            .all(|view| view.out.iter().all(|out| !leads.contains(out)))
-    {
-        return Ok(!has.is_empty());
+    // Mostly nothing is taken out that could lead to something. Then every link that the walk came by is there.
+    let links = || views.values().flat_map(|view| &view.links);
+    let is_led_to = links().any(|(_, to)| to.is_none());
+    let leads: HashSet<Id> = links().filter_map(|(_, to)| to.map(|to| to.0)).collect();
+    let is_cut = |view: &Linked| view.out.iter().any(|out| leads.contains(out));
+    if !is_led_to || !views.values().any(is_cut) {
+        return Ok(is_led_to);
     }
     // Views can include each other. The links only get more, so this ends.
     let mut all: HashMap<Id, BTreeSet<Hold>> = HashMap::new();
@@ -466,20 +462,26 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
             break;
         }
     }
-    let first = (key(&first), true);
-    Ok(has.contains(&first) || all[&first.0].iter().any(|(_, to)| has.contains(to)))
+    Ok(all[&key(&first)].iter().any(|(_, to)| to.is_none()))
 }
 
-/// What leads on to other things (K67, K68): a view, or what one includes, by one of those that it is one with. What is only
-/// on a list is told apart, because a list or a view there leads no further. That is the second part.
-type Leads = (Id, bool);
+/// What leads on to other things (K67, K68), by one of those that it is one with.
+type Leads = (Id, As);
+
+/// The same datum can lead to something in one of these ways, and not in another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+enum As {
+    /// The view whose links these are, or what a view includes.
+    Itself,
+    /// A list or a view that is on a list leads no further.
+    OnList,
+}
 
 fn key(merged: &BTreeSet<Id>) -> Id {
     *merged.first().expect("a datum is one with itself")
 }
 
-/// The links of a view of its own, for one thing that is asked about: those between what leads on. What leads to the thing
-/// itself is told beside it.
+/// The links of a view of its own, for one thing that is asked about: those between what leads on, and those to that thing.
 #[derive(Default)]
 struct Linked {
     links: BTreeSet<Hold>,
@@ -487,19 +489,12 @@ struct Linked {
     inner: Vec<BTreeSet<Id>>,
 }
 
-/// From what leads on, to what leads on.
-type Hold = (Leads, Leads);
+/// From what leads on, to what leads on, or to the thing that is asked about, which is `None`.
+type Hold = (Leads, Option<Leads>);
 
 impl Linked {
-    /// `has` gets what leads to the thing.
-    fn of(
-        whole: &impl Whole,
-        at: Looked,
-        views: &BTreeSet<Id>,
-        thing: &BTreeSet<Id>,
-        has: &mut HashSet<Leads>,
-    ) -> Result<Linked, Refusal> {
-        let (mut linked, me) = (Linked::default(), (key(views), true));
+    fn of(whole: &impl Whole, at: Looked, views: &BTreeSet<Id>, thing: &BTreeSet<Id>) -> Result<Linked, Refusal> {
+        let (mut linked, me) = (Linked::default(), (key(views), As::Itself));
         let said = said_by(whole, views)?;
         for (parts, _) in said.iter().filter(|(_, includes)| !includes) {
             linked.out.extend(parts);
@@ -511,36 +506,50 @@ impl Linked {
         for view in views {
             for entry in whole.recorded_in(*view)? {
                 if !brings_in(whole, &BTreeSet::from([entry]), at.for_history, false)?.is_disjoint(thing) {
-                    has.insert(me);
+                    linked.links.insert((me, None));
                 }
             }
         }
-        // What is still there is in the view itself, and so is what it brings in. What is gone gives nothing.
+        // What is still there is in the view itself, and so is what it brings in. What is gone gives nothing, but to a
+        // question for history. A view gives nothing beside itself and its links.
         let gives = |parts: &BTreeSet<Id>| -> Result<bool, Refusal> {
+            if any(parts, |part| whole.is_view(part))? {
+                let is_there = at.for_history || any(parts, |part| whole.stands(part))?;
+                return Ok(is_there && !parts.is_disjoint(thing));
+            }
             Ok(!parts.is_disjoint(thing) && any(parts, |part| whole.stands(part))?
                 || !brings_in(whole, parts, at.for_history, true)?.is_disjoint(thing))
         };
+        let on_it = |from: Leads, list: &BTreeSet<Id>| -> Result<Vec<Hold>, Refusal> {
+            let mut links = vec![];
+            for part in list {
+                for member in whole.members(*part)? {
+                    let member = as_it_is_now(whole, member)?;
+                    if gives(&member)? {
+                        let member = (key(&member), As::OnList);
+                        links.extend([(from, Some(member)), (member, None)]);
+                    }
+                }
+            }
+            Ok(links)
+        };
+        // Also when the view is removed, as what was recorded in it.
+        linked.links.extend(on_it(me, views)?);
         for (parts, _) in said.into_iter().filter(|(_, includes)| *includes) {
-            let there = (key(&parts), true);
-            linked.links.insert((me, there));
+            let there = (key(&parts), As::Itself);
+            linked.links.insert((me, Some(there)));
             if gives(&parts)? {
-                has.insert(there);
+                linked.links.insert((there, None));
             }
             // A list or a view that is gone leads nowhere.
             if !any(&parts, |part| whole.stands(part))? {
                 continue;
             }
-            for part in &parts {
-                for member in whole.members(*part)? {
-                    let member = as_it_is_now(whole, member)?;
-                    if gives(&member)? {
-                        linked.links.insert((there, (key(&member), false)));
-                        has.insert((key(&member), false));
-                    }
-                }
-            }
+            // What is on a view as a list is among its own links.
             if any(&parts, |part| whole.is_view(part))? {
                 linked.inner.push(parts);
+            } else {
+                linked.links.extend(on_it(there, &parts)?);
             }
         }
         Ok(linked)
@@ -551,16 +560,17 @@ impl Linked {
     fn joined(&self, me: Id, all: &HashMap<Id, BTreeSet<Hold>>) -> BTreeSet<Hold> {
         let inner = self.inner.iter().filter_map(|view| all.get(&key(view))).flatten();
         let mut links: BTreeSet<Hold> = self.links.iter().chain(inner).copied().collect();
-        links.retain(|(from, to)| !self.out.contains(&from.0) && !self.out.contains(&to.0));
-        let mut leads_to: HashMap<Leads, Vec<Leads>> = HashMap::new();
+        let is_out = |leads: &Leads| self.out.contains(&leads.0);
+        links.retain(|(from, to)| !is_out(from) && !to.as_ref().is_some_and(is_out));
+        let mut leads_to: HashMap<Leads, Vec<Option<Leads>>> = HashMap::new();
         for (from, to) in links {
             leads_to.entry(from).or_default().push(to);
         }
-        let (mut open, mut hanging) = (vec![(me, true)], BTreeSet::new());
+        let (mut open, mut hanging) = (vec![(me, As::Itself)], BTreeSet::new());
         while let Some(from) = open.pop() {
             for to in leads_to.remove(&from).into_iter().flatten() {
                 hanging.insert((from, to));
-                open.push(to);
+                open.extend(to);
             }
         }
         hanging
@@ -894,12 +904,14 @@ pub fn can_take_out(whole: &impl Whole, view: Id, id: Id) -> Result<bool, Refusa
 }
 
 /// The view that a capture is recorded in (R1200): the one that it names, also a removed one, or else the only one that is
-/// there. `None` in a store that has none. `there` has the views that are not removed.
-pub fn view_of_capture(named: Option<Id>, there: &[Id]) -> Result<Option<Id>, Refusal> {
-    match (named, there) {
-        (Some(_), _) => Ok(named),
-        (None, []) => Ok(None),
-        (None, [only]) => Ok(Some(*only)),
-        (None, _) => Err(Refusal::NoView),
+/// there. When none or several are there, it is the first one that it sets up. Without that it is in none, or is refused.
+/// `there` has the views that are not removed just before, and `sets_up` those that the capture makes.
+pub fn view_of_capture(named: Option<Id>, there: &[Id], sets_up: &[Id]) -> Result<Option<Id>, Refusal> {
+    match (named, there, sets_up) {
+        (Some(_), ..) => Ok(named),
+        (None, [only], _) => Ok(Some(*only)),
+        (None, _, [first, ..]) => Ok(Some(*first)),
+        (None, [], []) => Ok(None),
+        (None, ..) => Err(Refusal::NoView),
     }
 }

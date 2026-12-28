@@ -1,6 +1,9 @@
 //! Where a view ends: what is in it, what is only named there, and what goes when a list or a view is taken out (K65, K66, K70).
 
-use crate::world::{entry, World};
+use crate::{
+    model::Moment,
+    world::{entry, World},
+};
 use dna::{
     ask::inside::is_seen,
     datum::{vocabulary as v, Id},
@@ -477,4 +480,245 @@ fn a_saying_that_is_taken_out_is_seen_while_what_it_is_about_is_there() {
     sees_all(&world, mission, &[tom], &[age, fact]);
     world.include(mission, age);
     sees_all(&world, mission, &[tom, age, fact], &[crew]);
+}
+
+/// K67, R1197: the mission is a list too, with Tom on it. So it has Tom, whoever includes it, and whatever it takes out.
+#[test]
+fn a_view_has_what_is_on_it_as_a_list() {
+    let start = || {
+        let (mut world, main, all) = views::<3>();
+        let tom = world.thing(None);
+        world.say(Some(main), &[(v::SET, all[0]), (v::MEMBER, tom)]);
+        (world, all, tom)
+    };
+    // The two include each other, so they have the same (R1196).
+    let (mut world, [mission, crew, _], tom) = start();
+    sees_all(&world, mission, &[tom], &[]);
+    sees_all(&world, crew, &[], &[tom]);
+    world.include(crew, mission);
+    sees_all(&world, crew, &[mission, tom], &[]);
+    world.include(mission, crew);
+    for view in [mission, crew] {
+        sees_all(&world, view, &[mission, crew, tom], &[]);
+    }
+    world.exclude(mission, crew);
+    sees_all(&world, mission, &[tom], &[crew]);
+    sees_all(&world, crew, &[tom], &[]);
+
+    // The crew includes the night, the night the mission, and the mission takes out the night.
+    let (mut world, [mission, crew, night], tom) = start();
+    world.include(mission, crew);
+    world.include(crew, night);
+    world.include(night, mission);
+    world.exclude(mission, night);
+    sees_all(&world, mission, &[crew, tom], &[night]);
+    sees_all(&world, crew, &[tom, night], &[]);
+    sees_all(&world, night, &[tom], &[]);
+    let over = world.view(None);
+    world.include(over, mission);
+    sees_all(&world, over, &[tom, crew], &[night]);
+
+    // Including itself, or taking itself out, changes nothing.
+    let (mut world, [mission, ..], tom) = start();
+    world.include(mission, mission);
+    sees_all(&world, mission, &[tom], &[]);
+    world.exclude(mission, mission);
+    sees_all(&world, mission, &[mission, tom], &[]);
+}
+
+/// K68, K70: the crew is a list with Ben on it, and as a view it takes Ben out. So it gives Ben to nobody.
+#[test]
+fn a_view_gives_nobody_what_it_takes_out() {
+    let (mut world, main, [mission, crew]) = views();
+    let ben = world.thing(None);
+    world.say(Some(main), &[(v::SET, crew), (v::MEMBER, ben)]);
+    world.include(mission, crew);
+    sees_all(&world, mission, &[crew, ben], &[]);
+    let out = world.exclude(crew, ben);
+    sees_all(&world, mission, &[crew], &[ben]);
+    sees_all(&world, crew, &[], &[ben]);
+    world.include(crew, mission);
+    for view in [mission, crew] {
+        sees_all(&world, view, &[mission, crew], &[ben]);
+    }
+    // The mission has Ben in another way, and the crew still has not (R1198).
+    let own = world.include(mission, ben);
+    sees_all(&world, mission, &[ben], &[]);
+    sees_all(&world, crew, &[], &[ben]);
+    for word in [own, out] {
+        world.say(None, &[(v::REMOVES, word)]);
+    }
+    for view in [mission, crew] {
+        sees_all(&world, view, &[ben], &[]);
+    }
+}
+
+/// R1211: the crew is removed. A question about it is still told that Ben is on it, and whoever includes it has nothing by it.
+#[test]
+fn a_removed_view_still_has_what_is_on_it() {
+    let (mut world, main, [mission, crew]) = views();
+    let (ben, tom) = (world.thing(None), world.thing(Some(crew)));
+    world.say(Some(main), &[(v::SET, crew), (v::MEMBER, ben)]);
+    world.include(mission, crew);
+    sees_all(&world, mission, &[crew, ben, tom], &[]);
+    world.say(Some(main), &[(v::REMOVES, crew)]);
+    sees_all(&world, crew, &[crew, ben, tom], &[]);
+    sees_all(&world, mission, &[], &[crew, ben, tom]);
+    // A question for history finds the crew itself in the mission, and not what is in it, as the crew is not included now.
+    let history = Moment {
+        for_history: true,
+        ..world.now()
+    };
+    for (at, is_seen) in [(crew, true), (ben, false), (tom, false)] {
+        assert_eq!(world.sees_at(history, mission, at), is_seen, "{at}");
+    }
+}
+
+/// K64, K68, R1211: a program recorded a fact about Tom in the mission. One datum replaces the mission and removes the fact. So
+/// Tom is gone there, and whoever includes the mission does not get Tom by that datum either.
+#[test]
+fn a_datum_that_replaces_a_view_and_removes_a_fact_cleans_it_up() {
+    let (mut world, main, [mission, crew, list_owner]) = views();
+    let [tom, job, list] = [(); 3].map(|()| world.thing(None));
+    let fact = world.fact(Some(mission), tom, job);
+    world.include(crew, mission);
+    world.include(list_owner, list);
+    world.say(Some(main), &[(v::SET, list), (v::MEMBER, mission)]);
+    for view in [mission, crew] {
+        sees_all(&world, view, &[mission, tom, job, fact], &[]);
+    }
+    let renamed = world.say(Some(mission), &[(v::REPLACES, mission), (v::REMOVES, fact)]);
+    for view in [mission, crew, list_owner] {
+        sees_all(&world, view, &[mission, renamed], &[tom, job, fact]);
+    }
+}
+
+/// K68: what a datum says of Tom beside replacing the mission does not tell who is in the mission, however it is included.
+#[test]
+fn a_datum_that_replaces_a_view_gives_only_that_view() {
+    for role in [v::WITHDRAWS, v::CONFIRMS, v::REMOVES] {
+        let (mut world, main, [mission, crew, night]) = views();
+        let (tom, list) = (world.thing(None), world.thing(None));
+        let by = world.say(Some(main), &[(v::REPLACES, mission), (role, tom)]);
+        world.include(crew, mission);
+        world.include(night, list);
+        world.say(Some(main), &[(v::SET, list), (v::MEMBER, by)]);
+        for view in [mission, crew, night] {
+            sees_all(&world, view, &[mission, by], &[tom]);
+        }
+        // Naming that datum is naming the mission.
+        let over = world.view(None);
+        world.include(over, by);
+        sees_all(&world, over, &[mission, by], &[tom]);
+    }
+    // A fact that somebody calls a view gives only itself, so it is seen where Tom and the job are.
+    let (mut world, main, [mission]) = views();
+    let (tom, job) = (world.thing(None), world.thing(None));
+    let fact = world.fact(Some(main), tom, job);
+    world.include(mission, fact);
+    sees_all(&world, mission, &[tom, job, fact], &[]);
+    let view = world.word(v::VIEW);
+    world.say(Some(main), &[(v::TYPED, fact), (v::TYPE, view)]);
+    sees_all(&world, mission, &[], &[tom, job, fact]);
+}
+
+/// R1202: a fact about Tom is on the mission as a list, and is removed. A question for history finds Tom there, in what includes
+/// the mission too, and it is the same as with an included list.
+#[test]
+fn history_finds_a_removed_fact_that_is_on_a_view() {
+    let (mut world, main, [mission, crew, over]) = views();
+    let [tom, job, list] = [(); 3].map(|()| world.thing(None));
+    let fact = world.fact(Some(main), tom, job);
+    for on in [mission, list] {
+        world.say(Some(main), &[(v::SET, on), (v::MEMBER, fact)]);
+    }
+    world.include(crew, list);
+    world.include(over, mission);
+    for view in [mission, crew, over] {
+        sees_all(&world, view, &[tom, job, fact], &[]);
+    }
+    let gone = world.say(Some(main), &[(v::REMOVES, fact)]);
+    let history = Moment {
+        for_history: true,
+        ..world.now()
+    };
+    for view in [mission, crew, over] {
+        sees_all(&world, view, &[], &[tom, job, fact, gone]);
+        for at in [tom, job, fact, gone] {
+            assert!(world.sees_at(history, view, at), "{at} in {view}");
+        }
+    }
+}
+
+/// R1212, R1202: the mission includes the crew and a list, and both are removed. Its history shows these two, and nothing that
+/// came through them.
+#[test]
+fn history_shows_a_removed_view_and_a_removed_list_and_nothing_through_them() {
+    let (mut world, main, [mission, crew]) = views();
+    let [tom, ben, job, list] = [(); 4].map(|()| world.thing(None));
+    let fact = world.fact(Some(crew), tom, job);
+    world.say(Some(main), &[(v::SET, list), (v::MEMBER, ben)]);
+    world.include(mission, crew);
+    world.include(mission, list);
+    sees_all(&world, mission, &[crew, list, tom, fact, ben], &[]);
+    for what in [crew, list] {
+        world.say(Some(main), &[(v::REMOVES, what)]);
+    }
+    sees_all(&world, mission, &[], &[crew, list, tom, fact, ben]);
+    let history = Moment {
+        for_history: true,
+        ..world.now()
+    };
+    for (at, is_seen) in [(crew, true), (list, true), (tom, false), (fact, false), (ben, false)] {
+        assert_eq!(world.sees_at(history, mission, at), is_seen, "{at}");
+    }
+}
+
+/// K64, K66, R1211: the job of Tom was recorded in the mission, which also includes Tom. The crew only includes Tom. Then Tom is
+/// removed, and stays in the mission by what was recorded there.
+#[test]
+fn a_removed_person_stays_where_something_was_recorded_about_them() {
+    let (mut world, main, [mission, crew]) = views();
+    let [tom, job] = [(); 2].map(|()| world.thing(None));
+    let fact = world.fact(Some(mission), tom, job);
+    for view in [mission, crew] {
+        world.include(view, tom);
+        sees_all(&world, view, &[tom], &[]);
+    }
+    world.say(Some(main), &[(v::REMOVES, tom)]);
+    sees_all(&world, mission, &[tom, job, fact], &[]);
+    sees_all(&world, crew, &[], &[tom, job, fact]);
+}
+
+/// K72: the mission takes out Ann and then includes Ann, or the other way round. One correction in place of both says only a
+/// reason, so each keeps its place, and the last one decides.
+#[test]
+fn a_correction_of_a_taking_out_and_an_inclusion_leaves_the_last_of_them() {
+    for is_in in [true, false] {
+        let (mut world, main, [mission]) = views();
+        let [ann, reason] = [(); 2].map(|()| world.thing(None));
+        let words = if is_in {
+            [world.exclude(mission, ann), world.include(mission, ann)]
+        } else {
+            [world.include(mission, ann), world.exclude(mission, ann)]
+        };
+        assert_eq!(world.sees(mission, ann), is_in);
+        let [first, last] = words.map(|word| (v::REPLACES, word));
+        world.say(Some(main), &[first, last, (v::BECAUSE, reason)]);
+        assert_eq!(world.sees(mission, ann), is_in);
+    }
+}
+
+/// K72, K73: the mission takes out Ann, and that is taken back. So Ann is in again, though nobody included Ann anew.
+#[test]
+fn what_was_taken_out_is_back_when_that_is_taken_back() {
+    for role in [v::REMOVES, v::WITHDRAWS] {
+        let (mut world, main, [mission]) = views();
+        let ann = world.thing(None);
+        world.include(mission, ann);
+        let out = world.exclude(mission, ann);
+        sees_all(&world, mission, &[], &[ann]);
+        world.say(Some(main), &[(role, out)]);
+        sees_all(&world, mission, &[ann], &[]);
+    }
 }

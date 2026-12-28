@@ -1401,6 +1401,7 @@ What would change it: a version of SQLite that gives the texts of a beginning on
 **D244. What the review of the switch changed in the build.** Agent, on 2026-12-28, assumed.
 
 - `datum erase --field text` is refused when the thing has nothing in the person's field `text`, and says that nothing was erased (reach#R1281). "Erased: nothing", with success, left a secret in `dna:text` that the person took for gone. Of several things, one that has nothing there is enough to refuse all. When something is there, it goes, and the answer says that what is in `dna:text` stays.
+- Whom `--only` names is checked to be held, and is otherwise a plain filter (ask#R239). Naming a removed person asks for no history.
 
 ## Known tensions
 

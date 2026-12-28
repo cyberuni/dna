@@ -465,3 +465,49 @@ fn what_a_stranger_did_to_a_view_has_no_effect_once_the_store_is_raised() {
     assert_eq!(named["datums"], json!([intruder]), "store#R1204");
     assert_eq!(store.check().unwrap().problems, vec![]);
 }
+
+/// F19 of the review of the switch: `only` is a filter, so it takes away and brings nothing in.
+#[test]
+fn whom_a_question_wants_to_hear_brings_nothing_into_the_view() {
+    let mut said = Said::new();
+    let (ada, bo) = (said.ada.clone(), said.bo.clone());
+    let list = said.one("mission", json!({ "content": "todo" }));
+    let on_it = json!([{ "connects": { "member": bo, "set": list } }]);
+    said.capture(&bo, "main", on_it);
+    let plain = said.members(&list, json!({ "view": "mission" }));
+    let only = said.members(&list, json!({ "view": "mission", "only": [bo] }));
+    assert_eq!(plain[0]["members"], json!([]), "{plain}");
+    assert_eq!(only[0]["members"], json!([]), "ask#R239: {only}");
+
+    // Bo's thing was in the mission once.
+    let thing = text(&said.capture(&bo, "main", json!([{ "content": "zebra" }]))["ids"][0]).to_owned();
+    let datum = json!([{ "content": "x", "connects": { "subject": thing, "field": said.job } }]);
+    let fact = text(&said.capture(&bo, "mission", datum)["ids"][0]).to_owned();
+    let asked = json!({ "view": "mission", "only": [bo] });
+    let questions = [
+        json!({ "do": "words", "words": "zebra", "asked": asked }),
+        json!({ "do": "newest", "asked": asked }),
+        json!({ "do": "state", "thing": said.tom, "asked": asked }),
+    ];
+    let has = |said: &mut Said| {
+        questions
+            .clone()
+            .map(|one| said.both.ask(one).to_string().contains("zebra"))
+    };
+    assert_eq!(has(&mut said), [true, true, false]);
+    let remove = |datum: &str, view: &str| json!({ "do": "remove", "datum": datum, "by": ada, "view": view });
+    said.both.ask(remove(&fact, "mission"));
+    assert_eq!(has(&mut said), [false; 3]);
+    said.both.ask(remove(&bo, "main"));
+    assert_eq!(
+        has(&mut said),
+        [false; 3],
+        "ask#R239: a removed person asks for no history"
+    );
+    let held = json!({ "view": "mission", "only": ["~/9999"] });
+    assert_eq!(
+        said.both.refused(json!({ "do": "newest", "asked": held })),
+        "not-held",
+        "whom the store never held"
+    );
+}

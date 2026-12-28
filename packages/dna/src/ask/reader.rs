@@ -210,8 +210,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             Some(WorldTime::Point(point)) => Some(point),
             _ => None,
         };
-        for named in settings.scopes.iter().flatten().chain(only).chain(point) {
+        for named in settings.scopes.iter().flatten().chain(point) {
             reader.named(*named)?;
+        }
+        // These only pick from the answer, so they bring nothing into the view, also when they are removed (ask#R239).
+        for one in only {
+            reader.held_then(*one)?;
         }
         for scope in &settings.scopes {
             reader.at(*scope)?;
@@ -459,17 +463,21 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
 
     /// A datum the question names. The question is refused when the store did not hold it at the chosen point.
     pub fn named(&self, id: Id) -> Result<Rc<Datum>, Refusal> {
+        let datum = self.held_then(id)?;
+        if self.seeing.view.is_some() && !id.is_vocabulary() && self.seeing.named.borrow_mut().insert(id) {
+            // Who names what was removed asks for what it was (R1142).
+            if self.has_role(id, v::REMOVES)? && !self.removals(id)?.is_empty() {
+                self.for_history();
+            }
+        }
+        Ok(datum)
+    }
+
+    /// A datum that the store held at the chosen point.
+    fn held_then(&self, id: Id) -> Result<Rc<Datum>, Refusal> {
         match self.datum(id)? {
             Some(datum) if datum.is_dropped() => Err(Refusal::Dropped(id)),
-            Some(datum) if id.is_vocabulary() || self.is_recorded(id)? => {
-                if self.seeing.view.is_some() && !id.is_vocabulary() && self.seeing.named.borrow_mut().insert(id) {
-                    // Who names what was removed asks for what it was (R1142).
-                    if self.has_role(id, v::REMOVES)? && !self.removals(id)?.is_empty() {
-                        self.for_history();
-                    }
-                }
-                Ok(datum)
-            }
+            Some(datum) if id.is_vocabulary() || self.is_recorded(id)? => Ok(datum),
             _ => Err(Refusal::NotHeld(id)),
         }
     }

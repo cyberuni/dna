@@ -1810,6 +1810,8 @@ The brief of the work moved the search and the kept answers to other commands, 2
 
 The switch, 2026-12-27 (decisions#D221): A view counts everybody. Updated: text.
 
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): `--only` filters, and what a question itself names is not filtered. So `not-counted` is gone. Updated: text.
+
 ## R1029
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
@@ -2624,6 +2626,6 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J212 to J215: The word was named only when the store had a fact in its field, and an offer could make a second thing, or remove what a thing is called. One rule takes the place of what R885, R888, and R1045 said or left open. Updated: text.
 
-## R1290
+## R1291
 
-Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): A reader of what Hanna said has to see that Ada corrected it since. Added.
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): `--only` gives nothing that was corrected, and a reader has to see how to get it. It takes the place of R1290, which marked what no longer holds. Added.

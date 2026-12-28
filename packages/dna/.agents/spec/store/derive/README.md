@@ -135,7 +135,7 @@ flowchart TD
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D94 -->
 - **R812** (assumed) For a source that is a thing or a set and no reading, two kinds of facts about it change nothing: those in the fields `awaits`, `read to`, and `dealt with`, and those that are themselves derived from it, from a reading of it, or from a fact about it (E800).
   <!-- ail sdd.from: UC34; sdd.decided-by: decisions#D94 -->
-- **R813** (assumed) What a source gave, and what it gives, is worked out in the whole store, and the view in use only says how a field is read (store#R12). So an answer goes stale by what was recorded in another view. Whose datums a question counts changes no report (ask#R239) (E800, E802).
+- **R813** (assumed) What a source gave, and what it gives, is worked out in the whole store, and the view in use only says how a field is read (store#R12). So an answer goes stale by what was recorded in another view (E800, E802).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#{D93, D221, D233} -->
 - **R814** (assumed) A source is read in the scopes that it names, and one that names none in the scopes of the kept answer, or in none when that has none either. A thing or a set that names a scope is read in the scopes of the kept answer too, or in none. A reading that names a start is read as of that point in world time, then and now, so an answer about Ann at chapter 10 stays fresh when something happens to her at chapter 12 (E800, E802).
   <!-- ail sdd.from: UC34, dna-spec; sdd.decided-by: decisions#D97 -->

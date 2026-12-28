@@ -117,8 +117,8 @@ Risk: a port that is too generic hides what the engine is good at. Ports are nam
 asks, such as "what is attached to this datum in this role", not for tables.
 
 **D19. A query says whose datums count.** Agent, from F32 in [model findings](model-findings.md).
-A question counts everybody, and can pick what some people said (D233).
-Why: a reader can still ask what one person said, whoever corrected it since.
+A question counts everybody, and can filter by who recorded what it gives (D233).
+Why: a reader can still ask what one person said, and with its history also what was corrected since.
 Alternative: let only a datum's owner attach corrections. Rejected because it ends openness, and because a
 rejected correction is still worth recording.
 
@@ -1213,14 +1213,13 @@ What would change it: a view through about 1,000 others, or one with a list of f
 Before, a view was a list of authors, and that list answered two questions at once: does this hold, and is it shown. Now every datum counts (K18), and one rule says what a view does to an answer (R12 of the [store spec](../.agents/spec/store/README.md)): only what is seen there is given, and what is not seen still corrects, removes, merges, ends, and answers. So no statement of asking needs an exception of its own.
 
 - A message that is answered in another view is answered. The wait is over in each view, and a list of what is left says the same as the inbox.
-- `--only Hanna` gives what Hanna said that is seen in the view asked, also after somebody else corrected it. The owner wanted the second (Q140). The first is the proposal of Q146, assumed (Q207 of the ask spec). How it does so is D233.
-- A note of Hanna that Ada withdrew brings itself into no view any more. `--only Hanna` gives what Hanna said, so it sees such a note as a question for history does (R1202). Else it would hide what the owner wanted to see.
+- `--only Hanna` filters what the question gives by who recorded it (D233). So it gives only what is seen in the view asked, which is the proposal of Q146, assumed (Q207 of the ask spec).
 - `--all` asks for the whole store. A view that is named beside it says how a field is read, and where a name is looked for first.
 - What an answer or a text rests on is judged by the whole store. A text goes stale by a correction in another view, and an edit that names a source that ended there is refused. The rule in two steps for sources that a view did not count is gone.
 - A datum that is named by its identity counts as in the view for that one question, so what is said about it is found, and the answer says that it is not in the view (D230).
 - `set move` records a replacement. A withdrawal brings nothing into a view (D167), so a task that was in the mission only by its place on a list would leave it when somebody moved it.
 - A list can be in the view without its tasks, or be of another view. An answer of 0 members would say that nothing is left to do. So the answer says that there are members outside of the view, and where to ask (ask#R1286, reach#R899). The dashboard says it too (browse#R1287).
-- A drop deletes for good, so it takes only what is corrected both in the whole store and when only what its author recorded counts (forget#R418). Hanna says one value and then another, and Ada withdraws the second. Then the first holds again, and a drop leaves it.
+- A drop deletes for good, so it takes only what is corrected both in the whole store and by its author (forget#R418). Hanna says one value and then another, and Ada withdraws the second. Then the first holds again, and a drop leaves it.
 
 The price is known: a program that anybody runs can correct or remove what a person sees in every view. The owner chose that for corrections and removals (Q131). It can be undone, and belongs in the notes of the release.
 Alternative: to say in each statement of asking whether it means what holds or what is seen. That was the first plan, with some forty statements to change.
@@ -1328,19 +1327,17 @@ Now one rule holds for each command (reach#R1183). In a store with one view the 
 Alternatives: the command with each of the views, which makes long lists of offers; or a rule only for the commands that take something away, which leaves `DNA_VIEW`.
 What would change it: agents that fail to fill in the placeholder, though the views stand beside it.
 
-**D233. `--only` picks from what was said.** Agent, on 2026-12-28, assumed. Decided by the coordinating agent, after two rounds of the judge on the switch and a reviewer who tried to break the wording.
-The owner wants `--only Hanna` to give what Hanna said, also after somebody else corrected it (Q140). The first form made of such a question a store of its own, in which only Hanna counts. So each rule on what holds, on merges, on what is stale, and on conditions needed an exception for it, and two rounds of the judge found the gaps between them.
-Now the question works like any other, and only picks what these people recorded and did not take back themselves (ask#R239). What became of it since is marked, by the whole store, so nobody takes an old word of Hanna for what holds.
+**D233. `--only` filters by who recorded it.** Owner, on 2026-12-28 (Q213 of [dna#161](https://github.com/cyberuni/dna/issues/161)). Asked whether to put in the spec that `--only` just filters and `--history` shows what no longer holds, the owner: "Yes, let's go with that. And if needed, file an issue to track any feedback." Before that, of an earlier form: "Note that q212 should still follow the general rule. So if this behavior requires special handling, let's pause and rethink about it."
+So the question is answered as without `--only`, and then only what these people recorded is left (ask#R239). No other statement needs a word on it. What a filter means for a total and for a thing that others recorded is the agent's, assumed:
 
-- Ada merges Tom, whom Hanna called a nurse, with Thomas, whom Hanna called a cook. Both are given, because Hanna spoke of two people.
-- Hanna says nurse, Ada replaces it with doctor, and Hanna replaces that with king. Only king is given, because Hanna took nurse back by it.
-- Ada removes Tom, or withdraws a note of Hanna. What Hanna said is given, with the mark. What was erased stays gone, and what the view takes out is not given.
-- Hanna and Ben are one group: when Ben corrected Hanna, only the word of Ben is given.
-- `--all --only Hanna` gives all that Hanna said in the store. It was refused, because the names were read in a view, and that is so no more.
-- Whether a kept answer is stale does not depend on it, so derive#R816 is gone.
+- Ada made Tom, and Hanna called Tom a nurse. A search for `nurse --only Hanna` gives Tom, because Hanna recorded what found Tom. A filter by who made Tom would lose what Hanna said.
+- A total adds up only what Hanna recorded, because nobody recorded the total itself.
+- Hanna says nurse, and Ada corrects it to doctor. `fact show Tom job --only Hanna` gives nothing, says so, and offers `--history`, which shows nurse and what became of it (reach#R1291).
+- `--all --only Hanna` filters the whole store. It was refused, because the names were read in a view, and that is so no more.
 
-Alternatives: the first form; or to give only what still holds of what Hanna said, which hides what the owner wants to see.
-What would change it: people who take a marked answer for what holds.
+What is missing: `set show`, `thread read`, and `thread list` have no `--history`. So that Hanna put a task on a list, and Ada took it off, is not found by them.
+Alternatives, both written first. In one, a question for only Hanna was a store of its own, in which only Hanna counts (Q140). In the other, it picked what Hanna said and did not take back, and marked what became of it in the whole store (O60). Each made a rule of its own on what holds, so merges, totals, removals, and searches each needed a case for it, and three rounds of the judge found gaps between them.
+What would change it: people who take the silence of `--only Hanna` to mean that Hanna never said it.
 
 **D234. A program from before the prefix is too old for DNA.** Agent, on 2026-12-28, assumed.
 A program of DNA 0.1.0 writes `name` for what a thing is called. In the DNA of today that is a field of a person (D227), so the name would be lost, and nobody would be told. So such a program is refused as a whole, with the advice to update it (store#R1256, reach#R556). Only 0.1.0 was released, and it is refused already, because it knows an alias by an old name (D145). The numbers of the protocol rise.

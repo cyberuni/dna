@@ -168,6 +168,8 @@ Review of the switch, 2026-12-27: F6: a drop could delete the value that holds n
 
 Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): It means the same as ask#R239 by what a person corrected. Updated: text.
 
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): ask#R239 no longer says what somebody took back, so it is said here. Updated: text.
+
 ## R419
 
 The specification lets an instance drop facts that were replaced, and no others.

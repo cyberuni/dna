@@ -153,24 +153,25 @@ has four settings, and each has a default.
 | Recorded by | only datums recorded up to a point in author time | now |
 | World time | what holds at a point on a timeline | the present on the real timeline, the last point in a story |
 | Scope | which story or project the answer is about | facts that belong to no scope |
-| Only | whose datums count, in place of everybody's | everybody's |
+| Only | by whom what is given was recorded | everybody |
 
 - **Scope is closed.** A plain question leaves out facts that belong to a scope, so a story's facts are never
   read as real. A question that names a scope gets only that scope's facts, unless it also asks for facts
   with none.
 - **A view says what is seen, and the whole store what holds.** Anyone may attach a correction, and it counts in every view. A
-  reader who wants to know what one person said names that person, and then only what that one recorded counts (D221). Who
-  recorded something gives no permission to do anything (D222).
+  reader who wants to know what one person said names that person. The answer is then filtered by who recorded it, and
+  changes in nothing else (D233). Who recorded something gives no permission to do anything (D222).
 
 **State** is the answer to "what holds for this thing?" To find a field's state:
 
 1. Gather the facts about that thing and field, and about every datum merged with it by a merge that passes recorded by
-   and whose datums count, and is not corrected.
-2. Keep those that pass recorded by, scope and whose datums count.
-3. Leave out each one with a correction that passes recorded by and whose datums count, and is not itself corrected.
+   and is not corrected.
+2. Keep those that pass recorded by and scope.
+3. Leave out each one with a correction that passes recorded by, and is not itself corrected.
 4. Keep the facts that hold at the chosen world time. Only a fact that reached this step can end another.
 5. Read what is left by the field's **reading rule**: **current** (all that still hold), **every** (all that started, ended
    or not, except those that were removed), **newest from its owner**, a sum, and so on.
+6. When the question names people, keep only what they recorded. A sum adds up only that.
 
 A reading rule is attached to the field. Without one, the rule is "current", and for the fields `mentions` and `awaits` it is "every". When more than one fact is still left,
 all are returned with their recordings. **A disagreement is an answer, not an error.** For "every", a fact counts once it has
@@ -243,7 +244,7 @@ dropped, or its world time was "the present".
 
 ## Forgetting
 
-- **Dropping.** A view may drop facts that were replaced, if they are corrected in the whole store and also when only what their author recorded counts, nothing is attached to them but their recording and their
+- **Dropping.** A view may drop facts that were replaced, if they are corrected in the whole store and also by their author, nothing is attached to them but their recording and their
   correction, and nothing was derived from them. Earlier questions that would have used them then say that history was dropped.
 - **Erasing.** Erasing removes a datum's content for good, such as a pasted secret. The identity and a
   record of the erasure stay. So does what it connects, but for the value that a fact links to and the text of an alias,

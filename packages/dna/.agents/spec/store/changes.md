@@ -640,6 +640,8 @@ Round 2 of the judge on the switch, 2026-12-28: J15: A question can also ask for
 
 Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J12, J13, J17: This said for a question that names whose datums count what holds, what is seen, how a field is read, and which things are given. All of that is as in any other question now, and ask#R239 says what is picked. Updated: text.
 
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): J18: Such a question only filters, so nothing is to be said of it here. Updated: text.
+
 ## R13
 
 The specification, "Instances", and D23.

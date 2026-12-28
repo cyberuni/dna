@@ -146,7 +146,7 @@ flowchart TD
   <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D222 -->
 - **R417** (induced) A replaced fact to which anything else is attached stays after a drop, and can be read (E407).
   <!-- ail sdd.from: UC14, dna-spec -->
-- **R418** (assumed) A drop takes a fact only when it is corrected in the whole store (K24), and also by who recorded it, as ask#R239 has it. So what Hanna said, and somebody else replaced, stays, and a question for what Hanna said still gives it. And when Hanna replaced one value by another, and Ada withdrew the second, the first holds again and stays (E407).
+- **R418** (assumed) A drop takes a fact only when it is corrected in the whole store (K24), and its author recorded a correction of it too, and did not take that back. So what Hanna said, and only somebody else replaced, stays, and can still be found among what Hanna said. And when Hanna replaced one value by another, and Ada withdrew the second, the first holds again and stays (E407).
   <!-- ail sdd.from: UC14; sdd.decided-by: decisions#{D19, D221, D233} -->
 - **R419** (induced) A fact that was withdrawn with nothing in its place stays after a drop (E407).
   <!-- ail sdd.from: UC14, dna-spec -->

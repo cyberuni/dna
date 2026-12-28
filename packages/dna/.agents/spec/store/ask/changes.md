@@ -420,6 +420,8 @@ Round 1 of the judge on the switch, 2026-12-28: J101 to J104: it leans on the on
 
 Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J13, J17, J101, J114, J115: The first form made of such a question a store of its own, in which only these people count. So each rule on what holds needed an exception for it. Now it only picks, and the rest is as in any other question. The flag of the command line is gone from it. Updated: text.
 
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): The owner wants it to follow the general rule. It only filters now, so each case is settled by what a question without names gives. J116, J18: a question sees history only when it asks for it, so store#R1202 needs no mention of this one. J117: a total holds nothing that was corrected or removed. J118: R255 and R213 say what a merged thing gives. J119: R1141 says what goes along with a removed thing. J120: a thing stays when one of these people recorded what found it. J19: `spec.md` says that such a question filters. Updated: text.
+
 ## R240
 
 The specification: a reader who asks can see it.
@@ -433,6 +435,8 @@ The switch, 2026-12-27 (decisions#D221): A question in a view counts everyone by
 Round 1 of the judge on the switch, 2026-12-28: J102: it leans on the one rule, which says what a view beside it decides. Updated: text.
 
 Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): What Hanna said in the whole store can be asked for. Updated: text.
+
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): What names whose datums count only filters (R239), so this needs no mention of it. Updated: text.
 
 ## R243
 

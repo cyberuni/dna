@@ -142,6 +142,8 @@ Round 1 of the judge on the switch, 2026-12-28: J113: it leans on the one rule. 
 
 Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J13: What is stale is judged by the whole store in each question, so R816 is gone. Updated: text.
 
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): A filter changes no report, so this needs no words. Updated: text.
+
 ## R814
 
 "Who is Ann at chapter 10?" is the best test of the model.

@@ -11,8 +11,8 @@ export function ViewsPage() {
 		<>
 			<h1>Views</h1>
 			<p>
-				A view includes what chosen people and agents recorded. Changing it deletes nothing. Here are the views that you
-				made or that include you.
+				A view shows what was recorded in it and what it includes, whoever recorded it. It does not decide what holds.
+				Changing it deletes nothing. Here are the views that you made or that include you.
 			</p>
 			<Refusal error={error} />
 			{data?.map((view) => (
@@ -46,7 +46,7 @@ function View({ view }: { view: ViewSummary }) {
 			</h2>
 			<p className="hint">
 				{view.madeBy.id === acting.by ? 'You made it' : `Made by ${view.madeBy.name}`}.{' '}
-				{included ? 'It includes you.' : 'It does not include you, so only somebody it includes can change it.'}
+				{included ? 'It includes you.' : 'It does not include you.'}
 			</p>
 			<ul>
 				{view.includes.map((who) => (

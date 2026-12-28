@@ -20,6 +20,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 The switch, 2026-12-27 (decisions#D227): The owner agreed to the prefix (Q198 of dna#161). Updated: text.
 
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
 ## G1
 
 Record before 2026-12-22: (induced, 90048fd, checkpoint dna-store-requirements "Consumers")
@@ -735,6 +737,8 @@ Cold judge for D116, 2026-12-23. Some requests are not offered everywhere, such 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 Round 2 of the judge on the switch, 2026-12-28: J2: This said that a fixed view always counts, and R1256 refuses a capture of an older program that has one. Updated: text.
+
+The switch, 2026-12-28 (decisions#D234): What J2 added is not needed, because each request of a program of an older DNA is refused (R1256). Updated: text.
 
 ## N21
 
@@ -1904,6 +1908,8 @@ The switch, 2026-12-27 (decisions#D221): The older program is refused from now o
 
 Round 1 of the judge on the switch, 2026-12-28: J2, J7: which capture is refused, and that R1214 reaches programs, which the owner did not say. Updated: text.
 
+The switch, 2026-12-28 (decisions#D234): An older program that writes `name` would put the name in a field of a person, and nobody would see it as the name. The only DNA that was released is refused already. Updated: text.
+
 ## R1273
 
 The switch, 2026-12-27 (decisions#D224): An old word without effect must not get one by the update, and a correction holds for the whole store, as the owner chose (Q131 of dna#161). Added.
@@ -1932,6 +1938,8 @@ The switch, 2026-12-27 (decisions#D227): The owner agreed to the prefix (Q198 of
 
 The switch, 2026-12-28 (decisions#D228): The owner chose `dna_log:` for what DNA records about one store (Q210). Updated: text.
 
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
 ## R1279
 
 The switch, 2026-12-27 (decisions#D227): The owner agreed to it (Q198 and, for views, Q186 of dna#161). What a raw capture may hold follows R27. Added.
@@ -1940,6 +1948,10 @@ Review of the switch, 2026-12-27: F9: a book could not be recorded under its tit
 
 The switch, 2026-12-28 (decisions#D227): A prefix is the name of a store, and the names of stores that begin with `dna_` are kept for DNA (Q209, Q210). Updated: text.
 
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
 ## R1280
 
 The switch, 2026-12-27 (decisions#D227): The point was left open on dna#161: what a person sees who has both, and whether old facts can be moved. Added.
+
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. An old store keeps the names of its things. Updated: text.

@@ -358,6 +358,8 @@ D56 adds the fields `name` and `text`. An agent that puts them in the content of
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Agents write most facts, so they are told. Updated: text.
+
 ## R532
 
 The entry points of the use cases name it, UC14 included. Who may drop is checked by DNA (R427). Asked in the parent, Q29.
@@ -822,6 +824,8 @@ Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163)
 
 The switch, 2026-12-27 (decisions#D221): A view includes things. Updated: text.
 
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. A field `name` of a person stands apart from the name of the thing. Updated: text.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -1012,6 +1016,8 @@ The switch, 2026-12-27 (decisions#D227): A new word begins with `dna:`, so it me
 
 Review of the switch, 2026-12-27 (decisions#D230): F1, F2: R1282 says which texts are read in the view alone, and an answer says what came into the view. Updated: text.
 
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
 ## R1282
 
 Review of the switch, 2026-12-27 (decisions#D230): F1, F2: a name fell back to the whole store, so a command that was typed twice erased another Tom. Added.
@@ -1141,6 +1147,8 @@ The owner approved that the name comes first, that more facts follow, and that `
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
 Review of the switch, 2026-12-27 (decisions#D176): F3: a name alone needed no view, which store#R1200 refuses. Updated: text.
+
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
 ## R886
 
@@ -1305,6 +1313,8 @@ the review of dna#147 found that an alias made a second person (F151) Updated th
 the owner answered Q107 on 2026-12-26: "include" in place of "count" for what a view includes Updated through the command: text.
 
 The switch, 2026-12-27 (decisions#D221): A view includes and takes out any thing, a list or another view included. Updated: text.
+
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
 ## R896
 
@@ -1531,6 +1541,8 @@ Independent spec judge, 2026-12-25, after the rename (decisions#D144). A handle 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
 
 The switch, 2026-12-27 (decisions#D227): All words but three have another name than in 0.1.0. Updated: text.
+
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
 ## R984
 
@@ -1814,11 +1826,15 @@ A person who links to somebody new mostly wants to add them, and only the text w
 
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
 
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
 ## R1043
 
 The owner approved that the answer says when a word is also an alias or a name, 2026-12-25 (decisions#D148). Where it stays silent is the agent's choice. Added.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
 ## R1044
 
@@ -1835,6 +1851,8 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: 
 `datum add --alias` took over the name of another without a word, found by an independent review, 2026-12-25 (decisions#D148). Updated: text.
 
 Review of the switch, 2026-12-27 (decisions#{D176, D227}): F3, F9: `datum add` needs a view now, and a name that begins with `dna:` is refused (store#R1279). Updated: text.
+
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. So a thing can be called `text`, and is found by it. Updated: text.
 
 ## R1046
 
@@ -1908,11 +1926,15 @@ the review of dna#147 found an offered command that was refused (F158) Updated t
 
 the second round of the judge found it, after the review of dna#147 Updated through the command: text.
 
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
 ## R1050
 
 The owner approved that the old forms go, and that each is refused with the new one, 2026-12-25 (decisions#D148). Added.
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
+
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
 ## R1051
 
@@ -1987,6 +2009,8 @@ Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a s
 Revised on 2026-12-26 after a cold judge of the spec, and to say `derived from` as the option does (decisions#D150). Updated: text.
 
 The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. Updated: text.
+
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
 ## R1078
 
@@ -2099,6 +2123,8 @@ Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163).
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 The switch, 2026-12-27 (decisions#D221): A name holds for the whole store, so what a view includes needs no names of its own. Updated: text.
+
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
 ## UC17.13
 
@@ -2243,6 +2269,8 @@ The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, d
 The fault report [dna#137](https://github.com/cyberuni/dna/issues/137), 2026-12-26, decided by the coordinating agent (decisions#D151). The wording is the agent's choice. Updated: text.
 
 The switch, 2026-12-27 (decisions#D228): The view of erasures is not in the list of views, so the answer says where to look. Updated: text.
+
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
 ## R1176
 
@@ -2577,6 +2605,8 @@ The switch, 2026-12-27 (decisions#D227): The word has a shorter name. Updated: t
 The switch, 2026-12-27 (decisions#D227): Without the note, a person who goes on typing `from` would not know why the older facts are elsewhere. Added.
 
 Review of the switch, 2026-12-27: F4: R888 says what is told of a new field, whether the store has older facts or not. Updated: text.
+
+The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. A person who types `name=` out of habit makes a field of their own, and has to see that the name of the thing did not change. Updated: text.
 
 ## R1290
 

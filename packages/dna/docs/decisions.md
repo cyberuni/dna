@@ -721,7 +721,7 @@ for the kind, which makes each index larger; or words without numbers in the fil
 **D118. A word of DNA is never a person.** Agent, on 2026-12-23, who found that `--by awaits` recorded the word `awaits` as the author, while `--by mentions` made a person with that name. A request that
 names a person now refuses a word. The rule is store#R27. What somebody captures as plain datums is not checked for this. D125 checks a replacement of a fact.
 Alternatives: make a person with the name of the word, which leaves two datums that a request cannot tell apart by that name; or ask for a sign before a name, which makes every ordinary use longer.
-What would change it: names of people that are often words of DNA. Since D227 only `name`, `text` and `mentions` can be such a name.
+What would change it: names of people that are often words of DNA. Since D227 no name that a person gives can be one.
 
 **D119. `mentions` is a word of DNA, and is read as "every".** The agent asked the owner whether to build `mentions` in, with the rule `every` as part of it, as one of three things to do now. The owner, on 2026-12-23: "merge and continue here".
 Earlier in the same session the owner had said: "`mention` is essentially a one-way link. The relation datum is two-way. we can consider it.", and: "dna wouldn't know which `Ben` it is referring to. It can be zero, one, or many. And generally, the application code that in the
@@ -1181,7 +1181,7 @@ Memory keeps no such tables. It has the datums at hand, and works it out when as
 Alternatives: to work it out in each question, which reads all that was recorded in a view; and to keep the finished answer for each view, which a correction or a new member would have to mend in every view that includes this one.
 What would change it: a definition in which what an entry says can change after it was recorded.
 
-**D182. The protocol numbers rise to 12.** Agent, on 2026-12-27, assumed. The commands and the client send `view` with each request that records, and a service of 11 refuses a part that it does not know. So a newer program replaces an older service, as with every number before (D107). An older program still works with a newer service. It names no view when it records, so that is refused (D176).
+**D182. The protocol numbers rise to 12.** Agent, on 2026-12-27, assumed. The commands and the client send `view` with each request that records, and a service of 11 refuses a part that it does not know. So a newer program replaces an older service, as with every number before (D107). An older program is too old for it (D234).
 Alternative: to leave out the view when the service is older. Then the same command would record it or not, and nobody would be told.
 What would change it: programs of several versions that have to share one service for long.
 
@@ -1258,19 +1258,14 @@ A name after `--include` that leads to nothing still makes a new datum. Whether 
 Alternatives: only the view, by which a fact about somebody of another view needs an identity; or the whole store at once, by which a second Tom elsewhere has every command refused.
 What would change it: people who write about somebody of another view without knowing it.
 
-**D227. DNA's own words begin with `dna:`.** Owner, on 2026-12-27 (Q198 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8142059096)). Of the long word `recorded in view` the owner said: "That's basically a preserved keyword issue. We need to either create some conventions or prohibits user from using certain fields." Asked whether DNA's own words should get the prefix `dna:`, with a short fixed list left plain (O44), the owner: "o44".
+**D227. DNA's own words begin with `dna:`.** Owner, on 2026-12-27 (Q198 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8142059096)). Of the long word `recorded in view` the owner said: "That's basically a preserved keyword issue. We need to either create some conventions or prohibits user from using certain fields." Asked whether DNA's own words should get the prefix `dna:` (O44), the owner: "o44". That option left a short fixed list plain, which was `name`, `text`, and `mentions`. On 2026-12-28 the owner took that back: "Let's not do no exceptions. Keep the data consistent."
 The prefix is the name of the store that a name comes from, and `dna` is the store that comes with the program. The owner, on 2026-12-28: "We can create a store that's for the DNA core library. Then we can even make it read-only for other people. And the name of the store is DNA, which match the prefix that we have defined. i.e. the prefix is the name of the store." Asked whether a prefix is always the name of a store (Q209 of [dna#205](https://github.com/cyberuni/dna/issues/205)): "Yes, I think it should. That's how we map to remote stores."
 What is built now is the prefixes `dna:` and `dna_log:` (D228), and that names which begin so are kept for DNA (R1279). Stores as things, and other prefixes, such as `github:`, are a direction only. They come with dna#205, after 0.2.0.
 `dna datum add Tom from=Oslo` put the fact in DNA's own word `from`, and said nothing. In the new views each word is in every view (D165), so that fact would be seen everywhere. The rest is the agent's, assumed (K74, R1279, R1280 of the store spec).
 
-DNA had 55 words, and has 56 with `excludes`. The view of erasures is one more, with the prefix `dna_log:` (D228). Three are plain and kept for DNA:
+DNA had 55 words, and has 56 with `excludes`. All have the prefix. The view of erasures is one more, with the prefix `dna_log:` (D228).
 
-- `name`: a person fills it in with nearly every thing, and each answer shows it.
-- `text`: the same, for what a note or a message says.
-- `mentions`: a person or an app records it with `fact add`, and no option or request does it for them (D119).
-
-All others have the prefix:
-
+- What a thing is called, what a message says, and whom it is about: name, text, mentions.
 - Facts and recordings: subject, field, value, because, added beside, recorded, by, recorded in, from, why.
 - Time and change: starts at, ends at, follows, timeline, replaces, withdraws, confirms, removes, happened, recorded wrongly.
 - Sets and identity: member, set, claimed in, alias, duplicate, of.
@@ -1278,15 +1273,17 @@ All others have the prefix:
 - Other stores, forgetting, and derivation: observed, version, seen at, erased, dropped, copied, derived from, part, answers.
 - Types and attention: typed, type, direction, awaits, read to, dealt with.
 
-`type` was close. But a type is said by a role of a raw capture, and somebody who types `type=bug` means a field of their own. `awaits`, `read to` and `dealt with` are filled in by options and requests that have names for them. `current date` comes with the step that builds it, which has to say which side it is on.
+`current date` comes with the step that builds it, and has the prefix too.
 Roles, reading rules and meanings of an edit have places of their own in a request, where nothing else can stand, so they stay plain there. Else every raw capture would be written anew, and nothing would be clearer.
 A store of an older DNA can have facts of a person in `dna:from`. They stay, and new ones go to `from`. A person then sees two fields, and the command says so. DNA cannot tell which of the old ones were meant for its own word, so it moves none.
 Since no word can meet a name that a person gave, a new word needs no refusal of its own any more: `is_new_word` in the code goes, with the words that it lists. The one that it calls `recorded in view` is `dna:recorded in`. That a field was refused when the store had facts under the old name of a word (D144) goes too.
-A title such as "DNA: The Secret of Life" is no word. So only `dna:` with something other than a space after it is kept for DNA (R1279). A datum can be called `text`, and is then found by its identity, as before (reach#R1045).
+What a person meets most is `name`. `fact add Tom name=Thomas` makes a field of the person, and Tom is still called Tom. So the answer says so and offers `dna:name`, and `fact change Tom name=Thomas` is refused with the same offer (reach#R1281). `datum add Tom` and the other commands that make a name type no field, and stay as they are.
+Against it speaks that people type `name=` out of habit, and that the prefix is longer. The owner, on 2026-12-28: "That should be fine. It will be written mostly by agents, and we can add a parser, interpreter, syntax highlighter, auto completion, all different kinds of tools to make it easy for people to do." So there is no short form.
+A title such as "DNA: The Secret of Life" is no word. So only a prefix with something other than a space after it is kept for DNA (R1279). A datum can be called `text`, and is found by that name.
 Programs that name `awaits` as a field, such as cynapse, have to write `dna:awaits`. A request that names `awaits`, where no field has that name, is refused and tells them (reach#R983). A command makes a field of the person, and the answer names `dna:awaits` (reach#R888). Nothing waits for Ben until it is written so.
 
-Alternatives: to refuse every word as a field (O45), which forbids common names, and by which each new word can still meet a field that a store has; or to leave more words plain, by which each is one more name that nobody may use.
-What would change it: a word that people type so often that the prefix is in the way.
+Alternatives: to refuse every word as a field (O45), which forbids common names, and by which each new word can still meet a field that a store has; or to leave some words plain, by which each is a name that nobody may use, and a name without a prefix is sometimes DNA's.
+What would change it: agents and people who keep writing `name=`, though each answer tells them.
 
 **D228. The records of erasures are in a view of their own.** Owner, on 2026-12-27 (Q197 of [dna#161](https://github.com/cyberuni/dna/issues/161)), asked whether the record of an erasure should belong to no view, even when the request names one: "Let's create a built-in view to save all these datums. maybe `dna:erase_records`?" The agent proposed the word `erasures` (O46), because an erasure is what DNA calls it already, and `erase records` reads as a command. The owner: "ok" (Q199).
 The name is `dna_log:erasures`. The owner, on 2026-12-28 ([dna#205](https://github.com/cyberuni/dna/issues/205)): "We may need to give it a different prefix so that the DNA store remain read-only and come with the library when we update, while the erasure remains the record for the users to keep track of for that specific installed instance." The agent proposed `system:` and `local:`. The owner: "how about `dna_ledgers:erasures` or `dna_logs:erasures`?" The agent made it singular, because a prefix names one store (D227), and asked whether to use `dna_log:erasures` (O59), with every store name that begins with `dna_` kept for DNA. The owner: "ok" (Q210).
@@ -1344,6 +1341,12 @@ Now the question works like any other, and only picks what these people recorded
 
 Alternatives: the first form; or to give only what still holds of what Hanna said, which hides what the owner wants to see.
 What would change it: people who take a marked answer for what holds.
+
+**D234. A program from before the prefix is too old for DNA.** Agent, on 2026-12-28, assumed.
+A program of DNA 0.1.0 writes `name` for what a thing is called. In the DNA of today that is a field of a person (D227), so the name would be lost, and nobody would be told. So such a program is refused as a whole, with the advice to update it (store#R1256, reach#R556). Only 0.1.0 was released, and it is refused already, because it knows an alias by an old name (D145). The numbers of the protocol rise.
+A program that takes the new client and still writes `name` in a request is refused too, while no person has a field of that name (reach#R983). Once somebody has one, the fact goes there, and the answer has a note (reach#R1281). DNA cannot tell that it was meant for the word.
+Alternatives: to read `name` of an older program as `dna:name`, by which one request means two things; or to refuse `name` from every program, by which none could reach the field of a person.
+What would change it: programs of 0.1.0 that cannot be updated.
 
 ## Known tensions
 

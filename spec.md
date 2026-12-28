@@ -320,7 +320,7 @@ datum that stands for both.
 | Reference | mentions |
 
 As a datum or a field, each word has a name that begins with `dna:`, such as `dna:from`, so that it never meets a name that a person
-gave. `name`, `text` and `mentions` are plain. The table and this text leave the prefix out (D227).
+gave. No word is without it. The view of erasures is `dna_log:erasures`. The table and this text leave the prefix out (D227, D228).
 
 `name` and `text` are fields, not roles. What a thing is called, and what a message says, are facts, so both can be edited while
 the thing stays the same. A datum with neither is shown by its own content.

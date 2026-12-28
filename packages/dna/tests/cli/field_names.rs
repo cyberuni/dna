@@ -1,7 +1,8 @@
 //! The names of fields (store#K75, R1293): what a new one may be, and what is offered for one that may not.
 
-use super::{captured, names::Ada, Place, Told};
+use super::{captured, names::Ada, Place, Told, DNA};
 use serde_json::{json, Value};
+use std::{path::Path, process::Command};
 
 fn fits(name: &str) -> bool {
     name.starts_with(|one: char| one.is_ascii_alphabetic())
@@ -42,6 +43,29 @@ fn offered(told: &Told) -> Vec<String> {
     [told.help(), of_json(told.err.lines().last().unwrap_or_default())].concat()
 }
 
+/// Whether the store that an offer names has a field with this name, such as one from 0.1.0.
+fn is_there(words: &[String], field: &str) -> bool {
+    let option = |name: &str| {
+        let at = words.iter().position(|word| word == name)?;
+        words.get(at + 1)
+    };
+    let (Some(store), Some(view)) = (option("--store"), option("--view")) else {
+        return false;
+    };
+    let mut command = Command::new(DNA);
+    Place::set(&mut command, Path::new(store).parent().unwrap());
+    command.args([
+        "--store",
+        store,
+        "alias",
+        "show",
+        &format!("field:{field}"),
+        "--view",
+        view,
+    ]);
+    command.output().unwrap().status.success()
+}
+
 /// reach#R1031: no offered `fact add` or `datum add` names a field by a text that cannot be the name of a new one. Every
 /// answer of these tests is looked at. Only a word of DNA, an identity, and a placeholder are no such names.
 pub fn offers_only_names_that_fit(told: &Told) {
@@ -58,7 +82,10 @@ pub fn offers_only_names_that_fit(told: &Told) {
                 continue;
             };
             let is_other = field.starts_with("dna:") || field == "<field>" || field.contains('/');
-            assert!(is_other || fits(field), "R1031: {field:?} in {line}");
+            assert!(
+                is_other || fits(field) || is_there(&words, field),
+                "R1031: {field:?} in {line}"
+            );
             assert_ne!(field, "dna:type", "R1281: {line}");
         }
     }
@@ -532,4 +559,42 @@ fn a_search_keeps_comparisons_and_ranges_for_later() {
     );
     let (found, _) = old.offers(&["datum", "search", &format!("{field}=3")], 0);
     assert!(found.contains("Tom"), "R1075: {found}");
+}
+
+/// reach#R1031, R890: a space beside the `=` does not hide a field that is there.
+#[test]
+fn a_space_around_a_field_that_is_there_offers_that_field() {
+    let old = Typed::new();
+    let field = old.place.json_in("chat", &["alias", "show", "field:due date"])["datum"].clone();
+    let by_identity = format!("{} = x", field.as_str().unwrap());
+    for (typed, offer) in [
+        (
+            &["fact", "change", "tom", "due date = monday"][..],
+            "fact change tom 'due date=monday'".to_owned(),
+        ),
+        (
+            &["fact", "correct", "tom", "Due Date =monday"],
+            "fact correct tom 'Due Date=monday'".into(),
+        ),
+        (
+            &["fact", "add", "tom", " due date=monday"],
+            "fact add tom 'due date=monday'".into(),
+        ),
+        (
+            &["datum", "add", "Task", "due date = monday"],
+            "datum add Task 'due date=monday'".into(),
+        ),
+        (
+            &["fact", "add", "tom", "dna:name = Bob"],
+            "fact add tom dna:name=Bob".into(),
+        ),
+        (
+            &["fact", "change", "tom", &by_identity],
+            format!("fact change tom {}", by_identity.replace(' ', "")),
+        ),
+    ] {
+        let (_, offers) = old.by(typed, 1);
+        assert_eq!(offers, [offer], "R1031: {typed:?}");
+    }
+    old.by(&["fact", "change", "tom", "due date=monday"], 0);
 }

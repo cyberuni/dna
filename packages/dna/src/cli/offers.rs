@@ -65,27 +65,39 @@ struct Meant {
     is_of_dna: bool,
 }
 
+/// The field that a text names, when it is there.
+fn field_of(names: Option<&Names<'_>>, text: &str) -> Result<Option<String>, Stop> {
+    match names {
+        _ if is_identity(text) => Ok(Some(text.to_owned())),
+        Some(names) => names.field_if_any(text),
+        None => Ok(is_named_so(text).then(|| text.to_owned())),
+    }
+}
+
 /// How one `field=value` is offered, or `None` when no name can be offered for its field.
 fn meant(names: Option<&Names<'_>>, typed: &str) -> Result<Option<Meant>, Stop> {
     let (text, value) = pair(typed).unwrap_or_default();
+    let mut field = field_of(names, text)?;
+    // Spaces around a field are no part of its name, unless one is there that has them.
+    let unspaced = match field.is_none() && text != text.trim() {
+        true => format!("{}={}", text.trim(), after_a_space(text, value)),
+        false => typed.to_owned(),
+    };
+    let (text, value) = pair(&unspaced).unwrap_or_default();
+    if unspaced != typed {
+        field = field_of(names, text)?;
+    }
     let as_typed = |field| Meant {
-        word: typed.to_owned(),
+        word: unspaced.clone(),
         field,
         is_of_dna: false,
-    };
-    if is_identity(text) {
-        return Ok(Some(as_typed(Some(text.to_owned()))));
-    }
-    let field = match names {
-        Some(names) => names.field_if_any(text)?,
-        None => is_named_so(text).then(|| text.to_owned()),
     };
     // What a thing is goes into the field of the person (store#R1294).
     if field.as_deref() == Some(TYPE) {
         return meant(names, &format!("type={value}"));
     }
     if let Some(beside) = WordBeside::of(text, Some(value)) {
-        let word = format!("{}={}", beside.word(), after_a_space(text, value));
+        let word = format!("{}={value}", beside.word());
         return Ok(Some(Meant {
             word: match names {
                 Some(names) => settled(names, &[word], Reads::Pairs)?.remove(0),
@@ -104,7 +116,7 @@ fn meant(names: Option<&Names<'_>>, typed: &str) -> Result<Option<Meant>, Stop> 
             Some(names) => names.field_if_any(&name)?,
             None => None,
         },
-        word: format!("{name}={}", after_a_space(text, value)),
+        word: format!("{name}={value}"),
         is_of_dna: false,
     }))
 }

@@ -674,3 +674,23 @@ fn an_offered_change_has_no_cause_and_changes_a_field_once() {
     );
     ada.follow_all(&told);
 }
+
+/// store#R1293, reach#R1281: a refusal tells the rule once, and calls nothing a field that is none.
+#[test]
+fn a_refused_name_is_told_once_and_is_no_field() {
+    let ada = Ada::new();
+    ada.add(&["m1"]);
+    let refused = ada.refused(&["fact", "add", "m1", "read to=ben", "a b=1", "name=M"], "not-a-name");
+    let message = refused["message"].as_str().unwrap();
+    assert_eq!(message.matches("A name has").count(), 1, "R1293: {message}");
+    assert!(message.contains("\"a b\" cannot be"), "R1293: {message}");
+    assert!(!message.contains("is a field of a person"), "R1281: {message}");
+    assert!(
+        message.contains("DNA has a word of its own for \"read to\", \"dna:read_to\""),
+        "R1281: {message}"
+    );
+    for typed in [["fact", "add", "m1", "name=M"], ["fact", "change", "m1", "name=N"]] {
+        let said = ada.done(&typed);
+        assert!(said.contains("is a field of a person"), "R1281: {said}");
+    }
+}

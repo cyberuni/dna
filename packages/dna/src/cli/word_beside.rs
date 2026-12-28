@@ -75,7 +75,11 @@ impl WordBeside {
                 "{text:?} is a field of a person. This thing also has a fact in {word:?}, from an older DNA"
             ));
         }
-        let mut note = format!("{text:?} is a field of a person, and DNA has a word of its own, {word:?}");
+        // Nobody may have made the field.
+        let mut note = match names.field_if_any(text) {
+            Ok(None) => format!("DNA has a word of its own for {text:?}, {word:?}"),
+            _ => format!("{text:?} is a field of a person, and DNA has a word of its own, {word:?}"),
+        };
         if let ("dna:name", Some(thing)) = (word, thing) {
             let (held, _, _) = facts::held_in(names, thing, word, &Value::Null)?;
             let called: Vec<String> = held.iter().map(|one| one["value"].to_string()).collect();

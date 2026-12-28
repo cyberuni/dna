@@ -10,7 +10,7 @@ use super::{
     steps::{unwritten, Word},
     word_beside::WordBeside,
 };
-use crate::service::{is_named_so, why_no_field_name, Client, IN_TYPE};
+use crate::service::{is_named_so, why_no_field_name, Client, A_FIELD_NAME, IN_TYPE};
 use serde_json::{json, Value};
 
 /// The word of DNA that takes no new fact (store#R1294).
@@ -42,6 +42,8 @@ pub fn misnamed(names: &Names<'_>, pairs: &[String]) -> Result<Option<Value>, St
         }
     }
     let cause = if why.is_empty() { "takes-no-fact" } else { "not-a-name" };
+    // Once for all of them.
+    why.extend((!why.is_empty()).then(|| A_FIELD_NAME.to_owned()));
     why.extend(in_type.then(|| IN_TYPE.to_owned()));
     Ok((!why.is_empty()).then(|| json!({ "cause": cause, "message": why.join(". ") })))
 }

@@ -801,7 +801,6 @@ impl Answer {
     }
 }
 
-/// Whether a field that was typed is the word of DNA for an alias.
 /// Whether a word has a `<` or a `>` with no `=` before it, as `prio<=3` and `1 < prio` have.
 pub(super) fn is_compared(word: &str) -> bool {
     let before = word.split('=').next().unwrap_or_default();
@@ -832,6 +831,7 @@ fn as_json(names: &Names<'_>, typed: &str, field: &str, value: &str) -> String {
     format!("{field}={value}")
 }
 
+/// Whether a field that was typed is the word of DNA for an alias.
 fn of_alias(field: &str) -> bool {
     field.trim().eq_ignore_ascii_case("dna:alias")
 }

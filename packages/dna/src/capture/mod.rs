@@ -7,7 +7,7 @@ mod unless;
 mod view;
 
 pub use edit::{Edit, Edited, Meaning, Start};
-pub use field_name::{field_named_by, why_no_field_name};
+pub use field_name::{field_named_by, why_no_field_name, A_FIELD_NAME};
 pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
 pub use view::{

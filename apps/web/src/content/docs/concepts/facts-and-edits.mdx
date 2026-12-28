@@ -17,9 +17,9 @@ dna fact show Mara job --history
 
 ```text
 facts[3]{value,since,until,became,into,by,fact}:
-  surgeon,2026-09-01,"",holds,"",Ada (5w48t5sm/3),5w48t5sm/17
-  doctor,"",2026-09-01,changed,5w48t5sm/17,Ada (5w48t5sm/3),5w48t5sm/15
-  nurse,"","",corrected,5w48t5sm/15,Ada (5w48t5sm/3),5w48t5sm/13
+  surgeon,2026-09-01,"",holds,"",Ada (5w48t5sm/3),5w48t5sm/16
+  doctor,"",2026-09-01,changed,5w48t5sm/16,Ada (5w48t5sm/3),5w48t5sm/14
+  nurse,"","",corrected,5w48t5sm/14,Ada (5w48t5sm/3),5w48t5sm/12
 help[1]:
   dna fact show Mara job --view notebook
 ```
@@ -63,8 +63,8 @@ dna fact show Mara language
 
 ```text
 facts[2]{value,by,fact}:
-  Italian,Ada (5w48t5sm/3),5w48t5sm/23
-  Danish,Ada (5w48t5sm/3),5w48t5sm/24
+  Italian,Ada (5w48t5sm/3),5w48t5sm/22
+  Danish,Ada (5w48t5sm/3),5w48t5sm/23
 help[1]:
   dna fact show Mara language --history --view notebook
 ```
@@ -82,9 +82,9 @@ dna fact show Mara job --history
 
 ```text
 facts[3]{value,since,until,became,into,by,removed_by,fact}:
-  surgeon,2026-09-01,"2026-12-27T03:48:43.086627Z",removed,"",Ada (5w48t5sm/3),Ada (5w48t5sm/3),5w48t5sm/17
-  doctor,"",2026-09-01,changed,5w48t5sm/17,Ada (5w48t5sm/3),"",5w48t5sm/15
-  nurse,"","",corrected,5w48t5sm/15,Ada (5w48t5sm/3),"",5w48t5sm/13
+  surgeon,2026-09-01,"2026-12-28T12:59:12.321653Z",removed,"",Ada (5w48t5sm/3),Ada (5w48t5sm/3),5w48t5sm/16
+  doctor,"",2026-09-01,changed,5w48t5sm/16,Ada (5w48t5sm/3),"",5w48t5sm/14
+  nurse,"","",corrected,5w48t5sm/14,Ada (5w48t5sm/3),"",5w48t5sm/12
 holding: "0 facts hold in \"job\" for \"Mara\""
 help[1]:
   dna fact show Mara job --view notebook
@@ -107,7 +107,7 @@ The older values do not come back. When the removal was a mistake, remove it in 
 | `ended` | It reached the end that it was recorded with |
 | `gone` | It no longer holds, and DNA cannot say why |
 
-A time that is not known is left empty. One fact that is shown by itself can also be `not-counted` by the view, or `unplaced` on its timeline.
+A time that is not known is left empty. One fact that is shown by itself can also be `unplaced` on its timeline.
 
 ## Corrections
 
@@ -128,14 +128,14 @@ dna datum remove Ben
 ```
 
 ```text
-removed: Ben (5w48t5sm/28)
-removal: 5w48t5sm/32
+removed: Ben (5w48t5sm/27)
+removal: 5w48t5sm/31
 linked_by_count: 0
-point: 5w48t5sm/33
-recorded_at: "2026-12-27T03:48:43.208105Z"
+point: 5w48t5sm/32
+recorded_at: "2026-12-28T12:59:12.408498Z"
 help[2]:
-  dna datum remove 5w48t5sm/32 --by Ada --view notebook
-  dna datum show 5w48t5sm/28 --view notebook
+  dna datum remove 5w48t5sm/31 --by Ada --view notebook
+  dna datum show 5w48t5sm/27 --view notebook
 ```
 
 It then turns up in no answer about what holds, and its name and aliases lead nowhere. Nothing is deleted: a question about the time before still has it. The removal is a datum, so removing the removal brings back what it took away. The first `help` line is the command for that.

@@ -15,24 +15,24 @@ dna alias show doctor-mara
 ```
 
 ```text
-datum: yq7a02gh/8
+datum: yq7a02gh/7
 name: Mara
 count: 1
 aliases[1]{alias,by,recorded_at}:
-  doctor-mara,Ada (yq7a02gh/3),"2026-12-27T03:46:51.129273Z"
+  doctor-mara,Ada (yq7a02gh/3),"2026-12-28T12:59:13.295634Z"
 help[1]:
-  dna datum show yq7a02gh/8 --view notebook
+  dna datum show yq7a02gh/7 --view notebook
 ```
 
-`yq7a02gh/8` is the identity: a mark of the store, and a number. A datum gets it when it is written, and keeps it for good. The first datum of a store has the number 1.
+`yq7a02gh/7` is the identity: a mark of the store, and a number. A datum gets it when it is written, and keeps it for good. The first datum of a store has the number 1.
 
-The words that DNA brings, such as `subject` and `name`, are datums too. The word itself is the identity, and it is the same in every store.
+The words that DNA brings, such as `dna:subject` and `dna:name`, are datums too. Each begins with `dna:`, and nothing of yours can. The word itself is the identity, and it is the same in every store.
 
 An identity never comes from the content. Two people who say the same thing have made two datums.
 
 ## What a command takes
 
-Wherever a command takes a datum, you can give its identity, its alias, or its name. The name is what the field `name` holds.
+Wherever a command takes a datum, you can give its identity, its alias, or its name. The name is what the field `dna:name` holds.
 
 - **The first that fits counts:** an identity, then a word that DNA brings, then an alias, then a name.
 - **Letter case matters only when it has to.** DNA looks for the exact text first. When nothing is called so, `mara` finds Mara. Accents always count, so `cafe` does not name "café".
@@ -46,17 +46,17 @@ dna datum show Mara
 ```
 
 ```text
-error: "\"Mara\" leads to 2 datums: yq7a02gh/8, yq7a02gh/17. Use an identity, or give one of them an alias with `dna alias add`"
+error: "\"Mara\" leads to 2 datums: yq7a02gh/7, yq7a02gh/16. Use an identity, or give one of them an alias with `dna alias add`"
 cause: several-named
-found[2]: yq7a02gh/8,yq7a02gh/17
+found[2]: yq7a02gh/7,yq7a02gh/16
 help[3]:
-  dna datum show yq7a02gh/8 --view notebook
-  dna datum show yq7a02gh/17 --view notebook
-  dna alias add yq7a02gh/8 <alias> --by <your-identity> --view notebook
+  dna datum show yq7a02gh/7 --view notebook
+  dna datum show yq7a02gh/16 --view notebook
+  dna alias add yq7a02gh/7 <alias> --by <your-identity> --view notebook
 ```
 
 ```sh
-dna alias add yq7a02gh/17 pilot-mara
+dna alias add yq7a02gh/16 pilot-mara
 dna datum show pilot-mara
 ```
 

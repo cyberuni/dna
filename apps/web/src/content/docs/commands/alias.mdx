@@ -12,7 +12,7 @@ An alias is a text that leads to a thing wherever a command takes one, such as `
 | Make an alias lead nowhere | [`dna alias remove`](#remove) |
 | See the aliases of one thing | [`dna alias show`](#show) |
 | See all aliases | [`dna alias list`](#list) |
-| Change the name of a thing | [`dna fact change`](/dna/commands/fact/#change-or-correct), with `name=` |
+| Change the name of a thing | [`dna fact change`](/dna/commands/fact/#change-or-correct), with `dna:name=` |
 
 | | Name | Alias |
 | --- | --- | --- |
@@ -20,7 +20,7 @@ An alias is a text that leads to a thing wherever a command takes one, such as `
 | Two things can have the same | Yes, and then a command refuses the name | Hardly ever. `add` refuses an alias that is taken |
 | How many a thing has | Mostly one | Any number |
 
-[Identity](/dna/concepts/identity/) says more on names, aliases and identities. The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-who-counts), and that Ann is there:
+[Identity](/dna/concepts/identity/) says more on names, aliases and identities. The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-in-which-view), and that Ann is there:
 
 ```sh
 dna datum add Ann job=nurse --alias ann-lee
@@ -33,11 +33,11 @@ dna alias add Ann ann-work
 ```
 
 ```text
-datum: jby9tzxx/8
+datum: jby9tzxx/7
 alias: ann-work
-ids[2]: jby9tzxx/17,jby9tzxx/18
-point: jby9tzxx/19
-recorded_at: "2026-12-27T05:44:02.937639Z"
+ids[2]: jby9tzxx/16,jby9tzxx/17
+point: jby9tzxx/18
+recorded_at: "2026-12-28T12:59:02.589518Z"
 help[1]:
   dna datum show ann-work --view notebook
 ```
@@ -46,7 +46,7 @@ Both aliases now lead to Ann.
 
 {/* options of dna alias add */}
 
-It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}
 
@@ -57,19 +57,19 @@ dna alias show ann-work
 ```
 
 ```text
-datum: jby9tzxx/8
+datum: jby9tzxx/7
 name: Ann
 count: 2
 aliases[2]{alias,by,recorded_at}:
-  ann-lee,Ada (jby9tzxx/3),"2026-12-27T05:44:02.881221Z"
-  ann-work,Ada (jby9tzxx/3),"2026-12-27T05:44:02.937639Z"
+  ann-lee,Ada (jby9tzxx/3),"2026-12-28T12:59:02.521639Z"
+  ann-work,Ada (jby9tzxx/3),"2026-12-28T12:59:02.589518Z"
 help[1]:
-  dna datum show jby9tzxx/8 --view notebook
+  dna datum show jby9tzxx/7 --view notebook
 ```
 
 {/* options of dna alias show */}
 
-It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}
 
@@ -80,12 +80,12 @@ dna alias change ann-lee ann-park
 ```
 
 ```text
-datum: jby9tzxx/8
+datum: jby9tzxx/7
 alias: ann-park
 removed: ann-lee
-ids[3]: jby9tzxx/20,jby9tzxx/21,jby9tzxx/22
-point: jby9tzxx/23
-recorded_at: "2026-12-27T05:44:03.012871Z"
+ids[3]: jby9tzxx/19,jby9tzxx/20,jby9tzxx/21
+point: jby9tzxx/22
+recorded_at: "2026-12-28T12:59:02.629945Z"
 help[1]:
   dna datum show ann-park --view notebook
 ```
@@ -98,7 +98,7 @@ help[1]:
 | --- | --- |
 | `--of <datum>` | The datum, when the alias leads to several |
 
-It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}
 
@@ -109,13 +109,13 @@ dna alias remove ann-work
 ```
 
 ```text
-datum: jby9tzxx/8
+datum: jby9tzxx/7
 removed: ann-work
-ids[1]: jby9tzxx/24
-point: jby9tzxx/25
-recorded_at: "2026-12-27T05:44:03.108175Z"
+ids[1]: jby9tzxx/23
+point: jby9tzxx/24
+recorded_at: "2026-12-28T12:59:02.666781Z"
 help[1]:
-  dna datum show jby9tzxx/8 --view notebook
+  dna datum show jby9tzxx/7 --view notebook
 ```
 
 Ann stays, with her other aliases. The text `ann-work` is free, and can be given to another thing.
@@ -126,7 +126,7 @@ Ann stays, with her other aliases. The text `ann-work` is free, and can be given
 | --- | --- |
 | `--of <datum>` | The datum, when the alias leads to several |
 
-It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}
 
@@ -140,9 +140,9 @@ dna alias list
 count: 1
 not_shown: 1 alias that DNA made for a field
 aliases[1]{alias,datum,name}:
-  ann-park,jby9tzxx/8,Ann
+  ann-park,jby9tzxx/7,Ann
 help[1]:
-  dna datum show jby9tzxx/8 --view notebook
+  dna datum show jby9tzxx/7 --view notebook
 ```
 
 `dna alias` alone does the same.
@@ -154,6 +154,6 @@ help[1]:
 | `--part <from>` | Show a part of the list: from the `first`, from the `last` back, or on from the `next` of an earlier part |
 | `--most <most>` | Show at most this many |
 
-It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
+It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}

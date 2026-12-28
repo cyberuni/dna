@@ -1,6 +1,6 @@
 ---
 title: Asking
-description: State is the answer to a question. Every question has four settings, recorded by, world time, scope and who counts, and each has a default.
+description: State is the answer to a question. Every question has four settings, recorded by, world time, scope and what is seen, and each has a default.
 ---
 
 import { TabItem, Tabs } from '@astrojs/starlight/components'
@@ -8,9 +8,10 @@ import DatumGraph from '../../../components/DatumGraph.astro'
 import RootedTree from '../../../components/RootedTree.astro'
 import { library } from '../../../lib/examples'
 
-DNA keeps what was recorded. What holds is the answer to a **question**. Here Ada and Ben recorded two dates for one bridge, and both count:
+DNA keeps what was recorded. What holds is the answer to a **question**. Here Ada and Ben recorded two dates for one bridge:
 
 ```sh
+dna datum add Ben
 dna datum add Bridge built=1931
 dna fact add Bridge built=1933 --by Ben
 dna fact show Bridge built
@@ -18,8 +19,8 @@ dna fact show Bridge built
 
 ```text
 facts[2]{value,by,fact}:
-  1931,Ada (zgyj12jp/3),zgyj12jp/16
-  1933,Ben (zgyj12jp/5),zgyj12jp/18
+  1931,Ada (zgyj12jp/3),zgyj12jp/15
+  1933,Ben (zgyj12jp/7),zgyj12jp/17
 help[1]:
   dna fact show Bridge built --history --view notebook
 ```
@@ -32,7 +33,7 @@ dna fact show Bridge built --only Ada
 
 ```text
 facts[1]{value,by,fact}:
-  1931,Ada (zgyj12jp/3),zgyj12jp/16
+  1931,Ada (zgyj12jp/3),zgyj12jp/15
 help[1]:
   dna fact show Bridge built --history --only Ada --view notebook
 ```
@@ -46,22 +47,22 @@ The same question over the same record always gets the same answer.
 | Recorded by | Only what was recorded up to a point | Now | `--recorded-by` |
 | World time | What holds at a point on a timeline | The present, or the last point of a story | `--at` |
 | Scope | Which story or project it is about | Facts that belong to no scope | `--scope` |
-| Who counts | Whose datums are included | Those the [view](/dna/concepts/views/) includes | `--only`, `--all` |
+| What is seen | What an answer shows | What is in the [view](/dna/concepts/views/) | `--view`, `--all`, `--only` |
 
-## Who counts
+## What is seen
 
-Anyone may attach anything, also a correction of what you said. Only a reader who includes its author sees it have effect. It is still recorded, and a reader who asks for everyone, with `--all`, sees it. `--only` includes just the ones you give, in place of those that the view includes.
+An answer shows what is in the [view](/dna/concepts/views/) that you use. `--all` shows what is in the whole store. `--only Ada` leaves out what others recorded.
 
-So a new person's messages do not count until someone the view already includes includes them.
+None of these changes what holds. Anyone may attach anything, also a correction of what you said, and it counts for everybody. So when Ben corrected what Ada said, `--only Ada` does not bring the old value back. The answer then says that a fact of Ada no longer holds, and offers `--history`, which shows it.
 
 ## State
 
-The **state** of a thing is what holds for it, field by field. DNA gathers the facts about it, leaves out what the settings exclude and what was corrected, and keeps those that hold at the chosen time. Then it reads each field by its rule:
+The **state** of a thing is what holds for it, field by field. DNA gathers the facts about it, leaves out what the settings leave out and what was corrected, and keeps those that hold at the chosen time. Then it reads each field by its rule:
 
 | Rule | It gives |
 | --- | --- |
 | `current` | What still holds. This is the rule for any other field that has none. |
-| `every` | All that started, ended or not, such as notes. This is the rule for `mentions` and `awaits`, unless the view names another. |
+| `every` | All that started, ended or not, such as notes. This is the rule for `dna:mentions` and `dna:awaits`, unless the view names another. |
 | `sum` | A total, such as of payments |
 
 **A disagreement is an answer.** Two people give two dates for one bridge. DNA gives both, and says who recorded each.
@@ -93,7 +94,7 @@ What was erased or dropped is never found. When a dropped fact could have been a
 
 ## Following connections
 
-A question can also go from one datum to others: the members of a set, what connects a datum, or everything within some steps.
+A question can also go from one datum to others: the members of a set, what connects a datum, or everything within some steps. It stops at the edge of the view. To go on past it, ask in a view that includes both sides, or in the whole store.
 
 A hierarchy is such a question. Take a network of two libraries, two books and one author. Where you start decides what sits under what.
 

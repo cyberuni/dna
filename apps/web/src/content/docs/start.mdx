@@ -36,16 +36,17 @@ store: /tmp/practice.dna
 view: main (4dqyj5t9/1)
 by: Ada (4dqyj5t9/3)
 help[3]:
+  export DNA_VIEW=main
   export DNA_BY=Ada
-  dna datum add 'Buy milk' --by Ada
-  dna view change main --include <name> --by Ada
+  dna datum add 'Buy milk' --by Ada --view main
 ```
 
-This made you and a view, each a datum. A **view** is a way of using DNA, and says whose datums you see. This one is called `main` and includes you. As it is the only one of the store, no command has to name it.
+This made you and a view, each a datum. A **view** is a way of using DNA: you record in one, and you see what is in it. This one is called `main`.
 
-Everything in DNA has an identity, such as `4dqyj5t9/3` for Ada. Yours will differ. The `help` lines offer commands that may come next. Take the first one, which says once who is speaking:
+Everything in DNA has an identity, such as `4dqyj5t9/3` for Ada. Yours will differ. The `help` lines offer commands that may come next. Take the first two, which say once which view you use and who is speaking:
 
 ```sh
+export DNA_VIEW=main
 export DNA_BY=Ada
 ```
 
@@ -65,7 +66,7 @@ dna fact show Mara job
 
 ```text
 facts[1]{value,by,fact}:
-  nurse,Ada (4dqyj5t9/3),4dqyj5t9/13
+  nurse,Ada (4dqyj5t9/3),4dqyj5t9/12
 help[1]:
   dna fact show Mara job --history --view main
 ```
@@ -73,7 +74,7 @@ help[1]:
 The answer has one fact, with the value `nurse`. It says who recorded it, and the identity of the fact. Keep that identity for step 7:
 
 ```sh
-FACT=4dqyj5t9/13
+FACT=4dqyj5t9/12
 ```
 
 ## 5. Correct a mistake
@@ -121,15 +122,15 @@ dna datum show Mara
 ```
 
 ```text
-datum: 4dqyj5t9/8
+datum: 4dqyj5t9/7
 name: Mara
 by: Ada (4dqyj5t9/3)
-recorded_at: "2026-12-27T05:21:32.755511Z"
+recorded_at: "2026-12-28T12:58:59.220997Z"
 facts[2]{field,value,since,by,fact}:
-  name,Mara,"",Ada (4dqyj5t9/3),4dqyj5t9/9
-  job (4dqyj5t9/10),surgeon,2026-09-01,Ada (4dqyj5t9/3),4dqyj5t9/17
+  "dna:name",Mara,"",Ada (4dqyj5t9/3),4dqyj5t9/8
+  job (4dqyj5t9/9),surgeon,2026-09-01,Ada (4dqyj5t9/3),4dqyj5t9/16
 linked_by[1]{from,field,by,fact}:
-  Plans (4dqyj5t9/20),about (4dqyj5t9/22),Ada (4dqyj5t9/3),4dqyj5t9/25
+  Plans (4dqyj5t9/19),about (4dqyj5t9/21),Ada (4dqyj5t9/3),4dqyj5t9/24
 help[1]:
   dna datum show Mara --history --view main
 ```
@@ -144,10 +145,10 @@ dna thread read Plans
 `--direction` marks a message that asks agents to act.
 
 ```text
-members[1]{id,by,text}:
-  4dqyj5t9/27,Ada (4dqyj5t9/3),Book the train
+members[1]{id,by,"dna:text"}:
+  4dqyj5t9/26,Ada (4dqyj5t9/3),Book the train
 help[2]:
-  dna datum show 4dqyj5t9/27 --view main
+  dna datum show 4dqyj5t9/26 --view main
   dna thread post Plans <text> --by <your-identity> --view main
 ```
 

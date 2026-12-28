@@ -14,7 +14,7 @@ dna fact show Trip hotel
 
 ```text
 facts[1]{value,by,fact}:
-  Hilton,Ada (zcjqv7nq/3),zcjqv7nq/13
+  Hilton,Ada (zcjqv7nq/3),zcjqv7nq/12
 help[1]:
   dna fact show Trip hotel --history --view notebook
 ```
@@ -22,7 +22,7 @@ help[1]:
 Name that fact when you record the summary. Later the hotel changes:
 
 ```sh
-dna fact add Trip summary="Two nights at the Hilton" --derived-from zcjqv7nq/13
+dna fact add Trip summary="Two nights at the Hilton" --derived-from zcjqv7nq/12
 dna fact change Trip hotel=Ritz
 ```
 
@@ -34,9 +34,9 @@ dna datum search --stale
 
 ```text
 found[1]{datum,name,field,value,stale}:
-  zcjqv7nq/8,Trip,summary (zcjqv7nq/19),Two nights at the Hilton,"hotel was Hilton, now Ritz"
+  zcjqv7nq/7,Trip,summary (zcjqv7nq/18),Two nights at the Hilton,"hotel was Hilton, now Ritz"
 help[1]:
-  dna datum show zcjqv7nq/8 --view notebook
+  dna datum show zcjqv7nq/7 --view notebook
 ```
 
 A summary, an index entry and an agent's conclusion are all **derived from** something else, which means worked out from it. What they were worked out from are their **sources**. `dna datum show Trip` says that the summary is stale too, and `dna datum search --derived-from Trip` finds what was derived from the trip, or from a fact about it.
@@ -67,7 +67,7 @@ It is then derived from what holds now. A source that had ended gives way to the
 | DNA says | When |
 | --- | --- |
 | **Stale** | A source was corrected or erased, came to be in doubt, or gives something else now than when it was read. So is a text that was derived from a stale one |
-| **Unsure** | DNA cannot tell, such as when a source is by someone whose datums do not count, or is a version of something in another store |
+| **Unsure** | DNA cannot tell, such as when a source is a version of something in another store |
 | **Fresh** | Otherwise |
 
 `datum search --stale` lists the texts of which DNA is unsure after the stale ones, in a table `unsure` that says why. One example is a text that was derived from a thing of which nothing is recorded. Programs get the state `unknown` for these.
@@ -109,7 +109,7 @@ An agent can read, think for minutes, and only then capture. To have DNA notice 
 
 ## After a change
 
-A program that follows the changes of a store can hand all the datums of one change to the request `derived`, and gets every text that it reached. A change of whose datums count, or of the order of a timeline, is the exception: ask without naming a datum then.
+A program that follows the changes of a store can hand all the datums of one change to the request `derived`, and gets every text that it reached. A change of what the view includes, or of the order of a timeline, is the exception: ask without naming a datum then.
 
 ## Mentioning is not deriving
 

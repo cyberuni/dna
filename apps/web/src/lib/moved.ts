@@ -1,12 +1,16 @@
 /**
- * Parts of pages that are on other pages now. An address with such a part still leads there. The browser alone knows the
+ * Parts of pages that are on other pages now, or have another heading. An address with such a part still leads there. The browser alone knows the
  * part of an address, so a small script on the old page looks at it.
  */
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data'
 
 /** For each page, each heading that went, with the address that it has now, as seen from the old page. */
 export const moved: Record<string, Record<string, string>> = {
+	'concepts/asking': { 'who-counts': '#what-is-seen' },
+	'concepts/views': { 'another-view-for-the-same-people': '#include-and-take-out' },
 	'using/command-line': {
+		'say-who-speaks-and-who-counts': '#say-who-speaks-and-in-which-view',
+		'choose-what-counts': '#choose-what-is-shown',
 		search: '../../commands/datum/#search',
 		'remove-and-bring-back': '../../commands/datum/#remove-and-bring-back',
 		'erase-for-good': '../../commands/datum/#erase-for-good',

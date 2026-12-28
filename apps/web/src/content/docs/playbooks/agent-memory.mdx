@@ -11,7 +11,7 @@ You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-
 
 ## 1. Set up
 
-A view says whose facts count. This one is called `home`, and includes you and an agent called `helper`:
+What you record goes into a view, and an answer shows what is in it. This one is called `home`, and includes you and an agent called `helper`:
 
 ```sh
 export DNA_BY=Ada
@@ -19,7 +19,7 @@ dna view add home --include Ada --include helper
 export DNA_VIEW=home
 ```
 
-The two variables save typing. `DNA_BY` is who is writing, and `DNA_VIEW` is the view that the commands use. Put your own name in the place of Ada. If you have a view already, [Ada stays one person](/dna/concepts/views/#another-view-for-the-same-people) in both.
+The two variables save typing. `DNA_BY` is who is writing, and `DNA_VIEW` is the view that the commands use. Put your own name in the place of Ada. If you have a view already, [include it](/dna/concepts/views/#include-and-take-out) to see here what is in there.
 
 This uses your own store, which is the one that your agent will read. To practice first, [name another file](/dna/start/#2-use-a-store-for-practice).
 
@@ -40,9 +40,9 @@ datum: yga96qsz/11
 name: web server
 aliases: web-server
 by: Ada (yga96qsz/3)
-recorded_at: "2026-12-27T03:52:48.393885Z"
+recorded_at: "2026-12-28T12:59:18.413300Z"
 facts[3]{field,value,by,fact}:
-  name,web server,Ada (yga96qsz/3),yga96qsz/12
+  "dna:name",web server,Ada (yga96qsz/3),yga96qsz/12
   os (yga96qsz/15),Ubuntu 22.04,Ada (yga96qsz/3),yga96qsz/18
   ssh port (yga96qsz/19),2222,Ada (yga96qsz/3),yga96qsz/22
 linked_by: "0 facts link to \"web-server\""
@@ -61,8 +61,8 @@ dna fact show web-server os --history
 
 ```text
 facts[2]{value,since,until,became,into,by,fact}:
-  Ubuntu 24.04,"2026-12-27T03:52:48.514821Z","",holds,"",Ada (yga96qsz/3),yga96qsz/24
-  Ubuntu 22.04,"","2026-12-27T03:52:48.514821Z",changed,yga96qsz/24,Ada (yga96qsz/3),yga96qsz/18
+  Ubuntu 24.04,"2026-12-28T12:59:18.495979Z","",holds,"",Ada (yga96qsz/3),yga96qsz/24
+  Ubuntu 22.04,"","2026-12-28T12:59:18.495979Z",changed,yga96qsz/24,Ada (yga96qsz/3),yga96qsz/18
 ```
 
 | When | Say |

@@ -16,11 +16,14 @@ const headings = (page: string) =>
 
 /** Every part that a page had before its commands got pages of their own. */
 const before = {
+	'concepts/views': ['another-view-for-the-same-people', 'a-schema-guides-it-does-not-fence'],
+	'concepts/asking': ['four-settings', 'who-counts', 'state', 'by-words', 'following-connections', 'following-changes'],
 	'using/command-line': [
 		'commands',
 		'write-a-fact',
 		'name-things',
 		'say-who-speaks-and-who-counts',
+		'choose-what-counts',
 		'search',
 		'remove-and-bring-back',
 		'erase-for-good',

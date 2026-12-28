@@ -19,7 +19,7 @@ These groups have no page of their own yet. For every option of a command, run i
 | Give an agent the store | `dna mcp` and `dna skill`, described under [Agents](/dna/using/agents/) |
 | Read these pages in the terminal | `dna docs`. They fit the version that is installed |
 
-The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-who-counts).
+The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-in-which-view).
 
 ## Begin
 
@@ -29,7 +29,7 @@ DNA records who says each thing, so a new store begins with your name:
 dna init --by Ada
 ```
 
-This makes you and the first view, which is called `main` and includes you. In a store that has views already it makes nothing: it tells you the first one that includes you, and offers the same next steps. [Get started](/dna/start/#3-say-who-you-are) goes on from here, and [`dna view`](/dna/commands/view/) has the commands for more views.
+This makes you and the first view, which is called `main`. In a store that has views already it makes nothing: it tells you which there are, and offers next steps. [Get started](/dna/start/#3-say-who-you-are) goes on from here, and [`dna view`](/dna/commands/view/) has the commands for more views.
 
 ## Lists
 
@@ -39,15 +39,15 @@ This makes you and the first view, which is called `main` and includes you. In a
 dna datum add Groceries --alias groceries
 dna set add groceries --name Milk
 dna set add groceries --name Bread
-dna set show groceries --field name
+dna set show groceries --field dna:name
 ```
 
 ```text
-members[2]{id,by,name}:
-  a846vgm5/17,Ada (a846vgm5/3),Milk
-  a846vgm5/21,Ada (a846vgm5/3),Bread
+members[2]{id,by,"dna:name"}:
+  a846vgm5/12,Ada (a846vgm5/3),Milk
+  a846vgm5/16,Ada (a846vgm5/3),Bread
 help[2]:
-  dna datum show a846vgm5/17 --view notebook
+  dna datum show a846vgm5/12 --view notebook
   dna set add groceries --name <name> --by <your-identity> --view notebook
 ```
 
@@ -58,6 +58,7 @@ help[2]:
 A message belongs to a thread, and a thread can be about anything. A message can wait for one or more people or agents:
 
 ```sh
+dna datum add Ben
 dna datum add Builds
 dna thread post Builds 'May I delete the old build?' --awaits Ben
 dna inbox --by Ben
@@ -65,15 +66,15 @@ dna inbox --by Ben
 
 ```text
 messages[1]{id,threads,by,text,recorded_at}:
-  a846vgm5/28,a846vgm5/25,Ada (a846vgm5/3),May I delete the old build?,"2026-12-27T05:44:54.918706Z"
+  a846vgm5/26,a846vgm5/23,Ada (a846vgm5/3),May I delete the old build?,"2026-12-28T12:59:06.026610Z"
 help[2]:
-  dna thread post a846vgm5/25 <text> --by Ben --answers a846vgm5/28 --view notebook
-  dna thread read a846vgm5/25 --view notebook
+  dna thread post a846vgm5/23 <text> --by Ben --answers a846vgm5/26 --view notebook
+  dna thread read a846vgm5/23 --view notebook
 ```
 
 It stays in the inbox of each of them, which the [dashboard](/dna/using/dashboard/#see-what-waits-for-you) shows too, until that person answers it, or says it is dealt with. An answer by anybody else leaves it there. DNA wakes nobody: an agent sees it when it asks. [Hand work to an agent](/dna/playbooks/hand-work-to-an-agent/) shows a whole talk.
 
-To say only that a message refers to somebody, add a fact: `dna fact add <message> mentions=@Ben`. It waits for nothing, and tells nobody.
+To say only that a message refers to somebody, add a fact: `dna fact add <message> dna:mentions=@Ben`. It waits for nothing, and tells nobody.
 
 ## What changed
 
@@ -108,14 +109,15 @@ It updates a DNA that was installed from a release. One that you built with carg
 {
   "do": "capture",
   "by": "7f3k9m2q/3",
+  "view": "work",
   "datums": [
     { "key": "ann" },
-    { "content": "Ann", "connects": { "subject": "#ann", "field": "name" } }
+    { "content": "Ann", "connects": { "subject": "#ann", "field": "dna:name" } }
   ]
 }
 ```
 
-`by` is the identity of who says it. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
+`by` is the identity of who says it, and `view` is where it is recorded. A word of DNA itself begins with `dna:`. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
 
 ### Capture something only if it is not there yet
 
@@ -125,6 +127,7 @@ Two agents that look first and capture then can both find nothing, and both capt
 {
   "do": "capture",
   "by": "7f3k9m2q/3",
+  "view": "work",
   "unless": [{ "do": "state", "thing": "7f3k9m2q/1040", "field": "7f3k9m2q/1041", "asked": { "view": "work" } }],
   "datums": [{ "content": "unit 3", "connects": { "subject": "7f3k9m2q/1040", "field": "7f3k9m2q/1041" } }]
 }

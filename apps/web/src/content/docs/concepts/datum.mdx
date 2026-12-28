@@ -14,19 +14,19 @@ dna datum show Mara
 ```
 
 ```text
-datum: kf00kkbe/8
+datum: kf00kkbe/7
 name: Mara
 by: Ada (kf00kkbe/3)
-recorded_at: "2026-12-27T03:46:42.138739Z"
+recorded_at: "2026-12-28T12:59:10.076261Z"
 facts[2]{field,value,by,fact}:
-  name,Mara,Ada (kf00kkbe/3),kf00kkbe/9
-  job (kf00kkbe/10),nurse,Ada (kf00kkbe/3),kf00kkbe/13
+  "dna:name",Mara,Ada (kf00kkbe/3),kf00kkbe/8
+  job (kf00kkbe/9),nurse,Ada (kf00kkbe/3),kf00kkbe/12
 linked_by: "0 facts link to \"Mara\""
 help[1]:
   dna datum show Mara --history --view notebook
 ```
 
-Mara is one datum, `kf00kkbe/8`. Her name is another, `kf00kkbe/9`. So are the field "job", `kf00kkbe/10`, and the fact that she is a nurse, `kf00kkbe/13`. Ada, who said it, is one too.
+Mara is one datum, `kf00kkbe/7`. Her name is another, `kf00kkbe/8`. So are the field "job", `kf00kkbe/9`, and the fact that she is a nurse, `kf00kkbe/12`. Ada, who said it, is one too.
 
 ## What a datum consists of
 
@@ -55,13 +55,13 @@ The identities here are words, to make the table easy to read. There is one kind
 
 If Mara's job were inside her datum, changing the job would mean changing Mara. Attached as a fact, the job can be corrected, disputed, dated, or limited to one story, while everything that points at Mara still does.
 
-What a thing is called is a fact as well, in the field `name`. What a message says is a fact in the field `text`. So a message can be edited and keep its place in the thread, and its replies.
+What a thing is called is a fact as well, in the field `dna:name`. What a message says is a fact in the field `dna:text`. So a message can be edited and keep its place in the thread, and its replies.
 
 ## Roles and fields are datums
 
 A role says what part a connected datum plays. A field says what kind of fact it is. Both are datums, so they can be described, translated, or matched to another store's name for the same thing.
 
-DNA begins with a small [vocabulary](https://github.com/cyberuni/dna/blob/main/spec.md#the-starting-vocabulary) of them, such as `subject`, `field` and `member`. You make the others yourself.
+DNA begins with a small [vocabulary](https://github.com/cyberuni/dna/blob/main/spec.md#the-starting-vocabulary) of them, such as `subject`, `field` and `member`. You make the others yourself. A field or a type of DNA itself has a name that begins with `dna:`, such as `dna:name`, so that yours can have any other name.
 
 ## Coarse first, refined later
 

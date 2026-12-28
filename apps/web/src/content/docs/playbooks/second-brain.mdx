@@ -60,11 +60,11 @@ for tool in ruff eslint prettier biome; do dna set add quality $tool; done
 ```
 
 ```sh
-dna set show quality --field name --field note
+dna set show quality --field dna:name --field note
 ```
 
 ```text
-members[4]{id,by,name,note}:
+members[4]{id,by,"dna:name",note}:
   hbzb7q9x/67,Ada (hbzb7q9x/3),ruff,Lints and formats Python.
   hbzb7q9x/77,Ada (hbzb7q9x/3),eslint,Finds problems in JavaScript. Set up in a .eslintrc file.
   hbzb7q9x/82,Ada (hbzb7q9x/3),prettier,Formats code.
@@ -82,10 +82,10 @@ dna fact add fzf "works with"=@fd
 dna fact add biome replaces=@eslint replaces=@prettier
 ```
 
-What you learned can be about several things at once. Write it as a note of its own, with a name, the sentence as its `text`, and a link to each thing:
+What you learned can be about several things at once. Write it as a note of its own, with a name, the sentence as its `dna:text`, and a link to each thing:
 
 ```sh
-dna datum add "Same author" text="bat, fd and hyperfine have the same author." about=@bat about=@fd about=@hyperfine
+dna datum add "Same author" dna:text="bat, fd and hyperfine have the same author." about=@bat about=@fd about=@hyperfine
 ```
 
 `dna datum show` shows all about one thing, with what links to it and the topics that it is in:
@@ -98,13 +98,13 @@ dna datum show fd
 datum: hbzb7q9x/22
 name: fd
 by: Ada (hbzb7q9x/3)
-recorded_at: "2026-12-26T02:26:39.944600Z"
+recorded_at: "2026-12-28T12:59:22.738469Z"
 facts[3]{field,value,by,fact}:
-  name,fd,Ada (hbzb7q9x/3),hbzb7q9x/23
+  "dna:name",fd,Ada (hbzb7q9x/3),hbzb7q9x/23
   url (hbzb7q9x/13),"https://github.com/sharkdp/fd",Ada (hbzb7q9x/3),hbzb7q9x/24
   note (hbzb7q9x/17),Finds files by their names. Simpler than find.,Ada (hbzb7q9x/3),hbzb7q9x/25
 linked_by[2]{from,field,by,fact}:
-  Same author (hbzb7q9x/140),about (hbzb7q9x/143),Ada (hbzb7q9x/3),hbzb7q9x/147
+  Same author (hbzb7q9x/146),about (hbzb7q9x/149),Ada (hbzb7q9x/3),hbzb7q9x/153
   fzf (hbzb7q9x/37),works with (hbzb7q9x/135),Ada (hbzb7q9x/3),hbzb7q9x/138
 member_of[1]{set,by,membership}:
   Terminal tools (hbzb7q9x/92),Ada (hbzb7q9x/3),hbzb7q9x/99
@@ -153,8 +153,8 @@ dna fact show eslint note --history
 
 ```text
 facts[2]{value,since,until,became,into,by,fact}:
-  Finds problems in JavaScript. Set up in eslint.config.js.,2024-04-05,"",holds,"",Ada (hbzb7q9x/3),hbzb7q9x/153
-  Finds problems in JavaScript. Set up in a .eslintrc file.,"",2024-04-05,changed,hbzb7q9x/153,Ada (hbzb7q9x/3),hbzb7q9x/80
+  Finds problems in JavaScript. Set up in eslint.config.js.,2024-04-05,"",holds,"",Ada (hbzb7q9x/3),hbzb7q9x/156
+  Finds problems in JavaScript. Set up in a .eslintrc file.,"",2024-04-05,changed,hbzb7q9x/156,Ada (hbzb7q9x/3),hbzb7q9x/80
 ```
 
 A search looks at what holds now, so the old file name finds nothing:

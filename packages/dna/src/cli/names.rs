@@ -9,7 +9,7 @@ use super::{
     steps::{called, written, REST},
     word_beside::{self, WordBeside},
 };
-use crate::service::{caseless, field_named_by, has_word, is_a_word, is_reserved, renamed, reserved, Client};
+use crate::service::{caseless, field_named_by, has_word, is_reserved, renamed, reserved, Client};
 use serde_json::{json, Value};
 use std::{
     cell::{Cell, RefCell},
@@ -216,14 +216,6 @@ impl<'a> Names<'a> {
             Ok(answer) => Ok(answer["datums"][0]["id"].as_str().map(Into::into)),
             Err(refused) if refused["cause"] == "not-an-identity" => Ok(None),
             Err(refused) => Err(refused.into()),
-        }
-    }
-
-    /// What a text stands for where only a role does: a word of DNA by its plain name, or else a datum (store#K74).
-    pub fn role(&self, text: &str) -> Result<String, Stop> {
-        match is_a_word(&text.replace('-', "_")) {
-            true => Ok(text.replace('-', "_")),
-            false => self.datum(text),
         }
     }
 

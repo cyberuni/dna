@@ -31,7 +31,7 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 13;
+const SPEAKS: u32 = 14;
 
 /// Whether a command needs a view and names none.
 fn needs_a_view(typed: &[&str]) -> bool {
@@ -2161,28 +2161,33 @@ fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
     let me = place.me();
     let thread = place.note("thread", &me).unwrap()["ids"][0].clone();
     let thread = thread.as_str().unwrap();
-    let post = |text: &str, more: &[&str]| {
-        let answer = place.dna(&[&["thread", "post", thread, text, "--by", &me], more].concat())?;
+    let post = |text: &str, more: Value| {
+        let mut post = json!({ "do": "post", "thread": thread, "text": text, "by": me, "view": "chat" });
+        for (part, value) in more.as_object().into_iter().flatten() {
+            post[part] = value.clone();
+        }
+        let answer = place.dna(&["do", &post.to_string()])?;
         Ok::<_, Value>(answer["message"].as_str().unwrap().to_owned())
     };
-    let one = post("one", &[]).unwrap();
-    let two = post("two", &[]).unwrap();
+    let one = post("one", json!({})).unwrap();
+    let two = post("two", json!({})).unwrap();
     let view = place.dna(&["view", "list"]).unwrap()["views"][0]["name"].clone();
     let unless =
         json!({ "do": "connecting", "connects": [{ "role": "answers", "to": one }], "asked": { "view": view } });
-    let answer = ["--answers", &one, "--unless", &unless.to_string()];
-    let yes = post("yes", &answer).unwrap();
-    let refused = post("yes", &answer).unwrap_err();
+    let answer = json!({ "answers": one, "unless": [unless] });
+    let yes = post("yes", answer.clone()).unwrap();
+    let refused = post("yes", answer).unwrap_err();
     assert_eq!(
         (&refused["cause"], &refused["found"]),
         (&json!("already-there"), &json!([yes]))
     );
 
-    let left = |more: &[&str]| {
-        let sets = place
-            .dna(&[&["set", "show", thread, "--view", view.as_str().unwrap()], more].concat())
-            .unwrap()["sets"]
-            .clone();
+    let left = |more: Value| {
+        let mut members = json!({ "do": "members", "set": thread, "asked": { "view": view } });
+        for (part, value) in more.as_object().into_iter().flatten() {
+            members[part] = value.clone();
+        }
+        let sets = place.dna(&["do", &members.to_string()]).unwrap()["sets"].clone();
         let id = |one: &Value| one["id"].as_str().unwrap().to_owned();
         sets[0]["members"]
             .as_array()
@@ -2191,10 +2196,13 @@ fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
             .map(id)
             .collect::<Vec<_>>()
     };
-    assert_eq!(left(&["--without", "answers"]), [two.clone(), yes.clone()]);
-    assert_eq!(left(&["--after", &one]), [two.clone(), yes.clone()]);
-    let mine = json!({ "role": "recorded", "connects": [{ "role": "by", "to": me }] }).to_string();
-    assert_eq!(left(&["--without", &mine]), Vec::<String>::new());
+    assert_eq!(
+        left(json!({ "without": [{ "role": "answers" }] })),
+        [two.clone(), yes.clone()]
+    );
+    assert_eq!(left(json!({ "after": one })), [two.clone(), yes.clone()]);
+    let mine = json!({ "role": "recorded", "connects": [{ "role": "by", "to": me }] });
+    assert_eq!(left(json!({ "without": [mine] })), Vec::<String>::new());
     let asked = json!({
         "do": "connecting", "connects": [{ "to": one }], "without": [{ "role": "answers" }], "asked": { "view": view },
     });
@@ -2400,11 +2408,7 @@ fn a_service_goes_on_when_it_cannot_work_with_a_program() {
     let add = json!({ "by": me, "datums": [{ "content": "refused" }] });
 
     // One from before the prefix would put a name in a field of a person, and is too old (store#R1256).
-    for (part, number) in [
-        ("speaks", SPEAKS),
-        ("oldest_program", SPEAKS),
-        ("oldest_service", SPEAKS),
-    ] {
+    for (part, number) in [("speaks", SPEAKS), ("oldest_program", 13), ("oldest_service", SPEAKS)] {
         assert_eq!(place.door()[part], json!(number), "store#R1256: {part}");
     }
     // The program is too old.
@@ -2475,7 +2479,7 @@ fn what_a_service_does_not_have_is_named() {
         assert_eq!(refused["cause"], "not-understood");
         message(&refused).to_owned()
     };
-    let why = answer(&["thread", "list"]);
+    let why = answer(&["do", r#"{"do":"threads"}"#]);
     assert!(why.contains("0.0.0") && why.contains("`threads`"), "R557: {why}");
     assert!(
         why.contains("dna service restart"),
@@ -2489,7 +2493,7 @@ fn what_a_service_does_not_have_is_named() {
     let door_file = service.folder.path().join("a.dna.door");
     let door = fs::read_to_string(&door_file).unwrap().replace("0.0.0", "999.0.0");
     fs::write(&door_file, door).unwrap();
-    let why = answer(&["thread", "list"]);
+    let why = answer(&["do", r#"{"do":"threads"}"#]);
     assert!(why.contains("`threads`") && !why.contains("restart"), "R557: {why}");
 }
 
@@ -2862,13 +2866,12 @@ fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
     let thread = made["ids"][0].as_str().unwrap();
     let store = place.store().with_extension("copy.dna");
     let copy = store.to_str().unwrap();
-    let typed: [&[&str]; 11] = [
+    let typed: [&[&str]; 10] = [
         &["view", "add", "other", "--by", "dna:awaits"],
         &["view", "add", "other", "--by", "dna:read-to"],
         &["view", "add", "other", "--by", &me, "--include", "dna:awaits"],
-        &["thread", "post", thread, "hi", "--by", "dna:awaits"],
-        &["thread", "post", thread, "hi", "--by", "dna:read-to"],
-        &["thread", "post", thread, "hi", "--by", &me, "--awaits", "dna:awaits"],
+        &["fact", "add", thread, "a=b", "--by", "dna:awaits"],
+        &["fact", "add", thread, "a=b", "--by", "dna:read-to"],
         &["datum", "add", "x", "--by", "dna:awaits"],
         &["datum", "erase", thread, "--by", "dna:awaits"],
         &["do", r#"{"do":"drop","by":"dna:awaits","view":"chat"}"#],

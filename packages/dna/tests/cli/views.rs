@@ -284,7 +284,6 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
         &["set"],
         &["change"],
         &["alias"],
-        &["thread"],
         &["change", "list"],
         &["change", "recent"],
         &["change", "list", "--follow"],
@@ -309,9 +308,6 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
         &["fact", "change", fact, "big", "--by", me],
         &["fact", "correct", fact, "big", "--by", me],
         &["fact", "remove", fact, "--by", me],
-        &["thread", "list"],
-        &["thread", "read", milk],
-        &["thread", "post", milk, "Hello", "--by", me],
     ] {
         let told = ada.place.run_in("nothing", typed);
         assert!(
@@ -498,14 +494,7 @@ fn a_store_without_a_view_leads_to_init() {
     assert!(told.out.contains("--by") && told.out.contains("DNA_BY"), "{}", told.out);
     assert_eq!(help(&told)[0], INIT);
     assert!(!place.store().exists(), "nothing was made to find that out");
-    for typed in [
-        &[][..],
-        &["view"],
-        &["view", "list"],
-        &["datum"],
-        &["alias"],
-        &["thread"],
-    ] {
+    for typed in [&[][..], &["view"], &["view", "list"], &["datum"], &["alias"]] {
         let told = place.run(typed);
         assert_eq!(told.status, 0, "{typed:?}: {}", told.out);
         assert!(help(&told).contains(&INIT.into()), "{typed:?}: {}", told.out);
@@ -518,7 +507,6 @@ fn a_store_without_a_view_leads_to_init() {
         &["fact", "show", "x"],
         &["set", "show", "x"],
         &["alias", "list"],
-        &["thread", "list"],
         &["inbox", "--by", "Ada"],
         &["datum", "add", "milk", "--by", "Ada", "--view", "general"],
         &["view", "show", "general"],
@@ -552,7 +540,6 @@ fn the_only_view_is_named_too() {
         &["fact", "change", "Milk", "price=3", "--by", "Ada"],
         &["alias", "add", "Milk", "n", "--by", "Ada"],
         &["set", "add", "m", "--name", "Oat milk", "--by", "Ada"],
-        &["thread", "post", "m", "Buy it", "--by", "Ada"],
         &["fact", "show", "m"],
         &["set", "show", "m"],
         &["inbox", "--by", "Ada"],
@@ -594,8 +581,6 @@ fn all_needs_no_view() {
         &["fact", "show", "Car", "color", "--history"],
         &["set", "show", "my-car"],
         &["set", "show", "my-car", "--depth", "2"],
-        &["thread", "read", "my-car"],
-        &["thread", "list"],
         &["alias", "list"],
         &["inbox", "--by", &ada.me],
     ] {
@@ -1020,7 +1005,6 @@ fn nothing_is_recorded_in_a_removed_view() {
         &["fact", "remove", &price],
         &["alias", "add", &milk, "m"],
         &["set", "add", &milk, "--name", "Oat"],
-        &["thread", "post", &milk, "hello"],
         &["datum", "remove", &milk],
         &["view", "add", "new", "--include", &ada],
     ] {

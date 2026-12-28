@@ -1,10 +1,10 @@
 //! What is left: a question without what something else is attached to, from after a datum on.
 
-use super::{Made, Network, Place, Reader, Refusal, Which};
-use crate::datum::{vocabulary as v, Id, Recording};
+use super::{search::is_equal, Made, Network, Place, Reader, Refusal, Which};
+use crate::datum::{vocabulary as v, Content, Id, Recording};
 
 /// Leaves out a datum that something connects in this role, when that one also connects all the others.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct Condition {
     pub role: Id,
     pub others: Vec<(Option<Id>, Id)>,
@@ -12,6 +12,21 @@ pub struct Condition {
     pub step: Option<Id>,
     /// Find only what was captured by one that the datum itself connects in this role, also when there is a step.
     pub author: Option<Id>,
+    /// Count only a fact whose value this fits, as it does in a search (R1062). It goes with a datum in the role `field`.
+    pub content: Option<Content>,
+}
+
+/// As `Only` below, so a part that came later is only told where it says something.
+impl std::fmt::Debug for Condition {
+    fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut told = to.debug_struct("Condition");
+        told.field("role", &self.role).field("others", &self.others);
+        told.field("step", &self.step).field("author", &self.author);
+        if let Some(content) = &self.content {
+            told.field("content", content);
+        }
+        told.finish()
+    }
 }
 
 #[derive(Clone, PartialEq, Default)]
@@ -21,6 +36,8 @@ pub struct Only {
     pub which: Option<Which>,
     /// Also what connects a datum that was merged with the one that is asked about.
     pub merged_too: bool,
+    /// With what was corrected, also what ran out by its own end.
+    pub ended_too: bool,
     pub after: Option<Id>,
 }
 
@@ -35,6 +52,9 @@ impl std::fmt::Debug for Only {
         }
         if self.merged_too {
             told.field("merged_too", &true);
+        }
+        if self.ended_too {
+            told.field("ended_too", &true);
         }
         told.finish()
     }
@@ -118,6 +138,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             // The author is on the recording, which no condition can reach from what is looked at (R910).
             if authors.is_some() && !self.recording(by)?.as_ref().is_some_and(is_by) {
                 continue;
+            }
+            if let Some(content) = &condition.content {
+                if !self.held(by)?.content().is_some_and(|held| is_equal(held, content)) {
+                    continue;
+                }
             }
             self.whoever_matches(by, &named, false, scope, &mut found)?;
             if !found.is_empty() {

@@ -3,7 +3,7 @@
 use super::{
     gone::REMOVED,
     run::SHOWN,
-    steps::{called, written, Steps, ERASURES, IDENTITY, NAME, TEXT, VIEW},
+    steps::{called, written, Steps, ERASURES, IDENTITY, NAME, VIEW},
 };
 use crate::service::{for_a_reader, has_word};
 use serde_json::{json, Map, Value};
@@ -22,8 +22,6 @@ pub struct How<'a> {
     pub said: &'a dyn Fn(&str) -> Vec<Value>,
     /// How the command named a datum, to name it the same way in the next one.
     pub typed: &'a dyn Fn(&str) -> String,
-    /// The members are read as a thread.
-    pub thread: bool,
     /// A person reads it, so views are shown as a tree.
     pub text: bool,
 }
@@ -91,7 +89,7 @@ pub fn show(action: &str, answer: Value, how: &How<'_>, shown: &mut Shown<'_>) {
         "new-view" => {
             whole(answer, &[], shown);
             let name = text(&how.request["name"]);
-            shown.steps.offer(&["thread", "list"], Some(&name));
+            shown.steps.offer(&["datum"], Some(&name));
         }
         "capture" => {
             whole(answer, &[("ids", "0 datums captured")], shown);
@@ -497,10 +495,11 @@ fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     }
     match first {
         Some(first) => {
-            shown.steps.offer(&["thread", "read", &first], view);
-            shown
-                .steps
-                .offer(&["thread", "post", &first, TEXT, "--by", IDENTITY], view.or(Some(VIEW)));
+            shown.steps.offer(&["set", "show", &first], view.or(Some(VIEW)));
+            shown.steps.offer(
+                &["set", "add", &first, "--name", NAME, "--by", IDENTITY],
+                view.or(Some(VIEW)),
+            );
         }
         None => shown
             .steps
@@ -645,14 +644,9 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     }
     let set = (how.typed)(&set);
     let set = written(&set);
-    match how.thread {
-        true => shown
-            .steps
-            .offer(&["thread", "post", &set, TEXT, "--by", IDENTITY], view),
-        false => shown
-            .steps
-            .offer(&["set", "add", &set, "--name", NAME, "--by", IDENTITY], view),
-    }
+    shown
+        .steps
+        .offer(&["set", "add", &set, "--name", NAME, "--by", IDENTITY], view);
 }
 
 fn connecting(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {

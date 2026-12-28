@@ -16,6 +16,7 @@ mod new_datum;
 mod offers;
 mod old_answer;
 mod old_datum;
+mod old_thread;
 #[cfg(test)]
 mod options;
 mod remove;
@@ -28,6 +29,7 @@ mod stale;
 mod steps;
 mod teach;
 mod views;
+mod was_member;
 mod word_beside;
 
 pub use run::run;
@@ -37,6 +39,7 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use facts::FactDo;
 use names::Names;
 use old_answer::AnswerDo;
+use old_thread::ThreadDo;
 use run::Stop;
 use serde_json::{json, Map, Value};
 use sets::SetDo;
@@ -84,40 +87,17 @@ impl Part {
         }
         json!({ "from": self.from, "most": self.most })
     }
-}
 
-/// What is left: for what still needs someone.
-#[derive(Args)]
-struct Only {
-    /// Leave out what some datum connects in this role, such as `answers`. For more, write the condition as JSON, such
-    /// as '{"role":"subject","connects":[{"role":"field","to":"<field>"}]}' for what has a fact in that field
-    #[arg(long, value_name = "ROLE")]
-    without: Vec<String>,
-    /// Begin after this datum, such as the last message you read
-    #[arg(long, value_name = "DATUM")]
-    after: Option<String>,
-}
-
-impl Only {
-    /// The conditions that are written as JSON, which are read before anything is asked.
-    fn written(&self) -> impl Iterator<Item = &String> {
-        self.without.iter().filter(|text| text.starts_with('{'))
-    }
-
-    fn put(&self, request: &mut Value, names: &Names<'_>, written: &[Value]) -> Result<(), Stop> {
-        let mut written = written.iter();
-        let condition = |text: &String| match text.starts_with('{') {
-            true => Ok(written.next().cloned().unwrap_or_default()),
-            false => Ok(json!({ "role": names.role(text)? })),
-        };
-        request["without"] = self
-            .without
-            .iter()
-            .map(condition)
-            .collect::<Result<Vec<_>, Stop>>()?
-            .into();
-        request["after"] = names.optional(self.after.as_ref())?.into();
-        Ok(())
+    /// The same options in a command that is offered.
+    fn words(&self) -> Vec<steps::Word> {
+        let mut words = vec![];
+        for (flag, value) in [
+            ("--part", self.from.clone()),
+            ("--most", self.most.map(|most| most.to_string())),
+        ] {
+            words.extend(value.into_iter().flat_map(|value| facts::command(&[flag, &value])));
+        }
+        words
     }
 }
 
@@ -154,8 +134,8 @@ enum What {
         #[command(subcommand)]
         what: Option<SetDo>,
     },
-    /// Threads of messages
-    #[command(args_conflicts_with_subcommands = true)]
+    /// The group of 0.1.0 for lists of messages
+    #[command(args_conflicts_with_subcommands = true, hide = true)]
     Thread {
         /// The view in use, by name or identity
         #[arg(long, env = "DNA_VIEW")]
@@ -340,45 +320,6 @@ enum DatumDo {
 }
 
 #[derive(Subcommand)]
-enum ThreadDo {
-    /// List the threads, the one with the newest message first
-    List {
-        #[arg(long)]
-        most: Option<usize>,
-        #[command(flatten)]
-        asked: Asked,
-    },
-    /// Read the messages of a thread, in order
-    Read(Box<sets::Read>),
-    /// Post a message at the end of a thread
-    Post {
-        thread: String,
-        text: String,
-        /// Who says it
-        #[arg(long, env = "DNA_BY")]
-        by: String,
-        /// The view in use, by name or identity
-        #[arg(long, env = "DNA_VIEW")]
-        view: Option<String>,
-        /// Agents are to act on it
-        #[arg(long)]
-        direction: bool,
-        /// The message it answers
-        #[arg(long)]
-        answers: Option<String>,
-        /// Somebody it waits for. It then shows in that person's inbox
-        #[arg(long, value_name = "PERSON")]
-        awaits: Vec<String>,
-        /// The story or supposition it belongs to
-        #[arg(long)]
-        claimed_in: Option<String>,
-        /// Post nothing when this question, written as JSON, finds something
-        #[arg(long)]
-        unless: Vec<String>,
-    },
-}
-
-#[derive(Subcommand)]
 enum ChangeDo {
     /// Show what changed since a point
     List {
@@ -433,19 +374,7 @@ enum Control {
 fn field_is_a_fact_command(thing: &str, field: &str, history: bool, asked: &Asked) -> run::Stop {
     let word = |text: &str| steps::Word::from(text.to_owned());
     let mut words: Vec<_> = ["fact", "show", thing, field].into_iter().map(word).collect();
-    for (flag, value) in [("--at", &asked.at), ("--recorded-by", &asked.recorded_by)] {
-        if let Some(value) = value {
-            words.extend([word(flag), word(value)]);
-        }
-    }
-    for (flag, all) in [("--scope", &asked.scopes), ("--only", &asked.only)] {
-        for value in all {
-            words.extend([word(flag), word(value)]);
-        }
-    }
-    if asked.all {
-        words.push(word("--all"));
-    }
+    words.extend(asked.words());
     if history {
         words.push(word("--history"));
     }
@@ -477,6 +406,19 @@ struct Asked {
 }
 
 impl Asked {
+    /// The same options in a command that is offered, but for the view, which each offer carries.
+    fn words(&self) -> Vec<steps::Word> {
+        let mut words = vec![];
+        for (flag, value) in [("--at", &self.at), ("--recorded-by", &self.recorded_by)] {
+            words.extend(value.iter().flat_map(|value| facts::command(&[flag, value])));
+        }
+        for (flag, all) in [("--scope", &self.scopes), ("--only", &self.only)] {
+            words.extend(all.iter().flat_map(|value| facts::command(&[flag, value])));
+        }
+        words.extend(self.all.then(|| "--all".into()));
+        words
+    }
+
     /// What `--only` names, as it was typed: `what Ann or Ben recorded`.
     fn recorded_by_these(&self) -> Option<String> {
         (!self.only.is_empty()).then(|| format!("what {} recorded", self.only.join(" or ")))

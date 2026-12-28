@@ -170,7 +170,7 @@ fn a_note_and_a_message_are_shown_with_what_they_say() {
     assert!(told.out.contains("0 facts hold about"), "R1046, R580: {}", told.out);
     ada.follow_all(&told);
     let thread = ada.add(&["Plans"]);
-    let message = text(&ada.json(&["thread", "post", &thread, "Shall we?", "--awaits", "Ada"])["message"]);
+    let message = ada.post(&thread, "Shall we?", json!({ "awaits": [ada.me] }));
     let told = ada.run(&["datum", "show", &message]);
     assert!(
         table(&told.out, "facts")[0].starts_with("\"dna:text\",Shall we?,"),

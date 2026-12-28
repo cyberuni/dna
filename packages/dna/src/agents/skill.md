@@ -1,6 +1,6 @@
 ## From the command line
 
-Use DNA for what should outlast this session: people, projects, machines, plans, decisions, lists, talk with people and other agents, and what you worked out.
+Use DNA for what should outlast this session: people, projects, machines, plans, decisions, lists, messages, and what you worked out.
 
 ### Say who you are
 
@@ -14,10 +14,10 @@ A view shows what was recorded in it and what it includes. It does not decide wh
 dna init --by <user>
 ```
 
-When the view does not know you yet, include yourself:
+When the store does not know you yet, add yourself:
 
 ```sh
-dna view change <view> --include <you> --by <user>
+dna datum add <you> --by <user> --view <view>
 ```
 
 Then set `DNA_VIEW` to the view and `DNA_BY` to your name, or add `--view <view>`, and `--by <you>` where a command records something. The commands below leave both out.
@@ -29,7 +29,6 @@ Nothing is recorded or shown without a view. For a person, such as in `--by`, gi
 ```sh
 dna datum search web server
 dna datum show server:web
-dna thread list
 dna change recent
 ```
 
@@ -87,22 +86,23 @@ dna datum show server:web --recorded-by <point>
 dna datum add Groceries --alias list:groceries
 dna set add list:groceries --name Milk --alias item:milk
 dna fact add item:milk done=true
-dna set show list:groceries --without-field done
+dna set show list:groceries --without done=true
 ```
 
-Any value of `done` leaves the member out.
+`--without done` leaves out any value. `--history` adds what was on the list before.
 
-### Talk in a thread
+### Leave a message
+
+A thread is a list of messages.
 
 ```sh
-dna datum add Plans --alias thread:plans
-dna thread post thread:plans 'Shall we ship?' --awaits <person>
-dna thread read thread:plans --part last --most 20
+dna datum add 'Ship it?' dna:text='Shall we ship?' dna:awaits=@<person> --alias ask:ship
+dna set add list:plans ask:ship
+dna set show list:plans --part last --most 20
 dna inbox
-dna thread post thread:plans 'Yes' --answers <message>
 ```
 
-`inbox` lists what waits for you. `--direction` on a post asks agents to act. To end a wait without an answer, run `dna datum show <message>`, take the identity under `fact` in the row whose field is `dna:awaits`, and run `dna fact add <fact> 'dna:dealt_with'=true`.
+`inbox` lists what waits for you, and offers the request that answers it. To end a wait without an answer, run `dna datum show <message>`, take the identity under `fact` in the row whose field is `dna:awaits`, and run `dna fact add <fact> 'dna:dealt_with'=true`.
 
 ### Keep what you worked out
 

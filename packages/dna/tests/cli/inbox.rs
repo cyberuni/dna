@@ -13,9 +13,10 @@ fn the_inbox_lists_what_waits_the_longest_first() {
         empty.starts_with("messages: 0 messages wait for Ben\n"),
         "R892: {empty}"
     );
+    let ben = ada.json(&["datum", "show", "Ben"])["datum"].clone();
     let post = |text: &str, awaits: &str| {
-        let posted = ada.json(&["thread", "post", "t/launch", text, "--awaits", awaits]);
-        posted["message"].as_str().unwrap().to_owned()
+        let awaits = if awaits == "Ben" { ben.clone() } else { json!(ada.me) };
+        ada.post(&thread, text, json!({ "awaits": [awaits] }))
     };
     let one = post("first?", "Ben");
     let two = post("second?", "Ben");
@@ -39,13 +40,13 @@ fn the_inbox_lists_what_waits_the_longest_first() {
     };
     // The answer of somebody else leaves the message in the inbox. The answer of the one who is waited for takes it
     // out, and so does dealing with the wait.
-    ada.done(&["thread", "post", &thread, "ask Ben", "--answers", &one, "--by", &ada.me]);
+    ada.post(&thread, "ask Ben", json!({ "answers": one }));
     assert_eq!(
         ids(ada.json(&["inbox", "--by", "Ben"])),
         [one.clone(), two.clone()],
         "R892"
     );
-    ada.done(&["thread", "post", &thread, "yes", "--answers", &one, "--by", "Ben"]);
+    ada.post(&thread, "yes", json!({ "answers": one, "by": ben }));
     assert_eq!(
         ids(ada.json(&["inbox", "--by", "Ben"])),
         std::slice::from_ref(&two),
@@ -62,7 +63,7 @@ fn the_inbox_lists_what_waits_the_longest_first() {
 
     // Somebody who is not included counts beside those who are, for their own inbox.
     let eve = ada.add(&["Eve"]);
-    ada.done(&["thread", "post", &thread, "hello Eve", "--awaits", &eve]);
+    ada.post(&thread, "hello Eve", json!({ "awaits": [eve] }));
     assert_eq!(ids(ada.json(&["inbox", "--by", &eve])).len(), 1, "R892");
     // One of the offered commands answers the message, so this comes after what counts the inbox.
     ada.follow_all(&ada.run(&["inbox", "--by", &eve]));

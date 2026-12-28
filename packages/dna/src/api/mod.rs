@@ -35,7 +35,7 @@ use names::Names;
 use part::{After, Part};
 use request::{
     Asked, AskedCopy, AskedDrop, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat,
-    AskedWithout, OneOrMany,
+    AskedWithout, Connects, OneOrMany,
 };
 use serde_json::{json, Map, Value};
 use std::{cell::RefCell, num::NonZeroUsize, rc::Rc};
@@ -1059,6 +1059,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             kind,
             not_kind,
             merged_too,
+            ended_too,
             after,
             part,
             count_to,
@@ -1076,6 +1077,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 }
             };
             only.merged_too = *merged_too;
+            only.ended_too = *ended_too;
             if *merged_too && (part.is_none() || connects.len() != 1) {
                 let why = "`merged_too` is for a part of what connects one datum";
                 return Err(Failure::new("not-understood", why));
@@ -1577,17 +1579,25 @@ fn to_only(
         return Err(Failure::new("after-and-last", why));
     }
     let condition = |one: &AskedWithout| {
+        let content = one.content.as_ref().map(shape::to_content).transpose()?.flatten();
+        let names_a_field = |to: &Connects| to.role.as_deref() == Some("field");
+        if content.is_some() && !one.connects.iter().any(names_a_field) {
+            let why = "a condition names a `content` only beside a datum in the role `field`";
+            return Err(Failure::new("not-understood", why));
+        }
         Ok(Condition {
             role: names.role(&one.role)?,
             others: to_named(names, &one.connects)?,
             step: one.step.as_deref().map(|step| names.role(step)).transpose()?,
             author: one.author.as_deref().map(|author| names.role(author)).transpose()?,
+            content,
         })
     };
     Ok(Only {
         without: without.iter().map(condition).collect::<Result<_, Failure>>()?,
         which: None,
         merged_too: false,
+        ended_too: false,
         after: after.map(|after| names.id(after)).transpose()?,
     })
 }

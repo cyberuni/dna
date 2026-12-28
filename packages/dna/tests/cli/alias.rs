@@ -99,7 +99,6 @@ fn two_of_one_name_are_told_apart_by_an_alias() {
     for typed in [
         &["datum", "show", "Ann"][..],
         &["fact", "add", "Ann", "city=Oslo"],
-        &["thread", "post", "Ann", "Hello"],
         &["inbox", "--by", "Ann"],
         &["fact", "add", &one, "city=Oslo", "--by", "Ann"],
     ] {
@@ -162,8 +161,6 @@ fn each_place_that_takes_a_datum_takes_a_name() {
         &["datum", "add", "note", "about=@Ann"],
         &["set", "add", "Todo", "Ann"],
         &["set", "show", "Todo"],
-        &["thread", "post", "Todo", "Hello", "--awaits", "Ann"],
-        &["thread", "read", "Todo"],
         &["datum", "add", "All well", "--derived-from", "Ann"],
         &["alias", "add", "Ann", "annie"],
     ] {
@@ -272,12 +269,9 @@ fn a_person_need_not_be_in_the_view() {
     ada.done(&["view", "add", "mission"]);
     let mia = ada.add(&["Mia"]);
     let plans = ada.add(&["Plans", "--view", "mission"]);
-    let told = ada.done(&["thread", "post", &plans, "Hello", "--by", "Mia", "--view", "mission"]);
+    let told = ada.done(&["fact", "add", &plans, "state=new", "--by", "Mia", "--view", "mission"]);
     assert!(!told.contains("now_in_view"), "who acts is not in it by that: {told}");
-    let told = ada.done(&[
-        "thread", "post", &plans, "Hello", "--awaits", "Mia", "--view", "mission",
-    ]);
-    assert!(told.contains("message: "), "{told}");
+    ada.post(&plans, "Hello", json!({ "awaits": [mia], "view": "mission" }));
     assert!(ada
         .done(&["inbox", "--by", "Mia", "--view", "mission"])
         .contains("Hello"));
@@ -525,7 +519,7 @@ fn an_alias_names_a_person() {
     let thread = ada.add(&["Todo"]);
     for typed in [
         &["datum", "add", "x", "--by", "Cy"][..],
-        &["thread", "post", &thread, "hi", "--awaits", "Cy"],
+        &["fact", "add", &thread, "for=@Cy"],
         &["inbox", "--by", "Cy"],
         &["datum", "show", &thread, "--only", "Cy"],
     ] {
@@ -835,7 +829,7 @@ fn an_offered_command_is_understood_with_a_name_that_is_an_option() {
         ada.understands(&ada.run(&["view", "show", "--", name]));
         ada.done(&["datum", "add", "x", &in_view, "--by", "Bo"]);
         // The alias, where it is taken, leads to several, or is not there.
-        let typed: [&[&str]; 12] = [
+        let typed: [&[&str]; 11] = [
             &["alias", "add", &tea, "--", name],
             &["alias"],
             &["alias", "show", "--", name],
@@ -846,7 +840,6 @@ fn an_offered_command_is_understood_with_a_name_that_is_an_option() {
             &["view"],
             &["view", "list"],
             &["set", "show", "--", name],
-            &["thread", "read", "--", name],
             &[
                 "do",
                 &json!({ "do": "alias", "alias": name, "asked": { "view": "chat" } }).to_string(),
@@ -868,12 +861,10 @@ fn a_list_and_a_field_are_named_by_an_option_in_an_offered_command() {
         let milk = ada.add(&["Milk"]);
         let list = ada.add(&["Shop"]);
         ada.done(&["alias", "add", &list, "--", name]);
-        let typed: [&[&str]; 7] = [
+        let typed: [&[&str]; 5] = [
             &["set", "add", "--", name, &milk],
             &["set", "add", "--", name, &milk],
             &["set", "show", "--", name],
-            &["thread", "post", "--", name, "hello"],
-            &["thread", "read", "--", name],
             &["set", "move", &milk, &format!("--from={list}"), &format!("--to={name}")],
             &["fact", "remove", "--", &milk, name],
         ];

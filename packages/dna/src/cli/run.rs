@@ -5,11 +5,11 @@ use super::{
     included::Placed,
     init,
     names::{is_identity, Names},
-    offers, old_answer,
-    setting::{Setting, UNSET},
+    offers, old_answer, old_thread,
+    setting::{self, Setting, UNSET},
     shown::{self, who, How, Shown},
-    steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE, VIEW},
-    teach, views, ChangeDo, Control, DatumDo, Format, StoreDo, ThreadDo, Typed, ViewDo, What,
+    steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, VALUE, VIEW},
+    teach, views, was_member, ChangeDo, Control, DatumDo, Format, StoreDo, Typed, ViewDo, What,
 };
 use crate::{
     agents, install,
@@ -701,17 +701,11 @@ fn store_of(typed: &Typed) -> Result<PathBuf, Stop> {
 #[derive(Default)]
 struct Input {
     request: Option<Value>,
-    conditions: Vec<Value>,
 }
 
 /// Finds what is not understood, without looking at the store.
 fn understood(what: &What) -> Result<Input, Stop> {
     let mut input = Input::default();
-    let written = |only: &super::Only| {
-        only.written()
-            .map(|text| from_input(text))
-            .collect::<Result<Vec<_>, _>>()
-    };
     match what {
         What::Datum { what: Some(what), .. } => match what {
             DatumDo::Add(add) => add.understood()?,
@@ -730,21 +724,9 @@ fn understood(what: &What) -> Result<Input, Stop> {
             what: Some(ViewDo::New(old)),
         } => return Err(old.told()),
         What::Init(init) => drop(init.understood()?),
-        What::Set { what: Some(what) } => {
-            what.understood()?;
-            if let Some(only) = what.conditions() {
-                input.conditions = written(only)?;
-            }
-        }
-        What::Thread {
-            what: Some(ThreadDo::Post { unless, .. }),
-            ..
-        } => {
-            input.conditions = unless
-                .iter()
-                .map(|question| from_input(question))
-                .collect::<Result<_, _>>()?;
-        }
+        What::Set { what: Some(what) } => what.understood()?,
+        What::Thread { what: Some(what), .. } => return Err(what.told(None, false)),
+        What::Thread { view, .. } => return Err(old_thread::alone(view.as_ref())),
         What::Do { json } => input.request = Some(from_input(json)?),
         What::Open { page: Some(page), .. } if !page.contains('#') => {
             return Err(Stop::NotUnderstood("the address of a page has a # in it".into()));
@@ -994,8 +976,6 @@ fn lacks_who(error: &clap::Error) -> bool {
 pub struct Cli<'a> {
     client: &'a Client,
     pub out: &'a Out<'a>,
-    /// The conditions that were written as JSON.
-    pub conditions: Vec<Value>,
 }
 
 impl<'a> Cli<'a> {
@@ -1035,20 +1015,18 @@ impl<'a> Cli<'a> {
     }
 
     /// Asks one request, and shows the answer.
-    pub fn answer(&self, request: Value, names: &Names<'_>, thread: bool) -> Result<(), Stop> {
-        answer(self.client, self.out, request, false, Some(names), thread)
+    pub fn answer(&self, request: Value, names: &Names<'_>) -> Result<(), Stop> {
+        self.answer_with(request, names, None)
     }
 
-    /// Shows all of an answer of a command that changed the store.
-    pub fn told(&self, answer: &Value, steps: Steps<'_>) {
-        if self.out.is_json() {
-            return self.out.json(answer);
-        }
-        let mut shown = Shown::new(steps);
-        for (name, value) in for_a_reader(answer.clone()).as_object().into_iter().flatten() {
-            shown.put(name, value.clone());
-        }
-        self.out.shown(shown);
+    /// The same for a list, with what was on it before: the rows, and what their identities are called.
+    pub fn answer_with(
+        &self,
+        request: Value,
+        names: &Names<'_>,
+        before: Option<(Vec<Value>, Value)>,
+    ) -> Result<(), Stop> {
+        answer(self.client, self.out, request, false, Some(names), before)
     }
 
     /// Datums with their names, as a list shows them.
@@ -1176,7 +1154,7 @@ pub fn identities(answer: &Value) -> Vec<Value> {
 /// Does the command, or gives `false` when a group was typed alone.
 fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
     // A request that names nobody and nothing.
-    let plain = |request: Value| answer(cli.client, cli.out, request, false, None, false);
+    let plain = |request: Value| answer(cli.client, cli.out, request, false, None, None);
     match what {
         What::Store { what: Some(what) } => match what {
             StoreDo::Show => plain(json!({ "do": "about" }))?,
@@ -1193,11 +1171,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
                 let names = if view.is_none() { names.of_all() } else { names };
                 let by = names.person(by)?;
                 let why = names.optional(why.as_ref())?;
-                cli.answer(
-                    json!({ "do": "copy", "place": full, "by": by, "why": why }),
-                    &names,
-                    false,
-                )?;
+                cli.answer(json!({ "do": "copy", "place": full, "by": by, "why": why }), &names)?;
             }
         },
         What::View { what: Some(what) } => match what {
@@ -1221,44 +1195,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
         // Refused before anything is asked.
         What::Answer { what: Some(what), .. } => return Err(what.told()),
         What::Inbox(inbox) => inbox.run(cli)?,
-        What::Thread { what: Some(what), .. } => match what {
-            ThreadDo::List { most, asked } => {
-                let names = cli.names(asked.view.as_deref());
-                let request = json!({ "do": "threads", "most": most, "asked": asked.resolved(&names)? });
-                cli.answer(request, &names, false)?;
-            }
-            ThreadDo::Read(read) => read.run(cli)?,
-            ThreadDo::Post {
-                thread,
-                text,
-                by,
-                view,
-                direction,
-                answers,
-                awaits,
-                claimed_in,
-                ..
-            } => {
-                let names = cli.names(view.as_deref());
-                let by = names.person(by)?;
-                let thread = names.datum(thread)?;
-                let answers = names.optional(answers.as_ref())?;
-                let awaits = names.people(awaits)?;
-                let claimed_in = names.optional(claimed_in.as_ref())?;
-                let request = json!({
-                    "do": "post", "thread": thread, "text": text, "by": by, "direction": direction,
-                    "answers": answers, "awaits": awaits, "claimed_in": claimed_in, "unless": input.conditions,
-                    "view": names.view_if_any(),
-                });
-                let answer = names.ask(&request)?;
-                let mut steps = cli.out.steps();
-                match names.view_if_any() {
-                    Some(view) => steps.offer(&["thread", "read", &steps::written(&names.typed(&thread))], Some(view)),
-                    None => steps.offer(&["datum", "show", answer["message"].as_str().unwrap_or_default()], None),
-                }
-                cli.told(&answer, steps);
-            }
-        },
+        What::Thread { what: Some(what), .. } => return Err(what.told(None, false)),
         What::Change { what: Some(what) } => match what {
             ChangeDo::List { after, most, view, .. } => {
                 plain(json!({ "do": "changes", "after": after, "most": most, "view": view }))?
@@ -1267,14 +1204,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
                 plain(json!({ "do": "recent", "before": before, "most": most, "view": view }))?
             }
         },
-        What::Do { .. } => answer(
-            cli.client,
-            cli.out,
-            input.request.unwrap_or_default(),
-            true,
-            None,
-            false,
-        )?,
+        What::Do { .. } => answer(cli.client, cli.out, input.request.unwrap_or_default(), true, None, None)?,
         _ => return Ok(false),
     }
     Ok(true)
@@ -1361,7 +1291,6 @@ fn show_newest(client: &Client, out: &Out<'_>, request: &Value, answer: &Value, 
         request,
         said: &said,
         typed: &typed,
-        thread: false,
         text: out.format == Format::Text,
     };
     shown::show("newest", answer.clone(), &how, shown);
@@ -1455,7 +1384,7 @@ fn answer(
     mut request: Value,
     as_written: bool,
     names: Option<&Names<'_>>,
-    thread: bool,
+    before: Option<(Vec<Value>, Value)>,
 ) -> Result<(), Stop> {
     let shows = out.format != Format::Json;
     if shows && !as_written {
@@ -1495,6 +1424,12 @@ fn answer(
     if let (false, Some(placed)) = (shows, &placed) {
         placed.put_json(&mut answer);
     }
+    if let (false, Some((rows, known))) = (shows, &before) {
+        answer["before"] = rows.clone().into();
+        if let (Some(all), Some(known)) = (answer["names"].as_object_mut(), known["names"].as_object()) {
+            all.extend(known.clone());
+        }
+    }
     if !shows {
         // Whoever sends a request of their own is a program, and gets what the service answers.
         if as_written {
@@ -1514,7 +1449,6 @@ fn answer(
         request: &request,
         said: &said,
         typed: &typed,
-        thread,
         text: out.format == Format::Text,
     };
     let sent = steps::Typed {
@@ -1539,6 +1473,17 @@ fn answer(
     });
     let outside: Vec<Value> = outside.iter().map(|id| shown::who(&answer, id)).collect();
     shown::show(&action, answer, &how, &mut shown);
+    if let Some((rows, known)) = &before {
+        let all = was_member::told(rows, known);
+        let count = all.len();
+        let most = if out.full { count } else { SHOWN };
+        let told = shown::filled(all.into_iter().take(most).collect(), &["ended_by"]);
+        shown.list("before", told, "nothing else was on it");
+        if count > most {
+            shown.put("before_count", count);
+            shown.steps.again_full(names.and_then(Names::view_if_any));
+        }
+    }
     if !outside.is_empty() {
         shown.put("not_in_view", outside);
     }
@@ -1629,11 +1574,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             json!({ "do": "aliases", "without_fields": true, "part": { "most": SHOWN }, "asked": { "view": view } }),
             Some(view.as_str()),
         ),
-        What::Thread { view: Some(view), .. } => (
-            json!({ "do": "threads", "most": SHOWN, "asked": { "view": view } }),
-            Some(view.as_str()),
-        ),
-        What::Alias { .. } | What::Thread { .. } => (json!({ "do": "views" }), None),
+        What::Alias { .. } => (json!({ "do": "views" }), None),
         _ => return control(client, store, out, &Control::Status),
     };
     let mut request = request;
@@ -1653,7 +1594,6 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
         request: &request,
         said: &said,
         typed: &typed,
-        thread: false,
         text: out.format == Format::Text,
     };
     let mut shown = Shown::new(out.steps());
@@ -1710,16 +1650,10 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 steps.offer(&["change", "recent", "--before", point], None);
             }
         }
-        What::Alias { .. } | What::Thread { .. } if view.is_none() => {
-            let group = match what {
-                What::Alias { .. } => "alias",
-                _ => "thread",
-            };
-            match only_or_any(&answer["views"]) {
-                Some(view) => steps.offer(&[group], Some(view)),
-                None => steps.command(&init::command(), None),
-            }
-        }
+        What::Alias { .. } if view.is_none() => match only_or_any(&answer["views"]) {
+            Some(view) => steps.offer(&["alias"], Some(view)),
+            None => steps.command(&init::command(), None),
+        },
         What::Alias { .. } => match answer["aliases"][0]["alias"].as_str() {
             Some(first) => {
                 steps.offer(&["alias", "show", &steps::written(first)], view);
@@ -1727,12 +1661,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             }
             _ => steps.offer(&["alias", "add", "--help"], None),
         },
-        _ => {
-            steps.offer(&["thread", "list"], view);
-            if let Some(first) = answer["answers"][0]["threads"][0]["id"].as_str() {
-                steps.offer(&["thread", "post", first, TEXT, "--by", IDENTITY], view);
-            }
-        }
+        _ => {}
     }
     if matches!(what, What::View { .. }) && shown::leaves_out(&answer, &how) {
         steps.offer(&["view", "list", "--full"], None);
@@ -1764,7 +1693,6 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
         request: &recent_request,
         said: &said,
         typed: &typed,
-        thread: false,
         text: out.format == Format::Text,
     };
     let mut shown = Shown::new(out.steps());
@@ -1791,7 +1719,7 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     let mut steps = out.steps();
     let view = only_or_any(&views["views"]);
     match view {
-        Some(view) => steps.offer(&["thread", "list"], Some(view)),
+        Some(view) => steps.offer(&["datum"], Some(view)),
         None => steps.command(&init::command(), None),
     }
     steps.offer(&["change", "recent"], None);
@@ -1829,7 +1757,7 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
     // What is not understood is found before the store is touched.
     let input = typed.what.as_ref().map(understood).transpose();
     let input = input
-        .map_err(|stop| meant_in(typed, stop, view.as_ref()))?
+        .map_err(|stop| meant_in(typed, out, stop, view.as_ref()))?
         .unwrap_or_default();
     // These are answered from the program itself.
     match &typed.what {
@@ -1904,8 +1832,8 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
 }
 
 /// What was not understood, with what is offered as it can be done in this store. The store is only asked, and only when
-/// it is there.
-fn meant_in(typed: &Typed, stop: Stop, view: Option<&Option<String>>) -> Stop {
+/// it is there. A view that `DNA_VIEW` names and nobody made is set aside first, so no offer names it (reach#R583).
+fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<String>>) -> Stop {
     if !matches!(stop, Stop::Misread(..)) {
         return stop;
     }
@@ -1913,26 +1841,71 @@ fn meant_in(typed: &Typed, stop: Stop, view: Option<&Option<String>>) -> Stop {
     let client = store
         .filter(|store| store.exists())
         .and_then(|store| Client::of(&store).ok());
-    let named = view.and_then(Option::as_deref);
+    let wrong = client.as_ref().filter(|_| !out.names_a_view());
+    let wrong = wrong.and_then(Setting::if_wrong);
+    let set = setting::named();
+    let named = view.and_then(Option::as_deref).or(set.as_deref());
+    let named = named.filter(|_| wrong.is_none());
+    let stop = match &typed.what {
+        // What it names is told by identity, as a request has it.
+        Some(What::Thread { what, view }) => {
+            let names = client.as_ref().map(|client| Names::new(client, named));
+            let view = view.as_ref().filter(|_| wrong.is_none());
+            match what {
+                Some(what) => what.told(names.as_ref(), wrong.is_some()),
+                None => old_thread::alone(view),
+            }
+        }
+        _ => stop,
+    };
+    let stop = match stop {
+        Stop::Misread(refused, next) => Stop::Misread(refused, Box::new(within(*next, named))),
+        other => other,
+    };
+    if wrong.is_some() {
+        out.setting.replace(wrong);
+    }
     offers::settled_in(client.as_ref(), named, stop)
+}
+
+/// What is offered, where only this view is in use. Without one, each command that needs a view has a placeholder for it.
+fn within(next: Told, named: Option<&str>) -> Told {
+    let Told::Commands(commands, view) = next else {
+        return next;
+    };
+    if named.is_some() {
+        return Told::Commands(commands, view);
+    }
+    let view = view.filter(|view| Some(view) != setting::named().as_ref());
+    let commands = commands.into_iter().map(|mut words| {
+        if view.is_none() && needs_a_view(&words) {
+            // A `--` ends what is read as an option.
+            let at = words.iter().position(|word| word.as_ref() == steps::REST);
+            let at = at.unwrap_or(words.len());
+            words.splice(at..at, ["--view".into(), VIEW.into()]);
+        }
+        words
+    });
+    Told::Commands(commands.collect(), view)
+}
+
+/// Whether a command reads a name or records something, and names neither a view nor the whole store.
+fn needs_a_view(words: &[Word]) -> bool {
+    let all: Vec<&str> = words.iter().map(AsRef::as_ref).collect();
+    let is_of_view = ["datum", "fact", "alias", "set", "inbox"].contains(all.first().unwrap_or(&""));
+    let is_told = ["--view", "--all", "--help"].iter().any(|flag| all.contains(flag));
+    let is_shown = all.get(1) == Some(&"show") && all.len() == 3 && super::names::is_identity(all[2]);
+    is_of_view && !is_told && !is_shown
 }
 
 /// Does a command that needs the store.
 fn done(typed: &Typed, out: &Out<'_>, client: &Client, store: &Path, page: &str, input: Input) -> Result<(), Stop> {
     if let Some(What::Init(init)) = &typed.what {
-        let cli = Cli {
-            client,
-            out,
-            conditions: vec![],
-        };
+        let cli = Cli { client, out };
         return init.run(&cli, store);
     }
     if let Some(what) = &typed.what {
-        let cli = Cli {
-            client,
-            out,
-            conditions: input.conditions.clone(),
-        };
+        let cli = Cli { client, out };
         if perform(&cli, what, input)? {
             return Ok(());
         }

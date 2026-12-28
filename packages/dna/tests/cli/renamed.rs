@@ -89,7 +89,7 @@ fn the_old_variable_is_refused_unless_the_new_one_or_the_option_names_the_view()
     };
     for typed in [
         &["datum", "search", "a"][..],
-        &["thread"],
+        &["datum"],
         &["answer"],
         &["change", "recent"],
         &["view", "add", "other", "--by", "me"],

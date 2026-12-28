@@ -54,6 +54,16 @@ impl Ada {
             .to_owned()
     }
 
+    /// Posts in a thread, as programs do: no command does it any more (R894). Gives the identity of the message.
+    pub fn post(&self, thread: &str, text: &str, more: Value) -> String {
+        let mut post = json!({ "do": "post", "thread": thread, "text": text, "by": self.me, "view": "chat" });
+        for (part, value) in more.as_object().into_iter().flatten() {
+            post[part] = value.clone();
+        }
+        let posted = self.json(&["do", &post.to_string()]);
+        posted["message"].as_str().unwrap().to_owned()
+    }
+
     /// Makes a datum and gives its identity.
     pub fn add(&self, typed: &[&str]) -> String {
         // Where only an alias matters, the name does not.
@@ -221,11 +231,14 @@ fn a_datum_is_named_by_identity_word_or_handle() {
 fn a_person_is_named_by_identity_alias_or_name() {
     let ada = Ada::new();
     let thread = ada.add(&["Launch"]);
-    let posted = ada.json(&["thread", "post", &thread, "hi"]);
-    assert_eq!(posted["by"], *ada.me, "R882, R884");
-    ada.refused(&["thread", "post", &thread, "hi", "--by", "Bob"], "not-named");
-    ada.follow_all(&ada.run(&["thread", "post", &thread, "hi", "--by", "Bob"]));
-    ada.refused(&["thread", "post", &thread, "hi", "--awaits", "Bob"], "not-named");
+    let added = ada.json(&["fact", "add", &thread, "size=big"]);
+    assert_eq!(
+        ada.got(added["ids"][0].as_str().unwrap())["recording"]["by"],
+        *ada.me,
+        "R882, R884"
+    );
+    ada.refused(&["fact", "add", &thread, "size=big", "--by", "Bob"], "not-named");
+    ada.follow_all(&ada.run(&["fact", "add", &thread, "size=big", "--by", "Bob"]));
     ada.refused(&["datum", "show", &thread, "--only", "Bob"], "not-named");
     ada.refused(&["inbox", "--by", "Bob"], "not-named");
     ada.refused(&["datum", "add", "x", "--by", "dna:subject"], "not-a-person");
@@ -542,9 +555,6 @@ fn every_command_takes_a_name_where_it_takes_a_person_or_a_datum() {
     ada.add(&["why", "--alias", "n/why"]);
     let note = ada.add(&["a note", "--alias", "n/note"]);
     ada.add(&["--alias", "t/one"]);
-    let first = ada.json(&["thread", "post", "t/one", "first", "--claimed-in", "n/why"]);
-    let message = first["message"].as_str().unwrap();
-    ada.done(&["thread", "post", "t/one", "second", "--answers", message]);
     let copy = ada.place.folder.path().join("copy.dna");
     ada.done(&["store", "copy", copy.to_str().unwrap(), "--why", "n/why"]);
     ada.done(&["fact", "add", "t/one", "size=big", "--because", "n/why"]);

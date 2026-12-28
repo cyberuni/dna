@@ -139,11 +139,7 @@ fn a_list_whose_members_are_in_another_view_says_so() {
     place
         .run(&["set", "add", "Tasks", "--name", "one", "--by", "Ada"])
         .done();
-    for typed in [
-        &["set", "show", "Tasks"][..],
-        &["thread", "read", "Tasks"],
-        &["datum", "show", "Tasks"],
-    ] {
+    for typed in [&["set", "show", "Tasks"][..], &["datum", "show", "Tasks"]] {
         let told = place.run_in("mission", typed);
         assert_eq!(told.status, 0);
         assert!(told.out.contains("members_outside: "), "R899: {}", told.out);
@@ -209,12 +205,7 @@ fn the_view_of_erasures_offers_nothing_that_records() {
     let place = started();
     place.run(&["datum", "add", "Gone", "--by", "Ada"]).done();
     for _ in 0..2 {
-        for typed in [
-            &["datum"][..],
-            &["thread", "list"],
-            &["datum", "show", "Tom"],
-            &["datum", "search", "x"],
-        ] {
+        for typed in [&["datum"][..], &["datum", "show", "Tom"], &["datum", "search", "x"]] {
             let told = place.run_in("dna_log:erasures", typed);
             for line in told.help() {
                 for verb in [" add ", " change ", " correct ", " remove ", " post "] {

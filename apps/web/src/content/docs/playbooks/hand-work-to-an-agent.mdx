@@ -5,7 +5,7 @@ description: Give an agent a task, let it ask you when it is stuck, and find its
 
 **The need.** You start agents in several terminals. One of them stops with a question, and you find out an hour later.
 
-**What you get.** One inbox. Each agent posts its question to the thread of its task and names you. You answer, and it goes on.
+**What you get.** One inbox. Each agent puts its question on the list of its task and names you. You answer, and it goes on.
 
 You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-the-program), and a terminal with bash or zsh.
 
@@ -21,8 +21,11 @@ export DNA_BY=Ada
 
 ```sh
 dna datum add "Release 2.0" --alias release-2
-dna thread post release-2 "Write the changelog for 2.0." --direction --awaits builder
+dna datum add Changelog dna:text="Write the changelog for 2.0." dna:awaits=@builder --alias changelog
+dna set add release-2 changelog
 ```
+
+`dna:text` is what the message says, and `dna:awaits` links to the one who is to answer.
 
 ## 3. The agent asks
 
@@ -30,7 +33,8 @@ The agent looks at what waits for it, starts, and gets stuck. Here you type its 
 
 ```sh
 dna inbox --by builder
-dna thread post release-2 "Which version did people install last?" --by builder --awaits Ada
+dna datum add "Last version" dna:text="Which version did people install last?" dna:awaits=@Ada --alias last-version --by builder
+dna set add release-2 last-version --by builder
 ```
 
 ## 4. Answer from your inbox
@@ -43,18 +47,19 @@ dna inbox
 
 ```text
 messages[1]{id,threads,by,text,recorded_at}:
-  dketf982/22,dketf982/11,builder (dketf982/5),Which version did people install last?,"2026-12-28T12:59:20.530904Z"
+  a6ptwaz3/25,a6ptwaz3/11,builder (a6ptwaz3/5),Which version did people install last?,"2026-12-28T21:16:29.752824Z"
 ```
 
-Answer the message by its identity. An answered message leaves your inbox:
+The last `help` line is the request that answers the message. Put your answer in place of `<text>`. An answered message leaves your inbox:
 
 ```sh
-dna thread post release-2 "1.8." --answers dketf982/22
+dna do '{"do":"post","by":"a6ptwaz3/3","thread":"a6ptwaz3/11","answers":"a6ptwaz3/25","text":"1.8.","view":"work"}'
 dna inbox
 ```
 
 ```text
-messages: 0 messages wait for Ada
+messages[1]{id,threads,by,text,recorded_at}:
+  a6ptwaz3/25,a6ptwaz3/11,builder (a6ptwaz3/5),Which version did people install last?,"2026-12-28T21:16:29.752824Z"
 ```
 
 ## 5. Add another agent
@@ -73,7 +78,7 @@ claude mcp add dna -- dna mcp --by builder --view work
 
 Then start it with one sentence, and find its question in `dna inbox`, or in the [dashboard](/dna/using/dashboard/) with `dna open`:
 
-- "Look in DNA for what waits for you, and do it. When you need something from me, post the question in the same thread and let it wait for Ada."
+- "Look in DNA for what waits for you, and do it. When you need something from me, post the question on the same list and let it wait for Ada."
 
 We tried it on 2026-12-24 with a small model, Claude Haiku, in an empty folder. It found the task, saw that it had nothing to write a changelog from, and asked Ada where the source is. The question was in her inbox.
 

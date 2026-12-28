@@ -265,10 +265,10 @@ fn a_value_beside_others_is_shown_with_who_said_it() {
     let ada = Ada::new();
     ada.done(&["view", "change", "chat", "--include", "Bo"]);
     let thread = ada.add(&["Launch", "--alias", "t/launch"]);
-    let posted = ada.json(&["thread", "post", &thread, "Hello?", "--by", "Bo", "--awaits", "Ada"]);
-    let message = posted["message"].as_str().unwrap().to_owned();
+    let bo = ada.json(&["datum", "show", "Bo"])["datum"].clone();
+    let message = ada.post(&thread, "Hello?", json!({ "by": bo, "awaits": [ada.me] }));
     ada.done(&["fact", "add", &message, "dna:text=Other text"]);
-    for typed in [&["thread", "read", "t/launch"][..], &["inbox", "--by", "Ada"]] {
+    for typed in [&["set", "show", "t/launch"][..], &["inbox", "--by", "Ada"]] {
         let out = ada.done(typed);
         assert!(
             out.contains("Hello? (Bo) / Other text (Ada)"),

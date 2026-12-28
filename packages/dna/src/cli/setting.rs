@@ -39,7 +39,7 @@ fn is_of_a_view(refused: &Value) -> bool {
         .any(|cause| refused["cause"] == *cause)
 }
 
-fn named() -> Option<String> {
+pub fn named() -> Option<String> {
     std::env::var("DNA_VIEW").ok().filter(|named| !named.is_empty())
 }
 
@@ -52,6 +52,16 @@ impl Setting {
             named,
             does,
         })
+    }
+
+    /// It, only when no view can be used by it: for what was not understood, before anything else is known.
+    pub fn if_wrong(client: &Client) -> Option<Self> {
+        let setting = Setting {
+            client: client.clone(),
+            named: named()?,
+            does: Use::Told,
+        };
+        setting.is_wrong().then_some(setting)
     }
 
     /// Why no view can be used by it, if so: as the refusal of a command that names this view.
@@ -81,7 +91,12 @@ impl Setting {
             "store-moved",
             "trouble",
         ];
-        !matches!(stop, Stop::NotUnderstood(_)) && !NOT_ASKED.contains(&cause(stop)) && self.is_wrong()
+        let can_be_asked = match stop {
+            Stop::Misread(..) => true,
+            Stop::NotUnderstood(_) => false,
+            _ => !NOT_ASKED.contains(&cause(stop)),
+        };
+        can_be_asked && self.is_wrong()
     }
 
     /// Refuses a command that would use it.
@@ -142,7 +157,6 @@ fn does(client: &Client, what: Option<&What>, names_a_view: bool, named: &str) -
             | What::Set { .. }
             | What::Alias { .. }
             | What::Inbox(_)
-            | What::Thread { .. }
             | What::Change {
                 what: None | Some(ChangeDo::List { .. } | ChangeDo::Recent { .. }),
             },

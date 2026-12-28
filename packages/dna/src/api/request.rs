@@ -178,6 +178,9 @@ pub enum Request {
         /// Gives also what connects a datum that was merged with the one that is named.
         #[serde(default)]
         merged_too: bool,
+        /// With `corrected_too`, gives also what ran out by its own end.
+        #[serde(default)]
+        ended_too: bool,
         /// Only what was recorded after this datum.
         after: Option<String>,
         part: Option<AskedPart>,
@@ -565,6 +568,8 @@ pub struct AskedWithout {
     /// Count only what was captured by one that the member or match itself connects in this role, or by one merged
     /// with such a one.
     pub author: Option<String>,
+    /// Count only a fact that has this value, as a search finds it. It goes with a datum in the role `field`.
+    pub content: Option<Value>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

@@ -9,7 +9,7 @@ These groups have no page of their own yet. For every option of a command, run i
 | --- | --- |
 | Begin a new store | [`dna init`](#begin) |
 | Keep a list or an outline | [`dna set`](#lists) |
-| Write to somebody, and see what waits for you | [`dna thread`, `dna inbox`](#ask-somebody) |
+| Write to somebody, and see what waits for you | [`dna inbox`](#ask-somebody) |
 | See what was recorded last | [`dna change`](#what-changed) |
 | Check or copy the store | [`dna store`](#check-a-store) |
 | See or stop the service | [`dna service`](#the-service) |
@@ -29,7 +29,7 @@ DNA records who says each thing, so a new store begins with your name:
 dna init --by Ada
 ```
 
-This makes you and the first view, which is called `main`. In a store that has views already it makes nothing: it tells you which there are, and offers next steps. [Get started](/dna/start/#3-say-who-you-are) goes on from here, and [`dna view`](/dna/commands/view/) has the commands for more views.
+This makes you and the first view, which is called `general`. In a store that has views already it makes nothing: it tells you which there are, and offers next steps. [Get started](/dna/start/#3-say-who-you-are) goes on from here, and [`dna view`](/dna/commands/view/) has the commands for more views.
 
 ## Lists
 
@@ -44,35 +44,56 @@ dna set show groceries --field dna:name
 
 ```text
 members[2]{id,by,"dna:name"}:
-  a846vgm5/12,Ada (a846vgm5/3),Milk
-  a846vgm5/16,Ada (a846vgm5/3),Bread
+  qrke3mjn/15,Ada (qrke3mjn/3),Milk
+  qrke3mjn/19,Ada (qrke3mjn/3),Bread
 help[2]:
-  dna datum show a846vgm5/12 --view notebook
+  dna datum show qrke3mjn/15 --view notebook
   dna set add groceries --name <name> --by <your-identity> --view notebook
 ```
 
-`dna set move` takes a thing from one list to another. [Keep a todo list](/dna/playbooks/todo-list/) has a longer example.
+`--without done` leaves out each thing that has a fact `done`, whatever its value, and `--without done=true` only those that have this value. Give it again for another field.
+
+`dna set move` takes a thing from one list to another. With `--history`, `dna set show` tells what was on a list before:
+
+```sh
+dna datum add Later --alias later
+dna set move Bread --from groceries --to later
+dna set show groceries --history
+```
+
+```text
+members[1]{id,by,"dna:name"}:
+  qrke3mjn/15,Ada (qrke3mjn/3),Milk
+before[1]{datum,since,by,until,ended_by}:
+  Bread (qrke3mjn/19),"2026-12-28T21:16:27.381014Z",Ada (qrke3mjn/3),"2026-12-28T21:16:27.474077Z",Ada (qrke3mjn/3)
+help[2]:
+  dna datum show qrke3mjn/15 --view notebook
+  dna set add groceries --name <name> --by <your-identity> --view notebook
+```
+
+ [Keep a todo list](/dna/playbooks/todo-list/) has a longer example.
 
 ## Ask somebody
 
-A message belongs to a thread, and a thread can be about anything. A message can wait for one or more people or agents:
+A message is a datum with a text. It can wait for one or more people or agents, and it can be on a list, such as the talk about one thing:
 
 ```sh
 dna datum add Ben
 dna datum add Builds
-dna thread post Builds 'May I delete the old build?' --awaits Ben
+dna datum add 'Old build' dna:text='May I delete the old build?' dna:awaits=@Ben
+dna set add Builds 'Old build'
 dna inbox --by Ben
 ```
 
 ```text
 messages[1]{id,threads,by,text,recorded_at}:
-  a846vgm5/26,a846vgm5/23,Ada (a846vgm5/3),May I delete the old build?,"2026-12-28T12:59:06.026610Z"
+  qrke3mjn/37,qrke3mjn/34,Ada (qrke3mjn/3),May I delete the old build?,"2026-12-28T21:16:27.598801Z"
 help[2]:
-  dna thread post a846vgm5/23 <text> --by Ben --answers a846vgm5/26 --view notebook
-  dna thread read a846vgm5/23 --view notebook
+  dna set show qrke3mjn/34 --view notebook
+  dna do '{"do":"post","by":"qrke3mjn/31","thread":"qrke3mjn/34","answers":"qrke3mjn/37","text":"<text>","view":"notebook"}'
 ```
 
-It stays in the inbox of each of them, which the [dashboard](/dna/using/dashboard/#see-what-waits-for-you) shows too, until that person answers it, or says it is dealt with. An answer by anybody else leaves it there. DNA wakes nobody: an agent sees it when it asks. [Hand work to an agent](/dna/playbooks/hand-work-to-an-agent/) shows a whole talk.
+It stays in the inbox of each of them, which the [dashboard](/dna/using/dashboard/#see-what-waits-for-you) shows too, until that person answers it, or says it is dealt with. The last `help` line is the request that answers it, once you put your text in place of `<text>`. An answer by anybody else leaves it there. DNA wakes nobody: an agent sees it when it asks. [Hand work to an agent](/dna/playbooks/hand-work-to-an-agent/) shows a whole talk.
 
 To say only that a message refers to somebody, add a fact: `dna fact add <message> dna:mentions=@Ben`. It waits for nothing, and tells nobody.
 

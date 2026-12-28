@@ -231,13 +231,13 @@ pub fn all() -> Vec<Value> {
             "dna_new_view",
             "Set up a view",
             "Set up a new view. It shows what is recorded in it and what it includes. A store needs one before anything can \
-             be recorded or asked. A name or an alias that a view of the store has for something means that, and any \
-             other name makes a new datum.",
+             be recorded or asked. A name or an alias that a view of the store has for something means that. Only the \
+             one who sets it up can be new.",
             &["name"],
             json!({
                 "name": text("What to call it"),
                 "by": text("Who sets it up: an identity, a name or an alias, or a name for a new person"),
-                "include": texts("What the view includes from the start, such as another view, a list, a thing or a person: identities, names or aliases, or names for new ones"),
+                "include": texts("What the view includes from the start, such as another view, a list, a thing or a person: identities, names or aliases. Each has to exist, but for the text of `by`"),
                 "reads": { "type": "object", "description": "Field to reading rule: current, every, or sum" },
                 "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded_wrongly" },
                 "may_drop": texts("Fields whose replaced facts may be dropped"),
@@ -254,7 +254,7 @@ pub fn all() -> Vec<Value> {
             json!({
                 "view": text("The view to change, by name or identity"),
                 "by": text("Who changes it: an identity, a name or an alias"),
-                "include": texts("What is to come in: identities, names or aliases. A name that nothing has makes a new datum"),
+                "include": texts("What is to come in: identities, names or aliases. Each has to exist: for a new person or thing, record it in this view"),
                 "exclude": texts("What is to be seen there no longer: identities, names or aliases"),
                 "any_case": any_case()
             }),

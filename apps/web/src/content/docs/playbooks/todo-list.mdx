@@ -11,8 +11,9 @@ You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-
 
 ```sh
 export DNA_VIEW=todo
-dna view add todo --by Ada --include Ada --include helper
+dna view add todo --by Ada --include Ada
 export DNA_BY=Ada
+dna datum add helper
 dna datum add Groceries --alias groceries
 dna set add groceries --name "Buy milk" --alias milk
 dna set add groceries --name "Buy bread" --alias bread
@@ -30,7 +31,7 @@ dna set show groceries --field dna:name --field due --without done
 
 ```text
 members[1]{id,by,"dna:name",due}:
-  et50zd00/16,Ada (et50zd00/3),Buy milk,2026-12-26
+  m5m73bac/16,Ada (m5m73bac/3),Buy milk,2026-12-26
 ```
 
 ## 3. It was not done after all
@@ -44,8 +45,8 @@ dna set show groceries --field dna:name --field due --without done
 
 ```text
 members[2]{id,by,"dna:name",due}:
-  et50zd00/16,Ada (et50zd00/3),Buy milk,2026-12-26
-  et50zd00/22,Ada (et50zd00/3),Buy bread,null
+  m5m73bac/16,Ada (m5m73bac/3),Buy milk,2026-12-26
+  m5m73bac/22,Ada (m5m73bac/3),Buy bread,null
 ```
 
 ## 4. Let an agent use it

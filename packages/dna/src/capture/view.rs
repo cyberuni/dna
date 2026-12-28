@@ -95,7 +95,7 @@ fn to_include(id: Id) -> Result<Id, Refusal> {
 pub struct ChangeView {
     pub view: Id,
     pub by: Id,
-    pub include: Vec<Who>,
+    pub include: Vec<Id>,
     pub exclude: Vec<Id>,
 }
 
@@ -120,13 +120,12 @@ impl From<Refusal> for ChangeRefusal {
     }
 }
 
-/// What a change of a view captures, and where in it the new ones are.
+/// What a change of a view captures.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Changing {
     pub capture: Capture,
-    /// Those that it includes and that the store holds.
-    pub held: Vec<Id>,
-    pub new: Vec<usize>,
+    /// Each datum that it includes, once.
+    pub included: Vec<Id>,
 }
 
 impl ChangeView {
@@ -134,12 +133,10 @@ impl ChangeView {
         if self.include.is_empty() && self.exclude.is_empty() {
             return Err(ChangeRefusal::NothingNamed);
         }
-        let (mut held, mut named) = (vec![], vec![]);
-        for who in &self.include {
-            match who {
-                Who::Held(id) if !held.contains(id) => held.push(to_include(*id)?),
-                Who::Named(name) if !named.contains(name) => named.push(name.clone()),
-                _ => {}
+        let mut held = vec![];
+        for id in &self.include {
+            if !held.contains(id) {
+                held.push(to_include(*id)?);
             }
         }
         if let Some(both) = held.iter().find(|one| self.exclude.contains(one)) {
@@ -172,16 +169,8 @@ impl ChangeView {
                 return Err(ChangeRefusal::Saying(*one));
             }
         }
-        let include = |one: Ref| NewDatum::new().link(v::VIEW, self.view).link(v::INCLUDES, one);
-        let (mut datums, mut new) = (vec![], vec![]);
-        for name in &named {
-            let who = datums.len();
-            new.push(who);
-            datums.push(NewDatum::saying(name.as_str()));
-            datums.push(NewDatum::fact(Ref::New(who), v::NAME).with(name.as_str()));
-            datums.push(include(Ref::New(who)));
-        }
-        datums.extend(held.iter().map(|one| include(Ref::Held(*one))));
+        let include = |one: &Id| NewDatum::new().link(v::VIEW, self.view).link(v::INCLUDES, *one);
+        let mut datums: Vec<NewDatum> = held.iter().map(include).collect();
         let mut excluded: Vec<Id> = vec![];
         for one in self.exclude.iter().filter(|one| !one.is_vocabulary()) {
             if !excluded.contains(one) {
@@ -201,8 +190,7 @@ impl ChangeView {
                 view: Some(self.view),
                 ..Capture::default()
             },
-            held,
-            new,
+            included: held,
         })
     }
 }

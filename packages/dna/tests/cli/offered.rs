@@ -1,7 +1,7 @@
 //! What is refused in which words, and that each step that is offered can be run as it stands.
 
 use super::{names::Ada, Place, Told};
-use serde_json::Value;
+use serde_json::{json, Value};
 
 fn text(value: &Value) -> String {
     value.as_str().unwrap().to_owned()
@@ -173,6 +173,153 @@ fn what_was_removed_is_offered_back() {
     assert!(!offers(&["datum"], &back(&of_tom)));
 }
 
+/// The offered commands, without the store that each names.
+fn offers(told: &Told) -> Vec<String> {
+    let help = told.help();
+    help.iter()
+        .map(|one| {
+            let words = one.split_once("a.dna ").map_or(one.as_str(), |(_, words)| words);
+            format!("dna {words}")
+        })
+        .collect()
+}
+
+/// views#R1316, commands#R881, R1002
+#[test]
+fn a_view_never_includes_what_does_not_exist() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "mission"]);
+    ada.add(&["Ben", "--view", "mission"]);
+    let refused = |typed: &[&str], told: &str| {
+        let (last, views) = (ada.last(), ada.json(&["view", "list"])["views"].clone());
+        let it = ada.run(typed);
+        assert_eq!(message(&it), told, "{typed:?}");
+        assert!(it.out.contains("cause: not-named"), "{}", it.out);
+        assert_eq!(ada.last(), last, "{typed:?} recorded something");
+        assert_eq!(ada.json(&["view", "list"])["views"], views, "{typed:?}");
+        offers(&it)
+    };
+    let tomm = "\"Tomm\" does not exist";
+    assert_eq!(
+        refused(
+            &["view", "change", "mission", "--include", "Tomm", "--include", "Ben"],
+            tomm
+        ),
+        [
+            "dna view change mission --include Ben --by Ada",
+            "dna datum add Tomm --by Ada --view mission",
+            "dna datum search Tomm --all",
+        ]
+    );
+    // Nothing is left of the command.
+    assert_eq!(
+        refused(&["view", "change", "mission", "--include", "Tomm"], tomm),
+        [
+            "dna datum add Tomm --by Ada --view mission",
+            "dna datum search Tomm --all"
+        ]
+    );
+    // What is taken out is never made. Each is told once, as typed and in that order.
+    assert_eq!(
+        refused(
+            &[
+                "view",
+                "change",
+                "mission",
+                "--exclude",
+                "Benn",
+                "--include",
+                "Tomm",
+                "--include=Kim",
+                "--include",
+                "Tomm",
+            ],
+            "\"Benn\", \"Tomm\" and \"Kim\" do not exist"
+        ),
+        [
+            "dna datum add Tomm --by Ada --view mission",
+            "dna datum add Kim --by Ada --view mission",
+            "dna datum search Benn --all",
+            "dna datum search Tomm --all",
+            "dna datum search Kim --all",
+        ]
+    );
+    // An identity that the store does not hold is no name, and nothing has a word in `...`.
+    let far = format!("{}/999", ada.me.split_once('/').unwrap().0);
+    let told = refused(
+        &["view", "change", "mission", "--include", &far, "--include", "Ben"],
+        &format!("{far:?} does not exist"),
+    );
+    assert_eq!(told[0], "dna view change mission --include Ben --by Ada");
+    assert!(!told.iter().any(|one| one.contains("datum add")), "{told:?}");
+    // Five of each at most.
+    let many = ["A1", "A2", "A3", "A4", "A5", "A6", "A7"];
+    let typed: Vec<&str> = many.iter().flat_map(|one| ["--include", one]).collect();
+    let told = ada.run(&[&["view", "change", "mission"], &typed[..]].concat());
+    let count = |what: &str| offers(&told).iter().filter(|one| one.contains(what)).count();
+    assert_eq!((count("datum add"), count("datum search")), (5, 5), "{}", told.out);
+
+    // A new view is not made either.
+    assert_eq!(
+        refused(&["view", "add", "crew", "--include", "Tomm", "--include", "Ben"], tomm),
+        [
+            "dna view add crew --include Ben --by Ada --view chat",
+            "dna datum search Tomm --all"
+        ]
+    );
+    assert_eq!(
+        refused(&["view", "add", "crew", "--by", "Kim", "--include", "Tomm"], tomm)[0],
+        "dna view add crew --by Kim --view chat"
+    );
+    // Only the author can be new, and `--include` of the same text, in any case, is that one.
+    let made = ada.json(&[
+        "view",
+        "add",
+        "crew",
+        "--by",
+        "Kim",
+        "--include",
+        "kim",
+        "--include",
+        "Kim",
+    ]);
+    assert_eq!(made["new"], json!([made["by"]]), "{made}");
+    assert_eq!(made["includes"], json!([made["by"]]), "{made}");
+    // Once it is there, it can be included.
+    ada.add(&["Tomm", "--view", "mission"]);
+    ada.done(&["view", "change", "mission", "--include", "Tomm", "--include", "Ben"]);
+
+    // A removed view keeps its name, and is told of as one (commands#R1242).
+    ada.done(&["view", "add", "old"]);
+    ada.done(&["view", "remove", "old"]);
+    for way in ["--include", "--exclude"] {
+        let told = ada.run(&["view", "change", "mission", way, "old"]);
+        assert!(told.out.contains("cause: removed-view"), "{way}: {}", told.out);
+    }
+}
+
+/// views#R1316, store#R25: the requests follow the same rule.
+#[test]
+fn a_request_never_has_a_view_include_what_does_not_exist() {
+    let ada = Ada::new();
+    let ask = |request: Value| ada.run(&["do", &request.to_string(), "--format", "json"]);
+    let last = ada.last();
+    for request in [
+        json!({ "do": "change-view", "view": "chat", "by": ada.me, "include": ["Tomm"], "exclude": ["Kim"] }),
+        json!({ "do": "new-view", "name": "crew", "by": ada.me, "include": ["Tomm", ada.me, "Kim", "Tomm"] }),
+        // Without `any_case`, `kim` is not the author.
+        json!({ "do": "new-view", "name": "crew", "by": "tomm", "include": ["Tomm", "Kim"] }),
+    ] {
+        let told = ask(request);
+        assert_eq!(told.status, 1, "{}", told.out);
+        let refused: Value = serde_json::from_str(told.err.lines().last().unwrap()).unwrap();
+        assert_eq!(refused["cause"], "not-found", "{refused}");
+        assert_eq!(refused["missing"], json!(["Tomm", "Kim"]), "{refused}");
+        assert_eq!(refused["message"], "\"Tomm\" and \"Kim\" do not exist", "{refused}");
+        assert_eq!(ada.last(), last);
+    }
+}
+
 /// commands#R583: each step that these offer is run, in the environment of the command, on a copy of the store.
 #[test]
 fn each_offered_step_can_be_run() {
@@ -212,6 +359,64 @@ fn each_offered_step_can_be_run() {
         &["view", "add", "gone", "--by", "Ada"],
         &["view", "change", "side", "--exclude", "Tom", "--by", "Ada"],
         &["view", "remove", "side", "--by", "Ada"],
+        &[
+            "view",
+            "change",
+            "side",
+            "--include",
+            "Zed",
+            "--include",
+            "Eli",
+            "--exclude",
+            "Tom",
+            "--by",
+            "Ada",
+        ],
+        &[
+            "view",
+            "change",
+            "side",
+            "--include",
+            "Zed",
+            "--exclude",
+            "a = b",
+            "--by",
+            "Ada",
+        ],
+        &[
+            "view",
+            "change",
+            "side",
+            "--include",
+            "-odd",
+            "--include",
+            "...",
+            "--by",
+            "Ada",
+        ],
+        &[
+            "view",
+            "change",
+            "side",
+            "--include",
+            "nobody",
+            "--exclude",
+            "Eve",
+            "--by",
+            "Ada",
+        ],
+        &[
+            "view",
+            "add",
+            "more",
+            "--include",
+            "Zed",
+            "--include",
+            "Tom",
+            "--by",
+            "Ada",
+        ],
+        &["view", "add", "gone", "--include", "Zed", "--by", "Ada"],
         &["init", "--by", "Ada"],
         &["datum", "show", "Tom"],
         &["datum", "show", "Tom", "--history"],

@@ -11,12 +11,13 @@ It takes about ten minutes. You need the `dna` program, from [step 1 of the tuto
 
 ## 1. Set up the project
 
-Use your project's name for the view. It includes two here: you, and an agent called `helper`.
+Use your project's name for the view. Two are in it here: you, and an agent called `helper`.
 
 ```sh
 export DNA_VIEW=my-project
-dna view add my-project --by Ada --include Ada --include helper
+dna view add my-project --by Ada --include Ada
 export DNA_BY=Ada
+dna datum add helper
 ```
 
 `DNA_BY` says who is writing, so that you need not say it in each command.
@@ -38,9 +39,9 @@ dna set show decisions
 
 ```text
 members[3]{id,by,"dna:name","dna:text"}:
-  yymhft1j/16,Ada (yymhft1j/3),Formatting,"Format code with Prettier, because every editor supports it."
-  yymhft1j/24,Ada (yymhft1j/3),Systems,"Support Linux only, because nobody has asked for macOS."
-  yymhft1j/32,Ada (yymhft1j/3),Releases,"Release by hand on Fridays, so that a person looks at each one."
+  te0e2csf/16,Ada (te0e2csf/3),Formatting,"Format code with Prettier, because every editor supports it."
+  te0e2csf/24,Ada (te0e2csf/3),Systems,"Support Linux only, because nobody has asked for macOS."
+  te0e2csf/32,Ada (te0e2csf/3),Releases,"Release by hand on Fridays, so that a person looks at each one."
 ```
 
 Your identities will differ.
@@ -56,9 +57,9 @@ dna set show decisions
 
 ```text
 members[3]{id,by,"dna:name","dna:text"}:
-  yymhft1j/16,Ada (yymhft1j/3),Formatting,"Format code with Prettier, because every editor supports it."
-  yymhft1j/24,Ada (yymhft1j/3),Systems,"Support Linux and macOS, because half of the team moved to Macs."
-  yymhft1j/32,Ada (yymhft1j/3),Releases,"Release by hand on Fridays, so that a person looks at each one."
+  te0e2csf/16,Ada (te0e2csf/3),Formatting,"Format code with Prettier, because every editor supports it."
+  te0e2csf/24,Ada (te0e2csf/3),Systems,"Support Linux and macOS, because half of the team moved to Macs."
+  te0e2csf/32,Ada (te0e2csf/3),Releases,"Release by hand on Fridays, so that a person looks at each one."
 ```
 
 If you only wrote it down wrongly, use `fact correct`. Then DNA knows that the old words were never the decision.
@@ -71,8 +72,8 @@ dna fact show systems dna:text --history
 
 ```text
 facts[2]{value,since,until,became,into,by,fact}:
-  "Support Linux and macOS, because half of the team moved to Macs.","2026-12-28T21:16:28.365596Z","",holds,"",Ada (yymhft1j/3),yymhft1j/40
-  "Support Linux only, because nobody has asked for macOS.","","2026-12-28T21:16:28.365596Z",changed,yymhft1j/40,Ada (yymhft1j/3),yymhft1j/30
+  "Support Linux and macOS, because half of the team moved to Macs.","2026-12-28T21:36:43.388525Z","",holds,"",Ada (te0e2csf/3),te0e2csf/40
+  "Support Linux only, because nobody has asked for macOS.","","2026-12-28T21:36:43.388525Z",changed,te0e2csf/40,Ada (te0e2csf/3),te0e2csf/30
 ```
 
 `dna change recent` shows what was recorded last in the whole store, and by whom.
@@ -103,7 +104,7 @@ We tried both on 2026-12-24 with a small model, Claude Haiku, that had only this
 
 - **One machine.** A store cannot be shared between machines yet. This suits you and the agents on your machine, and not yet a team.
 - **Not in your repository.** The decisions are in your store, so a pull request does not show them. Make a [copy](/dna/using/copies/) now and then, as it is your backup.
-- **Whoever is included counts.** Here, what `helper` changes counts as much as what you change. To read only your own, add `--only Ada` to the question.
+- **Everybody counts.** Here, what `helper` changes counts as much as what you change. To read only your own, add `--only Ada` to the question.
 
 ## Next
 

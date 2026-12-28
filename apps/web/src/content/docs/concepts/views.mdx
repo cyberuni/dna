@@ -53,7 +53,7 @@ dna view add family --by Ada
 dna view change notebook --include family --by Ada
 ```
 
-`--include` takes an identity, an alias, or a name, also of a view. A name that nothing has makes a new datum, such as a person or an agent. The answer tells which were there before and which are new. When a name leads to several, the command is refused and lists them.
+`--include` takes an identity, an alias, or a name, also of a view. It has to exist. For somebody new, use `dna datum add Tomm --view notebook`: what you record in a view is in it. When a name leads to several, the command is refused and lists them.
 
 `--exclude` takes something out, with what came only through it. It stays in the store. Anybody who uses the store can change a view.
 

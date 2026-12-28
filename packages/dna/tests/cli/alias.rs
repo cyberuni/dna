@@ -150,7 +150,7 @@ fn an_alias_wins_over_a_name() {
 #[test]
 fn each_place_that_takes_a_datum_takes_a_name() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Ann", "--include", "Todo"]);
+    ada.take_in(&["Ann", "Todo"]);
     let ann = ada.json(&["datum", "show", "Ann"])["datum"].clone();
     for typed in [
         &["fact", "add", "Ann", "city=Oslo"][..],
@@ -178,22 +178,20 @@ fn each_place_that_takes_a_datum_takes_a_name() {
     assert!(added["keys"]["field"].is_string(), "{added}");
 }
 
-/// R989
+/// R989: only `--by` of `view add` makes somebody, who is told under `new`.
 #[test]
 fn an_answer_tells_which_datums_a_name_made() {
     let ada = Ada::new();
     let bo = ada.add(&["Bo", "--alias", "who/bo"]);
-    let added = ada.json(&["view", "change", "chat", "--include", "who/bo", "--include", "Cy"]);
-    assert_eq!(added["new"].as_array().unwrap().len(), 1, "{added}");
-    assert_eq!(added["existing"], json!([bo]));
-    let out = ada.done(&["view", "change", "chat", "--include", "Di"]);
-    assert!(out.contains("new[1]: Di ("), "{out}");
-    let out = ada.done(&["view", "change", "chat", "--include", &ada.add(&["Ed"])]);
-    assert!(!out.contains("new["), "{out}");
+    let added = ada.json(&["view", "change", "chat", "--include", "who/bo"]);
+    assert_eq!(added["included"], json!([bo]), "{added}");
+    assert!(added["new"].is_null() && added["existing"].is_null(), "{added}");
 
-    let made = ada.json(&["view", "add", "team", "--by", "who/bo", "--include", "Flo"]);
-    assert_eq!(made["new"].as_array().unwrap().len(), 1, "{made}");
-    assert_ne!(made["new"][0], *bo);
+    let made = ada.json(&["view", "add", "team", "--by", "who/bo", "--include", "Ada"]);
+    assert!(made["new"].is_null(), "{made}");
+    let made = ada.json(&["view", "add", "crew", "--by", "Flo", "--include", "Ada"]);
+    assert_eq!(made["new"], json!([made["by"]]), "{made}");
+    assert_ne!(made["by"], *bo);
     let out = ada.done(&[
         "view",
         "add",
@@ -293,8 +291,7 @@ fn including_a_name_that_a_datum_has_makes_no_second_one() {
     let ada = Ada::new();
     let mia = ada.add(&["Mia"]);
     let added = ada.json(&["view", "change", "chat", "--include", "Mia"]);
-    assert_eq!(added["existing"], json!([mia]));
-    assert!(added["new"].is_null(), "{added}");
+    assert_eq!(added["included"], json!([mia]), "{added}");
     assert_eq!(ada.json(&["datum", "show", "Mia"])["datum"], *mia);
     ada.refused(&["view", "change", "chat", "--include", "Mia"], "already-there");
 
@@ -704,18 +701,6 @@ fn the_group_alone_offers_to_show_an_alias() {
     ada.follow_all(&out);
     let out = out.done();
     assert!(out.contains("alias show moo") && !out.contains("thread"), "{out}");
-}
-
-/// R989: what a view already had in the store is told apart from what is made for it.
-#[test]
-fn a_view_change_tells_which_were_there_and_which_are_new() {
-    let ada = Ada::new();
-    let paris = ada.add(&["Paris"]);
-    let out = ada.done(&["view", "change", "chat", "--include", "Paris", "--include", "Di"]);
-    assert!(out.contains(&format!("existing[1]: Paris ({paris})")), "{out}");
-    assert!(out.contains("new[1]: Di ("), "{out}");
-    let added = ada.json(&["view", "change", "chat", "--include", "Ed"]);
-    assert!(added["existing"].is_null(), "{added}");
 }
 
 /// R990: a name that `handle` had is refused, with the new one.

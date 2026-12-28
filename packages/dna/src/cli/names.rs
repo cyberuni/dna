@@ -6,7 +6,7 @@
 use super::{
     links::MOST_OFFERED,
     run::{Stop, Told},
-    steps::{called, written, REST},
+    steps::{called, written, Word, REST},
     word_beside::{self, WordBeside},
 };
 use crate::service::{caseless, field_named_by, has_word, is_reserved, renamed, reserved, Client};
@@ -61,6 +61,18 @@ enum Called {
     /// The view of this name was removed. The refusal says so.
     Removed(Stop),
     None,
+}
+
+/// The search for the words of a text in the whole store.
+pub fn search_all(text: &str) -> Vec<Word> {
+    let mut words = super::facts::command(&["datum", "search"]);
+    // As `Steps::search` has it.
+    if text.contains(['=', '<', '>']) {
+        words.push(REST.into());
+    }
+    words.push(written(&text.replace(char::is_control, " ")));
+    words.push("--all".into());
+    words
 }
 
 /// Refuses a name in the form that only the names of DNA have, for whatever it is given to (store#R1279).
@@ -314,16 +326,7 @@ impl<'a> Names<'a> {
                 view.clone(),
                 self.names_something_removed(text).unwrap_or(false),
             ),
-            None if self.is_of_all && has_word(text) => {
-                let words = text.replace(char::is_control, " ");
-                Told::Commands(
-                    vec![super::facts::command(&["datum", "search", "--all", REST])
-                        .into_iter()
-                        .chain([written(&words)])
-                        .collect()],
-                    None,
-                )
-            }
+            None if self.is_of_all && has_word(text) => Told::Commands(vec![search_all(text)], None),
             _ => Told::Recent,
         };
         Stop::offered(json!({ "cause": "not-named", "message": message }), next)

@@ -151,10 +151,16 @@ impl World {
         let mut by = json!("ada");
         for name in ["main", "work", "home"] {
             let include = match world.people.is_empty() {
-                true => json!(["ada", "bob", "cy"]),
+                true => json!(["ada"]),
                 false => json!([by]),
             };
             let made = world.done(&json!({ "do": "new-view", "name": name, "by": by, "include": include }));
+            if world.people.is_empty() {
+                let two = json!([{ "content": "bob" }, { "content": "cy" }]);
+                let two = world.done(&json!({ "do": "capture", "by": made["by"], "view": name, "datums": two }))["ids"]
+                    .clone();
+                world.done(&json!({ "do": "change-view", "view": name, "by": made["by"], "include": two }));
+            }
             let mut view = View::new(name, &made["view"]);
             let shown = world.told(&json!({ "do": "view", "view": view.id }));
             for one in shown["includes"].as_array().unwrap() {
@@ -290,13 +296,22 @@ impl World {
                 let context = format!("{ask}: {told:?}, {named:?}");
                 match told {
                     Ok(told) => {
-                        assert!(named.len() < 2, "R31: {context}");
-                        let new = texts(&told["new"]);
-                        assert_eq!(new.len(), 1 - named.len(), "R31: {context}");
-                        self.people.extend(new.iter().map(|id| (id.clone(), said.to_owned())));
-                        let view = &mut self.views[at];
-                        view.said_of.extend(new.iter().cloned());
-                        view.words.extend(new.into_iter().chain(named).map(|id| (id, true)));
+                        assert_eq!(named.len(), 1, "R31, reach#R1316: {context}");
+                        assert_eq!(texts(&told["included"]), Vec::from_iter(named.clone()), "{context}");
+                        self.views[at].words.extend(named.into_iter().map(|id| (id, true)));
+                    }
+                    // No name makes a datum here, so one is recorded for the later turns.
+                    Err(why) if named.is_empty() => {
+                        assert_eq!(why.cause, "not-found", "reach#R1316: {context}");
+                        assert_eq!(
+                            serde_json::to_value(&why).unwrap()["missing"],
+                            json!([said]),
+                            "{context}"
+                        );
+                        let new = json!({ "do": "capture", "by": by, "view": view, "datums": [{ "content": said }] });
+                        let new = text(&self.done(&new)["ids"][0]);
+                        self.people.push((new.clone(), said.to_owned()));
+                        self.views[at].said_of.insert(new);
                     }
                     Err(why) => {
                         let is_there_already = named.iter().any(|one| self.views[at].words.get(one) == Some(&true));

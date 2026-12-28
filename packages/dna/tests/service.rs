@@ -1703,6 +1703,10 @@ fn every_request(for_agents: bool, mut send: impl FnMut(&str, Value) -> Value) {
     send("about", json!({}));
     send("views", json!({}));
     send("view", json!({ "view": "x" }));
+    send(
+        "capture",
+        json!({ "by": by, "view": "x", "datums": [{ "content": "Bo" }] }),
+    );
     send("change-view", json!({ "view": "x", "by": by, "include": ["Bo"] }));
     send("change-view", json!({ "view": "x", "by": by, "exclude": ["Bo"] }));
     let datums = json!([
@@ -2921,9 +2925,9 @@ fn dna_mcp_reads_a_handle_or_a_name_once_when_it_starts() {
     let place = Place::new();
     let me = place.me();
     let added = place
-        .dna(&["view", "change", "chat", "--include", "helper", "--by", &me])
+        .dna(&["datum", "add", "helper", "--by", &me, "--view", "chat"])
         .unwrap();
-    let helper = added["new"][0].clone();
+    let helper = added["keys"]["it"].clone();
     place
         .dna(&[
             "datum", "add", "thing", "--alias", "who/it", "--by", &me, "--view", "chat",

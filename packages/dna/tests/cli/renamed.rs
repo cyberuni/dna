@@ -165,6 +165,9 @@ fn an_old_way_to_include_leads_to_a_command_that_works() {
     let told = place.run(&["view", "change", "chat", "--voice", "Kim", "--by", "me"]);
     assert!(told.out.contains("`--voice` is now `--include`"), "{}", told.out);
     place
+        .run(&["datum", "add", "Kim", "--view", "chat", "--by", "me"])
+        .done();
+    place
         .run(&["view", "change", "chat", "--include", "Kim", "--by", "me"])
         .done();
 }

@@ -76,6 +76,19 @@ impl Ada {
         added["keys"]["it"].as_str().unwrap().to_owned()
     }
 
+    /// Makes one of each name, and has the view `chat` include them.
+    pub fn take_in(&self, names: &[&str]) -> Vec<String> {
+        let made: Vec<String> = names.iter().map(|name| self.add(&[name])).collect();
+        let include = made.iter().flat_map(|one| ["--include", one]);
+        self.done(
+            &["view", "change", "chat"]
+                .into_iter()
+                .chain(include)
+                .collect::<Vec<_>>(),
+        );
+        made
+    }
+
     pub fn last(&self) -> Value {
         self.json(&["store", "show"])["last"]["id"].clone()
     }
@@ -253,7 +266,7 @@ fn a_person_is_named_by_identity_alias_or_name() {
 
     // Two people of one name.
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Cy"]);
+    ada.take_in(&["Cy"]);
     let second = format!(
         r##"{{"by":"{}","datums":[{{"key":"p","content":"Cy"}},{{"content":"Cy","connects":{{"subject":"#p","field":"dna:name"}}}},{{"connects":{{"view":"{}","includes":"#p"}}}}]}}"##,
         ada.me,
@@ -275,7 +288,7 @@ fn a_person_is_named_by_identity_alias_or_name() {
 #[test]
 fn the_environment_names_the_author_and_by_wins() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Ben"]);
+    ada.take_in(&["Ben"]);
     let thing = ada.add(&["x", "--by", "Ben"]);
     let by = ada.got(&thing)["recording"]["by"].clone();
     assert_ne!(by, *ada.me, "R884");
@@ -358,6 +371,7 @@ fn got_id(ada: &Ada, named: &str) -> String {
 #[test]
 fn what_is_included_counts_from_then_on() {
     let ada = Ada::new();
+    ada.add(&["helper"]);
     let out = ada.done(&["view", "change", "chat", "--include", "helper"]);
     assert!(
         out.contains("\nincluded[1]{datum,kind}:\n  helper (") && out.contains("point: "),
@@ -396,7 +410,8 @@ fn what_is_included_counts_from_then_on() {
     }
     // Whoever changes it need not be included (store#R1204).
     let stranger = ada.add(&["Eve", "--alias", "who/eve"]);
-    ada.done(&["view", "change", "chat", "--include", "Dan", "--by", &stranger]);
+    let dan = ada.add(&["Dan"]);
+    ada.done(&["view", "change", "chat", "--include", &dan, "--by", &stranger]);
     ada.refused(&["view", "change", "chat", "--include", ""], "not-a-name");
     ada.refused(&["view", "change", "chat", "--include", "dna:awaits"], "not-a-person");
     ada.refused(&["view", "change", "chat", "--include", "nothing/999"], "another-store");
@@ -414,6 +429,7 @@ fn includes(ada: &Ada) -> Vec<Value> {
 fn several_are_included_in_one_capture() {
     let ada = Ada::new();
     let held = ada.add(&["Ben", "--alias", "who/ben"]);
+    let [cy, dee, eve, flo] = ["Cy", "Dee", "Eve", "Flo"].map(|name| ada.add(&[name]));
     let typed = [
         "view",
         "change",
@@ -426,17 +442,14 @@ fn several_are_included_in_one_capture() {
         "Dee",
     ];
     let added = ada.json(&[&typed[..], &["--include", "Cy", "--include", &held]].concat());
-    let (cy, dee) = (&added["new"][0], &added["new"][1]);
+    assert_eq!(added["included"], json!([cy, held, dee]), "R895: each once");
     let now = includes(&ada);
     assert_eq!(now.len(), 3, "R895: {now:?}");
-    for one in [cy, dee, &Value::from(held.clone())] {
-        assert!(now.contains(one), "R895: {one} in {now:?}");
+    for one in [&cy, &dee, &held] {
+        assert!(now.contains(&json!(one)), "R895: {one} in {now:?}");
     }
-    for one in [cy, dee] {
-        let got = ada.got(one.as_str().unwrap());
-        assert_eq!(got["recording"]["id"], added["point"], "R895, one capture");
-    }
-    let out = ada.done(&["view", "change", "chat", "--include", "Eve", "--include", "Flo"]);
+    assert_eq!(ada.last(), added["point"], "R895, one capture");
+    let out = ada.done(&["view", "change", "chat", "--include", &eve, "--include", &flo]);
     assert!(
         out.contains("\nincluded[2]{datum,kind}:\n  Eve (") && out.contains("Flo ("),
         "{out}"
@@ -446,7 +459,8 @@ fn several_are_included_in_one_capture() {
 #[test]
 fn nothing_is_included_when_one_is_refused() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Cy"]);
+    ada.take_in(&["Cy"]);
+    ada.add(&["Dee"]);
     let before = includes(&ada);
     // Each refusal is checked to have changed nothing.
     for (refused, cause) in [
@@ -481,6 +495,7 @@ fn the_view_to_change_is_the_argument_and_no_variable_stands_in() {
         .as_str()
         .unwrap()
         .to_owned();
+    ada.add(&["Cy"]);
     let mut command = ada.command(&["view", "change", &id, "--include", "Cy"]);
     command.env_remove("DNA_VIEW").env("DNA_INSTANCE", "chat");
     Place::told(command).done();
@@ -494,6 +509,7 @@ fn a_new_view_takes_a_name_for_a_new_person() {
     let thing = ada.add(&["x"]);
     assert_eq!(ada.got(&thing)["recording"]["by"], *ada.me, "R897, R882");
     let person = ada.add(&["--alias", "ben-alias"]);
+    ada.add(&["Cy"]);
     let new_view = ada.json(&[
         "view",
         "add",

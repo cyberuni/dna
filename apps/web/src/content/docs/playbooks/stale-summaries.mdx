@@ -9,7 +9,7 @@ description: Keep a summary with what it was derived from, and ask DNA which sum
 
 ```text
 found[1]{datum,name,field,value,stale}:
-  hxs9a762/11,web server,summary (hxs9a762/24),Runs Ubuntu 24.04 and takes ssh on port 2222.,"ssh port was 2222, now 22"
+  hx72tfex/11,web server,summary (hx72tfex/24),Runs Ubuntu 24.04 and takes ssh on port 2222.,"ssh_port was 2222, now 22"
 ```
 
 You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-the-program), and a terminal with bash or zsh. The last part uses Claude Code, and any agent that speaks MCP will do.
@@ -20,12 +20,13 @@ Skip this step if you did [Give an agent a memory](/dna/playbooks/agent-memory/)
 
 ```sh
 export DNA_BY=Ada
-dna view add home --include Ada --include helper
+dna view add home --include Ada
 export DNA_VIEW=home
+dna datum add helper
 dna datum add "web server" os="Ubuntu 24.04" ssh_port=2222 --alias web-server
 ```
 
-The view `home` says whose facts count: yours, and those of an agent called `helper`. `DNA_BY` is who is writing.
+You and an agent called `helper` are in the view `home`. `DNA_BY` is who is writing.
 
 ## 2. Keep the summary
 
@@ -52,7 +53,7 @@ dna datum search --stale
 
 ```text
 found[1]{datum,name,field,value,stale}:
-  hxs9a762/11,web server,summary (hxs9a762/24),Runs Ubuntu 24.04 and takes ssh on port 2222.,"ssh port was 2222, now 22"
+  hx72tfex/11,web server,summary (hx72tfex/24),Runs Ubuntu 24.04 and takes ssh on port 2222.,"ssh_port was 2222, now 22"
 ```
 
 The last column says what changed. `dna datum show web-server` says it too, without being asked. The answers on this page are shown without their `help` lines.

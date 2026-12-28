@@ -9,16 +9,17 @@ const INSTALL = 'curl -fsSL https://cyberuni.github.io/dna/install.sh | sh'
 const PATIENCE = 15_000
 
 /** What this client and a service say to each other. It rises only when that changes, and not with the version. */
-const SPEAKS = 13
+const SPEAKS = 14
 /** The lowest number of a service that this client can work with. One that tells no number is too old. */
-const OLDEST_SERVICE = 13
+const OLDEST_SERVICE = 14
 
 export class DnaError extends Error {
-	constructor(cause, message, found) {
+	constructor(cause, message, found, missing) {
 		super(message)
 		this.name = 'DnaError'
 		this.cause = cause
 		if (found) this.found = found
+		if (missing) this.missing = missing
 	}
 }
 
@@ -45,11 +46,12 @@ export function dna({ store, program = process.env.DNA_PROGRAM ?? 'dna' } = {}) 
 				if (door === now) door = undefined
 				continue
 			}
-			const { cause, message, found } = heard.told
+			const { cause, message, found, missing } = heard.told
 			throw new DnaError(
 				cause,
 				heard.status === 400 ? message + (await advice(program, store, message)) : message,
 				found,
+				missing,
 			)
 		}
 		throw new DnaError('not-reached', 'the service does not take requests')

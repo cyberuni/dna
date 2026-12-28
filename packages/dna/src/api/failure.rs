@@ -14,6 +14,15 @@ use serde::Serialize;
 
 const ALREADY_THERE: &str = "already-there";
 
+/// What a view was to include or to take out, and does not exist.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+struct Missing {
+    /// Each text that leads to nothing.
+    missing: Vec<String>,
+    /// Whether the same request without these texts would be done.
+    done_without: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Failure {
     pub cause: &'static str,
@@ -24,6 +33,8 @@ pub struct Failure {
     /// What was found, where nothing may be.
     #[serde(skip_serializing_if = "Option::is_none")]
     found: Option<Vec<String>>,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    missing: Option<Box<Missing>>,
     /// The datums that stand for each `{}` in the message, or that were found, until they are named.
     #[serde(skip)]
     about: Vec<Id>,
@@ -41,6 +52,7 @@ impl Failure {
             is_in_the_way: false,
             question: None,
             found: None,
+            missing: None,
         }
     }
 
@@ -101,6 +113,19 @@ impl Failure {
         }
     }
 
+    /// Refuses to include or to take out what does not exist (reach#R1316).
+    pub(super) fn missing(texts: Vec<String>, done_without: bool) -> Self {
+        let message = do_not_exist(&texts);
+        let missing = Missing {
+            missing: texts,
+            done_without,
+        };
+        Failure {
+            missing: Some(Box::new(missing)),
+            ..Failure::new("not-found", message)
+        }
+    }
+
     /// Refuses to give anything a name in the form that only the names of DNA have (store#R1279).
     pub(super) fn unless_free(text: &str) -> Result<(), Self> {
         match v::is_reserved(text) {
@@ -126,6 +151,15 @@ impl Failure {
     fn stays(view: Id, asked: &str) -> Self {
         let message = format!("{{}} is a built-in view and cannot be {asked}");
         Failure::about("view-stays", &message, &[view])
+    }
+}
+
+/// Says of each text that it leads to nothing.
+pub fn do_not_exist(texts: &[String]) -> String {
+    let each: Vec<String> = texts.iter().map(|text| format!("{text:?}")).collect();
+    match each.split_last() {
+        Some((last, before)) if !before.is_empty() => format!("{} and {last} do not exist", before.join(", ")),
+        _ => format!("{} does not exist", each.concat()),
     }
 }
 

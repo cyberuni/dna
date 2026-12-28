@@ -53,10 +53,9 @@ fn a_person_of_one_name_is_one_person_in_each_view() {
     assert_eq!((&c["by"], &c["new"]), (&ada, &Value::Null), "{c}");
     let told = place.run_in("d", &["view", "add", "d", "--by", "ada"]).done();
     assert!(told.contains(&format!("by: Ada ({})", text(&ada))), "{told}");
-    let request = json!({ "do": "new-view", "name": "e", "by": "Ada", "include": ["Ada", "Bo"] });
+    let request = json!({ "do": "new-view", "name": "e", "by": "Ada", "include": ["Ada"] });
     let e = asked(&place, &request);
-    assert_eq!(e["by"], ada);
-    assert_eq!(e["new"].as_array().unwrap().len(), 1, "{e}");
+    assert_eq!((&e["by"], &e["new"]), (&ada, &Value::Null), "{e}");
     // Letter case counts for a program that does not say otherwise.
     let f = asked(
         &place,
@@ -96,7 +95,7 @@ fn a_name_of_two_in_two_views_is_refused_with_each() {
 #[test]
 fn a_new_view_starts_with_nothing_and_is_a_part_of_the_view_in_use() {
     let ada = Ada::new();
-    let bo = text(&ada.json(&["view", "change", "chat", "--include", "Bo"])["new"][0]);
+    let bo = ada.take_in(&["Bo"]).remove(0);
     let chat = ada.json(&["view", "show", "chat"])["view"].clone();
     let rules = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": [
         { "connects": { "view": chat, "reads": "dna:text", "by_rule": "dna:every" } },
@@ -158,6 +157,7 @@ fn what_is_taken_out_is_out_from_then_on() {
     };
     assert!(there(&[]));
 
+    ada.add(&["Cy"]);
     let told = ada.run(&["view", "change", "chat", "--include", "Cy", "--exclude", "Car"]);
     assert!(
         told.out
@@ -182,7 +182,8 @@ fn what_is_taken_out_is_out_from_then_on() {
 #[test]
 fn a_change_of_a_view_happens_as_a_whole() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Bo"]);
+    ada.take_in(&["Bo"]);
+    ada.add(&["Cy"]);
     ada.place.run(&["view", "add", "other", "--by", "Ada"]).done();
     ada.add(&["Zoe", "--view", "other"]);
     let count = || {
@@ -190,7 +191,7 @@ fn a_change_of_a_view_happens_as_a_whole() {
         shown["includes"].as_array().unwrap().len() + shown["excludes"].as_array().unwrap().len()
     };
     let change = |more: &[&str]| ada.run(&[&["view", "change", "chat"], more].concat());
-    refused(&change(&["--include", "Cy", "--exclude", "Nobody"]), "not-found");
+    refused(&change(&["--include", "Cy", "--exclude", "Nobody"]), "not-named");
     refused(&change(&["--include", "Cy", "--exclude", "Zoe"]), "not-in-view");
     refused(&change(&["--include", "Cy", "--include", "Bo"]), "already-there");
     assert_eq!(count(), 1);
@@ -208,7 +209,7 @@ fn a_view_is_shown() {
     for part in ["includes", "excludes", "--history", "reads"] {
         assert!(!shown.contains(part), "{shown}");
     }
-    ada.done(&["view", "change", "chat", "--include", "Bo"]);
+    ada.take_in(&["Bo"]);
     let shown = ada.done(&["view", "show", "chat"]);
     assert!(
         shown.contains("includes[1]{datum,kind,since,by}:") && !shown.contains("--history"),
@@ -240,6 +241,7 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
     let ada = Ada::new();
     ada.done(&["view", "add", "work"]);
     let milk = ada.add(&["Milk"]);
+    ada.add(&["Bo"]);
     let fact = ada.json(&["fact", "add", &milk, "size=small"])["keys"]["fact"].clone();
     let (milk, fact, me) = (milk.as_str(), fact.as_str().unwrap(), ada.me.as_str());
     let copy = ada.place.folder.path().join("copy.dna");
@@ -434,10 +436,12 @@ fn what_is_offered_for_a_view_works_whatever_view_is_in_use() {
         let told = place.run_in(used, &["view", "show", shown]);
         let is_offered = told.help().iter().any(|one| one.contains(offers));
         assert!(is_offered, "{used}, {shown}: {}", told.out);
+        let new = format!("new-{at}");
+        place
+            .run(&["datum", "add", &new, "--by", "Ada", "--view", "general"])
+            .done();
         for one in told.help() {
-            place
-                .follow_in(used, &one.replace("<datum>", &format!("new-{at}")), &ada)
-                .done();
+            place.follow_in(used, &one.replace("<datum>", &new), &ada).done();
         }
     }
     let told = place.run_in("team", &["view", "remove", "team", "--by", &ada]);
@@ -752,6 +756,8 @@ fn a_name_of_a_removed_view_offers_that_view_again() {
 fn the_time_of_a_view_is_recorded_at() {
     let ada = Ada::new();
     ada.done(&["view", "add", "side"]);
+    ada.add(&["Bo"]);
+    ada.add(&["Cy"]);
     for typed in [
         &["view", "change", "chat", "--include", "Bo"][..],
         &["view", "show", "chat"],
@@ -797,12 +803,14 @@ fn an_alias_makes_no_second_person() {
 }
 
 /// A store that is made in this process, since that is much quicker for many views or people.
-fn made(place: &Place, requests: impl Iterator<Item = Value>) {
+fn made(place: &Place, requests: impl Iterator<Item = Value>) -> Value {
     let mut store = dna::sqlite::Sqlite::open(&place.store()).unwrap();
+    let mut last = Value::Null;
     for (request, at) in requests.zip(1..) {
         let read: dna::api::Request = serde_json::from_value(request).unwrap();
-        dna::api::run(&mut store, &read, 1_800_000_000_000_000 + at).unwrap();
+        last = dna::api::run(&mut store, &read, 1_800_000_000_000_000 + at).unwrap();
     }
+    last
 }
 
 /// reach#R1177, R1183: a name is found with one question, however many views or people there are.
@@ -821,10 +829,11 @@ fn many_views_and_many_people_are_read_at_once() {
 
     let place = Place::new();
     let people: Vec<String> = (1..=1000).map(|at| format!("P{at}")).collect();
-    made(
-        &place,
-        [json!({ "do": "new-view", "name": "big", "by": "P1", "include": people })].into_iter(),
-    );
+    let one = |request: Value| made(&place, [request].into_iter());
+    let by = one(json!({ "do": "new-view", "name": "big", "by": "P1", "include": ["P1"] }))["by"].clone();
+    let others: Vec<Value> = people[1..].iter().map(|name| json!({ "content": name })).collect();
+    let others = one(json!({ "do": "capture", "by": by, "view": "big", "datums": others }))["ids"].clone();
+    one(json!({ "do": "change-view", "view": "big", "by": by, "include": others }));
     let since = std::time::Instant::now();
     place.view.set("big").unwrap();
     place.run(&["datum", "add", "Tea", "--by", "P500"]).done();

@@ -120,8 +120,8 @@ test('several values with no rule are shown with who said each, and not as a dis
 	const { page } = await opened(
 		({ shop }) => datum(shop),
 		({ ask }) => {
-			const { by } = ask({ do: 'new-view', name: 'x', by: 'me', include: ['me', 'you'] })
-			const [, you] = ask({ do: 'views' }).views[0].includes
+			const { by } = ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
+			const [you] = ask({ do: 'capture', by, datums: [{ content: 'you' }] }).ids
 			const made = ask({
 				do: 'capture',
 				by,

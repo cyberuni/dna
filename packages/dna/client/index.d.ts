@@ -75,7 +75,15 @@ export interface Without {
 	 * `step`, or by a datum merged with such a one.
 	 */
 	author?: Id
+	/**
+	 * Count only a fact with this value, as `search` finds it. It goes with a datum in the role `field`:
+	 * `{ role: 'subject', connects: [{ to: 'a/7', role: 'field' }], content: true }`.
+	 */
+	content?: Content
 }
+
+/** What something is for a view: a view, a list with something on it, what says something of another datum, or else a thing. */
+export type KindInView = 'view' | 'list' | 'saying' | 'thing'
 
 /** A question that must find nothing, or nothing is captured. It sees what is in its view: `all` sees everything. */
 export type Unless =
@@ -92,12 +100,16 @@ export interface Requests {
 	check: Record<never, never>
 	/**
 	 * The views in the order in which they were set up. `most` gives the first ones, and `newest_first` turns the order
-	 * around.
+	 * around. With `built_in_too`, the last one is the view of erasures, which every store with a view has, and which
+	 * `count` leaves out.
 	 */
-	views: { most?: number; newest_first?: boolean }
+	views: { most?: number; newest_first?: boolean; built_in_too?: boolean }
 	/** All about one view, by name or identity. With `only_identity`, it gives only `view`, however many the view includes. */
 	view: { view: string; only_identity?: boolean }
-	/** Each text is an identity, a name or an alias, also of a view, and else the name of a new person. */
+	/**
+	 * Each text is an identity, a name or an alias, also of a view. What is included has to exist. Only `by` can be the name
+	 * of a new person, and the same text in `include` is that one.
+	 */
 	'new-view': {
 		name: string
 		by?: string
@@ -114,7 +126,10 @@ export interface Requests {
 		/** Gives each new person the name in the field `dna:name` too, in the new view. */
 		name_new?: boolean
 	}
-	/** Changes what a view includes, all or nothing: people, things, sets, and other views. */
+	/**
+	 * Changes what a view includes, all or nothing: people, things, sets, and other views. Each has to exist, so record
+	 * somebody new in the view with `capture`.
+	 */
 	'change-view': { view: string; by: string; include?: string[]; exclude?: string[]; any_case?: boolean }
 	/**
 	 * `view` is the one in which it is recorded, by name or identity. Without it, that is a view that it sets up, or else
@@ -149,9 +164,17 @@ export interface Requests {
 	} & Why
 	/**
 	 * With `only_names`, it gives nothing of the datums but `names`. With `takes_over`, which needs a `view`, it tells of
-	 * each datum that replaced another what it has from that one in these roles.
+	 * each datum that replaced another what it has from that one in these roles. With `views_too`, it tells which views
+	 * include each datum, its kind, and with a `view` also whether that one takes it out.
 	 */
-	get: { ids: Id[]; view?: string; only?: 'every'; only_names?: boolean; takes_over?: TakenRole[] }
+	get: {
+		ids: Id[]
+		view?: string
+		only?: 'every'
+		only_names?: boolean
+		takes_over?: TakenRole[]
+		views_too?: boolean
+	}
 	/**
 	 * With `others_too`, each field also gives the facts that do not hold, and what became of each. With `scopes_too`, the
 	 * answer names the other scopes in which a fact about the thing holds.
@@ -211,6 +234,8 @@ export interface Requests {
 		connects: { to: Id; role?: Id }[]
 		/** Also give what was corrected or removed. */
 		corrected_too?: boolean
+		/** With `corrected_too`: also what ran out by its own end. */
+		ended_too?: boolean
 		without?: Without[]
 		/** Give only the datums of this kind. */
 		kind?: Kind
@@ -527,6 +552,10 @@ export interface Answers {
 		views: {
 			id: Id
 			name: string | null
+			/** It is part of every store: the first view, and that of erasures. Nobody can remove it. */
+			built_in: boolean
+			/** The views that include it. */
+			included_in: Id[]
 			includes: Id[]
 			/** What this view calls those that it includes. */
 			names?: Record<Id, string>
@@ -539,28 +568,40 @@ export interface Answers {
 		view: Id
 		name: string | null
 		recording: Recording | null
-		/** It is part of every store, such as the view of erasures, and nobody changes it. */
+		/** It is part of every store: the first view, and that of erasures. Nobody can remove it. */
 		built_in: boolean
-		includes: { datum: Id; since: string; by: Id }[]
+		/** The views that include it. */
+		included_in: Id[]
+		/** `until` is given when it has an end that is still to come. */
+		includes: { datum: Id; kind: KindInView; since: string; by: Id; until?: string }[]
 		/** What it takes out of what it includes. */
-		excludes: { datum: Id; since: string; by: Id }[]
-		/** Each time that something was included or taken out before, and is no longer. */
-		before: { datum: Id; since: string; by: Id; until: string; ended_by: Id; was: 'included' | 'excluded' }[]
+		excludes: { datum: Id; kind: KindInView; since: string; by: Id; until?: string }[]
+		/** Each time that something was included or taken out before, and is no longer. Nobody ended what ran out by itself. */
+		before: {
+			datum: Id
+			kind: KindInView
+			since: string
+			by: Id
+			until: string
+			ended_by?: Id
+			was: 'included' | 'excluded'
+		}[]
 		reads: Record<Id, Id[]>
 		edits: Record<Id, Id[]>
 		may_drop: Id[]
 		removed_by: Id[]
 	} & Named
-	/** `new` has the persons that it made. */
+	/** `new` has the author, when the request made them. */
 	'new-view': { view: Id; by: Id; point: Id; new?: Id[] }
 	'change-view': {
 		view: Id
-		/** Those that it includes now and did not before. The ones that it made are under `new` too. */
+		/** Those that it includes now and did not before. */
 		included: Id[]
-		new: Id[]
 		excluded: Id[]
 		/** All that the view includes now. */
 		includes: Id[]
+		/** What each of these is. */
+		kinds: Record<Id, KindInView>
 		point: Id
 		at: string
 	} & Named
@@ -580,6 +621,12 @@ export interface Answers {
 			recording: Recording | null
 			connected_as: Id[]
 			erasure: 'pending' | 'finished' | null
+			/** This and what follows is given when the question asked for `views_too`: the views that include it. */
+			included_in?: Id[]
+			kind?: KindInView
+			/** Since when the view in the question takes it out, and who said so. */
+			excluded_at?: string
+			excluded_by?: Id | null
 		} & Standing)[]
 	} & Named
 	/** `also_holds_in` is given when the question asked for `scopes_too`. */
@@ -836,10 +883,12 @@ export type Cause =
 	| 'which-meaning'
 
 export class DnaError extends Error {
-	constructor(cause: Cause, message: string, found?: Id[])
+	constructor(cause: Cause, message: string, found?: Id[], missing?: string[])
 	cause: Cause
 	/** What was there, when the cause is `already-there`. A total is named by its thing. */
 	found?: Id[]
+	/** With `not-found` from `new-view` and `change-view`: each text to include or to exclude that leads to nothing. */
+	missing?: string[]
 }
 
 export interface Dna {

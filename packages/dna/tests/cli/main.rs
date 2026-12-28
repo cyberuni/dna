@@ -631,8 +631,8 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
     let recent = place.run(&["change", "recent", "--most", "1"]).done();
     assert!(!recent.contains("(540 characters"), "R582: {recent}");
     // A second included person gives the message another text.
-    let added = place.json(&["view", "change", "chat", "--include", "Ben", "--by", &me]);
-    let ben = added["new"][0].as_str().unwrap().to_owned();
+    let added = place.json(&["datum", "add", "Ben", "--by", &me, "--view", "chat"]);
+    let ben = added["keys"]["it"].as_str().unwrap().to_owned();
     place
         .run(&["view", "add", "both", "--by", &me, "--include", &me, "--include", &ben])
         .done();

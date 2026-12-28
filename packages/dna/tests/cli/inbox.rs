@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 #[test]
 fn the_inbox_lists_what_waits_the_longest_first() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Ben"]);
+    ada.take_in(&["Ben"]);
     let thread = ada.add(&["Launch", "--alias", "t/launch"]);
     let empty = ada.done(&["inbox", "--by", "Ben"]);
     assert!(

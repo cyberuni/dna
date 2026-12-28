@@ -15,14 +15,14 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "view add",
         &[
             "dna view add notebook --by <you>",
-            "dna view add team --include <you> --include helper --by <you>",
+            "dna view add team --include <you> --include <datum> --by <you>",
         ],
     ),
     (
         "view change",
         &[
-            "dna view change <view> --include helper --by <you>",
-            "dna view change <view> --include Cy --exclude helper --by <you>",
+            "dna view change <view> --include <datum> --by <you>",
+            "dna view change <view> --include <datum> --exclude <datum> --by <you>",
         ],
     ),
     ("view remove", &["dna view remove <view> --by <you>"]),

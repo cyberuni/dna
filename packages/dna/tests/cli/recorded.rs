@@ -86,7 +86,8 @@ fn a_copy_is_recorded_in_no_view_and_an_erasure_in_its_own() {
 #[test]
 fn a_view_that_is_changed_takes_the_change_and_do_names_none() {
     let (ada, chat, mission) = two();
-    ada.done(&["view", "change", "mission", "--include", "Ben"]);
+    let ben = ada.add(&["Ben"]);
+    ada.done(&["view", "change", "mission", "--include", &ben]);
     assert_eq!(newest(&ada.place), mission, "R1257: view change");
     ada.add(&["x"]);
     assert_eq!(newest(&ada.place), chat);
@@ -109,6 +110,7 @@ fn a_view_does_not_list_what_was_recorded_in_it() {
 fn each_view_that_is_added_is_recorded_in_itself() {
     let place = Place::new();
     place.run(&["init", "--by", "Ann"]).done();
+    place.run_in("general", &["datum", "add", "Bo", "--by", "Ann"]).done();
     let adds = |name: &str, view: Option<&str>, set: Option<&str>| {
         let mut typed = vec![
             "view",

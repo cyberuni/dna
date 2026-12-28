@@ -14,7 +14,10 @@ const asked = { view: 'talk' }
 async function start() {
 	const { views } = await ask({ do: 'views' })
 	if (!views.length) {
-		await ask({ do: 'new-view', name: 'talk', by: 'you', include: ['you', 'planner', 'builder'] })
+		const { by } = await ask({ do: 'new-view', name: 'talk', by: 'you', include: ['you'] })
+		const agents = [{ content: 'planner' }, { content: 'builder' }]
+		const { ids } = await ask({ do: 'capture', by, view: 'talk', datums: agents })
+		await ask({ do: 'change-view', view: 'talk', by, include: ids })
 	}
 	const [{ includes }] = (await ask({ do: 'views' })).views
 	const [you, planner, builder] = includes

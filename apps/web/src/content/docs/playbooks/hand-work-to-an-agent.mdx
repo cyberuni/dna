@@ -13,8 +13,9 @@ You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-
 
 ```sh
 export DNA_VIEW=work
-dna view add work --by Ada --include Ada --include builder
+dna view add work --by Ada --include Ada
 export DNA_BY=Ada
+dna datum add builder
 ```
 
 ## 2. Give the task
@@ -47,27 +48,29 @@ dna inbox
 
 ```text
 messages[1]{id,threads,by,text,recorded_at}:
-  a6ptwaz3/25,a6ptwaz3/11,builder (a6ptwaz3/5),Which version did people install last?,"2026-12-28T21:16:29.752824Z"
+  b5jwtk3d/25,b5jwtk3d/11,builder (b5jwtk3d/8),Which version did people install last?,"2026-12-28T21:37:08.454458Z"
+help[2]:
+  dna set show b5jwtk3d/11 --view work
+  dna do '{"do":"post","by":"b5jwtk3d/3","thread":"b5jwtk3d/11","answers":"b5jwtk3d/25","text":"<text>","view":"work"}'
 ```
 
 The last `help` line is the request that answers the message. Put your answer in place of `<text>`. An answered message leaves your inbox:
 
 ```sh
-dna do '{"do":"post","by":"a6ptwaz3/3","thread":"a6ptwaz3/11","answers":"a6ptwaz3/25","text":"1.8.","view":"work"}'
+dna do '{"do":"post","by":"b5jwtk3d/3","thread":"b5jwtk3d/11","answers":"b5jwtk3d/25","text":"1.8.","view":"work"}'
 dna inbox
 ```
 
 ```text
-messages[1]{id,threads,by,text,recorded_at}:
-  a6ptwaz3/25,a6ptwaz3/11,builder (a6ptwaz3/5),Which version did people install last?,"2026-12-28T21:16:29.752824Z"
+messages: 0 messages wait for Ada
 ```
 
 ## 5. Add another agent
 
-Include each new agent in the view, so that you can name it there:
+Add each new agent in the view, so that you can name it there:
 
 ```sh
-dna view change work --include reviewer
+dna datum add reviewer
 ```
 
 ## 6. Connect a real agent

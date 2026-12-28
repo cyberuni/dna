@@ -1,15 +1,16 @@
-//! Views, what they include, and what they take out. Only here, and in `init`, does a name make a new datum.
+//! Views, what they include, and what they take out. What they include and take out has to exist
+//! (reach#R1316). Only `--by` of `view add`, and `init`, make a new datum of a name.
 
 use super::{
     facts::{command, with_by},
     included::put_included_in,
     links::MOST_OFFERED,
-    names::{is_identity, Names},
+    names::{is_identity, search_all, Names},
     run::{Cli, Stop, Told},
     shown::{filled, who, Shown},
     steps::{called, written, Word, DATUM, ERASURES, IDENTITY, NAME},
 };
-use crate::service::{caseless, has_word};
+use crate::service::{do_not_exist, has_word};
 use clap::Args;
 use serde_json::{json, Value};
 
@@ -20,8 +21,8 @@ pub struct Add {
     /// Who makes it: a name, an alias, or an identity. A name that nothing in the store has makes a new person
     #[arg(long, env = "DNA_BY")]
     by: String,
-    /// Include this datum, such as a person, a list, or another view: a name, an alias, or an identity. A name that nothing in
-    /// the store has makes a new datum. Give it again for each one. Without it, the new view includes nothing
+    /// Include this datum, such as a person, a list, or another view: a name, an alias, or an identity. It has
+    /// to exist. Give it again for each one. Without it, the new view includes nothing
     #[arg(long, value_name = "DATUM")]
     include: Vec<String>,
     /// The view that the new one becomes a part of, by name or identity. That one then includes it
@@ -34,7 +35,7 @@ pub struct Change {
     /// The view to change, by name or identity. DNA_VIEW does not stand in for it
     view: String,
     /// Include this datum, such as a person, a list, or another view: a name, an alias, or an identity. What is in it, or on it,
-    /// comes along. A name that nothing in the store has makes a new datum. Give it again for each one
+    /// comes along. It has to exist: `datum add` with `--view` makes something new in a view. Give it again for each one
     #[arg(long, value_name = "DATUM", required_unless_present = "exclude")]
     include: Vec<String>,
     /// Take this datum out, with what came only through it. It stays in the store. Give it again for each one. Everything that
@@ -166,6 +167,36 @@ fn each_named(stop: Stop, typed: impl Fn(&dyn Fn(&String) -> String) -> Vec<Word
     offering(stop, commands, view)
 }
 
+fn refused_part<'s>(stop: &'s Stop, part: &str) -> &'s Value {
+    match stop {
+        Stop::Refused(refused) | Stop::Offered(refused, _) => &refused[part],
+        _ => &Value::Null,
+    }
+}
+
+/// Texts to include or to take out that lead to nothing (reach#R1316). `offers` gives the same command without them, which
+/// is offered only when it would be done, and what makes something new.
+fn does_not_exist(cli: &Cli<'_>, stop: Stop, offers: impl Fn(&[String]) -> (Vec<Vec<Word>>, Vec<Vec<Word>>)) -> Stop {
+    let mut missing = strings(refused_part(&stop, "missing"));
+    if missing.is_empty() {
+        return stop;
+    }
+    // The request has what is included first, and the refusal tells them as they were typed.
+    let words = cli.out.words();
+    let is_it =
+        |word: &String, text: &String| word == text || word.split_once('=').is_some_and(|(_, value)| value == text);
+    missing.sort_by_key(|text| words.iter().skip(3).position(|word| is_it(word, text)));
+    let (mut commands, new) = offers(&missing);
+    if refused_part(&stop, "done_without") != true {
+        commands.clear();
+    }
+    commands.extend(new);
+    let searched = missing.iter().filter(|text| has_word(text)).take(MOST_OFFERED);
+    commands.extend(searched.map(|text| search_all(text)));
+    let refused = json!({ "cause": "not-named", "message": do_not_exist(&missing) });
+    Stop::offered(refused, Told::Commands(commands, None))
+}
+
 /// How a person is named in the next command: as they were typed, where that leads to them in this view.
 pub fn as_typed(cli: &Cli<'_>, view: Option<&str>, typed: &str, person: &str) -> String {
     let names = match view {
@@ -178,8 +209,8 @@ pub fn as_typed(cli: &Cli<'_>, view: Option<&str>, typed: &str, person: &str) ->
     }
 }
 
-/// What a text leads to, and else the text itself, for DNA to make a new datum of that name.
-fn held_or_new(text: &str, found: Result<String, Stop>) -> Result<String, Stop> {
+/// What a text leads to, and else the text itself: DNA makes a new author of it, and refuses to include it.
+fn held_or_text(text: &str, found: Result<String, Stop>) -> Result<String, Stop> {
     match found {
         Err(stop) if cause(&stop) == "not-named" => Ok(text.into()),
         found => found,
@@ -204,7 +235,8 @@ impl Add {
             .map_err(|stop| self.each_named(stop))?;
         let mut answer = names
             .ask(&request)
-            .map_err(|stop| self.taken(self.each_named(stop), &names))?;
+            .map_err(|stop| self.taken(self.each_named(stop), &names))
+            .map_err(|stop| self.missing(cli, stop))?;
         let id = answer["view"].as_str().unwrap_or_default().to_owned();
         let new = cli.names(Some(&id));
         let entry = new.ask(&json!({ "do": "view", "view": id }))?;
@@ -274,7 +306,7 @@ impl Add {
         let is_text = |text: &str| !text.trim().is_empty();
         let mut by = self.by.clone();
         if is_text(&by) {
-            by = held_or_new(&by, names.person(&self.by))?;
+            by = held_or_text(&by, names.person(&self.by))?;
         }
         // The same text as `--by` means the same one.
         let taken = by.clone();
@@ -282,24 +314,45 @@ impl Add {
             one if *one == self.by => Ok(taken.clone()),
             one if !is_text(one) => Ok(one.clone()),
             one if names.word(one)?.is_some() => Ok(one.clone()),
-            one => held_or_new(one, names.datum(one)),
+            // DNA refuses all that leads to nothing at once, an identity too (reach#R1316).
+            one => match names.datum(one) {
+                Err(stop) if cause(&stop) == "not-held" => Ok(one.clone()),
+                found => held_or_text(one, found),
+            },
         });
-        let mut include = include.collect::<Result<Vec<_>, Stop>>()?;
-        // New ones whose names differ only by case are one, with the name that `--by` gives, else the first of `--include`.
-        let mut first: Vec<String> = vec![];
-        for who in [&mut by].into_iter().chain(&mut include) {
-            if is_identity(who) {
-                continue;
-            }
-            match first.iter().find(|one| caseless(one) == caseless(who)) {
-                Some(one) => *who = one.clone(),
-                None => first.push(who.clone()),
-            }
-        }
+        let include = include.collect::<Result<Vec<_>, Stop>>()?;
         Ok(json!({
             "do": "new-view", "name": self.name, "by": by, "include": include, "any_case": true, "name_new": true,
             "part_of": within.map(|within| &within["id"]),
         }))
+    }
+
+    fn typed(&self, include: &[String], by: &str) -> Vec<Word> {
+        let mut words = vec!["view".into(), "add".into(), written(&self.name)];
+        for one in include {
+            words.extend(command(&["--include", one]));
+        }
+        with_by(words, by)
+    }
+
+    /// The view that the new one becomes a part of.
+    fn whole(&self) -> Option<&str> {
+        self.view.as_deref().filter(|view| *view != self.name)
+    }
+
+    /// What does not exist, with this command without it.
+    fn missing(&self, cli: &Cli<'_>, stop: Stop) -> Stop {
+        does_not_exist(cli, stop, |missing| {
+            let include: Vec<String> = self
+                .include
+                .iter()
+                .filter(|one| !missing.contains(one))
+                .cloned()
+                .collect();
+            let words = self.typed(&include, &self.by);
+            let whole = self.whole().map(|view| command(&["--view", view]));
+            (vec![[words, whole.unwrap_or_default()].concat()], vec![])
+        })
     }
 
     /// A name that a removed view keeps, with the command that brings that view back.
@@ -321,13 +374,10 @@ impl Add {
     /// A text that stands for several, with this command for each of them.
     fn each_named(&self, stop: Stop) -> Stop {
         let typed = |put: &dyn Fn(&String) -> String| {
-            let mut words = vec!["view".into(), "add".into(), written(&self.name)];
-            for one in &self.include {
-                words.extend(command(&["--include", &put(one)]));
-            }
-            with_by(words, &put(&self.by))
+            let include: Vec<String> = self.include.iter().map(put).collect();
+            self.typed(&include, &put(&self.by))
         };
-        each_named(stop, typed, self.view.as_deref().filter(|view| *view != self.name))
+        each_named(stop, typed, self.whole())
     }
 }
 
@@ -350,6 +400,26 @@ impl Change {
         self.change(cli).map_err(|stop| each_named(stop, typed, None))
     }
 
+    /// What does not exist, with this command without it, and with what makes each new one in the view.
+    fn missing(&self, cli: &Cli<'_>, stop: Stop) -> Stop {
+        does_not_exist(cli, stop, |missing| {
+            let left = |all: &[String]| {
+                all.iter()
+                    .filter(|one| !missing.contains(one))
+                    .cloned()
+                    .collect::<Vec<_>>()
+            };
+            let rest = with_by(self.typed(&left(&self.include), &left(&self.exclude)), &self.by);
+            let new = missing.iter().filter(|one| self.include.contains(one));
+            let new = new.filter(|one| !is_identity(one) && super::names::can_be_given(one).is_ok());
+            let add = |one: &String| {
+                let words = [command(&["datum", "add"]), vec![written(one)]].concat();
+                [with_by(words, &self.by), command(&["--view", &self.view])].concat()
+            };
+            (vec![rest], new.take(MOST_OFFERED).map(add).collect())
+        })
+    }
+
     fn change(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(Some(&self.view));
         let entry = names.view_entry()?;
@@ -358,33 +428,17 @@ impl Change {
             "do": "change-view", "view": entry["id"], "by": self.by, "include": self.include, "exclude": self.exclude,
             "any_case": true,
         });
-        let mut answer = names.ask(&request).map_err(|stop| match cause(&stop) {
+        let answer = names.ask(&request).map_err(|stop| match cause(&stop) {
+            "not-found" if refused_part(&stop, "missing").is_array() => self.missing(cli, stop),
             "not-found" => {
-                let is_it = |text: &&String| message(&stop).starts_with(&format!("{text:?} "));
-                let text = self.exclude.iter().chain([&self.by]).find(is_it).cloned();
                 let view = called(&entry).unwrap_or_default().to_owned();
-                stop.map_refused(|refused| match text {
-                    Some(text) if has_word(&text) => Stop::offered(refused, Told::Search(text, view, false)),
-                    _ => refused.into(),
+                stop.map_refused(|refused| match has_word(&self.by) {
+                    true => Stop::offered(refused, Told::Search(self.by.clone(), view, false)),
+                    false => refused.into(),
                 })
             }
             _ => stop,
         })?;
-        let made = strings(&answer["new"]);
-        // What was in the store already, apart from what this command made.
-        let there: Vec<Value> = strings(&answer["included"])
-            .into_iter()
-            .filter(|one| !made.contains(one))
-            .map(Value::from)
-            .collect();
-        for (part, all) in [("existing", Value::from(there)), ("new", answer["new"].clone())] {
-            if let Some(answer) = answer.as_object_mut() {
-                answer.shift_remove(part);
-                if all.as_array().is_some_and(|all| !all.is_empty()) {
-                    answer.insert(part.into(), all);
-                }
-            }
-        }
         if cli.out.is_json() {
             cli.out.json(&answer);
             return Ok(());
@@ -392,15 +446,9 @@ impl Change {
         let mut told = Shown::new(cli.out.steps());
         let view = called(&entry).unwrap_or_default();
         told.put("view", who(&answer, &entry["id"]));
-        for part in ["included", "existing", "new", "excluded", "includes"] {
-            let has_kind = !["existing", "new"].contains(&part);
+        for part in ["included", "excluded", "includes"] {
             let all = answer[part].as_array().into_iter().flatten();
-            let row = |one: &Value| match has_kind {
-                true => {
-                    json!({ "datum": who(&answer, one), "kind": answer["kinds"][one.as_str().unwrap_or_default()] })
-                }
-                false => who(&answer, one),
-            };
+            let row = |one: &Value| json!({ "datum": who(&answer, one), "kind": answer["kinds"][one.as_str().unwrap_or_default()] });
             let all: Vec<Value> = all.map(row).collect();
             if !all.is_empty() {
                 told.put(part, all);

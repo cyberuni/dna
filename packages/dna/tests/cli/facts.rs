@@ -238,7 +238,7 @@ fn a_fact_is_changed_by_thing_and_field_or_by_itself() {
 #[test]
 fn who_removed_a_fact_is_told_whatever_became_of_it() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Bo"]);
+    ada.take_in(&["Bo"]);
     let todo = ada.add(&["Ship"]);
     let removed_by = |value: &str| {
         let rows = ada.json(&["fact", "show", &todo, "size", "--history"])["facts"].clone();
@@ -692,7 +692,7 @@ fn a_removal_brings_nothing_back() {
 fn a_removal_holds_for_a_fact_of_another_a_rival_and_a_merged_thing() {
     let ada = Ada::new();
     let [ann, twin] = ["Ann", "Twin"].map(|one| ada.add(&[one]));
-    ada.done(&["view", "change", "chat", "--include", "Bo"]);
+    ada.take_in(&["Bo"]);
     ada.done(&["fact", "add", &twin, "job=nurse", "--by", "Bo"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": twin, "of": ann } }] });
     ada.done(&["do", &captured(&merge.to_string())]);
@@ -865,7 +865,7 @@ fn the_start_of_a_fact_is_told_with_since() {
 fn a_plan_that_is_moved_up_names_all_that_ended() {
     for by_another in [false, true] {
         let ada = Ada::new();
-        ada.done(&["view", "change", "chat", "--include", "Bob"]);
+        ada.take_in(&["Bob"]);
         let ann = ada.add(&["Ann"]);
         ada.done(&["fact", "add", &ann, "job=nurse"]);
         ada.done(&["fact", "add", &ann, "job=singer"]);

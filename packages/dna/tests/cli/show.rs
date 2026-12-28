@@ -160,7 +160,7 @@ fn a_history_reads_truthfully() {
 
     // Two who said a value each, and a merged datum.
     let other = ada.add(&["y"]);
-    ada.done(&["view", "change", "chat", "--include", "Bo"]);
+    ada.take_in(&["Bo"]);
     ada.done(&["fact", "add", &other, "tag=bo", "--by", "Bo"]);
     ada.done(&["fact", "add", &thing, "tag=ada"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": other, "of": thing } }] });
@@ -263,7 +263,7 @@ fn a_fact_that_was_said_anew_before_it_started_holds_no_longer() {
 #[test]
 fn a_value_beside_others_is_shown_with_who_said_it() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Bo"]);
+    ada.take_in(&["Bo"]);
     let thread = ada.add(&["Launch", "--alias", "t/launch"]);
     let bo = ada.json(&["datum", "show", "Bo"])["datum"].clone();
     let message = ada.post(&thread, "Hello?", json!({ "by": bo, "awaits": [ada.me] }));

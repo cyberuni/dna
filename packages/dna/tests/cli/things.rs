@@ -100,7 +100,7 @@ fn a_name_that_others_have_is_kept_and_they_are_listed() {
 #[test]
 fn a_thing_is_shown_with_what_links_to_it_and_the_sets_it_is_in() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Bo"]);
+    ada.take_in(&["Bo"]);
     let ann = ada.add(&["Ann", "--alias", "ann"]);
     let trip = ada.add(&["Trip", "with=@ann"]);
     ada.done(&["fact", "add", &trip, "leader=@ann", "--by", "Bo"]);

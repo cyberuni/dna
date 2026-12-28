@@ -1089,6 +1089,85 @@ fn what_only_the_history_shows_of_the_merged_gives_the_first_recorded() {
     }
 }
 
+/// R1005: the whole store says whether a text is only an alias, and a view still shows only what is seen in it.
+#[test]
+fn what_another_view_says_of_the_text_of_an_alias_makes_it_more_than_an_alias() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        let world = new_world(store.as_mut());
+        let me = world.people[0];
+        let other = NewView {
+            name: "other".into(),
+            by: Some(Who::Held(me)),
+            ..Default::default()
+        };
+        let other = store.capture(&other.capture(&**store).unwrap(), NOW).unwrap().ids()[0];
+        let put = |store: &mut dyn Store, view: Id, datums: Vec<NewDatum>| {
+            let capture = Capture {
+                datums,
+                by: Some(me.into()),
+                view: Some(view),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().ids()
+        };
+        // A text that was recorded for itself, and then made an alias. So it is no part of what it was recorded with.
+        let named = |store: &mut dyn Store, view: Id, name: &str, alias: &str| {
+            let text = put(store, view, vec![NewDatum::saying(alias)])[0];
+            let connection = NewDatum::new().link(v::ALIAS, text).link(v::OF, Ref::New(0));
+            (put(store, view, vec![NewDatum::saying(name), connection])[0], text)
+        };
+        // What the search gives, and what the question for words gives, each with what it leads to.
+        let found = |store: &dyn Store, view: Id, said: &'static str| {
+            let settings = Settings::of(view, NOW);
+            let asked = Asked {
+                words: Some(said),
+                ..Default::default()
+            };
+            let (found, reader) = searched(store, &settings, &asked, Limits::default());
+            let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+            let words = Words::of(said).unwrap();
+            let part = reader
+                .holding_part(&words, false, None, None, Toward::Start, 99)
+                .unwrap();
+            let mut listing = Listing::default();
+            let leads = part.matches.iter().map(|one| {
+                let leads = reader.leads(&words, one.datum, None, &mut listing).unwrap();
+                let leads = leads.map(|leads| leads.iter().map(|lead| lead.datum).collect::<Vec<Id>>());
+                (one.datum, leads)
+            });
+            (things, leads.collect::<Vec<_>>())
+        };
+        let (kim, text) = named(store.as_mut(), world.view, "Kim", "zeta");
+        assert_eq!(
+            found(store.as_ref(), world.view, "zeta"),
+            (vec![kim], vec![(text, Some(vec![kim]))])
+        );
+        // Kept from the text in the other view. It is not seen in this one.
+        let note = NewDatum::saying("zeta is old").link(v::DERIVED_FROM, text);
+        let note = put(store.as_mut(), other, vec![note])[0];
+        let (things, leads) = found(store.as_ref(), world.view, "zeta");
+        assert_eq!(things, [kim, text], "R1005, R1063");
+        assert_eq!(leads, [(text, Some(vec![text, kim]))], "R1005");
+        assert_eq!(found(store.as_ref(), other, "zeta").0, [note], "store#R12");
+
+        // A text of the other view is not told in this one, also when something here uses it.
+        let (lee, text) = named(store.as_mut(), other, "Lee", "omega");
+        let note = NewDatum::saying("a note").link(v::DERIVED_FROM, text);
+        put(store.as_mut(), world.view, vec![note]);
+        assert_eq!(found(store.as_ref(), other, "omega").0, [lee, text], "R1005");
+        assert_eq!(
+            found(store.as_ref(), world.view, "omega"),
+            (vec![], vec![]),
+            "store#R12"
+        );
+    }
+}
+
 /// Nothing in a search may need more room for each step of a chain, or a service would stop.
 #[test]
 fn a_remark_at_the_end_of_a_long_chain_tells_of_its_thing() {

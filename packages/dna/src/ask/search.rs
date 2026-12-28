@@ -716,7 +716,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 holds,
             }));
         }
-        if was_alias && datum.links.is_empty() && !self.is_shown_in_other_use(id, work.scope)? {
+        if was_alias && datum.links.is_empty() && !self.is_used_otherwise(id, work.scope)? {
             return Ok(());
         }
         if !is_for_itself(datum) {

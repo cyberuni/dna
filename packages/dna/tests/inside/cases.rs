@@ -1,12 +1,12 @@
 //! The definition by hand: each row of the table of kinds, and each case that had to be decided.
 
 use crate::{
-    model::Moment,
+    model::{Moment, Next},
     world::{entry, Entry, To, World},
 };
 use dna::{
     ask::{
-        inside::{about, can_take_out, is_in, members_seen, view_of_capture, Keys},
+        inside::{about, can_take_out, is_in, members_seen, view_of_capture, Keys, Recorded},
         Refusal,
     },
     datum::{vocabulary as v, Id},
@@ -407,39 +407,96 @@ fn a_saying_goes_with_what_it_is_about() {
     assert_eq!(refused, Err(Refusal::NotHeld(world.ids[fact])));
 }
 
-/// R1200 (G8), R1213: the view of a capture that names none, as the function and the model have it.
+/// Where the next capture is recorded, as the function and the model both say. `there` has the views that are not removed.
+fn recorded_in(world: &World, there: &[usize], next: &Next) -> Result<Option<usize>, ()> {
+    let ids = |those: &[usize]| -> Vec<Id> { those.iter().map(|at| world.ids[*at]).collect() };
+    let id = |at: Option<usize>| at.map(|at| world.ids[at]);
+    let told = view_of_capture(Recorded {
+        is_copy: next.is_copy,
+        named: id(next.named),
+        sets_up: &ids(&next.sets_up),
+        changes: id(next.changes),
+        erases: next.erases,
+        fixed: id(next.fixed),
+        there: &ids(there),
+    });
+    let answer = world.model.at(world.now()).view_of_next(next);
+    assert_eq!(told.clone().ok(), answer.ok().map(id));
+    assert!(told.is_ok() || told == Err(Refusal::NoView));
+    answer
+}
+
+/// R1200, R1213: a capture that the first six lines all fit. Line by line, what fits is taken from it, and the next line decides.
+/// It is so in a store with no view, with one, and with several.
 #[test]
-fn a_capture_that_names_no_view_goes_to_the_only_one_or_to_the_one_that_it_sets_up() {
-    let asks = |world: &World, there: &[usize], named: Option<usize>, sets_up: &[usize]| {
-        let ids = |those: &[usize]| -> Vec<Id> { those.iter().map(|at| world.ids[*at]).collect() };
-        let told = view_of_capture(named.map(|at| world.ids[at]), &ids(there), &ids(sets_up));
-        let answer = world.model.at(world.now()).view_of_next(named, sets_up);
-        assert_eq!(told.clone().ok(), answer.ok().map(|at| at.map(|at| world.ids[at])));
-        assert!(told.is_ok() || told == Err(Refusal::NoView));
-        answer
-    };
-    // Any datum can stand for the views that the next capture makes.
+fn the_first_line_that_fits_says_where_a_capture_is_recorded() {
     let mut world = World::new(Box::new(Memory::default()));
-    let new = [world.thing(None), world.thing(None)];
-    assert_eq!(asks(&world, &[], None, &[]), Ok(None));
-    assert_eq!(asks(&world, &[], None, &new), Ok(Some(new[0])));
+    // Any datum can stand for these views.
+    let [named, new, second, changed, fixed] = [(); 5].map(|()| world.thing(None));
+    let mut there = vec![];
+    for _ in 0..3 {
+        let mut next = Next {
+            is_copy: true,
+            named: Some(named),
+            sets_up: vec![new, second],
+            changes: Some(changed),
+            erases: true,
+            fixed: Some(fixed),
+        };
+        assert_eq!(recorded_in(&world, &there, &next), Ok(None), "a copy");
+        next.is_copy = false;
+        assert_eq!(recorded_in(&world, &there, &next), Ok(Some(named)));
+        next.named = None;
+        assert_eq!(recorded_in(&world, &there, &next), Ok(Some(new)));
+        next.sets_up.clear();
+        assert_eq!(recorded_in(&world, &there, &next), Ok(Some(changed)));
+        next.changes = None;
+        assert_eq!(recorded_in(&world, &there, &next), Ok(None), "an erasure");
+        next.erases = false;
+        assert_eq!(recorded_in(&world, &there, &next), Ok(Some(fixed)));
+        there.push(world.view(None));
+    }
+}
+
+/// R1200 (F352, F354): a copy and an erasure that name no view are in none, and are not refused, however many views are there.
+#[test]
+fn a_copy_and_an_erasure_are_in_no_view() {
+    let mut world = World::new(Box::new(Memory::default()));
+    let mut there = vec![];
+    for _ in 0..3 {
+        for (is_copy, erases) in [(true, false), (false, true)] {
+            let next = Next {
+                is_copy,
+                erases,
+                ..Next::default()
+            };
+            assert_eq!(recorded_in(&world, &there, &next), Ok(None));
+        }
+        there.push(world.view(None));
+    }
+}
+
+/// R1200 (G8): the last lines, by which views are there.
+#[test]
+fn a_capture_that_fits_no_other_line_goes_to_the_only_view() {
+    let mut world = World::new(Box::new(Memory::default()));
+    let plain = Next::default;
+    assert_eq!(recorded_in(&world, &[], &plain()), Ok(None));
     let main = world.view(None);
-    assert_eq!(asks(&world, &[main], None, &[]), Ok(Some(main)));
-    // A new view is recorded in itself also beside the only other one, unless the capture names that one.
-    assert_eq!(asks(&world, &[main], None, &new), Ok(Some(new[0])));
-    assert_eq!(asks(&world, &[main], Some(main), &new), Ok(Some(main)));
+    assert_eq!(recorded_in(&world, &[main], &plain()), Ok(Some(main)));
     let mission = world.view(Some(main));
-    let both = [main, mission];
-    assert_eq!(asks(&world, &both, None, &[]), Err(()));
-    assert_eq!(asks(&world, &both, None, &new), Ok(Some(new[0])));
-    assert_eq!(asks(&world, &both, Some(mission), &new), Ok(Some(mission)));
+    assert_eq!(recorded_in(&world, &[main, mission], &plain()), Err(()));
     // Two that are merged are still two that are not removed.
     world.say(None, &[(v::DUPLICATE, mission), (v::OF, main)]);
-    assert_eq!(asks(&world, &both, None, &[]), Err(()));
+    assert_eq!(recorded_in(&world, &[main, mission], &plain()), Err(()));
     // One that is removed is not there. When it is named, it is taken all the same.
     world.say(None, &[(v::REMOVES, mission)]);
-    assert_eq!(asks(&world, &[main], None, &[]), Ok(Some(main)));
-    assert_eq!(asks(&world, &[main], Some(mission), &[]), Ok(Some(mission)));
+    assert_eq!(recorded_in(&world, &[main], &plain()), Ok(Some(main)));
+    let named = Next {
+        named: Some(mission),
+        ..plain()
+    };
+    assert_eq!(recorded_in(&world, &[main], &named), Ok(Some(mission)));
     // What was recorded in no view is in none, until somebody includes it or says something of it there.
     let loose = world.thing(None);
     for view in (0..world.ids.len()).filter(|view| *view != loose) {

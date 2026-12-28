@@ -696,14 +696,39 @@ pub fn can_take_out(whole: &impl Whole, view: Id, id: Id) -> Result<bool, Refusa
     Ok(said.iter().any(|(parts, includes)| *includes && parts.contains(&id)))
 }
 
-/// The view that a capture is recorded in (R1200, R1213): the one that it names, also a removed one, or else the first one that
-/// it sets up, or else the only one that is there. Without any it is in none, and with several it is refused. `there` has the
-/// views that are not removed just before, and `sets_up` those that the capture makes.
-pub fn view_of_capture(named: Option<Id>, there: &[Id], sets_up: &[Id]) -> Result<Option<Id>, Refusal> {
-    match (named.or(sets_up.first().copied()), there) {
-        (Some(view), _) => Ok(Some(view)),
-        (None, []) => Ok(None),
-        (None, [only]) => Ok(Some(*only)),
-        (None, _) => Err(Refusal::NoView),
+/// What decides in which view a capture is recorded.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Recorded<'c> {
+    /// It is the record of a copy.
+    pub is_copy: bool,
+    /// The view that the request itself names, also a removed one. Not the one that a new view starts from.
+    pub named: Option<Id>,
+    /// The views that it sets up, in their order.
+    pub sets_up: &'c [Id],
+    /// The view that a request to change a view is about.
+    pub changes: Option<Id>,
+    pub erases: bool,
+    /// The view that is fixed for the way into DNA.
+    pub fixed: Option<Id>,
+    /// The views that are not removed just before.
+    pub there: &'c [Id],
+}
+
+/// The view that a capture is recorded in, or `None` when it is recorded in none (R1200, R1213). The first line that fits
+/// decides. The withdrawal of the record of a copy goes where that record is, so whoever makes it does not ask here.
+pub fn view_of_capture(capture: Recorded) -> Result<Option<Id>, Refusal> {
+    if capture.is_copy {
+        return Ok(None);
+    }
+    let first = capture.sets_up.first().copied();
+    if let Some(view) = capture.named.or(first).or(capture.changes) {
+        return Ok(Some(view));
+    }
+    match (capture.erases, capture.fixed, capture.there) {
+        (true, ..) => Ok(None),
+        (_, Some(view), _) => Ok(Some(view)),
+        (_, _, []) => Ok(None),
+        (_, _, [only]) => Ok(Some(*only)),
+        _ => Err(Refusal::NoView),
     }
 }

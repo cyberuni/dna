@@ -1472,6 +1472,8 @@ The rethink after round 2 of 6, 2026-12-27 (J3, Q180): one rule for a capture th
 
 The owner, 2026-12-27 (Q181, decisions#D175): a new view is recorded in itself (R1213). Updated through the command: text.
 
+The rethink after round 5 of 6 and the review of it, 2026-12-27 (J1 to J3, F352 to F355, decisions#D175): one ordered list in place of rules with exceptions. Updated through the command: text.
+
 ## R1201
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G9 of the plan.
@@ -1627,3 +1629,5 @@ The owner, 2026-12-27 (Q179, decisions#D174, https://github.com/cyberuni/dna/iss
 ## R1213
 
 The owner, 2026-12-27 (Q181, decisions#D175, https://github.com/cyberuni/dna/issues/161#issuecomment-8136504773). Proposed by the agent as O24. The owner: "yes, always record a new view in itself". The exception is of the coordinating agent, assumed (R1200).
+
+The rethink after round 5 of 6 and the review of it, 2026-12-27 (J1 to J3, F352 to F355, decisions#D175): what is not of the owner stands in R1200. Updated through the command: text.

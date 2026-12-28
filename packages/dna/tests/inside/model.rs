@@ -81,6 +81,18 @@ pub struct World {
     pub all: Vec<Datum>,
 }
 
+/// The next capture, by what R1200 asks of it.
+#[derive(Clone, Default)]
+pub struct Next {
+    /// The record of a copy.
+    pub is_copy: bool,
+    pub named: Option<At>,
+    pub sets_up: Vec<At>,
+    pub changes: Option<At>,
+    pub erases: bool,
+    pub fixed: Option<At>,
+}
+
 /// A place on the timeline of a scope.
 type Placed = (Option<At>, i64);
 
@@ -725,14 +737,27 @@ impl Answers<'_> {
         })
     }
 
-    /// R1200, R1213. In which view the next capture is recorded, by the view that it names and those that it sets up. `Err` when it is
-    /// refused. A view that was corrected or merged is one still, and only its own removal takes it away.
-    pub fn view_of_next(&self, named: Option<At>, sets_up: &[At]) -> Result<Option<At>, ()> {
-        if named.is_some() {
-            return Ok(named);
+    /// R1200, R1213. In which view the next capture is recorded. `Err` when it is refused. A view that was corrected or merged is
+    /// one still, and only its own removal takes it away.
+    pub fn view_of_next(&self, next: &Next) -> Result<Option<At>, ()> {
+        // Lines 1 to 6.
+        if next.is_copy {
+            return Ok(None);
         }
-        if !sets_up.is_empty() {
-            return Ok(Some(sets_up[0]));
+        if let Some(view) = next.named {
+            return Ok(Some(view));
+        }
+        if !next.sets_up.is_empty() {
+            return Ok(Some(next.sets_up[0]));
+        }
+        if let Some(view) = next.changes {
+            return Ok(Some(view));
+        }
+        if next.erases {
+            return Ok(None);
+        }
+        if let Some(view) = next.fixed {
+            return Ok(Some(view));
         }
         let is_made_a_view = |view: At| {
             self.recorded().any(|entry| {
@@ -745,13 +770,11 @@ impl Answers<'_> {
             .recorded()
             .filter(|at| is_made_a_view(*at) && !self.removed[*at])
             .collect();
-        if there.len() == 1 {
-            return Ok(Some(there[0]));
-        }
-        if there.is_empty() {
-            Ok(None)
-        } else {
-            Err(())
+        // Lines 7 and 8, and what is refused.
+        match there.len() {
+            1 => Ok(Some(there[0])),
+            0 => Ok(None),
+            _ => Err(()),
         }
     }
 

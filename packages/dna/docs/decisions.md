@@ -1130,7 +1130,14 @@ Alternative: the history shows what came through the crew as well. The owner: "I
 What would change it: people who often look into removed views one by one to understand a history.
 
 **D175. A new view is recorded in itself.** The owner, on 2026-12-27, agreed to a proposal of the coordinating agent ([Q181](https://github.com/cyberuni/dna/issues/161#issuecomment-8136504773)): "yes, always record a new view in itself". It takes effect with D165.
-So views stand beside each other until one includes another, and `main` has nothing of a view that was set up while somebody worked in `main` (R1213). A capture that names a view for its recording is recorded there, since a program that says so means it. That is of the coordinating agent, assumed (R1200).
+So views stand beside each other until one includes another, and `main` has nothing of a view that was set up while somebody worked in `main` (R1213). The rest is of the coordinating agent, assumed: R1200 is one ordered list, and the first line that fits decides.
+
+- A capture that names a view is recorded there, since a program that says so means it. It is so for a new view as well, which the owner was not asked about (Q77).
+- One capture that sets up several views is recorded in the first, since a recording names one view at most.
+- A view that is fixed for the way into DNA does not take in a new view. It takes in the other captures of that way. Else an agent that is fixed to the crew could record no note in a store with several views.
+- The record of a copy is in no view, because a copy is of the whole store. The other option was the only view, and none with several. It was dropped, since the same command would give another result by how many views there are.
+- An erasure that names no view is recorded in none, since it is allowed without one, and must not fail because there are several views.
+
 Alternative: a new view is recorded in the view in use. Then the same command gave another result in a store with one view than in one with several, where none is in use.
 What would change it: people who miss in `main` the views that they set up from there.
 

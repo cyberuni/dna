@@ -9,7 +9,9 @@ use super::{
     setting::{self, Setting, UNSET},
     shown::{self, who, How, Shown},
     steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, VALUE, VIEW},
-    teach, views, was_member, ChangeDo, Control, DatumDo, Format, StoreDo, Typed, ViewDo, What,
+    teach, views,
+    was_member::{self, Before},
+    ChangeDo, Control, DatumDo, Format, StoreDo, Typed, ViewDo, What,
 };
 use crate::{
     agents, install,
@@ -1019,13 +1021,8 @@ impl<'a> Cli<'a> {
         self.answer_with(request, names, None)
     }
 
-    /// The same for a list, with what was on it before: the rows, and what their identities are called.
-    pub fn answer_with(
-        &self,
-        request: Value,
-        names: &Names<'_>,
-        before: Option<(Vec<Value>, Value)>,
-    ) -> Result<(), Stop> {
+    /// The same for a list, with what was on it before.
+    pub fn answer_with(&self, request: Value, names: &Names<'_>, before: Option<Before>) -> Result<(), Stop> {
         answer(self.client, self.out, request, false, Some(names), before)
     }
 
@@ -1384,7 +1381,7 @@ fn answer(
     mut request: Value,
     as_written: bool,
     names: Option<&Names<'_>>,
-    before: Option<(Vec<Value>, Value)>,
+    before: Option<Before>,
 ) -> Result<(), Stop> {
     let shows = out.format != Format::Json;
     if shows && !as_written {
@@ -1424,8 +1421,11 @@ fn answer(
     if let (false, Some(placed)) = (shows, &placed) {
         placed.put_json(&mut answer);
     }
-    if let (false, Some((rows, known))) = (shows, &before) {
+    if let (false, Some(Before { rows, outside, known })) = (shows, &before) {
         answer["before"] = rows.clone().into();
+        if *outside > 0 {
+            answer["before_outside"] = (*outside).into();
+        }
         if let (Some(all), Some(known)) = (answer["names"].as_object_mut(), known["names"].as_object()) {
             all.extend(known.clone());
         }
@@ -1473,12 +1473,25 @@ fn answer(
     });
     let outside: Vec<Value> = outside.iter().map(|id| shown::who(&answer, id)).collect();
     shown::show(&action, answer, &how, &mut shown);
-    if let Some((rows, known)) = &before {
+    if let Some(Before { rows, outside, known }) = &before {
         let all = was_member::told(rows, known);
         let count = all.len();
         let most = if out.full { count } else { SHOWN };
         let told = shown::filled(all.into_iter().take(most).collect(), &["ended_by"]);
-        shown.list("before", told, "nothing else was on it");
+        let none = match outside {
+            0 => "nothing else was on it",
+            _ => "nothing that is in this view",
+        };
+        shown.list("before", told, none);
+        if *outside > 0 {
+            let more = if *outside == 1 {
+                "1 more is"
+            } else {
+                &format!("{outside} more are")
+            };
+            shown.put("before_outside", format!("{more} not in this view"));
+            shown.steps.again_of_all(out.typed.words);
+        }
         if count > most {
             shown.put("before_count", count);
             shown.steps.again_full(names.and_then(Names::view_if_any));

@@ -402,6 +402,12 @@ fn an_old_fact_in_the_type_of_dna_is_shown_and_removed_and_not_changed() {
     old.by(&["fact", "remove", "tom", "dna:type"], 0);
     let (said, _) = old.by(&["fact", "change", "tom", "type=pirate"], 0);
     assert!(!said.contains("dna:type"), "R1281: {said}");
+    // To erase what is there records no fact in it, so it is offered.
+    for (who, status) in [("ben", 1), (&tom, 0)] {
+        let (_, offers) = old.by(&["datum", "erase", who, "--field", "type"], status);
+        let erase = format!("datum erase {who} --field dna:type");
+        assert!(offers.contains(&erase), "R1281, datums#R1175: {offers:?}");
+    }
     old.by(&["datum", "erase", "ben", "--field", "dna:type", "--yes"], 0);
 }
 

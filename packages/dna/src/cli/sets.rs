@@ -10,7 +10,8 @@ use super::{
     run::{hides_members, tell_outside, Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     steps::{written, Word},
-    was_member, word_beside, Asked, Part,
+    was_member::Before,
+    word_beside, Asked, Part,
 };
 use crate::service::for_a_reader;
 use clap::{Args, Subcommand};
@@ -413,7 +414,7 @@ impl Show {
             .map(|text| self.condition(&names, text).map_err(instead));
         request["without"] = without.collect::<Result<Vec<_>, Stop>>()?.into();
         if self.history {
-            let before = was_member::rows(cli, &names, &set, &asked)?;
+            let before = Before::of(cli, &names, &set, &asked)?;
             return cli.answer_with(request, &names, Some(before));
         }
         match self.depth {

@@ -27,12 +27,12 @@ fn recorded_at(datum: &Value) -> Value {
 type Scoped = (Value, Value);
 
 /// The memberships of the list that nobody removed and that did not run out, or every one with `ended_too`, for each scope.
-/// `said` takes what their identities are called.
+/// `said` takes what the answers say of their identities: the names, and what removed those that are removed.
 fn all(
     names: &Names<'_>,
     (set, asked): (&str, &Value),
     ended_too: bool,
-    said: &mut Map<String, Value>,
+    said: &mut Value,
 ) -> Result<Vec<Scoped>, Stop> {
     let mut found = vec![];
     let scopes = asked["scopes"].as_array().cloned();
@@ -49,8 +49,10 @@ fn all(
                 "do": "connecting", "connects": [{ "role": "set", "to": set }], "kind": "membership",
                 "corrected_too": ended_too, "ended_too": ended_too, "part": part, "asked": asked,
             }))?;
-            if let Some(names) = answer["names"].as_object() {
-                said.extend(names.clone());
+            for part in ["names", "removed"] {
+                if let (Some(said), Some(more)) = (said[part].as_object_mut(), answer[part].as_object()) {
+                    said.extend(more.clone());
+                }
             }
             let of_scope = &answer["answers"][0];
             for one in of_scope["datums"].as_array().into_iter().flatten() {
@@ -65,13 +67,86 @@ fn all(
     Ok(found)
 }
 
-/// The rows, the one that ended last first, with what their identities are called.
-pub fn rows(cli: &Cli<'_>, names: &Names<'_>, set: &str, asked: &Value) -> Result<(Vec<Value>, Value), Stop> {
-    let mut said = Map::new();
-    let there = all(names, (set, asked), false, &mut said)?;
-    let all = all(names, (set, asked), true, &mut said)?;
-    let known = json!({ "names": said });
-    let mut ended: HashMap<String, Value> = HashMap::new();
+/// What was on a list and is so no longer.
+pub struct Before {
+    pub rows: Vec<Value>,
+    /// How many rows there are for what is not in the view.
+    pub outside: usize,
+    /// What the identities are called.
+    pub known: Value,
+}
+
+impl Before {
+    /// The one that ended last first.
+    pub fn of(cli: &Cli<'_>, names: &Names<'_>, set: &str, asked: &Value) -> Result<Self, Stop> {
+        let mut said = json!({ "names": {}, "removed": {} });
+        // How something ended is the same in every view, so the whole store is asked, and the view only what it has.
+        let mut everywhere = asked.clone();
+        let is_in_view = everywhere["view"].is_string();
+        if let Some(everywhere) = everywhere.as_object_mut() {
+            everywhere.shift_remove("view");
+            everywhere.insert("all".into(), true.into());
+        }
+        let mut rows = rows(names, set, &everywhere, &mut said)?;
+        let every = rows.len();
+        if is_in_view {
+            let seen = all(names, (set, asked), true, &mut said)?;
+            let is_seen = |row: &Value| {
+                let member = row["datum"].as_str().unwrap_or_default();
+                let mut of_it = seen.iter().filter(|(_, one)| one["id"] == row["membership"]);
+                of_it.any(|(_, one)| has(one, "member", member))
+            };
+            rows.retain(is_seen);
+        }
+        for row in rows.iter_mut().filter_map(Value::as_object_mut) {
+            row.shift_remove("membership");
+        }
+        let ids: Vec<&Value> = rows
+            .iter()
+            .flat_map(|row| [&row["datum"], &row["by"], &row["ended_by"]])
+            .collect();
+        let known = cli.people_of(names, ids.into_iter())?;
+        Ok(Before {
+            outside: every - rows.len(),
+            rows,
+            known,
+        })
+    }
+}
+
+/// Datums that were asked for one by one.
+struct Known<'n, 'a> {
+    names: &'n Names<'a>,
+    all: HashMap<String, Value>,
+}
+
+impl Known<'_, '_> {
+    /// What ended this datum: what took its place, took it back, or removed it. The record of an erasure removes too.
+    fn enders(&mut self, of: &Value) -> Result<Vec<Value>, Stop> {
+        let ids = ["corrected_by", "removed_by"].map(|part| of[part].as_array().into_iter().flatten());
+        let ids = ids.into_iter().flatten().filter_map(Value::as_str);
+        ids.map(|id| self.get(id)).collect()
+    }
+
+    fn get(&mut self, id: &str) -> Result<Value, Stop> {
+        if let Some(known) = self.all.get(id) {
+            return Ok(known.clone());
+        }
+        let got = self.names.ask(&json!({ "do": "get", "ids": [id] }))?;
+        let got = got["datums"][0].clone();
+        self.all.insert(id.into(), got.clone());
+        Ok(got)
+    }
+}
+
+/// The rows, each with its membership.
+fn rows(names: &Names<'_>, set: &str, asked: &Value, said: &mut Value) -> Result<Vec<Value>, Stop> {
+    let there = all(names, (set, asked), false, said)?;
+    let all = all(names, (set, asked), true, said)?;
+    let mut ended = Known {
+        names,
+        all: HashMap::new(),
+    };
     let mut rows = vec![];
     for (scope, one) in &all {
         let by = &one["recording"]["by"];
@@ -79,36 +154,31 @@ pub fn rows(cli: &Cli<'_>, names: &Names<'_>, set: &str, asked: &Value) -> Resul
         if !asked["only"].as_array().is_none_or(is_asked) {
             continue;
         }
-        let mut enders = vec![];
-        for part in ["corrected_by", "removed_by"] {
-            for id in one[part].as_array().into_iter().flatten().filter_map(Value::as_str) {
-                if !ended.contains_key(id) {
-                    let got = names.ask(&json!({ "do": "get", "ids": [id] }))?;
-                    ended.insert(id.into(), got["datums"][0].clone());
-                }
-                enders.push(ended[id].clone());
-            }
-        }
+        let enders = ended.enders(one)?;
         for member in one["connects"]["member"].as_array().into_iter().flatten() {
             let id = member.as_str().unwrap_or_default();
             // A new place on the same list is no end.
             if enders.iter().any(|by| has(by, "member", id) && has(by, "set", set)) {
                 continue;
             }
-            let first = enders.iter().min_by_key(|by| recorded_at(by).to_string());
+            // A thing that was removed or erased is on no list any more.
+            let of_member = ended.enders(&json!({ "removed_by": said["removed"][id] }))?;
+            let all_enders = enders.iter().chain(&of_member);
+            let first = all_enders.min_by_key(|by| recorded_at(by).to_string());
             // An end that is still to come is none yet.
             let is_over = |_: &String| !there.iter().any(|(of, other)| of == scope && other["id"] == one["id"]);
-            let own_end = moment(&known, one, "ends_at").filter(is_over);
+            let own_end = moment(said, one, "ends_at").filter(is_over);
             let (until, ended_by) = match (first, own_end) {
+                (Some(by), Some(end)) if Some(end.as_str()) < recorded_at(by).as_str() => (end.into(), Value::Null),
                 (Some(by), _) => (recorded_at(by), by["recording"]["by"].clone()),
                 (None, Some(end)) => (end.into(), Value::Null),
                 (None, None) => continue,
             };
-            let since = match moment(&known, one, "starts_at") {
+            let since = match moment(said, one, "starts_at") {
                 Some(start) => start.into(),
                 None => since(&all, one, id),
             };
-            let mut row = json!({ "datum": id, "since": since, "by": by, "until": until });
+            let mut row = json!({ "membership": one["id"], "datum": id, "since": since, "by": by, "until": until });
             if !ended_by.is_null() {
                 row["ended_by"] = ended_by;
             }
@@ -119,12 +189,7 @@ pub fn rows(cli: &Cli<'_>, names: &Names<'_>, set: &str, asked: &Value) -> Resul
         }
     }
     rows.sort_by_key(|row| std::cmp::Reverse(row["until"].as_str().unwrap_or_default().to_owned()));
-    let ids: Vec<&Value> = rows
-        .iter()
-        .flat_map(|row| [&row["datum"], &row["by"], &row["ended_by"]])
-        .collect();
-    let known = cli.people_of(names, ids.into_iter())?;
-    Ok((rows, known))
+    Ok(rows)
 }
 
 /// When a datum came on the list: with this membership, or with the one whose place this one took.

@@ -6,6 +6,7 @@ mod datum_show;
 mod encode;
 mod examples;
 mod facts;
+mod fields;
 mod gone;
 mod inbox;
 mod included;
@@ -37,6 +38,7 @@ pub use run::run;
 use crate::service::version;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use facts::FactDo;
+use fields::FieldDo;
 use names::Names;
 use old_answer::AnswerDo;
 use old_thread::ThreadDo;
@@ -128,6 +130,14 @@ enum What {
     Fact {
         #[command(subcommand)]
         what: Option<FactDo>,
+    },
+    /// Fields: which there are, what each is for, and a new one
+    #[command(args_conflicts_with_subcommands = true)]
+    Field {
+        #[command(flatten)]
+        list: fields::List,
+        #[command(subcommand)]
+        what: Option<FieldDo>,
     },
     /// Sets and their members, such as a list or an outline
     Set {

@@ -9,6 +9,7 @@ mod case;
 mod erased;
 mod facts;
 mod field_names;
+mod fields;
 mod inbox;
 mod included;
 mod lines;
@@ -192,12 +193,13 @@ impl Drop for Place {
     }
 }
 
-const GROUPS: [(&str, &[&str]); 8] = [
+const GROUPS: [(&str, &[&str]); 9] = [
     ("store", &["show", "check", "copy"]),
     ("view", &["list", "add", "change", "remove", "show"]),
     ("datum", &["add", "show", "search", "remove", "erase"]),
     ("alias", &["add", "change", "remove", "show", "list"]),
     ("fact", &["add", "change", "correct", "remove", "show"]),
+    ("field", &["list", "show", "add", "change"]),
     ("set", &["show", "add", "move"]),
     ("change", &["list", "recent"]),
     ("service", &["status", "start", "stop", "restart"]),

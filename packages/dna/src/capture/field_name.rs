@@ -33,8 +33,8 @@ pub fn why_no_field_name(name: &str) -> Option<String> {
     ))
 }
 
-/// Refuses datums that would give a field a new name that does not fit, or say something in the field `dna:type`
-/// (store#R1294). `next` is the first of them.
+/// Refuses datums that would give a field a new name that does not fit, say something in the field `dna:type`, or
+/// allow an erasure with `may_erase` (store#R1294). `next` is the first of them.
 pub(super) fn check<N: Network + ?Sized>(network: &N, next: Id, datums: &[Datum]) -> Result<(), CaptureRefusal> {
     let text_of = |id: Id| -> Result<Option<String>, Refusal> {
         let held = match datums.iter().find(|datum| datum.id == id) {
@@ -49,6 +49,15 @@ pub(super) fn check<N: Network + ?Sized>(network: &N, next: Id, datums: &[Datum]
     for (at, datum) in datums.iter().enumerate() {
         if datum.connects(Some(v::FIELD), v::TYPE) {
             return Err(CaptureRefusal::InType(at));
+        }
+        // It has no effect any more, and neither has what takes the place of one that an older DNA recorded.
+        let mut before = datum.all(v::REPLACES).chain(datum.all(v::FOLLOWS));
+        let allows = |one: Datum| one.all(v::MAY_ERASE).next().is_some();
+        let is_after = before.try_fold(false, |is, one| {
+            Ok::<_, Refusal>(is || network.find(one)?.is_some_and(allows))
+        })?;
+        if is_after || datum.all(v::MAY_ERASE).next().is_some() {
+            return Err(CaptureRefusal::MayErase(at));
         }
         for alias in datum.all(v::ALIAS) {
             let Some(alias) = text_of(alias)? else { continue };

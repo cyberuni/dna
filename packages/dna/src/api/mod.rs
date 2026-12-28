@@ -515,6 +515,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             view,
             only,
             takes_over,
+            views_too,
         } => {
             used = match only {
                 None => names_in(store, &names, view.as_deref(), now)?,
@@ -541,10 +542,17 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 return names.with_names(json!({ "ids": ids }), used.as_ref(), false);
             }
             let mut found = vec![];
+            let mut views = views_too.then(|| people::AboutViews::of(store, now)).transpose()?;
             for id in ids {
                 let id = names.id(id)?;
                 let datum = store.find(id)?.ok_or_else(|| Failure::not_held(id))?;
                 let mut shown = shape::datum(&names, &datum);
+                if let Some(views) = &mut views {
+                    shown["included_in"] = names.texts(&views.including(id)?).into();
+                    if let Some(reader) = &used {
+                        people::put_taken_out(store, &names, reader, id, now, &mut shown)?;
+                    }
+                }
                 shown["recording"] = store.recording(id)?.map(|by| shape::recording(&names, &by)).into();
                 shown["connected_as"] = names.role_texts(&store.roles(id)?).into();
                 shown["erasure"] = match store.erasure(id)? {

@@ -134,6 +134,9 @@ pub const IN_TYPE: &str =
     "the field `dna:type` takes no new fact, because a later DNA settles what is said there. Say what a \
                            thing is in a field of your own, such as `type`";
 
+/// Why nobody allows an erasure (store#R1294).
+const MAY_ERASE: &str = "the role `may_erase` takes nothing new, because it has no effect any more. Anybody can erase";
+
 /// Why nobody gives this text to anything.
 pub fn reserved(text: &str) -> String {
     format!("{text:?} begins as only the names of DNA itself do. Use a name without that beginning")
@@ -253,6 +256,7 @@ impl From<CaptureRefusal> for Failure {
             }
             CaptureRefusal::NoFieldName(why) => Failure::new("not-a-name", why),
             CaptureRefusal::InType(_) => Failure::new("takes-no-fact", IN_TYPE),
+            CaptureRefusal::MayErase(_) => Failure::new("takes-no-fact", MAY_ERASE),
             CaptureRefusal::OnlyDnaWrites(at) => Failure::new(
                 "only-dna-writes",
                 format!("datum {at} is a record that only DNA may write"),

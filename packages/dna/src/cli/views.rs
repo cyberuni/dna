@@ -2,11 +2,12 @@
 
 use super::{
     facts::{command, with_by},
+    included::put_included_in,
     links::MOST_OFFERED,
     names::{is_identity, Names},
     run::{Cli, Stop, Told},
-    shown::{who, Shown},
-    steps::{called, written, Word, IDENTITY, NAME},
+    shown::{filled, who, Shown},
+    steps::{called, written, Word, DATUM, ERASURES, IDENTITY, NAME},
 };
 use crate::service::caseless;
 use clap::Args;
@@ -47,7 +48,7 @@ pub struct Change {
 
 #[derive(Args)]
 pub struct Remove {
-    /// The view to take away, by name or identity. The first view of a store, such as `main`, is a built-in view and cannot be removed
+    /// The view to take away, by name or identity. The first view of a store, such as `general`, is a built-in view and cannot be removed
     name: String,
     /// Who takes it away
     #[arg(long, env = "DNA_BY")]
@@ -211,7 +212,7 @@ impl Add {
             .collect();
         answer["includes"] = includes.clone().into();
         if let Some(within) = &within {
-            answer["part_of"] = within["id"].clone();
+            answer["included_in"] = json!([within["id"]]);
         }
         if cli.out.is_json() {
             cli.out.json(&answer);
@@ -236,7 +237,7 @@ impl Add {
         told.steps.export("DNA_VIEW", &view);
         if let Some(within) = &within {
             told.put(
-                "part_of",
+                "included_in",
                 who(
                     &json!({ "names": { within["id"].as_str().unwrap_or_default(): within["name"] } }),
                     &within["id"],
@@ -377,8 +378,15 @@ impl Change {
         let view = called(&entry).unwrap_or_default();
         told.put("view", who(&answer, &entry["id"]));
         for part in ["included", "existing", "new", "excluded", "includes"] {
+            let has_kind = !["existing", "new"].contains(&part);
             let all = answer[part].as_array().into_iter().flatten();
-            let all: Vec<Value> = all.map(|one| who(&answer, one)).collect();
+            let row = |one: &Value| match has_kind {
+                true => {
+                    json!({ "datum": who(&answer, one), "kind": answer["kinds"][one.as_str().unwrap_or_default()] })
+                }
+                false => who(&answer, one),
+            };
+            let all: Vec<Value> = all.map(row).collect();
             if !all.is_empty() {
                 told.put(part, all);
             }
@@ -426,16 +434,20 @@ impl Show {
             plain.shift_remove("removed");
         }
         told.put("view", who(&plain, &answer["view"]));
-        let is_built_in = answer["built_in"] == true;
-        if is_built_in {
+        let is_of_erasures = answer["view"] == ERASURES;
+        if is_of_erasures {
             told.put(
                 "note",
                 "it is a built-in view, which has the records of the erasures. Nothing changes it",
             );
         } else {
+            if answer["built_in"] == true {
+                told.put("note", "it is a built-in view and cannot be removed");
+            }
             told.put("by", who(&answer, &answer["recording"]["by"]));
             told.put("recorded_at", answer["recording"]["at"].clone());
         }
+        put_included_in(&mut told, &answer, &answer["included_in"]);
         let mut is_erased = false;
         if let Some(first) = removals.first() {
             let removal = names.ask(&json!({ "do": "get", "ids": [first], "view": answer["view"] }))?;
@@ -452,16 +464,22 @@ impl Show {
         }
         let rows = |part: &str| -> Vec<Value> {
             let all = answer[part].as_array().into_iter().flatten();
-            all.map(|row| {
-                let mut row = row.clone();
-                for person in ["datum", "by", "ended_by"] {
-                    if !row[person].is_null() {
-                        row[person] = who(&answer, &row[person]);
-                    }
-                }
-                row
-            })
-            .collect()
+            let all = all.map(|row| {
+                let columns: &[&str] = match part {
+                    "before" => &["datum", "kind", "was", "since", "by", "until", "ended_by"],
+                    _ => &["datum", "kind", "since", "by", "until"],
+                };
+                let cell = |column: &&str| match (*column, &row[*column]) {
+                    ("datum" | "by" | "ended_by", id) if !id.is_null() => who(&answer, id),
+                    (_, Value::Null) => "".into(),
+                    (_, value) => value.clone(),
+                };
+                columns
+                    .iter()
+                    .map(|column| ((*column).to_owned(), cell(column)))
+                    .collect()
+            });
+            filled(all.collect(), &["by", "until", "ended_by"])
         };
         for part in ["includes", "excludes"] {
             let all = rows(part);
@@ -491,15 +509,15 @@ impl Show {
             let shown = [command(&["view", "show"]), vec![written(&self.view)]].concat();
             told.steps.command(&[shown, command(&["--history"])].concat(), None);
         }
-        let view = called(&answer).filter(|_| answer["name"].is_string() || is_built_in);
+        let view = called(&answer).filter(|_| answer["name"].is_string() || is_of_erasures);
         let id = answer["view"].as_str().unwrap_or_default();
-        if is_built_in {
+        if is_of_erasures {
             told.steps.offer(&["datum"], view.or(Some(id)));
         } else if removals.is_empty() {
             told.steps.offer(&["datum"], view.or(Some(id)));
             let change = [
                 vec!["view".into(), "change".into(), written(&self.view)],
-                vec!["--include".into(), NAME.into(), "--by".into(), IDENTITY.into()],
+                vec!["--include".into(), DATUM.into(), "--by".into(), IDENTITY.into()],
             ];
             told.steps.command(&change.concat(), None);
         } else {

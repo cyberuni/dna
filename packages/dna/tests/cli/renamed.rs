@@ -190,7 +190,7 @@ fn a_name_beside_the_datum_that_has_it_is_that_datum() {
         &me,
     ]);
     assert!(
-        told.status == 0 && told.out.contains("included[1]: Gus ("),
+        told.status == 0 && told.out.contains("included[1]{datum,kind}:\n  Gus ("),
         "{}",
         told.out
     );
@@ -211,7 +211,10 @@ fn a_name_beside_the_datum_that_has_it_is_that_datum() {
         &me,
     ];
     let told = place.run(&typed).done();
-    assert!(told.contains("included[1]: Mia (") && !told.contains("new["), "{told}");
+    assert!(
+        told.contains("included[1]{datum,kind}:\n  Mia (") && !told.contains("new["),
+        "{told}"
+    );
 }
 
 /// `words-0.1.0.dna` was written by the program of the release 0.1.0. Tom has a value in a field `recorded in` and one in a

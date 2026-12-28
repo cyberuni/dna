@@ -5,6 +5,7 @@ pub mod show;
 use show::{first, Gathered, Show};
 
 use super::{
+    included::add_note,
     links::{self, Kept, Meant, Reads},
     names::{can_be_given, is_identity, listed, Names},
     offers,
@@ -598,10 +599,9 @@ impl Add {
         }
         cli.tell_entered(names, &mut lead, answer);
         if !notes.is_empty() {
-            let note = notes.join(". ");
-            lead.push(("note", note.clone().into()));
-            answer["note"] = note.into();
+            add_note(&mut lead, answer, &notes.join(". "));
         }
+        cli.tell_taken_out(names, (&[thing], &self.by), &mut lead, answer, &mut steps);
         cli.told_apart(answer, &lead, steps);
         Ok(())
     }
@@ -1439,17 +1439,17 @@ impl Change {
         let mut linked = vec![];
         links::tell(cli, names, &kept, &self.by, &mut linked, &mut answer, &mut steps)?;
         let typed = WordBeside::all_of(&self.words[1..]);
-        if let (false, Some(thing)) = (typed.is_empty(), thing) {
+        if let (false, Some(thing)) = (typed.is_empty(), &thing) {
             let (notes, offered) =
-                word_beside::told(&typed, names, &thing, For::Value(verb), &|words| self.ended(words))?;
-            let note = notes.join(". ");
-            linked.push(("note", note.clone().into()));
-            answer["note"] = note.into();
+                word_beside::told(&typed, names, thing, For::Value(verb), &|words| self.ended(words))?;
+            add_note(&mut linked, &mut answer, &notes.join(". "));
             for words in offered {
                 steps.command(&words, Some(&view));
             }
         }
         cli.tell_entered(names, &mut linked, &mut answer);
+        let things: Vec<&str> = thing.as_deref().into_iter().collect();
+        cli.tell_taken_out(names, (&things, &self.by), &mut linked, &mut answer, &mut steps);
         if cli.out.is_json() {
             cli.out.json(&answer);
             return Ok(());
@@ -1745,9 +1745,7 @@ impl Remove {
             answer["holds"] = left.into();
         }
         if !notes.is_empty() {
-            let note = notes.join(". ");
-            lead.push(("note", note.clone().into()));
-            answer["note"] = note.into();
+            add_note(&mut lead, &mut answer, &notes.join(". "));
         }
         // What is planned stands on its own, so it starts all the same.
         let planned = planned(names, &state(names, &thing_id, &field_id, &scope, "planned_too")?)?;
@@ -1760,6 +1758,7 @@ impl Remove {
             cut(cli, &mut lead, ["planned", "planned_count"], &planned);
             answer["planned"] = planned.into();
         }
+        cli.tell_taken_out(names, (&[&thing_id], &self.by), &mut lead, &mut answer, &mut steps);
         cli.captured(&answer, &lead, steps);
         Ok(())
     }

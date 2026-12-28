@@ -10,6 +10,7 @@ mod erased;
 mod facts;
 mod field_names;
 mod inbox;
+mod included;
 mod lines;
 mod links;
 mod names;
@@ -125,7 +126,7 @@ impl Place {
         let typed = typed
             .replace("<your-identity>", me)
             .replace("<you>", "Somebody")
-            .replace("<view>", &any.unwrap_or("main".to_owned()))
+            .replace("<view>", &any.unwrap_or("general".to_owned()))
             .replace("<text>", "more")
             .replace("<name>", "other")
             .replace("<alias>", "other-alias")
@@ -338,7 +339,10 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
         "R578: {threads}"
     );
     let views = place.run(&["view", "list"]).done();
-    assert!(views.starts_with("views[1]{id,name,includes}:\n"), "R578: {views}");
+    assert!(
+        views.starts_with("views[2]{id,name,included_in,built_in}:\n"),
+        "R578: {views}"
+    );
     let changes = place.run(&["change", "recent", "--most", "1"]).done();
     assert!(
         changes.starts_with("changes[1]{kind,point,by,count,says}:\n"),
@@ -374,7 +378,10 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     let opened = place.run(&["open", "--no-browser"]).done();
     assert!(opened.starts_with("address: http://127.0.0.1:"), "R575: {opened}");
     let sent = place.run(&["do", r#"{"do":"views"}"#]).done();
-    assert!(sent.starts_with("views[1]{id,name,includes}:\n"), "R575: {sent}");
+    assert!(
+        sent.starts_with("views[1]{id,name,included_in,built_in}:\n"),
+        "R575: {sent}"
+    );
 }
 
 /// Sets the rule that a field holds one value, as an application does.
@@ -577,7 +584,16 @@ fn dna_alone_shows_what_the_store_holds() {
     place.post(&thread, "hello", &me);
     let points = place.json(&["store", "show"])["last"]["id"].clone();
     let home = place.run(&[]).done();
-    for part in ["dna: ", "about: ", "file: ", "last:\n", "views[1]", "changes[", "help["] {
+    for part in [
+        "dna: ",
+        "about: ",
+        "file: ",
+        "last:\n",
+        "view: chat (",
+        "views[2]",
+        "changes[",
+        "help[",
+    ] {
         assert!(home.contains(part), "R588: {part}: {home}");
     }
     assert!(home.contains(&place.store().display().to_string()), "R588");

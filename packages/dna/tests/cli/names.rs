@@ -347,11 +347,12 @@ fn what_is_included_counts_from_then_on() {
     let ada = Ada::new();
     let out = ada.done(&["view", "change", "chat", "--include", "helper"]);
     assert!(
-        out.contains("\nincluded[1]: helper (") && out.contains("point: "),
+        out.contains("\nincluded[1]{datum,kind}:\n  helper (") && out.contains("point: "),
         "R895, R579: {out}"
     );
-    let listed = ada.done(&["view", "list"]);
-    assert!(listed.contains("helper") && !listed.contains("Ada"), "R895: {listed}");
+    let listed = ada.json(&["view", "list"])["views"][0].clone();
+    assert_eq!(listed["includes"].as_array().unwrap().len(), 1, "R1311: {listed}");
+    assert!(listed["names"].to_string().contains("helper"), "R1311: {listed}");
     // Whoever records it, it is seen in the view that it is recorded in.
     let thing = ada.add(&["Door"]);
     ada.done(&["fact", "add", &thing, "colour=red", "--by", "helper"]);
@@ -423,7 +424,10 @@ fn several_are_included_in_one_capture() {
         assert_eq!(got["recording"]["id"], added["point"], "R895, one capture");
     }
     let out = ada.done(&["view", "change", "chat", "--include", "Eve", "--include", "Flo"]);
-    assert!(out.contains("\nincluded[2]: Eve (") && out.contains("Flo ("), "{out}");
+    assert!(
+        out.contains("\nincluded[2]{datum,kind}:\n  Eve (") && out.contains("Flo ("),
+        "{out}"
+    );
 }
 
 #[test]

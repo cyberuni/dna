@@ -1,7 +1,9 @@
 //! Does what was typed: asks the service, and prints what it answers or why it refused.
 
 use super::{
-    browser, encode, examples, facts, init,
+    browser, encode, examples, facts,
+    included::Placed,
+    init,
     names::{is_identity, Names},
     offers, old_answer,
     shown::{self, who, How, Shown},
@@ -810,9 +812,15 @@ fn which_view(client: &Client, words: &[String], stop: Stop) -> Stop {
 /// The view that a command names which is offered where none is in use: the only one, or a placeholder, so that DNA picks
 /// none of several (reach#R1183).
 fn only_or_any(views: &Value) -> Option<&str> {
-    match views.as_array().map(Vec::as_slice) {
-        Some([only]) => called(only),
-        Some([_, ..]) => Some(VIEW),
+    // The view of erasures is part of every store, and nothing is recorded in it.
+    let mut all = views
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|one| one["id"] != steps::ERASURES);
+    match (all.next(), all.next()) {
+        (Some(only), None) => called(only),
+        (Some(_), Some(_)) => Some(VIEW),
         _ => None,
     }
 }
@@ -1087,7 +1095,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
             }
         },
         What::View { what: Some(what) } => match what {
-            ViewDo::List => plain(json!({ "do": "views" }))?,
+            ViewDo::List => plain(all_views())?,
             ViewDo::Add(add) => add.run(cli)?,
             ViewDo::Change(change) => change.run(cli)?,
             ViewDo::Remove(remove) => remove.run(cli)?,
@@ -1248,13 +1256,21 @@ fn show_newest(client: &Client, out: &Out<'_>, request: &Value, answer: &Value, 
         said: &said,
         typed: &typed,
         thread: false,
+        text: out.format == Format::Text,
     };
     shown::show("newest", answer.clone(), &how, shown);
 }
 
+/// The request for the views as `view list` shows them, with the one of erasures (reach#R1311).
+fn all_views() -> Value {
+    json!({ "do": "views", "built_in_too": true })
+}
+
 /// Asks for no more than is shown, when the command says nothing of how many.
-fn limit(request: &mut Value) {
+fn limit(request: &mut Value, format: Format) {
     match request["do"].as_str() {
+        // A tree has to know every view, to have each in its place.
+        Some("views") if format == Format::Text => {}
         Some("members" | "connecting" | "words") if request["part"].is_null() => {
             request["part"] = json!({ "most": SHOWN })
         }
@@ -1338,7 +1354,7 @@ fn answer(
     let shows = out.format != Format::Json;
     if shows && !as_written {
         if !out.full {
-            limit(&mut request);
+            limit(&mut request, out.format);
         }
         // A part of a search then lists as many as it is asked for.
         if request["do"] == "words" {
@@ -1363,6 +1379,16 @@ fn answer(
     if let (false, Some(note)) = (shows, &note) {
         answer["note"] = note.as_str().into();
     }
+    // Of a list that was named, it tells which views include it (reach#R1310).
+    let placed = match names {
+        Some(names) if !as_written && request["do"] == "members" => {
+            Some(Placed::of(names, request["set"].as_str().unwrap_or_default())?)
+        }
+        _ => None,
+    };
+    if let (false, Some(placed)) = (shows, &placed) {
+        placed.put_json(&mut answer);
+    }
     if !shows {
         // Whoever sends a request of their own is a program, and gets what the service answers.
         if as_written {
@@ -1383,12 +1409,16 @@ fn answer(
         said: &said,
         typed: &typed,
         thread,
+        text: out.format == Format::Text,
     };
     let sent = steps::Typed {
         sent: as_written.then_some(&request),
         ..out.typed
     };
     let mut shown = Shown::new(Steps::new(sent));
+    if let Some(placed) = &placed {
+        placed.put(&mut shown, request["asked"]["view"].as_str());
+    }
     if let Some(aliases) = &aliases {
         shown.put("aliases", aliases.clone());
     }
@@ -1484,7 +1514,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
     let ask = |request: &Value| client.ask(request, Duration::ZERO);
     let (request, view) = match what {
         What::Store { .. } => (json!({ "do": "about" }), None),
-        What::View { .. } => (json!({ "do": "views" }), None),
+        What::View { .. } => (all_views(), None),
         What::Fact { .. } | What::Set { .. } | What::Change { .. } => (json!({ "do": "recent", "most": NEWEST }), None),
         What::Alias { view: Some(view), .. } => (
             json!({ "do": "aliases", "without_fields": true, "part": { "most": SHOWN }, "asked": { "view": view } }),
@@ -1499,7 +1529,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
     };
     let mut request = request;
     if out.format != Format::Json && !out.full && request["do"] == "views" {
-        limit(&mut request);
+        limit(&mut request, out.format);
     }
     let answer = ask(&request)?;
     if out.format == Format::Json {
@@ -1515,6 +1545,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
         said: &said,
         typed: &typed,
         thread: false,
+        text: out.format == Format::Text,
     };
     let mut shown = Shown::new(out.steps());
     shown::show(action, answer.clone(), &how, &mut shown);
@@ -1594,7 +1625,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             }
         }
     }
-    if shown::is_cut(&answer) {
+    if matches!(what, What::View { .. }) && shown::leaves_out(&answer, &how) {
         steps.offer(&["view", "list", "--full"], None);
     }
     shown.steps = steps;
@@ -1606,9 +1637,9 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
 fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     let ask = |request: Value| client.ask(&request, Duration::ZERO);
     let about = ask(json!({ "do": "about" }))?;
-    let mut views_request = json!({ "do": "views" });
+    let mut views_request = all_views();
     if out.format != Format::Json && !out.full {
-        limit(&mut views_request);
+        limit(&mut views_request, out.format);
     }
     let views = ask(views_request)?;
     let recent_request = json!({ "do": "recent", "most": NEWEST });
@@ -1625,6 +1656,7 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
         said: &said,
         typed: &typed,
         thread: false,
+        text: out.format == Format::Text,
     };
     let mut shown = Shown::new(out.steps());
     shown.put("dna", place()?.display().to_string());
@@ -1636,6 +1668,15 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     let mut told = Shown::new(out.steps());
     shown::show("about", about.clone(), &how, &mut told);
     shown.put("last", told.value().0["last"].clone());
+    if let Some(used) = init::used(&Names::new(client, None))? {
+        shown.put(
+            "view",
+            who(
+                &json!({ "names": { used["id"].as_str().unwrap_or_default(): used["name"] } }),
+                &used["id"],
+            ),
+        );
+    }
     shown::show("views", views.clone(), &how, &mut shown);
     shown::show("recent", recent.clone(), &how, &mut shown);
     let mut steps = out.steps();
@@ -1645,7 +1686,7 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
         None => steps.command(&init::command(), None),
     }
     steps.offer(&["change", "recent"], None);
-    if shown::is_cut(&views) {
+    if shown::leaves_out(&views, &how) {
         steps.offer(&["view", "list", "--full"], None);
     }
     if view.is_some() {

@@ -65,6 +65,13 @@ impl<'n, N: Network + ?Sized> AsOf<'n, N> {
         Ok(found)
     }
 
+    /// The dates at which it starts and ends, where it says so.
+    pub(super) fn dates_of(&self, id: Id) -> Result<(Option<i64>, Option<i64>), Refusal> {
+        let span = self.dates.span(id, None)?;
+        let starts = span.map(|span| span.starts).filter(|starts| *starts != i64::MIN);
+        Ok((starts, span.and_then(|span| span.ends)))
+    }
+
     fn keys(&self, id: Id) -> Result<Option<Keys>, Refusal> {
         if id.is_vocabulary() {
             return Ok(Some(Keys::None));
@@ -308,6 +315,11 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
             .into_iter()
             .find(|(parts, _)| parts.contains(&id))
             .map(|(_, includes)| includes))
+    }
+
+    /// Whether two datums are one (K69).
+    pub fn are_one(&self, one: Id, other: Id) -> Result<bool, Refusal> {
+        Ok(as_it_is_now(&self.whole, one)?.contains(&other))
     }
 
     /// Whether the view surely has all that is on a list now, because it leads to the list and nothing is taken out.

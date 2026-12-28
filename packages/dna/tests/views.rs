@@ -454,3 +454,54 @@ fn a_view_can_include_nothing() {
     // It still records.
     world.done(&json!({ "do": "capture", "by": ada, "view": home, "datums": [{ "content": "a note" }] }));
 }
+
+/// store#R33: what has an end tells until when, and what ran out by it was ended by nobody.
+#[test]
+fn what_a_view_includes_for_a_time_ends_by_itself() {
+    const DAY: i64 = 86_400_000_000;
+    let day = |at: i64| dna::ask::moment::format(START + at * DAY);
+    let mut store = Memory::default();
+    let mut ask = |request: Value, at: i64| {
+        let request: api::Request = serde_json::from_value(request).unwrap();
+        api::run(&mut store, &request, START + at * DAY).unwrap()
+    };
+    let main = ask(json!({ "do": "new-view", "name": "main", "by": "Ada" }), 0);
+    let (view, ada) = (&main["view"], &main["by"]);
+    let tom = ask(
+        json!({ "do": "capture", "by": ada, "view": "main", "datums": [{ "content": "Tom" }] }),
+        1,
+    );
+    let tom = &tom["ids"][0];
+    let includes = json!({ "do": "capture", "by": ada, "view": "main", "datums": [
+        { "key": "from", "content": day(3) }, { "key": "to", "content": day(5) },
+        { "connects": { "view": view, "includes": tom, "starts_at": "#from", "ends_at": "#to" } },
+    ] });
+    ask(includes, 2);
+    let mut shown = |at: i64| ask(json!({ "do": "view", "view": "main" }), at);
+    assert_eq!(shown(2)["includes"], json!([]), "it did not start yet");
+    let row = shown(4)["includes"][0].clone();
+    let is = json!({ "datum": tom, "kind": "thing", "since": day(3), "by": ada, "until": day(5) });
+    assert_eq!(row, is);
+    let after = shown(6);
+    assert_eq!(after["includes"], json!([]));
+    let is = json!([{
+        "datum": tom, "kind": "thing", "since": day(3), "by": ada, "until": day(5), "was": "included",
+    }]);
+    assert_eq!(after["before"], is, "nobody ended it");
+    // What was taken out before it, is out again after it.
+    let exclude = json!({ "do": "change-view", "view": "main", "exclude": [tom], "by": ada });
+    ask(exclude, 7);
+    let again = json!({ "do": "capture", "by": ada, "view": "main", "datums": [
+        { "key": "to", "content": day(9) },
+        { "connects": { "view": view, "includes": tom, "ends_at": "#to" } },
+    ] });
+    ask(again, 8);
+    let mut shown = |at: i64| ask(json!({ "do": "view", "view": "main" }), at);
+    assert_eq!(shown(8)["includes"][0]["until"], json!(day(9)));
+    let after = shown(10);
+    assert_eq!(
+        (&after["excludes"][0]["since"], &after["excludes"][0]["by"]),
+        (&json!(day(9)), ada)
+    );
+    assert!(after["before"][2]["ended_by"].is_null(), "{after}");
+}

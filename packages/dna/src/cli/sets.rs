@@ -3,6 +3,7 @@
 use super::{
     alias::tell_also_name_of,
     facts::{command, with_by},
+    included::Placed,
     names::Names,
     new_datum::{differing_by_case, hinted, name_is_alias_of, New},
     run::{hides_members, tell_outside, Cli, Stop, Told, SHOWN},
@@ -224,6 +225,7 @@ impl Add {
         }
         hinted(cli, &names, "name_is_alias_of", taken, &mut lead, &mut answer);
         hinted(cli, &names, "name_differs_by_case_from", like, &mut lead, &mut answer);
+        cli.tell_taken_out(&names, (&[&id, &set], &self.by), &mut lead, &mut answer, &mut steps);
         cli.captured(&answer, &lead, steps);
         Ok(())
     }
@@ -295,7 +297,7 @@ impl Move {
         }
         let capture =
             json!({ "do": "capture", "by": by, "datums": datums, "unless": unless, "view": names.view_if_any() });
-        let answer = names.ask(&capture).map_err(|stop| {
+        let mut answer = names.ask(&capture).map_err(|stop| {
             stop.map_refused(|refused| match refused["question"].as_u64() {
                 Some(0) if refused["cause"] == "already-there" => member_already(&names, &datum, &to, &self.by),
                 Some(_) if refused["cause"] == "already-there" => not_a_member(&datum, &from),
@@ -304,11 +306,12 @@ impl Move {
         })?;
         let mut steps = cli.out.steps();
         steps.offer(&["set", "show", &written(&names.said(&to))], Some(&view));
-        let lead = [
+        let mut lead = vec![
             ("datum", datum.clone().into()),
             ("withdrawn", old.into()),
             ("membership", answer["keys"]["place"].clone()),
         ];
+        cli.tell_taken_out(&names, (&[&datum, &to], &self.by), &mut lead, &mut answer, &mut steps);
         cli.captured(&answer, &lead, steps);
         Ok(())
     }
@@ -441,6 +444,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
         }
         Value::Object(item)
     };
+    let placed = Placed::of(names, &root)?;
     if cli.out.is_json() {
         let members: Vec<_> = order
             .iter()
@@ -450,6 +454,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
         if !removed.is_empty() {
             answer["removed"] = removed.into();
         }
+        placed.put_json(&mut answer);
         cli.out.json(&answer);
         return Ok(());
     }
@@ -494,6 +499,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
     let mut may_go: Vec<&str> = vec!["marks", "content"];
     may_go.extend(labels.iter().map(String::as_str));
     let mut listing = Shown::new(cli.out.steps());
+    placed.put(&mut listing, asked["view"].as_str());
     listing.list(
         "members",
         shown::filled(shown::alike(items), &may_go),

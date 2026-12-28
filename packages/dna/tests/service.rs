@@ -3123,7 +3123,7 @@ fn nobody_makes_a_view_of_somebody_elses_note() {
         place.capture(&request.to_string()).unwrap_err()["cause"],
         "typed-as-view"
     );
-    let views = place.dna(&["view", "list"]).unwrap();
+    let views = place.dna(&["do", r#"{"do":"views"}"#]).unwrap();
     assert_eq!(views["views"].as_array().unwrap().len(), 1, "{views}");
     agent.end();
 }
@@ -3198,7 +3198,7 @@ fn an_agent_is_told_when_the_name_of_its_view_leads_to_another_one() {
     let new = recorded_in(&place);
     let new = match new == old {
         true => panic!("the new view is another one"),
-        false => place.dna(&["view", "list"]).unwrap()["views"]
+        false => place.dna(&["do", r#"{"do":"views"}"#]).unwrap()["views"]
             .as_array()
             .unwrap()
             .last()

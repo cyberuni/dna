@@ -3,6 +3,7 @@
 use super::{
     alias::tell_also_name_of,
     facts::{all_named, command, joined, pair, sources, with_by, with_sources, written, Facts, Reasons},
+    included::add_note,
     links::{self, Kept, Reads},
     names::{can_be_given, is_identity, Names},
     run::{content, Cli, Stop, Told, SHOWN},
@@ -480,9 +481,7 @@ impl Add {
         }
         cli.tell_entered(names, &mut lead, &mut answer);
         if !notes.is_empty() {
-            let note = notes.join(". ");
-            lead.push(("note", note.clone().into()));
-            answer["note"] = note.into();
+            add_note(&mut lead, &mut answer, &notes.join(". "));
         }
         cli.told_apart(&answer, &lead, steps);
         Ok(())

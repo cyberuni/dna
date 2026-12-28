@@ -129,6 +129,9 @@ pub enum CaptureRefusal {
     NoFieldName(String),
     /// This datum says something in the field `dna:type`, which takes no new fact (store#R1294).
     InType(usize),
+    /// This datum allows an erasure in the role `may_erase`, as DNA 0.1.0 did, or takes the place of one that does
+    /// (store#R1294).
+    MayErase(usize),
     /// Only DNA writes recordings and the records of erasing, dropping and copying.
     OnlyDnaWrites(usize),
     /// Neither the actor nor the schema says whether something happened or was recorded wrongly.

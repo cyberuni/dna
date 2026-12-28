@@ -7,6 +7,7 @@ mod encode;
 mod examples;
 mod facts;
 mod inbox;
+mod included;
 mod init;
 mod links;
 mod names;
@@ -184,7 +185,7 @@ enum What {
         #[arg(long)]
         no_browser: bool,
     },
-    /// Make yourself and the first view of a store, `main`. Start here
+    /// Make yourself and the first view of a store, `general`. Start here
     Init(init::Init),
     /// Views: what each has in it, and how it reads that
     View {

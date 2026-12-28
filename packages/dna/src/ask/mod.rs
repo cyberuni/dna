@@ -1,5 +1,6 @@
 //! Learn what holds, of any moment. Every answer is a pure function of the network and the question.
 
+mod about_views;
 pub mod before;
 mod connect;
 mod holding;
@@ -19,6 +20,7 @@ mod state;
 pub mod within;
 pub mod words;
 
+pub use about_views::{Including, KindInView};
 pub use before::{Before, Inclusion};
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
@@ -27,7 +29,7 @@ pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};
 pub use removed::{Removal, TELLS_OF};
 pub use replaced::TAKEN_OVER;
-pub use says::{said_by_view, Said as SaidByView};
+pub use says::{said_by_view, Said as SaidByView, Turn};
 pub use schema::{is_view, name_of_view, view_made_by, Schema};
 pub use search::{Found, FoundIn, Is, Kept, Search, MOST_SCOPES};
 pub use sets::Aliased;

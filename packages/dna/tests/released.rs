@@ -191,7 +191,10 @@ fn without_views(value: &Value) -> Value {
             let parts = all.iter().filter(|(name, value)| {
                 let is_the_view = is_recording && *name == "view";
                 assert!(!is_the_view || value.is_null(), "R1255: an old recording names no view");
-                !is_the_view
+                // What is told of a view since (views#R1310, R1311, R1180).
+                let is_new = ["built_in", "included_in"].contains(&name.as_str())
+                    || (*name == "kind" && all.contains_key("datum") && all.contains_key("since"));
+                !is_the_view && !is_new
             });
             let parts = parts.map(|(name, value)| (name.clone(), without_views(value)));
             parts.collect::<Map<_, _>>().into()
@@ -217,7 +220,7 @@ fn a_store_whose_recordings_name_no_view_answers_the_same() {
         if one["asked"]["do"] == "view" {
             // What a view had by who it included is gone, and it tells more of itself.
             for (told, parts) in [
-                (&mut answer, &["built_in", "excludes", "before"][..]),
+                (&mut answer, &["excludes", "before"][..]),
                 (&mut before, &["excluded", "may_erase"]),
             ] {
                 let told = told.as_object_mut().unwrap();

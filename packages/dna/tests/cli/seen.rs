@@ -2,11 +2,11 @@
 
 use super::*;
 
-/// A store with the views `main` and `mission`, where Tom is a nurse in `main`.
+/// A store with the views `general` and `mission`, where Tom is a nurse in `general`.
 fn started() -> Place {
     let place = Place::new();
     place.run(&["init", "--by", "Ada"]).done();
-    place.view.set("main").unwrap();
+    place.view.set("general").unwrap();
     place.run(&["view", "add", "mission", "--by", "Ada"]).done();
     place.run(&["datum", "add", "Tom", "job=nurse", "--by", "Ada"]).done();
     place
@@ -37,10 +37,10 @@ fn what_changes_something_reads_its_name_in_the_view_in_use_only() {
         for _ in 0..2 {
             let told = place.run_in("mission", &[typed, &["--by", "Ada"]].concat());
             refused(&told, "not-in-view");
-            assert!(told.out.contains("in main\""), "R1282: {}", told.out);
+            assert!(told.out.contains("in general\""), "R1282: {}", told.out);
             let help = told.help();
             assert_eq!(help.len(), 1, "R1282: {help:?}");
-            assert!(help[0].ends_with("--view main"), "R1282: {help:?}");
+            assert!(help[0].ends_with("--view general"), "R1282: {help:?}");
             assert!(!help[0].contains("--yes"), "R1282: {help:?}");
         }
     }
@@ -77,7 +77,8 @@ fn a_name_of_two_is_never_taken_to_remove_or_erase_one() {
     }
     // Two that are one are one to remove, and still two to erase.
     let me = place.json(&["datum", "show", "Ada"])["datum"].clone();
-    let merge = json!({ "by": me, "view": "main", "datums": [{ "connects": { "duplicate": ids[0], "of": ids[1] } }] });
+    let merge =
+        json!({ "by": me, "view": "general", "datums": [{ "connects": { "duplicate": ids[0], "of": ids[1] } }] });
     place.run(&["do", &captured(&merge.to_string())]).done();
     refused(
         &place.run(&["datum", "erase", "Eve", "--yes", "--by", "Ada"]),
@@ -114,9 +115,9 @@ fn a_name_of_a_view_and_of_a_thing_leads_to_several() {
 #[test]
 fn the_first_view_stays_by_its_name_and_by_its_identity() {
     let place = started();
-    let view = place.json(&["view", "show", "main"])["view"].clone();
+    let view = place.json(&["view", "show", "general"])["view"].clone();
     let before = recorded(&place);
-    for named in ["main", view.as_str().unwrap()] {
+    for named in ["general", view.as_str().unwrap()] {
         for typed in [&["datum", "remove", named][..], &["datum", "erase", named, "--yes"]] {
             let told = place.run_in("mission", &[typed, &["--by", "Ada"]].concat());
             assert_eq!(told.status, 1, "R1244: {typed:?} {}", told.out);
@@ -143,7 +144,7 @@ fn a_list_whose_members_are_in_another_view_says_so() {
         assert_eq!(told.status, 0);
         assert!(told.out.contains("members_outside: "), "R899: {}", told.out);
         assert!(!told.out.contains("one"), "R899: it does not show them: {}", told.out);
-        let there = told.help().into_iter().find(|line| line.ends_with("--view main"));
+        let there = told.help().into_iter().find(|line| line.ends_with("--view general"));
         let there = place
             .follow_in("mission", &there.expect("R899: the view that has it"), "Ada")
             .done();

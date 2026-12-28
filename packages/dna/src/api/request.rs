@@ -40,6 +40,9 @@ pub enum Request {
         /// Tells for each datum that replaced another what it takes over in these roles. For a question with a view.
         #[serde(default)]
         takes_over: Vec<String>,
+        /// Tells for each datum which views include it, and whether the view takes it out, with who said so and when.
+        #[serde(default)]
+        views_too: bool,
     },
     /// What holds for a thing.
     State {
@@ -395,6 +398,9 @@ pub struct AskedViews {
     pub most: Option<NonZeroUsize>,
     #[serde(default)]
     pub newest_first: bool,
+    /// Gives also the view of erasures, which is part of every store that has a view. It comes last, and is not counted.
+    #[serde(default)]
+    pub built_in_too: bool,
 }
 
 /// A change of whom a view includes.

@@ -1,8 +1,12 @@
 //! What an answer shows as TOON and as text: the few parts of each item, or all of them with `--full`.
 
-use super::steps::{called, written, Steps, IDENTITY, NAME, TEXT, VIEW};
+use super::{
+    run::SHOWN,
+    steps::{called, written, Steps, ERASURES, IDENTITY, NAME, TEXT, VIEW},
+};
 use crate::service::{for_a_reader, has_word};
 use serde_json::{json, Map, Value};
+use std::collections::HashSet;
 
 /// The most of a content that is shown without `--full`.
 const LONGEST: usize = 500;
@@ -19,6 +23,8 @@ pub struct How<'a> {
     pub typed: &'a dyn Fn(&str) -> String,
     /// The members are read as a thread.
     pub thread: bool,
+    /// A person reads it, so views are shown as a tree.
+    pub text: bool,
 }
 
 /// Says that nothing was found of these people, where the question names some (reach#R1291).
@@ -341,16 +347,26 @@ fn about(answer: &Value, shown: &mut Shown<'_>) {
 }
 
 fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
-    let items: Vec<Value> = each(answer, "views")
-        .map(|one| {
-            if how.full {
-                return one.clone();
-            }
-            // Each view says itself how those that it includes are called.
-            let includes: Vec<_> = each(one, "includes").map(|id| text(&who(one, id))).collect();
-            json!({ "id": one["id"], "name": one["name"], "includes": includes.join("; ") })
-        })
-        .collect();
+    let mut items = match how.text {
+        true => tree(answer),
+        false => each(answer, "views").map(|one| listed_view(one, 0)).collect(),
+    };
+    let is_erasures = |one: &Value| one["id"] == ERASURES;
+    if leaves_out(answer, how) {
+        // The view of erasures is not counted, so it is shown beside the others.
+        let last = items.pop_if(|one| is_erasures(one));
+        items.truncate(SHOWN);
+        items.extend(last);
+    }
+    if how.text {
+        let is_marked = |one: &Value| !is_nothing(&one["built_in"]);
+        if !items.iter().any(is_marked) {
+            items
+                .iter_mut()
+                .filter_map(Value::as_object_mut)
+                .for_each(|one| drop(one.shift_remove("built_in")));
+        }
+    }
     match each(answer, "views").next() {
         Some(first) => {
             let name = called(first).unwrap_or_default();
@@ -358,8 +374,10 @@ fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         }
         None => shown.steps.command(&super::init::command(), None),
     }
-    if is_cut(answer) {
-        shown.put("views_count", answer["count"].clone());
+    if leaves_out(answer, how) {
+        let counted = each(answer, "views").filter(|one| !is_erasures(one)).count();
+        let count = answer["count"].as_u64().unwrap_or(counted as u64);
+        shown.put("views_count", count);
         shown.list("views", items, "");
         shown.put("more", true);
         shown.steps.offer(&["view", "list", "--full"], None);
@@ -368,9 +386,81 @@ fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     shown.list("views", items, "0 views in this store");
 }
 
+/// A view as a row of the list, so many levels down.
+fn listed_view(one: &Value, depth: usize) -> Value {
+    let name = called(one).unwrap_or_default();
+    let within = each(one, "included_in").map(|id| text(&names_only(one, id)));
+    json!({
+        "id": one["id"],
+        "name": format!("{}{name}", "  ".repeat(depth)),
+        "included_in": within.collect::<Vec<_>>().join("; "),
+        "built_in": match one["built_in"] == true {
+            true => true.into(),
+            false => Value::from(""),
+        },
+    })
+}
+
+/// The name of a view by itself, or its identity when it has none that can be written.
+fn names_only(answer: &Value, id: &Value) -> Value {
+    match answer["names"][id.as_str().unwrap_or_default()].as_str() {
+        Some(name) if !name.chars().any(char::is_control) => name.into(),
+        _ => id.clone(),
+    }
+}
+
+/// The views as a tree: each that no view includes, followed by those that it includes, whose names are set further in
+/// (reach#R1311). A view is gone into once.
+fn tree(answer: &Value) -> Vec<Value> {
+    let all: Vec<&Value> = each(answer, "views").collect();
+    let place = |id: &Value| all.iter().position(|one| one["id"] == *id);
+    let within: Vec<Vec<usize>> = all
+        .iter()
+        .map(|one| each(one, "included_in").filter_map(place).collect())
+        .collect();
+    let under = |at: usize| -> Vec<usize> { (0..all.len()).filter(|one| within[*one].contains(&at)).collect() };
+    let is_top = |at: &usize| within[*at].is_empty() && all[*at]["id"] != ERASURES;
+    let (mut rows, mut gone_into) = (vec![], HashSet::new());
+    // Those that are left over include each other, and the first of them comes next.
+    let left = (0..all.len()).filter(|at| all[*at]["id"] != ERASURES);
+    for start in (0..all.len()).filter(is_top).chain(left) {
+        let mut open = vec![(start, 0)];
+        if gone_into.contains(&start) {
+            continue;
+        }
+        while let Some((at, depth)) = open.pop() {
+            let mut row = listed_view(all[at], depth);
+            if let Some(row) = row.as_object_mut() {
+                row.shift_remove("included_in");
+                // A person reads the name first.
+                if let Some(id) = row.shift_remove("id") {
+                    row.shift_insert(1, "id".into(), id);
+                }
+            }
+            rows.push(row);
+            if gone_into.insert(at) {
+                open.extend(under(at).into_iter().rev().map(|one| (one, depth + 1)));
+            }
+        }
+    }
+    if let Some(last) = all.iter().find(|one| one["id"] == ERASURES) {
+        let mut row = json!({ "name": ERASURES });
+        row["id"] = last["id"].clone();
+        row["built_in"] = true.into();
+        rows.push(row);
+    }
+    rows
+}
+
+/// Whether the list of views is shown without some of them.
+pub fn leaves_out(views: &Value, how: &How<'_>) -> bool {
+    let rows = |all: &Value| tree(all).iter().filter(|one| one["id"] != ERASURES).count();
+    is_cut(views) || (how.text && !how.full && rows(views) > SHOWN)
+}
+
 /// Whether a list of views leaves some out.
 pub fn is_cut(views: &Value) -> bool {
-    let given = views["views"].as_array().map_or(0, Vec::len);
+    let given = each(views, "views").filter(|one| one["id"] != ERASURES).count();
     views["count"].as_u64().is_some_and(|all| all > given as u64)
 }
 

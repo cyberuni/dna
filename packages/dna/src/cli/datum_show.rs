@@ -6,6 +6,7 @@ use super::{
         show::{self as facts, asked_in, asked_there},
         written,
     },
+    included::Placed,
     links::{self, MOST_OFFERED},
     names::{is_identity, no_view, Names},
     run::{hides_members, identities, tell_outside, Cli, Stop, Told, LISTED, SHOWN},
@@ -442,6 +443,7 @@ impl Show {
         asked["view"] = view.into();
         let got = names.ask(&json!({
             "do": "get", "ids": [id], "view": view, "takes_over": ["starts_at", "claimed_in", "derived_from"],
+            "views_too": true,
         }))?;
         let datum = &got["datums"][0];
         // What connects one that it was merged with is told here too.
@@ -541,6 +543,7 @@ impl Show {
         };
         let all = All {
             view_shown_as,
+            placed: Placed::told(&got),
             head,
             facts: table,
             tables,
@@ -706,6 +709,7 @@ impl Show {
                 },
             );
         }
+        all.placed.put(&mut told, view);
         cli.tell_outside_of_view(names, &reading.id, &mut told)?;
         let typed = names.said(&reading.id);
         let mut is_cut = false;
@@ -950,6 +954,8 @@ impl Show {
 struct All {
     /// What `view show` takes for this datum, when it is a view.
     view_shown_as: Option<String>,
+    /// Which views include it, and whether this one takes it out.
+    placed: Placed,
     head: Map<String, Value>,
     facts: facts::Table,
     tables: Vec<Table>,
@@ -1035,6 +1041,7 @@ impl All {
             answer.insert("members_outside".into(), true.into());
         }
         let mut answer = Value::from(answer);
+        self.placed.put_json(&mut answer);
         let ids = identities(&answer);
         reading.cli.name_all(reading.names, &mut answer, &ids)?;
         reading.cli.out.json(&answer);

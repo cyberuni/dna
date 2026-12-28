@@ -163,13 +163,13 @@ things, one person who recorded everything, and one field used by 1.3 million fa
 
 `ask/inside.rs` defines what is in a view. `ask/within.rs` finds the same quickly, for one question. No answer of DNA uses it before the switch (K61).
 
-1. **What the view leads to.** From the view it goes through what each view includes, and gathers the views, the lists, and what each of them takes out. This is done once for a question.
+1. **What the view leads to.** From the view it goes through what each view includes, and gathers the views, the lists, and what each of them takes out. A view can be a list too, and what is on it is among its own links (K67). This is done once for a question.
 2. **What is taken out.** For a thing that some of the views take out, each view drops its links to and from what it takes out, and those that no longer hang on it (K70). Views can include each other, so this is repeated until nothing changes. It is done once for all things that the same views take out. When no view takes anything out, it is left out.
 3. **From a thing.** The store gives the entries that can bring it into a view, in growing parts, and which views know it. The first entry that holds ends the search.
 4. **From the view.** The store gives what was brought into each view, the newest first. It goes from one thing to the next in the index, so a thing with 5,000 entries costs one step. The streams are merged, and each thing is then asked as in 3.
 5. **What is seen.** A few steps from a saying to its keys mostly tell it. Only a chain that is longer, or goes in a circle, is worked out as a whole.
 
-A question about a time or a story has one reader for the dates and one for each scope that it names, because a membership of a story holds on the timeline of that story. `Reader::inside` chooses the date at which all is read that has no scope.
+A question about a time or a story has one reader for the dates and one for each scope that it names, because a membership of a story holds on the timeline of that story. `Reader::inside` chooses the date at which all is read that has no scope: the one that the question names, or the present.
 
 Measured on 2026-12-27 with `benches/views.rs`, on the machine of "Speed of questions", with 952,000 datums (106 MB), read ahead. The numbers are p50 / p99 in ms. The load was 6 to 10, with other work running.
 

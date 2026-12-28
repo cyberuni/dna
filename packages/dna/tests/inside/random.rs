@@ -1,7 +1,8 @@
 //! Random small worlds, in which the functions and the model have to agree on every datum, in every view, at any moment.
 
 use crate::{
-    model::{Answers, At, Kind, Moment, Role},
+    kinds::{kinds, Met},
+    model::{At, Kind, Moment, Role},
     world::{entry, Entry, To, World},
 };
 use dna::{
@@ -10,7 +11,10 @@ use dna::{
     sqlite::Sqlite,
     store::Store,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    path::Path,
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 pub const DAY: i64 = 86_400_000_000;
 
@@ -82,7 +86,14 @@ impl Maker {
         }
     }
 
-    fn has(&self, at: At, role: Role) -> Vec<At> {
+    /// Whether this is what made something a view at first.
+    pub fn is_made_as_view(&self, at: At) -> bool {
+        self.has(at, Role::Type)
+            .iter()
+            .any(|to| self.world.model.all[*to].kind == Kind::WordView)
+    }
+
+    pub fn has(&self, at: At, role: Role) -> Vec<At> {
         let links = self.world.model.all[at].links.iter();
         links.filter(|(one, _)| *one == role).map(|(_, to)| *to).collect()
     }
@@ -194,6 +205,15 @@ impl Maker {
             }
             return links;
         }
+        if !self.has(old, Role::Set).is_empty() && self.dice.chance(2) {
+            // A correction of a membership that names no list, or nobody.
+            links.push(match self.dice.roll(3) {
+                0 => (v::SET, self.anything(count)),
+                1 => (v::MEMBER, self.anything(count)),
+                _ => (v::STARTS_AT, To::There(self.dates[self.dice.roll(3)])),
+            });
+            return links;
+        }
         match self.dice.roll(4) {
             0 => {}
             // Moved to another list.
@@ -233,10 +253,22 @@ impl Maker {
             5..=7 => {
                 let members = (0..=self.dice.roll(2)).map(|_| (v::MEMBER, self.anything(count)));
                 let members: Vec<_> = members.collect();
-                [vec![(v::SET, self.anything(count))], members].concat()
+                // A view can be a list too.
+                let list = if self.dice.chance(4) {
+                    self.some_view()
+                } else {
+                    self.anything(count)
+                };
+                [vec![(v::SET, list)], members].concat()
             }
             8 => vec![(v::ALIAS, self.some_thing()), (v::OF, self.anything(count))],
-            9 => vec![(v::DUPLICATE, self.some_thing()), (v::OF, field)],
+            9 => {
+                let (one, other) = (self.some_view(), self.some_view());
+                match one != other && self.dice.chance(3) {
+                    true => vec![(v::DUPLICATE, one), (v::OF, other)],
+                    false => vec![(v::DUPLICATE, self.some_thing()), (v::OF, field)],
+                }
+            }
             10 => match self.dice.roll(3) {
                 0 => vec![(v::TYPED, self.anything(count)), (v::TYPE, self.some_thing())],
                 1 => vec![(v::OF, self.some_thing()), (v::PART, field)],
@@ -252,7 +284,11 @@ impl Maker {
                 } else {
                     v::INCLUDES
                 };
-                vec![(v::VIEW, self.some_view()), (role, what)]
+                let mut said = vec![(v::VIEW, self.some_view()), (role, what)];
+                if self.dice.chance(5) {
+                    said.push((v::VIEW, self.some_view()));
+                }
+                said
             }
             14 | 15 => self.replacement(count),
             16 => (0..=self.dice.roll(2))
@@ -286,7 +322,7 @@ impl Maker {
             }
         }
         let is_dated = |(role, _): &(Id, To)| [v::SET, v::VIEW, v::REMOVES].contains(role);
-        if links.iter().any(is_dated) && self.dice.chance(4) {
+        if links.iter().any(is_dated) && self.dice.chance(2) {
             let is_told = links.contains(&(v::CLAIMED_IN, To::There(self.story))) && !self.dice.chance(6);
             let points = if is_told { &self.chapters } else { &self.dates };
             let from = self.dice.roll(2);
@@ -522,7 +558,8 @@ impl Maker {
     }
 
     pub fn step(&mut self) {
-        match self.dice.roll(26) {
+        match self.dice.roll(27) {
+            26 => return self.joins_in_the_story(),
             24 | 25 => return self.three_in_a_circle(),
             7 | 8 => return self.corrected_in_part(),
             4..=6 => return self.changed_after_it_was_spoken_of(),
@@ -552,139 +589,6 @@ impl Maker {
         let view = (!self.dice.chance(12)).then(|| self.dice.one(&views));
         let made = self.world.try_capture(view, by, &entries);
         self.said.push(format!("{view:?} {made:?} {entries:?}"));
-    }
-}
-
-/// Asks of the views that each corrected datum said, and of those that its correction says.
-type Fits<'f> = dyn Fn(&[BTreeSet<At>], &BTreeSet<At>) -> bool + 'f;
-
-/// What the worlds had in them, so that a test that agrees about nothing is noticed.
-#[derive(Default, Debug)]
-struct Met {
-    /// Answers of the fast functions that were compared.
-    compared: usize,
-    seen: usize,
-    hidden: usize,
-    /// Things that a view has only because it includes another.
-    through: usize,
-    out: usize,
-    circles: usize,
-    only_in_history: usize,
-    /// Things that a view has only for a question about the story.
-    only_in_story: usize,
-    ended_by_followers: usize,
-    removals_in_circles: usize,
-    /// Worlds in which a view includes or takes out a list or a view that was corrected, removed or withdrawn.
-    worlds: usize,
-    /// Worlds in which something that holds names no view, or nothing that it includes or takes out, and still says so.
-    in_part: usize,
-    /// Worlds in which a correction that holds replaced several things that one view said, or that two did, three or more
-    /// things, or moved one to another view, or put together what this view and another one said.
-    of_one_view: usize,
-    of_two_views: usize,
-    of_three: usize,
-    moved: usize,
-    put_together: usize,
-    /// Worlds with three views that include each other in a circle, of which one takes out another, those with a view that was
-    /// replaced by a datum that also withdraws, confirms or removes something, and those where such a view is in such a circle.
-    of_circles_cut: usize,
-    of_views_that_give: usize,
-    of_both: usize,
-    changed: BTreeMap<&'static str, BTreeMap<&'static str, usize>>,
-}
-
-impl Met {
-    /// Which of these happened to a list or a view that the views speak of.
-    fn note_changes(&mut self, maker: &Maker, answers: &Answers) {
-        let mut met = BTreeSet::new();
-        for (view, at) in maker
-            .views
-            .iter()
-            .flat_map(|view| (0..maker.world.ids.len()).map(|at| (*view, at)))
-        {
-            let what = match (answers.is_view_now[at], answers.is_a_list(at)) {
-                (true, _) => 0,
-                (_, true) => 1,
-                _ => continue,
-            };
-            // Whoever says so of the whole says so of each part. The thing that was changed is told once.
-            if !maker.world.model.is_thing(at) || answers.stands(at) {
-                continue;
-            }
-            let names = match answers.is_there[at] {
-                true => ["view corrected", "list corrected"],
-                false => ["view gone", "list gone"],
-            };
-            let is_included = answers.is_included(view, at);
-            if is_included {
-                met.insert((names[what], "included"));
-                if what == 0 && answers.is_included(at, view) {
-                    met.insert((names[what], "in a circle"));
-                }
-            }
-            if answers.is_out(view, at) {
-                met.insert((names[what], "taken out"));
-            }
-        }
-        self.in_part += usize::from((0..maker.world.ids.len()).any(|at| {
-            let answers_itself = maker.has(at, Role::Includes).len() + maker.has(at, Role::Excludes).len() > 0;
-            let is_whole = !maker.has(at, Role::View).is_empty() && answers_itself;
-            !is_whole && answers.holds(at) && !maker.world.model.says_of_views(at).is_empty()
-        }));
-        let model = &maker.world.model;
-        let corrects_words = |at: &usize| answers.holds(*at) && !model.says_of_views(*at).is_empty();
-        let before = |at: usize| -> Vec<BTreeSet<At>> {
-            let views = maker
-                .has(at, Role::Replaces)
-                .into_iter()
-                .map(|one| model.views_said(one));
-            views.filter(|views| !views.is_empty()).collect()
-        };
-        let holding: Vec<At> = (0..maker.world.ids.len()).filter(corrects_words).collect();
-        let some = |fits: &Fits| {
-            let is_so = |at: &At| fits(&before(*at), &model.views_said(*at));
-            usize::from(holding.iter().any(is_so))
-        };
-        self.of_one_view += some(&|before, _| before.len() > 1 && before.iter().all(|one| *one == before[0]));
-        self.of_two_views += some(&|before, _| before.iter().any(|one| one.is_disjoint(&before[0])));
-        self.of_three += some(&|before, _| before.len() > 2);
-        self.moved += some(&|before, now| !before.is_empty() && before.iter().all(|one| one.is_disjoint(now)));
-        self.put_together += some(&|before, now| {
-            let moved = before.iter().filter(|one| one.is_disjoint(now)).count();
-            now.len() == 1 && moved > 0 && moved < before.len()
-        });
-        let views: Vec<At> = maker.views.iter().copied().filter(|at| answers.is_there[*at]).collect();
-        let takes_back = [Role::Withdraws, Role::Confirms, Role::Removes];
-        let giving = |at: &At| {
-            answers.stands(*at)
-                && maker
-                    .has(*at, Role::Replaces)
-                    .iter()
-                    .any(|old| answers.is_view_now[*old])
-                && takes_back.iter().any(|role| !maker.has(*at, *role).is_empty())
-        };
-        let giving: Vec<At> = (0..maker.world.ids.len()).filter(giving).collect();
-        let gives = |view: At| giving.iter().any(|at| answers.are_one_now(*at, view));
-        let includes = |one: At, other: At| !answers.are_one_now(one, other) && answers.is_included(one, other);
-        let (mut is_cut, mut is_both) = (false, false);
-        for one in &views {
-            for other in views.iter().filter(|other| includes(*one, **other)) {
-                let last = |last: &&At| includes(*other, **last) && includes(**last, *one);
-                for last in views.iter().filter(last) {
-                    let three = [*one, *other, *last];
-                    let is_out = three.iter().any(|by| three.iter().any(|out| answers.is_out(*by, *out)));
-                    is_cut |= is_out;
-                    is_both |= is_out && three.iter().any(|view| gives(*view));
-                }
-            }
-        }
-        self.of_circles_cut += usize::from(is_cut);
-        self.of_views_that_give += usize::from(!giving.is_empty());
-        self.of_both += usize::from(is_both);
-        self.worlds += usize::from(!met.is_empty());
-        for (name, how) in met {
-            *self.changed.entry(name).or_default().entry(how).or_default() += 1;
-        }
     }
 }
 
@@ -723,88 +627,45 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
         maker.world.check(moment, &maker.views, &context);
     }
     met.compared += maker.world.compared.get();
-    let moment = maker.world.now();
-    let answers = maker.world.model.at(moment);
-    let past = maker.world.model.at(Moment {
-        for_history: true,
-        ..moment
-    });
-    let told = maker.world.model.at(Moment {
-        scopes: [story, None],
-        ..moment
-    });
-    met.note_changes(&maker, &answers);
-    met.ended_by_followers += answers.ended_by_followers();
-    met.removals_in_circles += answers.removals_in_circles();
-    for view in &maker.views {
-        let in_story = told.seen(*view);
-        let (seen, before) = (answers.seen(*view), past.seen(*view));
-        for at in 0..seen.len() {
-            let is_saying = !maker.world.model.is_thing(at);
-            met.seen += usize::from(is_saying && seen[at]);
-            met.hidden += usize::from(is_saying && !seen[at]);
-            met.only_in_history += usize::from(!seen[at] && before[at]);
-            met.only_in_story += usize::from(!seen[at] && in_story[at]);
-            met.circles += usize::from(answers.about[at].is_empty());
-            met.out += usize::from(answers.is_out(*view, at));
-            met.through += usize::from(answers.is_through(*view, at));
+    met.note(&kinds(&maker, asked[4]));
+}
+
+/// Checks so many worlds, some at once. The environment can ask for others.
+fn check_worlds(most: u64, store: impl Fn(&Path) -> Box<dyn Store> + Sync) -> Met {
+    let asked = |name: &str| std::env::var(name).ok().and_then(|number| number.parse::<u64>().ok());
+    let (first, most) = (asked("VIEW_FIRST").unwrap_or(1), asked("VIEW_WORLDS").unwrap_or(most));
+    let next = AtomicU64::new(first);
+    let mut met = Met::default();
+    std::thread::scope(|scope| {
+        let one = || {
+            let mut met = Met::default();
+            loop {
+                let seed = next.fetch_add(1, Ordering::Relaxed);
+                if seed >= first + most {
+                    return met;
+                }
+                let folder = tempfile::tempdir().unwrap();
+                check_world(seed, store(folder.path()), &mut met);
+            }
+        };
+        let threads: Vec<_> = (0..asked("VIEW_THREADS").unwrap_or(4))
+            .map(|_| scope.spawn(one))
+            .collect();
+        for thread in threads {
+            met.add(thread.join().expect("the functions and the model agree"));
         }
-    }
+    });
+    met
 }
 
-/// The first seed, and how many. The environment can ask for others.
-fn seeds(most: u64) -> (u64, u64) {
-    let asked = |name: &str| std::env::var(name).ok().and_then(|number| number.parse().ok());
-    (asked("VIEW_FIRST").unwrap_or(1), asked("VIEW_WORLDS").unwrap_or(most))
-}
-
+/// `VIEW_WORLDS=3000` tries as many as a change of the definition needs. Two kinds that never met in so many fail too.
 #[test]
 fn the_functions_and_the_model_agree_on_random_worlds() {
-    let (first, most) = seeds(60);
-    let mut met = Met::default();
-    for seed in first..first + most {
-        check_world(seed, Box::new(Memory::default()), &mut met);
-    }
-    println!("{most} worlds: {met:?}");
-    let each = [
-        met.seen,
-        met.hidden,
-        met.through,
-        met.out,
-        met.circles,
-        met.only_in_history,
-        met.only_in_story,
-        met.ended_by_followers,
-        met.removals_in_circles,
-        met.worlds,
-        met.in_part,
-    ];
-    assert!(each.iter().all(|count| *count as u64 > most / 4), "{met:?}");
-    let rare = [
-        met.of_one_view,
-        met.of_two_views,
-        met.of_three,
-        met.moved,
-        met.put_together,
-        met.of_circles_cut,
-        met.of_views_that_give,
-        met.of_both,
-    ];
-    assert!(rare.iter().all(|count| *count as u64 > most / 20), "{met:?}");
-    let ways: usize = met.changed.values().map(|how| how.len()).sum();
-    assert_eq!(
-        ways, 10,
-        "a view in three ways and a list in two, corrected and gone: {met:?}"
-    );
+    check_worlds(60, |_| Box::new(Memory::default())).check();
 }
 
 #[test]
 fn they_agree_on_a_store_in_a_file_too() {
-    let ((first, most), mut met) = (seeds(5), Met::default());
-    for seed in first..first + most {
-        let folder = tempfile::tempdir().unwrap();
-        let store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
-        check_world(seed, Box::new(store), &mut met);
-    }
-    println!("{most} worlds in files: {} answers", met.compared);
+    let met = check_worlds(5, |folder| Box::new(Sqlite::open(&folder.join("a.dna")).unwrap()));
+    println!("{} worlds in files, {} answers", met.worlds, met.compared);
 }

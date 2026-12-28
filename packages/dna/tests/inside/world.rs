@@ -275,11 +275,12 @@ impl World {
                 world_time,
                 scopes: vec![scope.map(|scope| self.ids[scope])],
                 whose: Whose::Every,
-                now: START + self.captures as i64,
+                now: self.present(),
             };
             Reader::new(&*self.store, &settings).expect("a question")
         };
-        let date = moment.chapter.map_or(moment.date, |_| i64::MAX);
+        // A chapter is no date, so dates are read at the present for it (K61).
+        let date = moment.date;
         let dates = reader(None, Some(WorldTime::Time(date)));
         let mut scopes = vec![];
         for scope in moment.scopes.iter().flatten() {
@@ -301,6 +302,10 @@ impl World {
             world: self,
             known: Known::default(),
         }
+    }
+
+    fn present(&self) -> i64 {
+        START + self.captures as i64
     }
 
     /// The same view, asked of the functions that find it fast.
@@ -328,7 +333,7 @@ impl World {
             world_time: Some(world_time),
             scopes: scopes.collect(),
             whose: Whose::Every,
-            now: START + self.captures as i64,
+            now: self.present(),
         };
         let reader = Reader::new(&*self.store, &settings).ok()?;
         let mut inside = reader.inside(self.look(view, moment), Some(self.excludes)).unwrap();
@@ -377,6 +382,14 @@ impl World {
         self.compared.set(self.compared.get() + 4 * self.ids.len());
         self.check_newest(&inside, answers, view, &whether);
         if let Some(asked) = self.asked(view, moment) {
+            // A chapter names no date, so this one reads the dates at its own present (K61).
+            let at_present = moment.chapter.map(|_| Moment {
+                date: self.present(),
+                ..moment
+            });
+            let at_present = at_present.map(|moment| self.model.at(moment));
+            let answers = at_present.as_ref().unwrap_or(answers);
+            let seen = answers.seen(view);
             // The other way round, because what was asked before is remembered.
             self.check_newest(&asked, answers, view, &whether);
             for (at, id) in self.ids.iter().enumerate().rev() {

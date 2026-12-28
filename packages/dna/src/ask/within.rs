@@ -190,8 +190,8 @@ type Places = HashMap<Id, Vec<usize>>;
 /// To which leads the view still leads (K70), and whether to somebody on a list who was asked about.
 struct Hanging {
     leads: Vec<bool>,
-    /// Some view that it includes, or itself, includes the view that is asked about. Only then is anybody there by being on
-    /// that one as on a list.
+    /// Some view that it includes, or itself, includes what is asked about as a view. Only then is anything there that this
+    /// one gives as something that is included. A view gives only itself, but it can be asked of what is no view.
     comes_back: bool,
     member: bool,
 }
@@ -227,7 +227,7 @@ pub struct Inside<'n, N: Network + ?Sized> {
     is_cut: bool,
     /// What is given by something that is included.
     given: Places,
-    /// The lists among the leads.
+    /// The lists among the leads. A view can be one.
     lists: Vec<usize>,
     on_lists: OnceCell<OnLists>,
     /// Up to so many views are each asked for a thing. With more, the thing is asked first which views can hold it. So many
@@ -274,6 +274,8 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
     /// Goes from the view to each one that it includes, and to those that these include, and gathers what they say.
     fn reach(&mut self) -> Result<(), Refusal> {
         let first = self.lead(as_it_is_now(&self.whole, self.at.view)?)?;
+        // What is on the view itself is in it also when the view is removed, as what was recorded in it.
+        self.note_list(first)?;
         let mut open = VecDeque::from([first]);
         while let Some(at) = open.pop_front() {
             if std::mem::replace(&mut self.leads[at].is_reached, true) {
@@ -322,15 +324,26 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         for thing in self.gives(&self.leads[at].parts, self.leads[at].is_there)? {
             add(&mut self.given, thing, at);
         }
-        if self.leads[at].is_there && any(&self.leads[at].parts, |part| self.whole.dates.has_role(part, v::SET))? {
+        if self.leads[at].is_there {
+            self.note_list(at)?;
+        }
+        Ok(())
+    }
+
+    fn note_list(&mut self, at: usize) -> Result<(), Refusal> {
+        if !self.lists.contains(&at) && any(&self.leads[at].parts, |part| self.whole.dates.has_role(part, v::SET))? {
             self.lists.push(at);
         }
         Ok(())
     }
 
     /// What some that are one give when they are included, or are on an included list: what they would bring in as entries,
-    /// and themselves while one of them is there.
+    /// and themselves while one of them is there. A view gives only itself, and to a question for history also when it is gone.
     fn gives(&self, parts: &BTreeSet<Id>, is_there: bool) -> Result<BTreeSet<Id>, Refusal> {
+        if any(parts, |part| self.whole.is_view(part))? {
+            let is_given = is_there || self.at.for_history;
+            return Ok(parts.iter().filter(|_| is_given).copied().collect());
+        }
         let mut things = brings_in(&self.whole, parts, self.at.for_history, true)?;
         things.extend(parts.iter().filter(|_| is_there));
         Ok(things)
@@ -440,10 +453,15 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
             for inner in &self.leads[view].inner {
                 all.iter_mut().zip(&links[*inner]).for_each(|(all, one)| *all |= one);
             }
+            // What is on a view is among the links of that view, and what is on another list among those of who includes it.
+            if over.contains(&view) {
+                let link = to_members + view;
+                all[link / 64] |= 1 << (link % 64);
+            }
             for (nth, to) in self.leads[view].includes.iter().enumerate() {
                 let link = starts[view] + nth;
                 all[link / 64] |= 1 << (link % 64);
-                if over.contains(to) {
+                if over.contains(to) && !self.leads[*to].is_reached {
                     let link = to_members + to;
                     all[link / 64] |= 1 << (link % 64);
                 }
@@ -474,7 +492,7 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
             }
         }
         let first = &links[0];
-        // It counts also when the view takes out the one that includes it, because what is on it does not hang on that one.
+        // It counts also when the view takes out the one that includes it, because what it gives does not hang on that one.
         let is_back = |view: usize| {
             let mut to = self.leads[view].includes.iter().enumerate();
             let comes = |link: usize| view == 0 || self.leads[0].inner.iter().any(|inner| has(&links[*inner], link));
@@ -529,6 +547,8 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
             (Some(hanging), 0) => hanging.comes_back,
             _ => is_open(list),
         };
+        // A view that takes the thing out has no links to it over what is on that view.
+        let is_list_open = |list: usize| is_open(list) && !out_by.contains(&list);
         for id in those {
             if self
                 .given
@@ -543,12 +563,12 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
             };
             if self.is_brought(*id, &is_view_open)?
                 || (also_by_itself && self.is_recorded_there(*id, &is_view_open)?)
-                || self.is_on_a_list(*id, &is_included_open)?
+                || self.is_on_a_list(*id, &is_list_open)?
             {
                 return Ok(true);
             }
         }
-        self.is_by_others(those, out_by, &is_included_open)
+        self.is_by_others(those, out_by, &is_list_open)
     }
 
     fn holds_for(&self, entry: Id) -> Result<bool, Refusal> {
@@ -662,7 +682,12 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
                 one_with.insert(member, as_it_is_now(&self.whole, member)?);
             }
             let parts = match one_with.get(&member) {
-                Some(parts) if parts.len() > 1 || !self.whole.is_thing(member)? => parts,
+                // One that was replaced tells a question for history what that says, also when it was withdrawn.
+                Some(parts)
+                    if parts.len() > 1 || !self.whole.is_thing(member)? || dates.has_role(member, v::REPLACES)? =>
+                {
+                    parts
+                }
                 _ => {
                     on.ever.entry(member).or_default().push((at, membership));
                     continue;

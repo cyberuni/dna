@@ -112,34 +112,52 @@ fn a_thing_is_in_a_view_by_the_oldest_of_many_entries() {
     });
 }
 
-/// Two views include each other, and one of them is a list too. Somebody is on it. The other view includes that list, and so
-/// it is the other one by which they are there. When that one takes them out, nobody has them (K70).
+/// Two views include each other, and one of them is a list too, with Tom on it. He is in it by that, and the other view has
+/// him from it (K73). When the other one takes him out, the crew still has him by its own word.
 #[test]
-fn who_is_on_the_view_itself_is_there_only_by_a_view_that_includes_it() {
+fn who_is_on_a_view_is_in_it_and_in_what_includes_it() {
     in_both_stores(|mut world| {
         let main = world.view(None);
         let (crew, shift) = (world.view(Some(main)), world.view(Some(main)));
         let tom = world.thing(Some(main));
         world.say(Some(main), &[(v::SET, crew), (v::MEMBER, tom)]);
         world.check(world.now(), &[crew, shift], "the crew includes nothing");
-        assert!(!world.sees(crew, tom));
+        assert!(world.sees(crew, tom) && !world.sees(shift, tom));
         world.include(crew, shift);
         world.include(shift, crew);
         world.check(world.now(), &[crew, shift], "they include each other");
         assert!(world.sees(crew, tom) && world.sees(shift, tom));
         let out = world.exclude(shift, tom);
         world.check(world.now(), &[crew, shift], "the shift takes Tom out");
-        assert!(!world.sees(crew, tom) && !world.sees(shift, tom));
+        assert!(world.sees(crew, tom) && !world.sees(shift, tom));
         world.say(Some(main), &[(v::REMOVES, out)]);
         world.exclude(crew, tom);
         world.check(world.now(), &[crew, shift], "the crew takes Tom out");
-        assert!(!world.sees(crew, tom) && world.sees(shift, tom));
+        assert!(!world.sees(crew, tom) && !world.sees(shift, tom));
     });
 }
 
-/// The same of what the view itself brings in when it is included, such as what the datum that replaced it withdraws (K68).
+/// The same for a fact on the view, which brings in who it is about. The view takes out the fact, and has nobody by it.
 #[test]
-fn what_the_view_itself_gives_when_it_is_included_goes_with_the_link() {
+fn a_view_takes_out_what_is_on_it_for_those_that_include_it() {
+    in_both_stores(|mut world| {
+        let main = world.view(None);
+        let (crew, mission) = (world.view(Some(main)), world.view(Some(main)));
+        let [tom, job] = [0; 2].map(|_| world.thing(Some(main)));
+        let fact = world.fact(Some(main), tom, job);
+        world.say(Some(main), &[(v::SET, crew), (v::MEMBER, fact)]);
+        world.include(mission, crew);
+        world.check(world.now(), &[crew, mission], "a fact on the crew");
+        assert!(world.sees(crew, tom) && world.sees(mission, tom));
+        world.exclude(crew, fact);
+        world.check(world.now(), &[crew, mission], "the crew takes the fact out");
+        assert!(!world.sees(crew, tom) && !world.sees(mission, tom));
+    });
+}
+
+/// A view gives others only itself and what is in it (K68), and so not what the datum that replaced it withdraws.
+#[test]
+fn what_replaced_a_view_gives_others_nothing_that_it_withdraws() {
     in_both_stores(|mut world| {
         let main = world.view(None);
         let views = [0; 3].map(|_| world.view(Some(main)));
@@ -151,7 +169,6 @@ fn what_the_view_itself_gives_when_it_is_included_goes_with_the_link() {
         world.include(night, crew);
         world.check(world.now(), &views, "in a circle");
         world.exclude(shift, crew);
-        // By K70 the shift drops the link from the crew to Tom too.
         world.check(world.now(), &views, "the shift takes the crew out");
         assert!(!world.inside(crew, world.now()).is_in(world.ids[tom]).unwrap());
     });
@@ -225,5 +242,26 @@ fn a_recording_is_listed_only_when_something_else_leads_to_it() {
             ids(&world, &[recording, note, thing, mission, world.ada])
         );
         world.check(world.now(), &[mission, crew], "an included recording");
+    });
+}
+
+/// A note on an included list was replaced by a fact about Tom, and the fact was withdrawn. Only the story knows Tom.
+#[test]
+fn a_replacement_that_was_withdrawn_is_history_for_who_is_on_a_list() {
+    in_both_stores(|mut world| {
+        let main = world.view(None);
+        let mission = world.view(Some(main));
+        let [tom, job, notes, note] = [0; 4].map(|_| world.thing(Some(main)));
+        world.say(Some(main), &[(v::SET, notes), (v::MEMBER, note)]);
+        world.include(mission, notes);
+        let fact = world.say(Some(main), &[(v::REPLACES, note), (v::SUBJECT, tom), (v::FIELD, job)]);
+        world.say(Some(main), &[(v::WITHDRAWS, fact)]);
+        let history = Moment {
+            for_history: true,
+            ..world.now()
+        };
+        world.check(world.now(), &[mission], "now");
+        world.check(history, &[mission], "for history");
+        assert!(!world.sees(mission, tom) && world.sees_at(history, mission, tom));
     });
 }

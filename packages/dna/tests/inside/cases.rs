@@ -601,31 +601,53 @@ fn a_list_in_a_story_is_read_on_the_timeline_of_that_story() {
     assert_eq!(sees([Some(story), Some(other)], None), [true, true, true, true]);
 }
 
-/// K61: what the view itself says is of no scope, and a chapter is after all dates.
+/// K61: what the view itself says is of no scope. A chapter is no date, so dates are read at the present for it. The mission
+/// includes the crew. Tom is on it until 2079, Ann is included until then, and Eve from 2093 on. The only fact about Mara is
+/// removed until 2079.
 #[test]
-fn what_a_view_says_is_the_same_in_a_story() {
+fn dates_are_read_at_the_present_when_a_chapter_is_asked_about() {
     let (mut world, main, mission) = two_views();
-    let [ann, ben] = [(); 2].map(|()| world.thing(Some(main)));
-    let (story, chapters, _) = world.story(Some(main), 2);
-    let date = Entry {
-        date: Some(100 * 86_400_000_000),
+    let [crew, tom, ann, eve, mara, ben] = [(); 6].map(|()| world.thing(Some(main)));
+    let (story, chapters, _) = world.story(Some(main), 3);
+    let day = |day: i64| Entry {
+        date: Some(day * 86_400_000_000),
         links: vec![],
     };
-    let date = world.capture(None, &[date])[0];
-    let included = [(v::VIEW, mission), (v::INCLUDES, ann), (v::CLAIMED_IN, story)];
-    world.say(Some(mission), &included);
+    let dates = world.capture(None, &[day(40_000), day(45_000)]);
+    world.include(mission, crew);
+    let until = |links: [(Id, usize); 2]| [&links[..], &[(v::ENDS_AT, dates[0])]].concat();
+    world.say(None, &until([(v::SET, crew), (v::MEMBER, tom)]));
+    world.say(None, &until([(v::VIEW, mission), (v::INCLUDES, ann)]));
     world.say(
-        Some(mission),
-        &[(v::VIEW, mission), (v::INCLUDES, ben), (v::STARTS_AT, date)],
+        None,
+        &[(v::VIEW, mission), (v::INCLUDES, eve), (v::STARTS_AT, dates[1])],
     );
-    let early = Moment { date: 0, ..world.now() };
-    let in_story = Moment {
-        scopes: [Some(story), None],
-        chapter: Some(chapters[0]),
-        ..early
-    };
-    assert!(world.sees_at(early, mission, ann) && !world.sees_at(early, mission, ben));
-    assert!(world.sees_at(in_story, mission, ann) && world.sees_at(in_story, mission, ben));
+    // What a view says is regarded whatever its scope is.
+    world.say(None, &[(v::VIEW, mission), (v::INCLUDES, ben), (v::CLAIMED_IN, story)]);
+    let fact = world.fact(Some(mission), mara, crew);
+    world.say(None, &[(v::REMOVES, fact), (v::ENDS_AT, dates[0])]);
+    for (present, expected) in [
+        (20_000, [true, true, false, false, true]),
+        (42_000, [false, false, false, true, true]),
+        (50_000, [false, false, true, true, true]),
+    ] {
+        let today = Moment {
+            date: present * 86_400_000_000,
+            ..world.now()
+        };
+        let in_story = Moment {
+            scopes: [Some(story), None],
+            ..today
+        };
+        let in_chapter = Moment {
+            chapter: Some(chapters[1]),
+            ..in_story
+        };
+        for moment in [today, in_story, in_chapter] {
+            let seen = [tom, ann, eve, mara, ben].map(|at| world.sees_at(moment, mission, at));
+            assert_eq!(seen, expected, "{moment:?}");
+        }
+    }
 }
 
 /// K65: what is said of a view is seen in it, wherever it was recorded.

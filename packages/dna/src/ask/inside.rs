@@ -1,4 +1,4 @@
-//! What is in a view and what is seen in it, as the new views have it (K61 to K72, D165). It is the definition in code,
+//! What is in a view and what is seen in it, as the new views have it (K61 to K73, D165). It is the definition in code,
 //! written to be read and not to be fast.
 //!
 //! DNA does not use it yet: no answer, request or command changes by it. What a view includes today is in `schema`.
@@ -10,8 +10,9 @@ use std::collections::{btree_map::Entry, BTreeMap, BTreeSet, HashMap, HashSet, V
 /// What the definition has to know of a store, for the moment that a question asks about. All of it is so in the whole
 /// store: no view and no author changes it. An implementation only finds and tells what holds. It decides nothing about views.
 ///
-/// Two of these read the timeline of dates (K61): `stands` and `holds`. They read it at the date of the question, or at
-/// its end when the question is about a point of a story. Only `members` regards the scopes of the question.
+/// Two of these read the timeline of dates (K61): `stands` and `holds`. They read it at the date of the question, or at the
+/// present when the question names none, as one about a point of a story does. Only `members` regards the scopes of the
+/// question.
 pub trait Whole {
     /// The datum, or `None` when it was not recorded by the moment.
     fn find(&self, id: Id) -> Result<Option<Datum>, Refusal>;
@@ -464,9 +465,17 @@ pub fn is_in(whole: &impl Whole, at: Looked, thing: Id) -> Result<bool, Refusal>
     Ok(all[&key(&first)].iter().any(|(_, to)| to.is_none()))
 }
 
-/// What leads on to other things (K67, K68): a view, or what one includes, by one of those that it is one with. What is only
-/// on a list is told apart, because a list or a view there leads no further. That is the second part.
-type Leads = (Id, bool);
+/// What leads on to other things (K67, K68), by one of those that it is one with.
+type Leads = (Id, As);
+
+/// The same datum can lead to something in one of these ways, and not in another.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+enum As {
+    /// The view whose links these are, or what a view includes.
+    Itself,
+    /// A list or a view that is on a list leads no further.
+    OnList,
+}
 
 pub(super) fn key(merged: &BTreeSet<Id>) -> Id {
     *merged.first().expect("a datum is one with itself")
@@ -485,7 +494,7 @@ type Hold = (Leads, Option<Leads>);
 
 impl Linked {
     fn of(whole: &impl Whole, at: Looked, views: &BTreeSet<Id>, thing: &BTreeSet<Id>) -> Result<Linked, Refusal> {
-        let (mut linked, me) = (Linked::default(), (key(views), true));
+        let (mut linked, me) = (Linked::default(), (key(views), As::Itself));
         let said = said_by(whole, views)?;
         for (parts, _) in said.iter().filter(|(_, includes)| !includes) {
             linked.out.extend(parts);
@@ -501,13 +510,33 @@ impl Linked {
                 }
             }
         }
-        // What is still there is in the view itself, and so is what it brings in. What is gone gives nothing.
+        // What is still there is in the view itself, and so is what it brings in. What is gone gives nothing, but to a
+        // question for history. A view gives nothing beside itself and its links.
         let gives = |parts: &BTreeSet<Id>| -> Result<bool, Refusal> {
+            if any(parts, |part| whole.is_view(part))? {
+                let is_there = at.for_history || any(parts, |part| whole.stands(part))?;
+                return Ok(is_there && !parts.is_disjoint(thing));
+            }
             Ok(!parts.is_disjoint(thing) && any(parts, |part| whole.stands(part))?
                 || !brings_in(whole, parts, at.for_history, true)?.is_disjoint(thing))
         };
+        let on_it = |from: Leads, list: &BTreeSet<Id>| -> Result<Vec<Hold>, Refusal> {
+            let mut links = vec![];
+            for part in list {
+                for member in whole.members(*part)? {
+                    let member = as_it_is_now(whole, member)?;
+                    if gives(&member)? {
+                        let member = (key(&member), As::OnList);
+                        links.extend([(from, Some(member)), (member, None)]);
+                    }
+                }
+            }
+            Ok(links)
+        };
+        // Also when the view is removed, as what was recorded in it.
+        linked.links.extend(on_it(me, views)?);
         for (parts, _) in said.into_iter().filter(|(_, includes)| *includes) {
-            let there = (key(&parts), true);
+            let there = (key(&parts), As::Itself);
             linked.links.insert((me, Some(there)));
             if gives(&parts)? {
                 linked.links.insert((there, None));
@@ -516,17 +545,11 @@ impl Linked {
             if !any(&parts, |part| whole.stands(part))? {
                 continue;
             }
-            for part in &parts {
-                for member in whole.members(*part)? {
-                    let member = as_it_is_now(whole, member)?;
-                    if gives(&member)? {
-                        let member = (key(&member), false);
-                        linked.links.extend([(there, Some(member)), (member, None)]);
-                    }
-                }
-            }
+            // What is on a view as a list is among its own links.
             if any(&parts, |part| whole.is_view(part))? {
                 linked.inner.push(parts);
+            } else {
+                linked.links.extend(on_it(there, &parts)?);
             }
         }
         Ok(linked)
@@ -543,7 +566,7 @@ impl Linked {
         for (from, to) in links {
             leads_to.entry(from).or_default().push(to);
         }
-        let (mut open, mut hanging) = (vec![(me, true)], BTreeSet::new());
+        let (mut open, mut hanging) = (vec![(me, As::Itself)], BTreeSet::new());
         while let Some(from) = open.pop() {
             for to in leads_to.remove(&from).into_iter().flatten() {
                 hanging.insert((from, to));

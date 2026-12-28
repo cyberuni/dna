@@ -277,8 +277,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             world_time,
             ..self.afresh()
         };
-        // Here it is chosen at which date all is read that has no scope. For a point of a story it is after all dates.
-        let dates = whole(None, Some(WorldTime::Time(self.at_date()?)));
+        // Here it is chosen at which date all is read that has no scope. A point of a story is no date, so it is the present.
+        let date = match self.world_time {
+            Some(WorldTime::Time(date)) => date,
+            _ => self.present,
+        };
+        let dates = whole(None, Some(WorldTime::Time(date)));
         let scopes = self.scopes.iter().flatten();
         let scopes = scopes.map(|scope| (*scope, whole(Some(*scope), self.world_time)));
         Inside::new(AsOf::new(dates, scopes.collect(), takes_out), at)

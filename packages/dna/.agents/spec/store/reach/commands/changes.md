@@ -592,6 +592,8 @@ Round 1 of the judge on the names of fields, 2026-12-28: J223: `dealt with` was 
 
 The rethink after round 2 of the judge on the names of fields, 2026-12-28: J227: R983 and R1281 both said what is offered. Only R1281 does now. Updated: text.
 
+Round 5 of the judge on the names of fields, 2026-12-28 (decisions#D253): J235: a command that is given `voice` as a field was to tell the name of today, also where R1281 is quiet. Updated: text.
+
 ## R988
 
 So that two of one name can be told apart without another option (decisions#D145). Added. Offers `alias add` (decisions#D145).

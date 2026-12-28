@@ -9,7 +9,7 @@ pub mod renamed;
 mod request;
 mod shape;
 
-pub use crate::capture::{field_named_by, why_no_field_name};
+pub use crate::capture::{field_named_by, why_no_field_name, A_FIELD_NAME};
 pub use failure::{do_not_exist, reserved, Failure, IN_TYPE};
 pub use reading::for_a_reader;
 pub use request::Request;

@@ -1,7 +1,8 @@
 //! The names of fields (store#K75, R1293): what a new one may be, and what is offered for one that may not.
 
-use super::{captured, names::Ada, Place, Told};
+use super::{captured, names::Ada, Place, Told, DNA};
 use serde_json::{json, Value};
+use std::{path::Path, process::Command};
 
 fn fits(name: &str) -> bool {
     name.starts_with(|one: char| one.is_ascii_alphabetic())
@@ -42,6 +43,29 @@ fn offered(told: &Told) -> Vec<String> {
     [told.help(), of_json(told.err.lines().last().unwrap_or_default())].concat()
 }
 
+/// Whether the store that an offer names has a field with this name, such as one from 0.1.0.
+fn is_there(words: &[String], field: &str) -> bool {
+    let option = |name: &str| {
+        let at = words.iter().position(|word| word == name)?;
+        words.get(at + 1)
+    };
+    let (Some(store), Some(view)) = (option("--store"), option("--view")) else {
+        return false;
+    };
+    let mut command = Command::new(DNA);
+    Place::set(&mut command, Path::new(store).parent().unwrap());
+    command.args([
+        "--store",
+        store,
+        "alias",
+        "show",
+        &format!("field:{field}"),
+        "--view",
+        view,
+    ]);
+    command.output().unwrap().status.success()
+}
+
 /// reach#R1031: no offered `fact add` or `datum add` names a field by a text that cannot be the name of a new one. Every
 /// answer of these tests is looked at. Only a word of DNA, an identity, and a placeholder are no such names.
 pub fn offers_only_names_that_fit(told: &Told) {
@@ -58,7 +82,10 @@ pub fn offers_only_names_that_fit(told: &Told) {
                 continue;
             };
             let is_other = field.starts_with("dna:") || field == "<field>" || field.contains('/');
-            assert!(is_other || fits(field), "R1031: {field:?} in {line}");
+            assert!(
+                is_other || fits(field) || is_there(&words, field),
+                "R1031: {field:?} in {line}"
+            );
             assert_ne!(field, "dna:type", "R1281: {line}");
         }
     }
@@ -532,4 +559,278 @@ fn a_search_keeps_comparisons_and_ranges_for_later() {
     );
     let (found, _) = old.offers(&["datum", "search", &format!("{field}=3")], 0);
     assert!(found.contains("Tom"), "R1075: {found}");
+}
+
+/// reach#R1031, R890: a space beside the `=` does not hide a field that is there.
+#[test]
+fn a_space_around_a_field_that_is_there_offers_that_field() {
+    let old = Typed::new();
+    let field = old.place.json_in("chat", &["alias", "show", "field:due date"])["datum"].clone();
+    let by_identity = format!("{} = x", field.as_str().unwrap());
+    for (typed, offer) in [
+        (
+            &["fact", "change", "tom", "due date = monday"][..],
+            "fact change tom 'due date=monday'".to_owned(),
+        ),
+        (
+            &["fact", "correct", "tom", "Due Date =monday"],
+            "fact correct tom 'Due Date=monday'".into(),
+        ),
+        (
+            &["fact", "add", "tom", " due date=monday"],
+            "fact add tom 'due date=monday'".into(),
+        ),
+        (
+            &["datum", "add", "Task", "due date = monday"],
+            "datum add Task 'due date=monday'".into(),
+        ),
+        (
+            &["fact", "add", "tom", "dna:name = Bob"],
+            "fact add tom dna:name=Bob".into(),
+        ),
+        (
+            &["fact", "change", "tom", &by_identity],
+            format!("fact change tom {}", by_identity.replace(' ', "")),
+        ),
+    ] {
+        let (_, offers) = old.by(typed, 1);
+        assert_eq!(offers, [offer], "R1031: {typed:?}");
+    }
+    old.by(&["fact", "change", "tom", "due date=monday"], 0);
+}
+
+/// reach#R1031, R1042: what is in no offer is said, and a link that is offered as a text.
+#[test]
+fn a_refusal_says_what_its_offers_leave_out() {
+    let ada = Ada::new();
+    ada.add(&["m1", "status=open", "due=1"]);
+    ada.done(&["fact", "add", "m1", "status=late"]);
+    let says = |typed: &[&str], cause: &str, offers: &[&str], said: &str| {
+        let refused = ada.refused(typed, cause);
+        assert_eq!(short(&refused), offers, "R1031: {typed:?}");
+        let message = refused["message"].as_str().unwrap();
+        assert!(message.ends_with(said), "R1031: {message}");
+    };
+    says(
+        &["fact", "add", "m1", "é=-3", "dna:type=x"],
+        "not-a-name",
+        &["fact add m1 type=x"],
+        ". \"é=-3\" is left out of what is offered",
+    );
+    let thing = ada.json(&["alias", "show", "m1"])["datum"].clone();
+    says(
+        &["fact", "correct", "m1", "status=5", "a/b=1", "due date=3"],
+        "not-a-name",
+        &[
+            "fact add m1 due_date=3",
+            &format!("fact show {} status", thing.as_str().unwrap()),
+        ],
+        ". \"a/b=1\" and \"status=5\" are left out of what is offered",
+    );
+    says(
+        &["fact", "add", "m1", "a b=@nobody"],
+        "not-a-name",
+        &["fact add m1 a_b=@@nobody"],
+        ". \"@nobody\" does not link, so it is offered as a text, \"@@nobody\"",
+    );
+    // Without an offer nothing is left out of one, and a link that is refused is told already.
+    for (typed, cause) in [("é=3", "not-a-name"), ("with=@nobody", "not-named")] {
+        let refused = ada.refused(&["fact", "add", "m1", typed], cause);
+        let message = refused["message"].as_str().unwrap();
+        assert!(!message.contains("offered"), "R1031: {message}");
+    }
+}
+
+/// reach#R890, R1281: only `fact add` takes a cause, and one command changes a field once.
+#[test]
+fn an_offered_change_has_no_cause_and_changes_a_field_once() {
+    let ada = Ada::new();
+    let ben = ada.add(&["Ben"]);
+    let m1 = ada.add(&["m1"]);
+    let typed = ["fact", "add", "m1", "name=A", "Name=B", "due date=3", "--because", &ben];
+    let refused = ada.refused(&typed, "not-a-name");
+    assert_eq!(
+        short(&refused),
+        [
+            format!("fact change {m1} dna:name=A"),
+            format!("fact change {m1} dna:name=B"),
+            format!("fact add m1 due_date=3 --because {ben}"),
+        ],
+        "R1281"
+    );
+    assert!(
+        refused["message"].as_str().unwrap().contains("takes no `--because`"),
+        "R1281: {refused}"
+    );
+    // Also after a command that was done.
+    let told = ada.run(&["fact", "add", "m1", "name=X", "mentions=@Ben", "--because", &ben]);
+    let changes: Vec<String> = told.help().into_iter().filter(|one| one.contains("dna:")).collect();
+    assert_eq!(changes.len(), 2, "R1281: {}", told.out);
+    assert!(
+        changes
+            .iter()
+            .all(|one| one.contains(" fact add ") == one.contains("--because")),
+        "R1281: {changes:?}"
+    );
+    ada.follow_all(&told);
+}
+
+/// store#R1293, reach#R1281: a refusal tells the rule once, and calls nothing a field that is none.
+#[test]
+fn a_refused_name_is_told_once_and_is_no_field() {
+    let ada = Ada::new();
+    ada.add(&["m1"]);
+    let refused = ada.refused(&["fact", "add", "m1", "read to=ben", "a b=1", "name=M"], "not-a-name");
+    let message = refused["message"].as_str().unwrap();
+    assert_eq!(message.matches("A name has").count(), 1, "R1293: {message}");
+    assert!(message.contains("\"a b\" cannot be"), "R1293: {message}");
+    assert!(!message.contains("is a field of a person"), "R1281: {message}");
+    assert!(
+        message.contains("DNA has a word of its own for \"read to\", \"dna:read_to\""),
+        "R1281: {message}"
+    );
+    for typed in [["fact", "add", "m1", "name=M"], ["fact", "change", "m1", "name=N"]] {
+        let said = ada.done(&typed);
+        assert!(said.contains("is a field of a person"), "R1281: {said}");
+    }
+}
+
+/// reach#R1281: an older name of a word, such as `voice`, is told only where a fact is in the field of the word.
+#[test]
+fn an_older_name_of_a_word_is_told_only_where_a_fact_is_there() {
+    let ada = Ada::new();
+    ada.add(&["m1", "x=1"]);
+    let words = [
+        ("voice", "dna:includes"),
+        ("Instance", "dna:view"),
+        ("recorded in view", "dna:recorded_in"),
+        ("type", "dna:type"),
+    ];
+    for (text, word) in words {
+        let pair = format!("{text}=alto");
+        for typed in [
+            &["fact", "show", "m1", text][..],
+            &["fact", "remove", "m1", text],
+            &["fact", "change", "m1", &pair],
+            &["datum", "search", &pair],
+            &["datum", "erase", "m1", "--field", text],
+            &["fact", "add", "m1", &pair],
+            &["datum", "add", "new", &pair],
+        ] {
+            let told = ada.run(typed);
+            let said = format!("{}{}", told.out, told.err);
+            assert!(!said.contains(word), "R1281: {typed:?}: {said}");
+        }
+    }
+
+    let m2 = ada.add(&["m2", "dna:includes=mezzo"]);
+    let refused = ada.refused(&["fact", "change", "m2", "voice=bass"], "no-fact");
+    assert_eq!(
+        short(&refused),
+        [format!("fact change {m2} dna:includes=bass")],
+        "R1281"
+    );
+    assert!(
+        refused["message"].as_str().unwrap().contains("dna:includes"),
+        "R1281: {refused}"
+    );
+    let has = |typed: &[&str], offer: &str| {
+        let told = ada.run(typed);
+        let said = format!("{}{}", told.out, told.err);
+        assert!(said.contains(offer), "R1281: {typed:?}: {said}");
+    };
+    has(&["fact", "show", "m2", "voice"], "fact show m2 dna:includes");
+    has(
+        &["fact", "remove", "m2", "Voice"],
+        &format!("fact show {m2} dna:includes"),
+    );
+    has(&["datum", "search", "voice=mezzo"], "datum search dna:includes=mezzo");
+    has(&["datum", "erase", "m2", "--field", "voice"], "Nothing was erased");
+    has(&["fact", "add", "m2", "voice=low"], "DNA has a word of its own, ");
+    let told = ada.run(&["datum", "search", "voice=tenor"]);
+    assert!(!told.out.contains("dna:includes"), "R1281: {}", told.out);
+}
+
+/// reach#R983: in a request too, a name that a word had is refused with the name of today.
+#[test]
+fn a_request_with_an_older_name_is_told_the_name_of_today() {
+    let ada = Ada::new();
+    let m1 = ada.add(&["m1"]);
+    for (connects, now) in [
+        (json!({ "subject": m1, "field": "read to" }), "dna:read_to"),
+        (json!({ "subject": m1, "field": "voice" }), "dna:includes"),
+        (
+            json!({ "subject": m1, "field": "dna:text", "starts at": m1 }),
+            "starts_at",
+        ),
+    ] {
+        let raw = json!({ "by": ada.me, "datums": [{ "content": "x", "connects": connects }] });
+        let refused = ada.refused(&["do", &captured(&raw.to_string())], "not-an-identity");
+        let message = refused["message"].as_str().unwrap();
+        assert!(message.contains(&format!("the word is now {now:?}")), "R983: {message}");
+    }
+}
+
+/// reach#R890: a fact that is about another thing too is not offered to be changed.
+#[test]
+fn a_fact_about_two_things_is_only_shown() {
+    let ada = Ada::new();
+    let m1 = ada.add(&["m1", "status=open"]);
+    let m2 = ada.add(&["m2"]);
+    let field = ada.json(&["alias", "show", "field:status"])["datum"].clone();
+    ada.done(&["fact", "remove", "m1", "status"]);
+    let raw = json!({ "by": ada.me, "datums": [
+        { "content": "late", "connects": { "subject": [m1, m2], "field": field } },
+    ] });
+    ada.done(&["do", &captured(&raw.to_string())]);
+    let refused = ada.refused(&["fact", "change", "m1", "status=done", "a b=1"], "not-a-name");
+    assert_eq!(
+        short(&refused),
+        ["fact add m1 a_b=1".to_owned(), format!("fact show {m1} status")],
+        "R890"
+    );
+}
+
+/// reach#R1075: a link in a search stays a link where it is offered.
+#[test]
+fn a_search_with_dots_in_a_link_offers_the_link() {
+    let ada = Ada::new();
+    let ann = ada.add(&["Ann", "--alias", "a..b"]);
+    ada.add(&["m1", "due=@a..b"]);
+    let told = ada.run(&["datum", "search", "due=@a..b"]);
+    assert_eq!(told.status, 2, "R1075: {}", told.out);
+    let link = format!("datum search due=@{ann}");
+    assert!(told.help().iter().any(|one| one.contains(&link)), "R1075: {}", told.out);
+    assert!(ada.done(&["datum", "search", &format!("due=@{ann}")]).contains("m1"));
+}
+
+/// reach#R1281, R983, R1031: where no fact is in the field of the word, a command treats an older name as any other text.
+#[test]
+fn an_older_name_of_a_word_is_else_any_other_text() {
+    let ada = Ada::new();
+    ada.add(&["Tom"]);
+    let told = |typed: &[&str], cause: &str, text: &str| {
+        let refused = ada.refused(typed, cause).to_string();
+        refused.replace(text, "TEXT").replace(&text.replace(' ', "_"), "TEXT")
+    };
+    for text in ["voice", "instance", "type"] {
+        for verb in ["show", "remove"] {
+            assert_eq!(
+                told(&["fact", verb, "Tom", text], "not-named", text),
+                told(&["fact", verb, "Tom", "colour"], "not-named", "colour"),
+                "R1281, R983: {verb} {text}"
+            );
+        }
+    }
+    let text = "recorded in view";
+    for verb in ["add", "change", "correct"] {
+        let typed = ["fact", verb, "Tom", "recorded in view=x"];
+        let refused = ada.refused(&typed, "not-a-name");
+        assert_eq!(short(&refused), ["fact add Tom recorded_in_view=x"], "R1031");
+        assert_eq!(
+            told(&typed, "not-a-name", text),
+            told(&["fact", verb, "Tom", "made of wood=x"], "not-a-name", "made of wood"),
+            "R1281, R1031: {verb}"
+        );
+    }
 }

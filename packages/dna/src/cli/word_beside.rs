@@ -8,7 +8,7 @@ use super::{
     run::{Stop, Told},
     steps::Word,
 };
-use crate::service::word_without_prefix;
+use crate::service::{caseless, word_without_prefix};
 use serde_json::{json, Value};
 
 /// A text that was typed as a field and is a word of DNA without its prefix, with the value that was typed for it.
@@ -16,6 +16,9 @@ pub struct WordBeside {
     text: String,
     word: &'static str,
     value: Option<String>,
+    /// It is told only where a fact is in the field of the word. `dna:type` takes no new fact (store#R1294), and what
+    /// 0.1.0 called a word by another name, such as `voice`, is most often meant as a field of the person.
+    only_held: bool,
 }
 
 /// What a value is typed for.
@@ -28,15 +31,18 @@ pub enum For {
 }
 
 impl WordBeside {
-    /// None for `type`, because its word takes no new fact (store#R1294).
+    /// None for one that is told only where a fact is in the field of the word.
     pub fn of(text: &str, value: Option<&str>) -> Option<Self> {
-        Self::of_any(text, value).filter(|one| one.word != TYPE)
+        Self::of_any(text, value).filter(|one| !one.only_held)
     }
 
-    /// The same, also for `type`. What is said of that one goes by whether it is of a thing (see `is_of`).
+    /// The same, also for such a one. Whether it is told goes by the thing (see `is_of`).
     pub fn of_any(text: &str, value: Option<&str>) -> Option<Self> {
+        let word = word_without_prefix(text)?;
+        let is_its_name = caseless(text.trim()).replace(['-', ' '], "_") == word.trim_start_matches("dna:");
         Some(WordBeside {
-            word: word_without_prefix(text)?,
+            word,
+            only_held: word == TYPE || !is_its_name,
             text: text.into(),
             value: value.map(Into::into),
         })
@@ -44,14 +50,18 @@ impl WordBeside {
 
     /// The same for a text that is typed for a thing.
     pub fn of_thing(text: &str, names: &Names<'_>, thing: impl FnOnce() -> Option<String>) -> Option<Self> {
-        Self::of_any(text, None).filter(|one| one.word != TYPE || one.is_of(names, thing().as_deref()))
+        Self::of_any(text, None).filter(|one| !one.only_held || one.is_of(names, thing().as_deref()))
     }
 
-    /// Whether anything is said of it for this thing. Of `type` only when the thing has a fact in `dna:type`, from an
-    /// older DNA.
+    /// Whether anything is said of it for this thing (reach#R1281).
     pub fn is_of(&self, names: &Names<'_>, thing: Option<&str>) -> bool {
-        let has_one = |thing| facts::holding(names, thing, TYPE).is_ok_and(|held| !held.is_empty());
-        self.word != TYPE || thing.is_some_and(has_one)
+        let has_one = |thing| facts::holding(names, thing, self.word).is_ok_and(|held| !held.is_empty());
+        !self.only_held || thing.is_some_and(has_one)
+    }
+
+    /// Whether it is told only where a fact is in the field of the word.
+    pub fn is_only_held(&self) -> bool {
+        self.only_held
     }
 
     /// Those of some `field=value`, each text once.
@@ -75,7 +85,11 @@ impl WordBeside {
                 "{text:?} is a field of a person. This thing also has a fact in {word:?}, from an older DNA"
             ));
         }
-        let mut note = format!("{text:?} is a field of a person, and DNA has a word of its own, {word:?}");
+        // Nobody may have made the field.
+        let mut note = match names.field_if_any(text) {
+            Ok(None) => format!("DNA has a word of its own for {text:?}, {word:?}"),
+            _ => format!("{text:?} is a field of a person, and DNA has a word of its own, {word:?}"),
+        };
         if let ("dna:name", Some(thing)) = (word, thing) {
             let (held, _, _) = facts::held_in(names, thing, word, &Value::Null)?;
             let called: Vec<String> = held.iter().map(|one| one["value"].to_string()).collect();

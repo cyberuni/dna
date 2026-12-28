@@ -385,8 +385,11 @@ impl Add {
         if let Some(since) = self.since() {
             words.extend(command(&["--since", since]));
         }
-        for because in &self.because {
-            words.extend(command(&["--because", because]));
+        // An offered `fact change` takes no cause.
+        if words.get(1).is_some_and(|verb| verb == "add") {
+            for because in &self.because {
+                words.extend(command(&["--because", because]));
+            }
         }
         with_by(with_sources(words, from), &self.by)
     }

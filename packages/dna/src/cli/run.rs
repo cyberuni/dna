@@ -1820,7 +1820,7 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
             _ => no_point(&client, stop),
         };
         let named = view.as_ref().and_then(Option::as_deref);
-        let stop = offers::settled_in(Some(&client), named, stop);
+        let stop = offers::settled_in(Some(&client), named, out.typed.words, stop);
         let stop = match &view {
             Some(None) => which_view(&client, out.typed.words, stop),
             _ => stop,
@@ -1865,7 +1865,7 @@ fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<Strin
     if wrong.is_some() {
         out.setting.replace(wrong);
     }
-    offers::settled_in(client.as_ref(), named, stop)
+    offers::settled_in(client.as_ref(), named, out.typed.words, stop)
 }
 
 /// What is offered, where only this view is in use. Without one, each command that needs a view has a placeholder for it.

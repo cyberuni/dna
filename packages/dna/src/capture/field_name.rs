@@ -16,6 +16,9 @@ pub fn field_named_by(alias: &str) -> Option<&str> {
     caseless(alias).starts_with(START).then_some(name)
 }
 
+/// What the name of a new field is (store#K75).
+pub const A_FIELD_NAME: &str = "A name has the letters A to Z, digits, `_`, and `-`, and begins with a letter";
+
 /// What is wrong with a text as the name of a new field, or `None` when it fits.
 pub fn why_no_field_name(name: &str) -> Option<String> {
     let first = name.chars().next();
@@ -27,10 +30,7 @@ pub fn why_no_field_name(name: &str) -> Option<String> {
         (_, Some(one)) => format!("it holds {one:?}"),
         (_, None) => return None,
     };
-    Some(format!(
-        "{name:?} cannot be the name of a new field: {why}. A name has the letters A to Z, digits, `_`, and `-`, and \
-         begins with a letter"
-    ))
+    Some(format!("{name:?} cannot be the name of a new field: {why}"))
 }
 
 /// Refuses datums that would give a field a new name that does not fit, say something in the field `dna:type`, or
@@ -67,7 +67,7 @@ pub(super) fn check<N: Network + ?Sized>(network: &N, next: Id, datums: &[Datum]
             };
             for of in datum.all(v::OF) {
                 if of >= next || !had_name(network, of, name, &text_of)? {
-                    return Err(CaptureRefusal::NoFieldName(why));
+                    return Err(CaptureRefusal::NoFieldName(format!("{why}. {A_FIELD_NAME}")));
                 }
             }
         }

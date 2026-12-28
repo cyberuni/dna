@@ -931,6 +931,35 @@ impl Ada {
     }
 }
 
+/// F322, R583: nothing is offered for a field with an empty name, because it would be refused.
+#[test]
+fn a_field_with_an_empty_name_is_offered_nowhere() {
+    let ada = Ada::new();
+    ada.add(&["Milk", "colour=white"]);
+    for typed in [
+        &["fact", "change", "Milk", " =5"][..],
+        &["fact", "change", "Milk", "colour=red", " = 5"],
+        &["fact", "correct", "Milk", "\t=5", "a=1"],
+        &["fact", "change", "Milk", " ", "5"],
+        &["fact", "add", "Milk", " ", "5"],
+        &["fact", "add", "Milk", " =5", "b"],
+        &["fact", "add", " =5"],
+        &["fact", "remove", "Milk", " =5"],
+        &["fact", "history", "Milk", " "],
+        &["datum", "add", "Tea", " =5", "c"],
+        &["datum", "add", "--name", "Tea", " =5"],
+    ] {
+        let told = ada.run(typed);
+        assert_ne!(told.status, 0, "{typed:?}");
+        for one in told.help() {
+            let next = ada.place.follow(&one, &ada.me);
+            assert_eq!(next.status, 0, "{typed:?}: {one}: {}{}", next.out, next.err);
+        }
+        // What is not understood leads to the help at least.
+        assert!(told.status != 2 || !told.help().is_empty(), "{typed:?}: {}", told.out);
+    }
+}
+
 /// R991: datums merged in a circle are one.
 #[test]
 fn datums_merged_in_a_circle_are_one_by_name() {

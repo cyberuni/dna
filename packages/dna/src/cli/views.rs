@@ -448,7 +448,7 @@ impl Add {
 
     /// How to go on in the new view, and in the one that needed no name until now.
     fn choosing(&self, told: &mut Shown<'_>, id: &str, view: &str, views: &[Value]) {
-        let set = std::env::var("DNA_VIEW").ok().filter(|set| !set.is_empty());
+        let set = std::env::var("DNA_VIEW").ok();
         let old = views
             .first()
             .and_then(called)

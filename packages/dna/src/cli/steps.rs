@@ -169,7 +169,7 @@ impl<'a> Steps<'a> {
 
     /// A command, with the view it is to read in, when it takes one.
     pub fn offer(&mut self, words: &[&str], view: Option<&str>) {
-        if !words.iter().all(|word| can_be_written(word)) {
+        if !words.iter().all(|word| can_be_written(word)) || names_no_field(words) {
             return;
         }
         let line = Self::line(self.typed.store, words, view);
@@ -319,6 +319,23 @@ fn with(words: &[String], flag: &str, set: &[&str]) -> Vec<String> {
 /// A shell has no way to write a line break at the end of a word without breaking the line.
 fn can_be_written(word: &str) -> bool {
     !word.ends_with('\n')
+}
+
+/// Whether a command names a field by an empty text, which is refused.
+fn names_no_field(words: &[&str]) -> bool {
+    let is_blank = |field: &str| field.trim().is_empty();
+    let is_written = |word: &&&str| word.starts_with(WRITTEN);
+    match words {
+        ["fact", "show" | "remove", _, field, ..] => field.strip_prefix(WRITTEN).is_some_and(is_blank),
+        ["fact", "add" | "change" | "correct", _, pairs @ ..] | ["datum", "add", _, pairs @ ..] => {
+            let mut pairs = pairs.iter().take_while(is_written);
+            pairs.any(|word| {
+                let pair = word.trim_start_matches(WRITTEN).split_once('=');
+                pair.is_some_and(|(field, _)| !field.is_empty() && is_blank(field))
+            })
+        }
+        _ => false,
+    }
 }
 
 /// The words without a flag and its value.

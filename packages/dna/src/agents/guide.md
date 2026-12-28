@@ -4,10 +4,10 @@ A datum has an identity, some content (a text, a number, true, false, or none), 
 
 - A fact about a thing connects `subject` (the thing) and `field` (what kind of fact). Its content is the value, or it connects the value as `value`. When you know since when it holds, it connects `starts_at`: a datum whose content is a date.
 - A new fact takes the place of the one that you said before in that field. To say one more value, connect the field as `added_beside` too: `{ "subject": "#ann", "field": "#pet", "added_beside": "#pet" }`.
-- The fields `dna:name` and `dna:text` are ready to use: a word of DNA has the prefix `dna:` wherever it stands as a datum or a field, and none as a role. Any other field is a datum you make once, named by its content, such as "age".
+- The fields `dna:name` and `dna:text` are ready to use: a word of DNA has the prefix `dna:` wherever it stands as a datum or a field, and none as a role. Any other field is a datum you make once, named by its content, such as "age". Do not use `dna:type` as a field: it takes no new fact.
 - A member of a set, such as a message in a thread, connects `member` and `set`. Its content is a number that gives its place.
 - A reply is a message that itself connects `answers` to the other one. A fact connects its reasons as `because`. A fact that belongs only to a story or a supposition connects `claimed_in`.
-- An alias finds a datum again by a text, such as "acme/shop#12" or "field:age". It takes two datums: one with the text, and one that connects it as `alias` and the thing as `of`. Give one to every field too.
+- An alias finds a datum again by a text, such as "acme/shop#12" or "field:age". It takes two datums: one with the text, and one that connects it as `alias` and the thing as `of`. Give one to every field too, as `field:` and its name. The name has only letters from A to Z, digits, `_` and `-`, and begins with a letter, such as "field:due_date".
 
 Example: Ann, whose age is 30 since 2025-03-01, with an alias to find the field again, and her message in a thread.
 

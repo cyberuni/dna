@@ -1447,6 +1447,18 @@ Nothing else is taken that a type will need: no option `--type` or `--sort`, no 
 Alternative: to allow them and to tell in the notes of the release that they will change, which nobody reads at the time.
 What would change it: the types of fields, which take their place.
 
+**D255. What DNA offers after a refusal passes one place.** Agent, on 2026-12-28, assumed.
+
+reach#R890, R1031 and R1281 say what an offered command does with a field, wherever DNA offers one. Refusals are made in many places, and each would have to know all three. So a refusal says what was typed, and one function reads the offer, asks what each field holds, and splits the command where its fields need different ones.
+
+It asks the store also for a command of 0.1.0 that nothing was sent for, as `fact edit`, but only when the store is there. Where it cannot ask, it looks only at the names.
+
+A refused `fact change` is so offered whole: with `fact add` for the fields that hold nothing, and with `fact change` for the others. Before, the others were left to whoever typed it.
+
+Alternative: each refusal makes its own offers, which is how `fact change m1 name=Tom` was once offered a field of a person in one place and the word of DNA in another.
+
+What would change it: an offer that has to name a field as it was typed, although the rule says another.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

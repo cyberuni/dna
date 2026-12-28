@@ -61,7 +61,8 @@ pub struct Add {
     /// What the facts are about: an identity, an alias, or a name
     #[arg(value_name = "DATUM")]
     thing: String,
-    /// One or more `field=value`. The first `=` parts the two. A value with spaces needs quotes, as in
+    /// One or more `field=value`. The first `=` parts the two. The name of a new field has letters from A to Z, digits,
+    /// `_`, and `-`, and begins with a letter. A value with spaces needs quotes, as in
     /// note='likes green tea', and `=` needs none. A number, `true`, or `false` is kept as one when written as DNA
     /// writes it back. Anything else, such as `1.10`, is a text. `count='"12"'` keeps a number as text
     #[arg(value_name = "FIELD=VALUE", allow_negative_numbers = true)]

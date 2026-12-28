@@ -31,7 +31,9 @@ console.log(state[0].facts?.[0].content) // Mara
 
 Each request that records takes a `view`, by name or identity: the one in which it is recorded. A recording tells it as `view`. A capture that names none is refused, unless the store has no view yet. A program that always works in one view can name it as `fixed_view`.
 
-A word of DNA itself begins with `dna:`, such as the field `dna:name`. A field that you make has no such beginning, so your field `name` is another one.
+A word of DNA itself begins with `dna:`, such as the field `dna:name`. A field that you make has no such beginning, so your field `name` is another one. Such a word has `_` in place of a space, as `dna:read_to` has, and so has a role, such as `starts_at`.
+
+A field is a datum that you make once, with an alias of `field:` and its name, such as `field:due_date`. The name has letters from A to Z, digits, `_`, and `-`, and begins with a letter. A capture with any other new name is refused with the cause `not-a-name`. One with a new fact in `dna:type` is refused with `takes-no-fact`.
 
 Every request that the [command line](/dna/using/command-line/) has is here too. Your editor lists them, with the parts of each and of its answer.
 

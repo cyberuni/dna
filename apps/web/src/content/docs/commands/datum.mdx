@@ -110,6 +110,13 @@ help[1]:
 
 A search finds each thing and note that fits all that you give: those that are called so first, and then the newest. A word also finds longer words that begin with it. [By words](/dna/concepts/asking/#by-words) says how words match.
 
+After `--`, everything is a word. A few forms are kept for a later DNA, and are refused before it:
+
+| You type | Type this |
+| --- | --- |
+| `"prio<=3"`, `"1 < prio"` | `-- "prio<=3"` for the words |
+| `due=2026..2027`, `due=..2026` | `due='"2026..2027"'` for exactly that text |
+
 When you wrote down where a text came from, `--stale` finds the texts of which a [source](/dna/concepts/kept-answers/) has changed since:
 
 ```sh

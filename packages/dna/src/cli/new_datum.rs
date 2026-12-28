@@ -206,7 +206,8 @@ pub struct Add {
     /// What the datum is called, kept as a text exactly as typed. One with spaces needs quotes
     #[arg(allow_negative_numbers = true)]
     name: Option<String>,
-    /// Facts about it. The first `=` parts the two. A value that begins with `@` links to a datum, by its identity, alias,
+    /// Facts about it. The first `=` parts the two. The name of a new field has letters from A to Z, digits, `_`, and
+    /// `-`, and begins with a letter. A value that begins with `@` links to a datum, by its identity, alias,
     /// or name, as in friend=@ben, and `@@ben` is the text "@ben". A longer text is dna:text='...'. A number, `true`, or
     /// `false` is kept as one when written as DNA writes it back, and `count='"12"'` keeps a number as text
     #[arg(value_name = "FIELD=VALUE", allow_negative_numbers = true)]

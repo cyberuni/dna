@@ -43,6 +43,10 @@ export interface NewDatum {
 	 * in that field. To say one more value, so that the others go on, connect the field as `'added_beside'` too. To give
 	 * a value another one, use the request `edit`.
 	 *
+	 * An alias that begins with `field:` names a field. A new name has only letters from A to Z, digits, `_` and `-`, and
+	 * begins with a letter, or the capture is refused with `not-a-name`. A fact in `dna:type` is refused with
+	 * `takes-no-fact`.
+	 *
 	 * To say that a fact holds no longer, with nothing in its place, use the request `remove`. What is captured as `withdraws` never held.
 	 */
 	connects?: Record<Role, Id | Id[]>
@@ -809,6 +813,7 @@ export type Cause =
 	| 'nothing-may-drop'
 	| 'of-dna'
 	| 'only-dna-writes'
+	| 'takes-no-fact'
 	| 'only-says'
 	| 'place-taken'
 	| 'program-too-old'

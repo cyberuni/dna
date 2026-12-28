@@ -20,7 +20,8 @@ use serde_json::{json, Map, Value};
 #[derive(Args)]
 pub struct Search {
     /// Words that it says or is called, in any order, and facts that hold about it. A word also finds longer words that
-    /// begin with it. A value that begins with `@` links to a datum, as in assignee=@ben
+    /// begin with it. A value that begins with `@` links to a datum, as in assignee=@ben. A word with `<` or `>` goes
+    /// after `--`, and a value with two dots is written as in due='"..2026"'
     #[arg(value_name = "WORD|FIELD=VALUE", allow_negative_numbers = true)]
     parts: Vec<String>,
     /// After `--`, everything is a word, also a=b

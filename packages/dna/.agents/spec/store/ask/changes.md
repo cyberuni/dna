@@ -424,6 +424,8 @@ Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): The owner wants
 
 Round 4 of the judge on the switch, 2026-12-28: J122: Aliases, merges, and removals were not named. J123: Whether a field that is shown with a thing is filtered was not decided. It is, because it is a fact. Updated: text.
 
+After round 4 of the judge on the switch, 2026-12-28: A message of Hanna whose text Ada replaced was given without its text. The name and the text are what a thing is shown by, whoever recorded them. Updated: text.
+
 ## R240
 
 The specification: a reader who asks can see it.

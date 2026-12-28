@@ -1140,6 +1140,8 @@ A new judge, 2026-12-27, round 3 of 6 (Q180) (J1): the function and the model ha
 
 The owner, 2026-12-27 (Q181, decisions#D175): a new view is recorded in itself (R1213). Updated through the command: text.
 
+The owner, 2026-12-27 (https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804, decisions#D176): the only view is not taken by itself any more. R1214 is new. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1476,6 +1478,8 @@ The rethink after round 5 of 6 and the review of it, 2026-12-27 (J1 to J3, F352 
 
 The owner, 2026-12-27 (Q182, https://github.com/cyberuni/dna/issues/161): a new view that is made with a view named is an empty part of that one, and nothing is copied. The words of line 2 are of the coordinating agent, assumed. Updated through the command: text.
 
+The owner, 2026-12-27 (https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804, decisions#D176): the only view is not taken by itself any more. The refusal is of the owner. What a capture does in a store with no view stays assumed. Updated through the command: text.
+
 ## R1201
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G9 of the plan.
@@ -1633,3 +1637,7 @@ The owner, 2026-12-27 (Q179, decisions#D174, https://github.com/cyberuni/dna/iss
 The owner, 2026-12-27 (Q181, decisions#D175, https://github.com/cyberuni/dna/issues/161#issuecomment-8136504773). Proposed by the agent as O24. The owner: "yes, always record a new view in itself". The exception is of the coordinating agent, assumed (R1200).
 
 The rethink after round 5 of 6 and the review of it, 2026-12-27 (J1 to J3, F352 to F355, decisions#D175): what is not of the owner stands in R1200. Updated through the command: text.
+
+## R1214
+
+The owner, 2026-12-27 (decisions#D176, https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804): "For `main`, Don't use it as a default view. Meaning if user make the command without the view option or `ENV_VIEW`, the command should fail and let user knows."

@@ -737,7 +737,7 @@ impl Answers<'_> {
         })
     }
 
-    /// R1200, R1213. In which view the next capture is recorded. `Err` when it is refused. A view that was corrected or merged is
+    /// R1200, R1213, R1214. In which view the next capture is recorded. `Err` when it is refused. A view that was corrected or merged is
     /// one still, and only its own removal takes it away.
     pub fn view_of_next(&self, next: &Next) -> Result<Option<At>, ()> {
         // Lines 1 to 6.
@@ -766,15 +766,12 @@ impl Answers<'_> {
                 is_typing && self.world.named(entry, Role::Typed).contains(&view)
             })
         };
-        let there: Vec<At> = self
-            .recorded()
-            .filter(|at| is_made_a_view(*at) && !self.removed[*at])
-            .collect();
-        // Lines 7 and 8, and what is refused.
-        match there.len() {
-            1 => Ok(Some(there[0])),
-            0 => Ok(None),
-            _ => Err(()),
+        // Lines 7 and 8.
+        let has_view = self.recorded().any(|at| is_made_a_view(at) && !self.removed[at]);
+        if has_view {
+            Err(())
+        } else {
+            Ok(None)
         }
     }
 

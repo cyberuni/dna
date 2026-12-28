@@ -710,11 +710,11 @@ pub struct Recorded<'c> {
     pub erases: bool,
     /// The view that is fixed for the way into DNA.
     pub fixed: Option<Id>,
-    /// The views that are not removed just before.
-    pub there: &'c [Id],
+    /// The store has a view that is not removed.
+    pub has_view: bool,
 }
 
-/// The view that a capture is recorded in, or `None` when it is recorded in none (R1200, R1213). The first line that fits
+/// The view that a capture is recorded in, or `None` when it is recorded in none (R1200, R1213, R1214). The first line that fits
 /// decides. The withdrawal of the record of a copy goes where that record is, so whoever makes it does not ask here.
 pub fn view_of_capture(capture: Recorded) -> Result<Option<Id>, Refusal> {
     if capture.is_copy {
@@ -724,11 +724,9 @@ pub fn view_of_capture(capture: Recorded) -> Result<Option<Id>, Refusal> {
     if let Some(view) = capture.named.or(first).or(capture.changes) {
         return Ok(Some(view));
     }
-    match (capture.erases, capture.fixed, capture.there) {
-        (true, ..) => Ok(None),
-        (_, Some(view), _) => Ok(Some(view)),
-        (_, _, []) => Ok(None),
-        (_, _, [only]) => Ok(Some(*only)),
-        _ => Err(Refusal::NoView),
+    match capture.fixed {
+        _ if capture.erases => Ok(None),
+        None if capture.has_view => Err(Refusal::NoView),
+        fixed => Ok(fixed),
     }
 }

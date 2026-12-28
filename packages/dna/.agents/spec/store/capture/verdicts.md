@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Found | Sorted | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 3, 0 |  | claude-sonnet-5-6 |  |  | J109 R1252, R1253 against store#R1277: an erasure that names dna:erasures, or whose fixed view is no view; J110 a raw capture that sets up a view and names that same view to record in: undecided; J111 V12: R119 |  |  | e91bec910e49 | 2026-12-28 | 4635499f |
+| README.md | 0 |  | claude-sonnet-5-6 |  |  |  |  |  | 386745c8b7c9 | 2026-12-28 | b6cf1c9b |

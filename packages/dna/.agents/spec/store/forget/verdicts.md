@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Found | Sorted | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 1 | J112 V12: R1276, R1284 | claude-sonnet-5-6 |  |  | J112 V12: R1276, R1284 |  |  | 3e2ef86e3f83 | 2026-12-28 | fa4ea591 |
+| README.md | 1, 0 |  | claude-sonnet-5-6 |  |  | J112 V12: R1276, R1284 |  |  | 02565722709e | 2026-12-28 | b6cf1c9b |

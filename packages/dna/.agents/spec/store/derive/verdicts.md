@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Found | Sorted | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 1, 0 |  | claude-sonnet-5-6 |  |  | J113 R813, R1086 against store#R12: why an answer is stale is told also when that is not seen |  |  | b97bbb8b53a4 | 2026-12-28 | 4635499f |
+| README.md | 0 |  | claude-sonnet-5-6 |  |  |  |  |  | 89cc662f300f | 2026-12-28 | b6cf1c9b |

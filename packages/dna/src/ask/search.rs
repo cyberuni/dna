@@ -616,6 +616,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             return Ok(None);
         }
         let holds = !corrected && self.holds_then(id, if of_none { None } else { scope })?;
+        if !holds {
+            // It can hold all the same in a scope of its own, such as a note of a story that also withdraws something, and so
+            // counts here too (R1069).
+            work.elsewhere.extend(self.scopes_of(id)?);
+        }
         Ok((holds || work.history).then_some(holds))
     }
 

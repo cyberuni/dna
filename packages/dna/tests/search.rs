@@ -1168,6 +1168,45 @@ fn what_another_view_says_of_the_text_of_an_alias_makes_it_more_than_an_alias() 
     }
 }
 
+/// R1069: a note of a story counts outside of it too, because it withdraws something. There another datum ended it.
+#[test]
+fn a_story_is_named_where_a_note_that_was_ended_here_still_holds() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        let world = new_world(store.as_mut());
+        let (ada, every, story) = (world.things[0], world.fields[1], world.stories[0]);
+        let mut put = |datum: NewDatum| {
+            let capture = Capture {
+                datums: vec![datum],
+                by: Some(world.people[0].into()),
+                view: Some(world.view),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().ids()[0]
+        };
+        put(NewDatum::fact(ada, every).with("kept"));
+        let old = put(NewDatum::fact(ada, every).with("old"));
+        let note = NewDatum::saying("nurse").link(v::CLAIMED_IN, story);
+        let note = put(note.link(v::WITHDRAWS, old));
+        put(NewDatum::saying("other").link(v::FOLLOWS, note));
+        for (scope, given, also_in) in [(None, vec![], vec![story]), (Some(story), vec![note], vec![])] {
+            let mut settings = Settings::of(world.view, NOW);
+            settings.scopes = vec![scope];
+            let asked = Asked {
+                words: Some("nurse"),
+                ..Default::default()
+            };
+            let (found, ..) = searched(store.as_ref(), &settings, &asked, Limits::default());
+            let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+            assert_eq!((things, &found[0].also_in), (given, &also_in), "R1069: {scope:?}");
+        }
+    }
+}
+
 /// Nothing in a search may need more room for each step of a chain, or a service would stop.
 #[test]
 fn a_remark_at_the_end_of_a_long_chain_tells_of_its_thing() {

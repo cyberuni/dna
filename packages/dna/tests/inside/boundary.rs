@@ -621,3 +621,31 @@ fn a_datum_that_replaces_a_view_gives_only_that_view() {
     world.say(Some(main), &[(v::TYPED, fact), (v::TYPE, view)]);
     sees_all(&world, mission, &[], &[tom, job, fact]);
 }
+
+/// R1202: a fact about Tom is on the mission as a list, and is removed. A question for history finds Tom there, in what includes
+/// the mission too, and it is the same as with an included list.
+#[test]
+fn history_finds_a_removed_fact_that_is_on_a_view() {
+    let (mut world, main, [mission, crew, over]) = views();
+    let [tom, job, list] = [(); 3].map(|()| world.thing(None));
+    let fact = world.fact(Some(main), tom, job);
+    for on in [mission, list] {
+        world.say(Some(main), &[(v::SET, on), (v::MEMBER, fact)]);
+    }
+    world.include(crew, list);
+    world.include(over, mission);
+    for view in [mission, crew, over] {
+        sees_all(&world, view, &[tom, job, fact], &[]);
+    }
+    let gone = world.say(Some(main), &[(v::REMOVES, fact)]);
+    let history = Moment {
+        for_history: true,
+        ..world.now()
+    };
+    for view in [mission, crew, over] {
+        sees_all(&world, view, &[], &[tom, job, fact, gone]);
+        for at in [tom, job, fact, gone] {
+            assert!(world.sees_at(history, view, at), "{at} in {view}");
+        }
+    }
+}

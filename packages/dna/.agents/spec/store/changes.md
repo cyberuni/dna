@@ -1336,6 +1336,8 @@ The owner on the short form of the views, 2026-12-27: "should this be "A list ho
 
 The review of the short form of the views, 2026-12-27 (F346, F347): a view that is only on the list gives only itself. Updated through the command: text.
 
+A new judge on the whole spec, 2026-12-27, first round (J2): a view that is only on a list gives itself. Updated through the command: text.
+
 ## R1192
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds, with G4 of the plan.
@@ -1470,6 +1472,10 @@ The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): a view gi
 
 The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
 
+A new judge on the whole spec, 2026-12-27, first round (J1): the view can be the list. Updated through the command: text.
+
+A new judge on the whole spec, 2026-12-27, first round (J1): the view can be the list. Updated through the command: text.
+
 ## R1203
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G10 of the plan. K26 says how it is until the switch.
@@ -1555,6 +1561,8 @@ The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is an
 The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): what a view takes out is gone, with everything that came only through it, and a correction always keeps its place. Updated through the command: text.
 
 The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
+
+A new judge on the whole spec, 2026-12-27, first round (J3). Updated through the command: text.
 
 ## R1211
 

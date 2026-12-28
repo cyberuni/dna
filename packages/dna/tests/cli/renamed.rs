@@ -111,7 +111,7 @@ fn a_name_that_became_a_word_is_never_taken_for_the_word_without_saying_so() {
     run(&["datum", "add", "srv", "--alias", "srv", "--by", &me]).done();
     // As 0.1.0 made the field of `fact add srv view north`.
     let made = format!(
-        r##"{{"do":"capture","by":"{me}","datums":[{{"key":"field","content":"view"}},{{"key":"alias","content":"field:view"}},
+        r##"{{"do":"capture","view":"chat","by":"{me}","datums":[{{"key":"field","content":"view"}},{{"key":"alias","content":"field:view"}},
         {{"connects":{{"alias":"#alias","of":"#field"}}}},{{"connects":{{"alias":"includes","of":"#field"}}}}]}}"##
     );
     let answer = place.json(&["do", &made]);
@@ -178,7 +178,7 @@ fn an_old_way_to_include_leads_to_a_command_that_works() {
 
 /// R896
 #[test]
-fn a_new_name_beside_a_datum_that_has_it_is_refused() {
+fn a_name_beside_the_datum_that_has_it_is_that_datum() {
     let place = Place::new();
     let (me, _) = place.chat();
     place
@@ -202,27 +202,23 @@ fn a_new_name_beside_a_datum_that_has_it_is_refused() {
         told.out
     );
     assert!(!told.out.contains("new["), "{}", told.out);
-    // A datum with only content has no name until the view includes it, so a new name beside it is still refused.
+    // A thing with only content is named by it, so it is that datum too (reach#R880).
     let capture = captured(&json!({ "by": me, "datums": [{ "content": "Mia" }] }).to_string());
     let added = place.json(&["do", &capture]);
     let mia = added["ids"][0].as_str().unwrap();
-    let before = place.run(&["view", "list"]).done();
-    for two in [["Mia", mia], [mia, "Mia"]] {
-        let told = place.run(&[
-            "view",
-            "change",
-            "chat",
-            "--include",
-            two[0],
-            "--include",
-            two[1],
-            "--by",
-            &me,
-        ]);
-        assert_eq!(told.status, 1, "{two:?}: {}", told.out);
-        assert!(told.out.contains("already-there"), "{two:?}: {}", told.out);
-    }
-    assert_eq!(place.run(&["view", "list"]).done(), before, "nothing was kept");
+    let typed = [
+        "view",
+        "change",
+        "chat",
+        "--include",
+        "Mia",
+        "--include",
+        mia,
+        "--by",
+        &me,
+    ];
+    let told = place.run(&typed).done();
+    assert!(told.contains("included[1]: Mia (") && !told.contains("new["), "{told}");
 }
 
 /// `words-0.1.0.dna` was written by the program of the release 0.1.0. Tom has a value in a field `recorded in` and one in a

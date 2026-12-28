@@ -295,17 +295,13 @@ fn members_corrections_and_erasure_are_told_apart() {
     ada.done(&["datum", "erase", code.as_str().unwrap(), "--yes"]);
     assert_eq!(stale(&ada, "Of the secret", "says"), "Secret: code was erased", "R1081");
 
-    // What DNA is unsure of.
+    // Whoever recorded the source, it is counted (store#R1204).
     let eve = ada.add(&["Eve"]);
     let said = ada.json(&["fact", "add", &team, "mood=low", "--by", &eve]);
     let said = said["keys"]["fact"].as_str().unwrap();
     ada.done(&["datum", "add", "Of Eve", "says=x", "--derived-from", said]);
     let shown = ada.json(&["fact", "show", "Of Eve", "says"]);
-    assert_eq!(shown["facts"][0]["state"], "unsure", "R1081: {shown}");
-    assert_eq!(
-        shown["facts"][0]["unsure"], "the view does not include who recorded mood low of Team",
-        "R1081"
-    );
+    assert_eq!(shown["facts"][0]["state"], "fresh", "R1081: {shown}");
 }
 
 #[test]

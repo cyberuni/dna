@@ -810,6 +810,16 @@ fn which_view(client: &Client, words: &[String], stop: Stop) -> Stop {
     Stop::offered(refused, Told::InView(words.to_vec(), only))
 }
 
+/// The view that a command names which is offered where none is in use: the only one, or a placeholder, so that DNA picks
+/// none of several (reach#R1183).
+fn only_or_any(views: &Value) -> Option<&str> {
+    match views.as_array().map(Vec::as_slice) {
+        Some([only]) => called(only),
+        Some([_, ..]) => Some(VIEW),
+        _ => None,
+    }
+}
+
 /// A view that was removed, with what brings it back, and what shows it (reach#R1185).
 fn removed_view(client: &Client, by: Option<&str>, stop: Stop) -> Stop {
     let refused = match &stop {
@@ -1560,8 +1570,8 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
                 What::Alias { .. } => "alias",
                 _ => "thread",
             };
-            match called(&answer["views"][0]) {
-                Some(first) => steps.offer(&[group], Some(first)),
+            match only_or_any(&answer["views"]) {
+                Some(view) => steps.offer(&[group], Some(view)),
                 None => steps.command(&init::command(), None),
             }
         }
@@ -1624,17 +1634,17 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     shown::show("views", views.clone(), &how, &mut shown);
     shown::show("recent", recent.clone(), &how, &mut shown);
     let mut steps = out.steps();
-    let first = &views["views"][0];
-    match called(first) {
-        Some(first) => steps.offer(&["thread", "list"], Some(first)),
+    let view = only_or_any(&views["views"]);
+    match view {
+        Some(view) => steps.offer(&["thread", "list"], Some(view)),
         None => steps.command(&init::command(), None),
     }
     steps.offer(&["change", "recent"], None);
     if shown::is_cut(&views) {
         steps.offer(&["view", "list", "--full"], None);
     }
-    if called(first).is_some() {
-        steps.offer(&["datum", "add", NAME, "--by", IDENTITY], called(first));
+    if view.is_some() {
+        steps.offer(&["datum", "add", NAME, "--by", IDENTITY], view);
     }
     steps.offer(&["--help"], None);
     shown.steps = steps;

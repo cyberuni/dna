@@ -41,7 +41,7 @@ fn one_included_with_no_name_fact_is_known_by_its_content() {
         .to_owned();
     ada.done(&["view", "change", "chat", "--include", &dee]);
     ada.done(&["datum", "add", "y", "--by", "Dee"]);
-    ada.refused(&["datum", "add", "y", "--by", "old"], "no-such-included");
+    ada.refused(&["datum", "add", "y", "--by", "old"], "not-named");
     // Once its name is withdrawn, no fact holds, and the content counts again.
     let shown = ada.json(&["fact", "show", &dee, "name"]);
     let fact = shown["state"][0]["facts"][0]["id"].as_str().unwrap().to_owned();

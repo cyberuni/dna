@@ -23,10 +23,11 @@ fn two() -> (Ada, Value, Value) {
     let mission = of("mission");
     assert_eq!(of("chat"), chat, "R1257: the first view");
     assert_eq!(
-        newest(&ada.place),
+        ada.got(mission.as_str().unwrap())["recording"]["view"],
         mission,
         "R1257: another one, also where DNA_VIEW names one"
     );
+    assert_eq!(newest(&ada.place), chat, "R1179: it is a part of the one in use");
     (ada, chat, mission)
 }
 
@@ -50,7 +51,6 @@ fn each_command_that_records_names_the_view_in_use() {
         &["set", "add", &list, &tom],
         &["thread", "post", &thread, "hello"],
         &["datum", "remove", &thread],
-        &["datum", "erase", &tom, "--yes"],
     ];
     for typed in commands {
         let before = ada.last();
@@ -63,8 +63,8 @@ fn each_command_that_records_names_the_view_in_use() {
 
 /// store#R1200: a copy is of the whole store, and an erasure goes only to a view that the command names.
 #[test]
-fn a_copy_and_an_erasure_are_recorded_in_no_view() {
-    let (ada, _, mission) = two();
+fn a_copy_is_recorded_in_no_view_and_an_erasure_in_its_own() {
+    let (ada, _, _) = two();
     let copied = |name: &str| ada.place.folder.path().join(name).display().to_string();
     ada.done(&["store", "copy", &copied("a.copy")]);
     assert_eq!(newest(&ada.place), Value::Null, "DNA_VIEW is set");
@@ -75,18 +75,12 @@ fn a_copy_and_an_erasure_are_recorded_in_no_view() {
         "also with --view, which only says how names are read"
     );
     let [tom, ben] = ["Tom", "Ben"].map(|name| ada.add(&[name]));
-    ada.done(&["datum", "erase", &tom, "--yes"]);
-    assert_eq!(newest(&ada.place), Value::Null, "DNA_VIEW is set");
+    let erased = ada.done(&["datum", "erase", &tom, "--yes"]);
+    assert!(erased.contains("recorded_in: \"dna_log:erasures\""), "R1175: {erased}");
+    assert_eq!(newest(&ada.place), "dna_log:erasures", "DNA_VIEW is set");
     ada.done(&["datum", "erase", &ben, "--yes", "--view=mission"]);
-    assert_eq!(newest(&ada.place), mission);
+    assert_eq!(newest(&ada.place), "dna_log:erasures", "R1277, also with --view");
     assert_eq!(ada.place.json(&["store", "check"])["whole"], true);
-
-    // It is so with one view too.
-    let place = Place::new();
-    place.run(&["init", "--by", "Ann"]).done();
-    place.run(&["datum", "add", "Tea", "--by", "Ann"]).done();
-    place.run(&["datum", "erase", "Tea", "--by", "Ann", "--yes"]).done();
-    assert_eq!(newest(&place), Value::Null);
 }
 
 #[test]
@@ -96,12 +90,8 @@ fn a_view_that_is_changed_takes_the_change_and_do_names_none() {
     assert_eq!(newest(&ada.place), mission, "R1257: view change");
     ada.add(&["x"]);
     assert_eq!(newest(&ada.place), chat);
-    ada.content("raw");
-    assert_eq!(
-        newest(&ada.place),
-        Value::Null,
-        "R1257: do names none, and there are two"
-    );
+    let raw = json!({ "do": "capture", "by": ada.me, "datums": [{ "content": "raw" }] }).to_string();
+    ada.refused(&["do", &raw], "no-view");
 }
 
 #[test]
@@ -144,16 +134,22 @@ fn each_view_that_is_added_is_recorded_in_itself() {
         let first = json!({ "do": "get", "ids": [new["view"]] }).to_string();
         let first = place.json(&["do", &first])["datums"][0]["recording"]["view"].clone();
         assert_eq!(first, new["view"], "R1257: {name}");
-        assert_eq!(newest(&place), new["view"], "R1257: the names of new people, {name}");
+        let bo = json!({ "do": "named", "name": "Bo", "asked": { "view": new["view"] } }).to_string();
+        assert_eq!(
+            place.json(&["do", &bo])["datums"].as_array().unwrap().len(),
+            1,
+            "R1257: {name}"
+        );
     };
     adds("mission", None, None);
     adds("scratch", None, None);
     adds("named", Some("mission"), None);
     adds("set", None, Some("mission"));
-    // Without --include it starts from the one that is named, and is recorded in itself too.
+    // Without --include it includes nothing, and is a part of the one that is named.
     let made = place.json(&["view", "add", "after", "--by", "Ann", "--view", "mission"]);
-    assert!(made["from"].is_string(), "R1179: {made}");
-    assert_eq!(newest(&place), made["view"], "R1257");
+    assert_eq!(made["includes"], json!([]), "R1179: {made}");
+    let mission = place.json(&["do", &json!({ "do": "view", "view": "mission" }).to_string()]);
+    assert_eq!(made["part_of"], mission["view"], "R1179: {made}");
     assert_eq!(place.json(&["store", "check"])["whole"], true);
 }
 
@@ -163,10 +159,9 @@ fn an_empty_variable_names_no_view() {
     let place = Place::new();
     place.run(&["init", "--by", "Ann"]).done();
     let main = newest(&place);
-    place.run_in("", &["datum", "add", "Tea", "--by", "Ann"]).done();
-    assert_eq!(newest(&place), main, "the only view is in use");
+    place.run_in("main", &["datum", "add", "Tea", "--by", "Ann"]).done();
+    assert_eq!(newest(&place), main);
     place.run_in("", &["datum"]).done();
-    place.run_in("", &["view", "add", "two", "--by", "Ann"]).done();
     let several = ["datum", "add", "Milk", "--by", "Ann"];
     let [empty, unset] = [place.run_in("", &several), place.run(&several)];
     assert!(empty.out.contains("cause: no-view"), "R1183: {}", empty.out);

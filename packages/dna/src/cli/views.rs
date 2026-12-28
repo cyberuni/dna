@@ -6,7 +6,7 @@ use super::{
     names::{is_identity, Names},
     run::{Cli, Stop, Told},
     shown::{who, Shown},
-    steps::{called, written, Word, IDENTITY, NAME, YOU},
+    steps::{called, written, Word, IDENTITY, NAME},
 };
 use crate::service::caseless;
 use clap::Args;
@@ -133,6 +133,8 @@ pub fn bring_back(names: &Names<'_>, id: &str, by: Option<&str>) -> Vec<Vec<Word
     if names.is_erased(&entry["removed_by"]).unwrap_or(true) {
         return vec![];
     }
+    // Somebody who is new is not there yet, so they are not offered as the author.
+    let by = by.filter(|by| names.within(id).who(by).is_ok());
     let removals = strings(&entry["removed_by"]);
     let each = removals.iter().take(MOST_OFFERED);
     each.map(|removal| {
@@ -403,7 +405,15 @@ impl Change {
 impl Show {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(None).of_all();
-        let answer = names.ask(&json!({ "do": "view", "view": self.view }))?;
+        let ask = |view: &str| names.ask(&json!({ "do": "view", "view": view }));
+        // The name of a removed view stays taken, so it still tells which one is meant.
+        let answer = match ask(&self.view) {
+            Err(Stop::Refused(refused)) if refused["cause"] == "removed-view" => match refused["found"][0].as_str() {
+                Some(id) if id != self.view => ask(id)?,
+                _ => return Err(refused.into()),
+            },
+            told => told?,
+        };
         if cli.out.is_json() {
             cli.out.json(&answer);
             return Ok(());
@@ -489,7 +499,7 @@ impl Show {
             told.steps.offer(&["datum"], view.or(Some(id)));
             let change = [
                 vec!["view".into(), "change".into(), written(&self.view)],
-                vec!["--include".into(), NAME.into(), "--by".into(), YOU.into()],
+                vec!["--include".into(), NAME.into(), "--by".into(), IDENTITY.into()],
             ];
             told.steps.command(&change.concat(), None);
         } else {

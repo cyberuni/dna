@@ -271,7 +271,7 @@ fn datum_find_is_gone_and_says_what_to_use() {
 
 /// R1005: the alias connections that count say whether a text is only an alias.
 #[test]
-fn what_does_not_count_leaves_a_search_for_an_alias_as_it_was() {
+fn what_is_said_of_the_text_of_an_alias_leaves_its_datum_found() {
     let ada = Ada::new();
     let kim = ada.add(&["Kim", "--alias", "zeta"]);
     let text = ada.json(&["datum", "search", "zeta"])["answers"][0]["datums"][0]["fits"][0]["id"]
@@ -280,14 +280,9 @@ fn what_does_not_count_leaves_a_search_for_an_alias_as_it_was() {
         .to_owned();
     let before = ada.last();
     let found = |typed: &[&str]| ada.done(&[&["datum", "search", "zeta"], typed].concat());
-    // One whom the view does not include connects something to the text of the alias.
-    let mallory = ada.add(&["Mallory"]);
-    let fact =
-        json!({ "by": mallory, "datums": [{ "content": "x", "connects": { "subject": text, "field": "name" } }] });
-    ada.done(&["do", &captured(&fact.to_string())]);
     let lists_kim = |out: &str| out.starts_with("found[1]") && out.contains(&format!("{kim},Kim,"));
     assert!(lists_kim(&found(&[])), "{}", found(&[]));
-    // One who is included does: the text is then listed too, and Kim stays.
+    // Once something is said of the text of the alias itself, that is listed too, and Kim stays.
     let fact =
         json!({ "by": ada.me, "datums": [{ "content": "y", "connects": { "subject": text, "field": "name" } }] });
     ada.done(&["do", &captured(&fact.to_string())]);
@@ -306,36 +301,17 @@ fn what_does_not_count_leaves_a_search_for_an_alias_as_it_was() {
     assert!(gone.done(&["datum", "search", "zeta"]).starts_with("found: \"0 "));
 }
 
-/// R1002, R882: somebody who is not included and has exactly the text is not passed over for one who differs by case.
+/// R1002, R882: who has exactly the text is taken before one who differs by case.
 #[test]
-fn a_name_of_one_who_is_not_included_is_not_taken_for_one_who_is() {
+fn a_person_of_the_exact_name_is_taken_first() {
     let ada = Ada::new();
-    let out = ada.json(&["view", "change", "chat", "--include", "bob"]);
-    let bob = out["new"][0].as_str().unwrap().to_owned();
-    ada.done(&["datum", "add", "one", "--by", "Bob"]);
+    let bob = ada.add(&["bob"]);
+    assert_eq!(ada.got(&ada.add(&["one", "--by", "Bob"]))["recording"]["by"], *bob);
     let other = ada.add(&["Bob"]);
-    let thread = ada.add(&["Plans"]);
-    for typed in [
-        &["datum", "add", "x", "--by", "Bob"][..],
-        &["thread", "post", &thread, "hi", "--awaits", "Bob"],
-        &["datum", "search", "one", "--only", "Bob"],
-        &["inbox", "--by", "Bob"],
-    ] {
-        let refused = ada.refused(typed, "not-included");
-        assert_eq!(refused["found"], json!([other]), "{typed:?}");
-        let message = refused["message"].as_str().unwrap();
-        assert!(message.contains(&format!("The view includes bob ({bob})")), "{message}");
-    }
-    ada.done(&["datum", "add", "two", "--by", "bob"]);
-    // The same for an alias of one who is not included.
-    let cy = ada.add(&["--alias", "Cy"]);
-    ada.done(&["view", "change", "chat", "--include", "Dee"]);
-    ada.done(&["alias", "add", &other, "dEE"]);
-    let refused = ada.refused(&["datum", "add", "x", "--by", "dEE"], "not-included");
-    assert!(
-        refused["message"].as_str().unwrap().contains("The view includes Dee"),
-        "{refused}: {cy}"
-    );
+    assert_eq!(ada.got(&ada.add(&["two", "--by", "Bob"]))["recording"]["by"], *other);
+    assert_eq!(ada.got(&ada.add(&["three", "--by", "bob"]))["recording"]["by"], *bob);
+    let refused = ada.refused(&["datum", "add", "x", "--by", "BOB"], "several-named");
+    assert_eq!(refused["found"], json!([bob, other]), "{refused}");
 }
 
 /// R1004
@@ -454,9 +430,11 @@ fn a_new_view_is_set_up_by_the_datum_of_the_exact_name() {
     let cy = ada.add(&["Cy"]);
     let new = ada.json(&["view", "add", "four", "--by", "cy", "--include", "cy"]);
     assert_eq!(new["by"], *cy, "{new}");
-    // By case, the one that the view includes comes before any other.
-    let new = ada.json(&["view", "add", "five", "--by", "BOB", "--include", "BOB"]);
-    assert_eq!(new["by"], bob, "{new}");
+    // Two that differ from it only by case are two, also when the view includes one of them.
+    ada.refused(
+        &["view", "add", "five", "--by", "BOB", "--include", "BOB"],
+        "several-named",
+    );
     ada.add(&["Bob"]);
     ada.refused(
         &["view", "add", "six", "--by", "Bob", "--include", "Bob"],
@@ -464,54 +442,31 @@ fn a_new_view_is_set_up_by_the_datum_of_the_exact_name() {
     );
 }
 
-/// R897: who sets up a view is looked for first among those that the view in use includes.
+/// reach#R897: who sets up a view is looked for in the view in use, and then in the whole store.
 #[test]
-fn who_sets_up_a_view_is_the_included_one_of_the_name() {
+fn who_sets_up_a_view_is_looked_for_in_the_view_in_use_first() {
     let ada = Ada::new();
-    let dee = ada.json(&["view", "change", "chat", "--include", "Dee"])["new"][0].clone();
-    let dee = dee.as_str().unwrap();
-    let other = ada.add(&["Dee", "--alias", "other-dee"]);
-
-    // Exactly: the included one of the name, also given to `--include` with the same text.
-    let new = ada.json(&["view", "add", "one", "--by", "Dee", "--include", "Dee"]);
-    assert_eq!(new["by"], dee, "{new}");
-    let new = ada.json(&["view", "add", "two", "--by", "Dee", "--include", "Dee"]);
-    assert_eq!(new["by"], dee, "{new}");
-    assert!(new["new"].is_null(), "{new}");
-    ada.refused(
-        &["view", "add", "three", "--by", "Ada", "--include", "Dee"],
-        "several-named",
-    );
-    // The answer shows the name and the identity.
-    let shown = ada.done(&["view", "add", "four", "--by", "Dee", "--include", "Dee"]);
-    assert!(shown.contains(&format!("by: Dee ({dee})")), "{shown}");
-    // An alias of one that is not included is taken.
-    let new = ada.json(&["view", "add", "five", "--by", "other-dee", "--include", "other-dee"]);
-    assert_eq!(new["by"], *other, "{new}");
-    // By case: the included one first.
-    let new = ada.json(&["view", "add", "six", "--by", "DEE", "--include", "DEE"]);
-    assert_eq!(new["by"], dee, "{new}");
-    // Then any other, and several of them are refused.
-    let eve = ada.add(&["Eve"]);
-    let new = ada.json(&["view", "add", "seven", "--by", "eve", "--include", "eve"]);
-    assert_eq!(new["by"], *eve, "{new}");
-    ada.add(&["Eve"]);
-    ada.refused(
-        &["view", "add", "eight", "--by", "Eve", "--include", "Eve"],
-        "several-named",
-    );
-    ada.refused(
-        &["view", "add", "nine", "--by", "eve", "--include", "eve"],
-        "several-named",
-    );
-    // Two included ones of the name are refused.
-    ada.json(&["view", "change", "chat", "--include", other.as_str()]);
-    ada.refused(
-        &["view", "add", "ten", "--by", "Dee", "--include", "Dee"],
-        "several-named",
-    );
+    let dee = ada.add(&["Dee", "--alias", "other-dee"]);
+    ada.place.run(&["view", "add", "mission", "--by", "Ada"]).done();
+    let add = |name: &str, who: &str, view: &str| {
+        let typed = ["view", "add", name, "--by", who, "--include", who, "--view", view];
+        ada.json(&typed)
+    };
+    let other = ada.add(&["Dee", "--view", "mission"]);
+    let new = add("one", "Dee", "mission");
+    assert_eq!((&new["by"], &new["new"]), (&json!(other), &Value::Null), "{new}");
+    let new = add("two", "DEE", "chat");
+    assert_eq!(new["by"], *dee, "{new}");
+    // What the view in use does not have is found in the whole store.
+    let new = add("three", "other-dee", "mission");
+    assert_eq!(new["by"], *dee, "{new}");
+    // Without a view in use, both are found.
+    let told = ada
+        .place
+        .run(&["view", "add", "four", "--by", "Dee", "--include", "Dee"]);
+    assert!(told.out.contains("cause: several-named"), "{}", told.out);
     // Else a new one.
-    let new = ada.json(&["view", "add", "eleven", "--by", "Fay", "--include", "Fay"]);
+    let new = add("five", "Fay", "chat");
     assert_eq!(new["new"].as_array().unwrap().len(), 1, "{new}");
 }
 

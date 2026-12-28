@@ -1,6 +1,6 @@
 //! Where a text that names nothing offers a search for it: `.agents/spec/store/reach` R944, R583.
 
-use super::names::Ada;
+use super::{captured, names::Ada};
 use serde_json::{json, Value};
 
 fn offered(out: &str) -> Vec<String> {
@@ -17,8 +17,12 @@ fn bare(offered: &str) -> String {
 #[test]
 fn a_text_that_names_nothing_offers_a_search_for_it() {
     let ada = Ada::new();
-    // What a datum says does not stand for it, as its name would.
-    let thing = ada.content("Bread starters");
+    // What a note says does not stand for it, as its name would.
+    let note = json!({ "by": ada.me, "datums": [{ "content": "Bread starters", "connects": { "answers": ada.me } }] });
+    let thing = ada.json(&["do", &captured(&note.to_string())])["ids"][0]
+        .as_str()
+        .unwrap()
+        .to_owned();
 
     let refused = ada.run(&["datum", "show", "Bread starters"]);
     assert_eq!(refused.status, 1, "R944: the command stays refused");

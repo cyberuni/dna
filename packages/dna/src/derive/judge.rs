@@ -36,6 +36,9 @@ type Shared<'n, N> = Rc<Reader<'n, N>>;
 
 /// Judges kept answers for one question. It remembers what it worked out, and is thrown away with the question.
 pub struct Judge<'n, N: Network + ?Sized> {
+    /// The question itself, in its view.
+    asked: Shared<'n, N>,
+    /// The whole store, which says what a source gives (R813).
     now: Shared<'n, N>,
     moment: Moment,
     readers: HashMap<(Moment, Vec<Id>, Option<Id>), Shared<'n, N>>,
@@ -54,7 +57,8 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
     pub fn new(asked: &Reader<'n, N>) -> Result<Self, Refusal> {
         let moment = asked.moment()?;
         Ok(Judge {
-            now: Rc::new(asked.at_moment(moment, &[], None)?),
+            asked: Rc::new(asked.at_moment(moment, &[], None)?),
+            now: Rc::new(asked.of_everybody()?.at_moment(moment, &[], None)?),
             moment,
             readers: HashMap::new(),
             own: HashMap::new(),
@@ -64,11 +68,11 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
 
     /// The network at the moment of the question.
     pub fn now(&self) -> &Reader<'n, N> {
-        &self.now
+        &self.asked
     }
 
     pub fn report(&mut self, answer: Id) -> Result<Report, FreshRefusal> {
-        self.now.named(answer)?;
+        self.asked.named(answer)?;
         if sources(&self.now, answer)?.is_none() {
             return Err(FreshRefusal::NotDerived(answer));
         }

@@ -96,6 +96,11 @@ impl<'a> Names<'a> {
         Names { is_of_all, ..self }
     }
 
+    /// The same store, with this view in use.
+    pub fn within(&self, view: &str) -> Self {
+        Names::new(self.client, Some(view))
+    }
+
     /// The same, where the view in use can be a removed one.
     pub fn also_removed(self) -> Self {
         Names {
@@ -537,7 +542,12 @@ impl<'a> Names<'a> {
             }
             Err(_) => return Err(stop),
         };
-        Err(self.elsewhere(text, &found)?)
+        // What is in the view all the same is one that the text does not name well enough, such as a view by its name
+        // in another case (reach#R1285).
+        match self.not_in_view(&found)?.is_empty() {
+            true => Err(stop),
+            false => Err(self.elsewhere(text, &found)?),
+        }
     }
 
     /// The refusal for what is not in the view in use, with the views that have it.
@@ -951,17 +961,21 @@ impl<'a> Names<'a> {
 
     /// The person that a text stands for. No person is made.
     pub fn person(&self, text: &str) -> Result<String, Stop> {
+        // What somebody does in a view that was removed is refused before anything is recorded (reach#R1185).
+        if !is_identity(text) || self.view.is_some() {
+            self.can_record()?;
+        }
+        self.who(text)
+    }
+
+    /// The person that a question names, which records nothing.
+    pub fn who(&self, text: &str) -> Result<String, Stop> {
         if is_identity(text) {
-            // What somebody does in a view that was removed is refused before anything is recorded (reach#R1185).
-            if self.view.is_some() {
-                self.can_record()?;
-            }
             return Ok(text.into());
         }
         if self.word(text)?.is_some() {
             return Err(Self::not_a_person(text));
         }
-        self.can_record()?;
         let found = self.wider(|| {
             for any_case in [false, true] {
                 // A word of DNA is given as it is held, and is then refused as that word.
@@ -982,6 +996,6 @@ impl<'a> Names<'a> {
     }
 
     pub fn people(&self, texts: &[String]) -> Result<Vec<String>, Stop> {
-        texts.iter().map(|text| self.person(text)).collect()
+        texts.iter().map(|text| self.who(text)).collect()
     }
 }

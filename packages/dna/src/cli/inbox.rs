@@ -23,7 +23,7 @@ impl Inbox {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.view.as_deref());
         let view = names.view()?.to_owned();
-        let person = names.person(&self.by)?;
+        let person = names.who(&self.by)?;
         let asked = json!({ "view": view });
         // A wait ends when the one who is waited for answers, or it is dealt with. An answer by anyone else leaves it.
         let waits = names.ask(&json!({

@@ -605,6 +605,8 @@ pub struct AskedRemove {
     pub by: Option<String>,
     pub why: Option<String>,
     pub view: Option<String>,
+    /// The view that is only fixed for the way into DNA (R24, R1200). It is not removed (capture#R1137).
+    pub fixed_view: Option<String>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

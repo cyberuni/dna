@@ -232,7 +232,7 @@ fn removed_by_capture(names: &Names<'_>, capture: &Capture) -> Vec<String> {
 
 /// What a removal is going to capture, or why it is refused. The store has to be in one state meanwhile.
 fn to_remove(store: &dyn Store, asked: &request::AskedRemove, now: i64) -> Result<(Removing, Settings), Failure> {
-    let (id, by, why, settings) = {
+    let (id, by, why, settings, fixed) = {
         let names = Names::of(store)?;
         let by = person(names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?)?;
         let why = asked.why.as_deref().map(|why| names.id(why)).transpose()?;
@@ -245,9 +245,10 @@ fn to_remove(store: &dyn Store, asked: &request::AskedRemove, now: i64) -> Resul
                 view,
                 ..Settings::of(Id::BEFORE_MINTED, now)
             },
+            names.view(asked.fixed_view.as_deref())?,
         )
     };
-    let removing = match Removing::of(store, &settings, id, by, why) {
+    let removing = match Removing::of(store, &settings, fixed, id, by, why) {
         Err(RemoveRefusal::Already(id, by)) => {
             let names = Names::of(store)?;
             let mut each = vec![];
@@ -536,6 +537,11 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     None => Value::Null,
                 };
                 if let Some(reader) = &used {
+                    match reader.named(id) {
+                        // What was dropped is still there with who recorded it.
+                        Ok(_) | Err(Refusal::Dropped(_)) => {}
+                        Err(refusal) => return Err(refusal.into()),
+                    }
                     let corrected_by = reader.corrected_by(id)?;
                     if !corrected_by.is_empty() {
                         shown["corrected_by"] = names.texts(&corrected_by).into();
@@ -1389,9 +1395,13 @@ fn to_made(kind: AskedKind) -> Made {
 /// A person as a request names one: by identity, or, as `None`, by a name that makes a new datum. What looks like an
 /// identity is never taken for a name.
 fn held_or_named(names: &Names<'_>, text: &str) -> Result<Option<Id>, Failure> {
+    if text.trim().is_empty() {
+        return Err(Failure::new("not-a-name", "an empty text names nothing"));
+    }
     match names.id(text) {
         Ok(id) => Ok(Some(id)),
-        Err(failure) if text.contains('/') || text.trim().is_empty() => Err(failure),
+        // It has the form of an identity, which is never a name.
+        Err(failure) if failure.cause == "another-store" => Err(failure),
         Err(_) => Ok(None),
     }
 }

@@ -166,9 +166,26 @@ impl<'a> Looking<'a> {
         Ok(self.find(text)?.map_or_else(|| Who::Named(text.into()), Who::Held))
     }
 
-    fn what(&self, text: &str) -> Result<Who, Failure> {
-        let found = self.find_with_views(text)?;
-        Ok(found.map_or_else(|| Who::Named(text.into()), Who::Held))
+    /// What is to be included. New ones whose names differ only by case are one, where case is not regarded.
+    fn all(&self, texts: &[String]) -> Result<Vec<Who>, Failure> {
+        let mut new: Vec<&String> = vec![];
+        let mut all = vec![];
+        for text in texts {
+            if let Some(id) = self.find_with_views(text)? {
+                all.push(Who::Held(id));
+                continue;
+            }
+            let is_it = |one: &&&String| **one == text || self.any_case && caseless(one) == caseless(text);
+            let name = match new.iter().find(is_it) {
+                Some(first) => *first,
+                None => {
+                    new.push(text);
+                    text
+                }
+            };
+            all.push(Who::Named(name.clone()));
+        }
+        Ok(all)
     }
 }
 
@@ -230,11 +247,7 @@ pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<Vec
     let mut new = NewView {
         name: asked.name.clone(),
         by: asked.by.as_ref().map(|text| looking.who(text)).transpose()?,
-        include: asked
-            .include
-            .iter()
-            .map(|text| looking.what(text))
-            .collect::<Result<_, _>>()?,
+        include: looking.all(&asked.include)?,
         ..Default::default()
     };
     for (field, rule) in &asked.reads {
@@ -327,7 +340,6 @@ pub fn change_view(store: &mut dyn Store, asked: &AskedChange, now: i64) -> Answ
             found.ok_or_else(|| Failure::new("not-found", format!("nothing has the name {text:?}")))
         };
         let by = asked.by.as_ref().ok_or_else(Failure::no_author)?;
-        let include = asked.include.iter().map(|text| looking.what(text));
         let exclude = asked
             .exclude
             .iter()
@@ -335,7 +347,7 @@ pub fn change_view(store: &mut dyn Store, asked: &AskedChange, now: i64) -> Answ
         let change = ChangeView {
             view,
             by: there(looking.find(by)?, by)?,
-            include: include.collect::<Result<_, _>>()?,
+            include: looking.all(&asked.include)?,
             exclude: exclude.collect::<Result<_, _>>()?,
         };
         let changing = change.capture(store)?;

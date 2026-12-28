@@ -195,7 +195,7 @@ fn what_was_erased_since_does_not_come_back_with_the_rest() {
     let merge = json!([{ "connects": { "duplicate": beate, "of": bea } }]);
     ada.done(&[
         "do",
-        &json!({ "do": "capture", "by": ada.me, "datums": merge }).to_string(),
+        &json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": merge }).to_string(),
     ]);
     let removal = line(&ada.done(&["datum", "remove", &bea]), "removal");
     assert!(!ada.done(&["datum"]).contains("Bea"), "R1131");
@@ -238,7 +238,7 @@ fn a_list_a_view_a_note_and_a_fact_are_removed_too() {
     ada.done(&["view", "add", "side"]);
     let (told, view) = world.remove("side");
     ada.follow_all(&ada.run(&["view", "list"]));
-    assert!(!ada.done(&["view", "list"]).contains("side"), "R1147");
+    assert!(!ada.done(&["view", "list"]).contains(",side,"), "R1147");
     let refused = ada.run(&["--view", "side", "datum"]);
     assert!(
         refused.status != 0 || !refused.out.contains("Ben"),
@@ -298,30 +298,19 @@ fn what_cannot_be_removed_is_refused_with_the_reason() {
     world.remove(&city);
 }
 
-/// capture#R1133
+/// capture#R1133: anyone removes, in whichever view, and the removal counts in every view. Anyone takes it back.
 #[test]
-fn a_removal_by_one_whom_the_view_does_not_include_changes_nothing_there() {
+fn a_removal_by_anybody_in_any_view_counts_in_every_view() {
     let world = World::new();
     let ada = &world.ada;
-    ada.done(&["view", "add", "wide", "--include", "Zed"]);
-    let views = ada.json(&["view", "list"]);
-    let wide = views["views"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|one| one["name"] == "wide");
-    let zed = text(&wide.unwrap()["includes"][0]);
+    ada.place.run(&["view", "add", "wide", "--by", "Ada"]).done();
+    let zed = ada.add(&["Zed", "--view", "wide"]);
     let before = world.answers();
-    let told = ada.run(&[
-        "do",
-        &json!({ "do": "remove", "datum": world.ben, "by": zed, "view": "chat" }).to_string(),
-    ]);
-    assert_eq!(told.status, 0, "R1133: {}{}", told.out, told.err);
-    for ((typed, was), (_, now)) in before.iter().zip(world.answers()) {
-        assert_eq!(*was, now, "R1133: {typed}");
-    }
-    let request = json!({ "do": "remove", "datum": world.ann, "by": zed, "view": "chat" });
-    assert_eq!(ada.json(&["do", &request.to_string()])["counts_here"], false, "R1133");
+    let removed = ada.json(&["datum", "remove", &world.ben, "--by", &zed, "--view", "wide"]);
+    assert_ne!(before, world.answers(), "R1133");
+    let removal = removed["removal"].as_str().unwrap();
+    ada.done(&["datum", "remove", removal]);
+    assert_eq!(before, world.answers(), "R1132");
 }
 
 /// derive#R1152

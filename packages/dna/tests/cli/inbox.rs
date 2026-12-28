@@ -56,7 +56,7 @@ fn the_inbox_lists_what_waits_the_longest_first() {
         "connects": [{ "role": "subject", "to": two }, { "role": "field", "to": "awaits" }],
     });
     let wait = ada.json(&["do", &waits.to_string()])["answers"][0]["datums"][0]["id"].clone();
-    let dealt = json!({ "do": "capture", "by": ada.me, "datums": [{ "content": true, "connects": { "subject": wait, "field": "dealt with" } }] });
+    let dealt = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "content": true, "connects": { "subject": wait, "field": "dealt with" } }] });
     ada.done(&["do", &dealt.to_string()]);
     assert!(ids(ada.json(&["inbox", "--by", "Ben"])).is_empty(), "R892");
 

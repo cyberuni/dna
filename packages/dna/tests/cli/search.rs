@@ -288,7 +288,8 @@ fn history_finds_what_no_longer_holds_and_says_what_became_of_it() {
     assert!(!out.contains("became"), "R1079: {out}");
     // A note that was removed, and an alias that was.
     let note = ada.content("a quokka");
-    let removal = json!({ "do": "capture", "by": ada.me, "datums": [{ "connects": { "withdraws": note } }] });
+    let removal =
+        json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "connects": { "withdraws": note } }] });
     ada.done(&["do", &removal.to_string()]);
     let out = ada.done(&["datum", "search", "quokka", "--history"]);
     assert!(rows(&out, "found")[0].ends_with(",removed"), "R1079: {out}");
@@ -337,7 +338,7 @@ fn the_old_options_tell_the_new_ones() {
 fn scopes_and_who_counts_are_kept_and_another_scope_is_offered() {
     let World { ada, ben, trip, .. } = world();
     let tale = ada.add(&["Tale", "--alias", "tale"]);
-    let fact = json!({ "do": "capture", "by": ada.me, "datums": [{ "content": "dragon",
+    let fact = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "content": "dragon",
         "connects": { "subject": trip, "field": "name", "claimed in": tale } }] });
     ada.done(&["do", &fact.to_string()]);
     let told = ada.run(&["datum", "search", "dragon"]);
@@ -350,10 +351,10 @@ fn scopes_and_who_counts_are_kept_and_another_scope_is_offered() {
         out.contains(",scope}:") && out.contains(&format!("Tale ({tale})")),
         "R1076: {out}"
     );
-    // Somebody the view does not include.
+    // Only what somebody recorded.
     let eve = ada.add(&["Eve"]);
     ada.done(&["fact", "add", &ben, "job=spy", "--by", &eve]);
-    let told = ada.run(&["datum", "search", "job=spy"]);
+    let told = ada.run(&["datum", "search", "job=spy", "--only", "Ada"]);
     assert!(found(&told.out).is_empty(), "R1075: {}", told.out);
     let told = ada.run(&["datum", "search", "job=spy", "--only", &eve]);
     assert_eq!(found(&told.out), [ben.as_str()], "R1075");
@@ -365,12 +366,11 @@ fn scopes_and_who_counts_are_kept_and_another_scope_is_offered() {
 }
 
 #[test]
-fn the_only_view_needs_no_name_and_two_do() {
+fn a_search_needs_a_view() {
     let World { ada, ben, .. } = world();
-    let told = ada.place.run(&["datum", "search", "ben"]);
+    let told = ada.run(&["datum", "search", "ben"]);
     assert_eq!(found(&told.out), [ben.as_str()], "R1075: {}", told.out);
     ada.follow_all(&told);
-    ada.done(&["view", "add", "second"]);
     let told = ada.place.run(&["datum", "search", "ben"]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-view"),
@@ -467,48 +467,39 @@ fn every_stale_text_of_a_thing_is_shown_or_counted() {
     );
 }
 
+/// reach#{R880, R1085}: a text is read in the view in use, and then in the whole store.
 #[test]
-fn what_only_others_named_is_found_when_their_datums_are_read() {
+fn what_only_another_view_has_is_found_by_its_name() {
     let World { ada, .. } = world();
-    ada.done(&["view", "add", "solo", "--by", "Zed", "--include", "Zed"]);
-    let zed = |typed: &[&str]| {
-        let mut command = ada.command(typed);
-        command.env("DNA_VIEW", "solo").env("DNA_BY", "Zed");
-        Place::told(command).done()
-    };
-    zed(&["datum", "add", "Car", "colour=red", "--alias", "car"]);
-    zed(&["datum", "add", "Garage", "--alias", "garage"]);
-    zed(&["set", "add", "garage", "car"]);
-    let view = ada.json(&["view", "list"]);
-    let by = view["views"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|one| one["name"] == "solo")
-        .unwrap()["includes"][0]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    for whose in [&["--all"][..], &["--only", &by]] {
-        for typed in [
-            &["datum", "search", "colour=red"][..],
-            &["datum", "show", "car"],
-            &["fact", "show", "car", "colour"],
-        ] {
-            let told = ada.run(&[typed, whose].concat());
-            assert!(
-                told.status == 0 && told.out.contains("red") && !told.out.contains("nothing fits"),
-                "R1085: {typed:?} {}",
-                told.out
-            );
-            ada.follow_all(&told);
-        }
-        let told = ada.run(&[&["set", "show", "garage"], whose].concat());
-        assert!(told.status == 0 && told.out.contains("Car"), "R1085: {}", told.out);
+    ada.place.run(&["view", "add", "solo", "--by", "Zed"]).done();
+    for typed in [
+        &["datum", "add", "Car", "colour=red", "--alias", "car"][..],
+        &["datum", "add", "Garage", "--alias", "garage"],
+        &["set", "add", "garage", "car"],
+    ] {
+        ada.done(&[typed, &["--by", "Zed", "--view", "solo"]].concat());
     }
-    // Without the option it stays unknown, and the view in use comes first.
+    for typed in [
+        &["datum", "search", "colour=red", "--all"][..],
+        &["datum", "show", "car", "--all"],
+        &["fact", "show", "car", "colour"],
+        &["fact", "show", "car", "colour", "--only", "Zed"],
+    ] {
+        let told = ada.run(typed);
+        assert!(
+            told.status == 0 && told.out.contains("red") && !told.out.contains("nothing fits"),
+            "R1085: {typed:?} {}",
+            told.out
+        );
+        ada.follow_all(&told);
+    }
+    assert!(ada.done(&["set", "show", "garage", "--all"]).contains("Car"), "R1085");
+    // The list is named and is not in the view, so what is on it is told apart from an empty one (R899).
+    let told = ada.run(&["set", "show", "garage"]);
+    assert!(told.out.contains("not_in_view[1]: Garage ("), "store#R12: {}", told.out);
+    // A search finds only what is in the view, also when its field is known elsewhere.
     let out = ada.done(&["datum", "search", "colour=red"]);
-    assert!(out.contains("no field has the alias or the name"), "R1075: {out}");
+    assert!(found(&out).is_empty(), "store#R12: {out}");
     let own = ada.add(&["Our car", "colour=blue", "--alias", "car"]);
     let out = ada.done(&["datum", "show", "car", "--all"]);
     assert!(out.contains(&format!("datum: {own}")), "R1085: {out}");
@@ -561,12 +552,12 @@ fn a_number_is_found_as_a_word_and_an_alias_as_a_field() {
     );
     assert_eq!(found(&ada.follow(&told.help()[0]).done()), [ben.as_str()], "R1075");
     // The place of a member is no number that is said of it.
-    let place = json!({ "do": "capture", "by": ada.me,
+    let place = json!({ "do": "capture", "view": "chat", "by": ada.me,
         "datums": [{ "content": 77, "connects": { "member": ben, "set": bill } }] });
     ada.done(&["do", &place.to_string()]);
     assert!(found(&ada.done(&["datum", "search", "77"])).is_empty(), "ask#R1062");
     // A fact that names a set as well is a fact, whatever comes first in it.
-    let both = json!({ "do": "capture", "by": ada.me, "datums": [{ "content": 78,
+    let both = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "content": 78,
         "connects": { "member": ben, "set": bill, "subject": ben, "field": "name" } }] });
     ada.done(&["do", &both.to_string()]);
     assert_eq!(found(&ada.done(&["datum", "search", "78"])).len(), 1, "ask#R1062");
@@ -607,21 +598,20 @@ fn an_erased_source_is_left_out_when_the_text_is_said_again() {
     assert_eq!(found(&out), [both.as_str()], "capture#R1074: {out}");
 }
 
+/// derive#R1073: a merge joins what was worked out, whoever recorded it (store#R1204).
 #[test]
-fn a_merge_that_does_not_count_joins_nothing_that_was_worked_out() {
+fn a_merge_of_anybody_joins_what_was_worked_out() {
     let World { ada, ben, trip, .. } = world();
     let note = ada.add(&["Summary", "text=Two nights", "--derived-from", &trip]);
     let eve = ada.add(&["Eve"]);
-    let merge = |by: &str| {
-        let merge = json!({ "do": "capture", "by": by, "datums": [{ "connects": { "duplicate": trip, "of": ben } }] });
-        ada.done(&["do", &merge.to_string()]);
+    let of_ben = || {
+        let out = ada.done(&["datum", "search", "--derived-from", &ben]);
+        found(&out).iter().map(|one| one.to_string()).collect::<Vec<_>>()
     };
-    merge(&eve);
-    let out = ada.done(&["datum", "search", "--derived-from", &ben]);
-    assert!(found(&out).is_empty(), "derive#R1073: {out}");
-    merge(&ada.me);
-    let out = ada.done(&["datum", "search", "--derived-from", &ben]);
-    assert_eq!(found(&out), [note.as_str()], "derive#R1073: {out}");
+    assert!(of_ben().is_empty(), "derive#R1073");
+    let merge = json!({ "do": "capture", "view": "chat", "by": eve, "datums": [{ "connects": { "duplicate": trip, "of": ben } }] });
+    ada.done(&["do", &merge.to_string()]);
+    assert_eq!(of_ben(), [note.as_str()], "derive#R1073");
 }
 
 /// More than 10,000 datums may fit each of both parts, and the one thing that fits both is older than all of them.
@@ -629,6 +619,7 @@ fn a_merge_that_does_not_count_joins_nothing_that_was_worked_out() {
 fn nothing_found_among_very_many_is_not_said_to_be_nothing() {
     use dna::{capture::*, datum::vocabulary as v, sqlite::Sqlite, store::Store};
     let place = Place::new();
+    place.view.set("main").unwrap();
     let mut store = Sqlite::open(&place.store()).unwrap();
     let view = NewView {
         name: "main".into(),
@@ -636,11 +627,13 @@ fn nothing_found_among_very_many_is_not_said_to_be_nothing() {
         include: vec![Who::Named("Ada".into())],
         ..Default::default()
     };
-    let by = store.capture(&view.capture(&store).unwrap(), 1).unwrap().recording.by;
+    let made = store.capture(&view.capture(&store).unwrap(), 1).unwrap();
+    let (by, view) = (made.recording.by, made.ids()[0]);
     let put = |store: &mut Sqlite, datums: Vec<NewDatum>| {
         let capture = Capture {
             datums,
             by: Some(by.into()),
+            view: Some(view),
             ..Default::default()
         };
         store.capture(&capture, 1).unwrap().ids()
@@ -663,7 +656,7 @@ fn nothing_found_among_very_many_is_not_said_to_be_nothing() {
         put(&mut store, (0..10_100).flat_map(|at| thing(at, name, state)).collect());
     }
     drop(store);
-    let told = place.run(&["datum", "search", "ward", "state=open"]);
+    let told = place.run_in("main", &["datum", "search", "ward", "state=open"]);
     assert!(
         told.out
             .starts_with("found: \"nothing found among the newest that DNA looked at: ward state=open\"\n")
@@ -779,7 +772,7 @@ fn what_dna_is_unsure_of_is_in_a_table_beside_what_is_stale() {
     ada.done(&["fact", "change", &trip, "tip=Pack"]);
     // As a program can record it, and as DNA did before.
     let old = |of: &str, field: &str, says: &str, from: &str| {
-        let old = json!({ "do": "capture", "by": ada.me, "datums": [{ "key": "it", "content": says,
+        let old = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "key": "it", "content": says,
             "connects": { "subject": of, "field": field, "derived from": from } }] });
         let kept = ada.json(&["do", &old.to_string()]);
         kept["keys"]["it"].as_str().unwrap().to_owned()
@@ -882,7 +875,7 @@ fn each_table_of_what_is_stale_stops_by_itself() {
     let nurse = fact_of(&ada, &cleo, "job");
     ada.done(&["fact", "change", &cleo, "job=doctor"]);
     let texts = (0..35).map(|at| json!({ "content": format!("Tip {at}"), "connects": { "derived from": nurse } }));
-    let all = json!({ "do": "capture", "by": ada.me, "datums": texts.collect::<Vec<_>>() });
+    let all = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": texts.collect::<Vec<_>>() });
     ada.done(&["do", &all.to_string()]);
     let told = ada.run(&["datum", "search", "--stale"]);
     assert!(
@@ -908,7 +901,7 @@ fn a_text_on_a_plan_that_was_called_off_before_is_never_fresh() {
     let shown = ada.json(&["fact", "show", &cleo, "trip", "--history"]);
     let plan = shown["facts"][0]["fact"].as_str().unwrap().to_owned();
     ada.done(&["fact", "remove", &plan]);
-    let raw = json!({ "do": "capture", "by": ada.me, "datums": [{ "content": "Pack for Rome",
+    let raw = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "content": "Pack for Rome",
         "connects": { "subject": ben, "field": "text", "derived from": plan } }] });
     ada.done(&["do", &raw.to_string()]);
     let out = ada.done(&["datum", "search", "--stale"]);
@@ -916,45 +909,23 @@ fn a_text_on_a_plan_that_was_called_off_before_is_never_fresh() {
     assert_eq!(rows(&out, "unsure"), [row.as_str()], "derive#R820: {out}");
 }
 
+/// store#{R12, R1204}: a source that is not in the view, and that anybody recorded, is told of all the same.
 #[test]
-fn a_source_that_the_view_does_not_count_is_not_lost() {
-    let World { ada, ben, cleo, .. } = world();
-    let eve = ada.add(&["Eve"]);
-    ada.done(&[
-        "view",
-        "add",
-        "both",
-        "--by",
-        &ada.me,
-        "--include",
-        &ada.me,
-        "--include",
-        &eve,
-    ]);
-    ada.done(&["fact", "add", &cleo, "mood=low", "--by", &eve]);
-    let mood = |view: &str| {
-        let shown = ada.json(&["fact", "show", &cleo, "mood", "--view", view]);
-        shown["facts"][0]["fact"].as_str().unwrap().to_owned()
-    };
-    let low = mood("both");
-    ada.done(&[
-        "fact",
-        "add",
-        &ben,
-        "plan=Call Cleo",
-        "--derived-from",
-        &low,
-        "--view",
-        "both",
-    ]);
-    // The view of the world here leaves Eve out.
-    let out = ada.done(&["fact", "change", &ben, "plan=Call Cleo soon"]);
-    assert!(!out.contains("sources_"), "capture#R1074: {out}");
-    let stale = |view: &str| ada.done(&["datum", "search", "--stale", "--view", view]);
-    let out = stale("chat");
-    let why = "the view does not include who recorded mood low of Cleo";
-    assert!(rows(&out, "unsure")[0].ends_with(why), "capture#R1074: {out}");
-    assert_eq!(stale("both"), "found: nothing is stale\n", "capture#R1074");
-    ada.done(&["fact", "change", &cleo, "mood=high", "--by", &eve, "--view", "both"]);
-    assert_eq!(found(&stale("both")), [ben.as_str()], "capture#R1074");
+fn a_source_that_is_not_in_the_view_is_not_lost() {
+    let World { ada, ben, .. } = world();
+    ada.place.run(&["view", "add", "other", "--by", "Ada"]).done();
+    let eve = ada.add(&["Eve", "--view", "other"]);
+    ada.done(&["fact", "add", &eve, "mood=low", "--by", &eve, "--view", "other"]);
+    let mood = ada.json(&["fact", "show", &eve, "mood", "--view", "other"])["facts"][0]["fact"].clone();
+    let mood = mood.as_str().unwrap();
+    ada.done(&["fact", "add", &ben, "plan=Call Eve", "--derived-from", mood]);
+    let stale = || ada.done(&["datum", "search", "--stale"]);
+    assert_eq!(stale(), "found: nothing is stale\n", "capture#R1074");
+    ada.done(&["fact", "change", mood, "high", "--view", "other"]);
+    let out = stale();
+    assert_eq!(found(&out), [ben.as_str()], "derive#R1073: {out}");
+    assert!(
+        out.contains("Eve: mood was low, now high"),
+        "store#R12, by what did it: {out}"
+    );
 }

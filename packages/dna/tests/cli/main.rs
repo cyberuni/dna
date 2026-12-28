@@ -1,7 +1,7 @@
 //! What the `dna` command prints: groups, forms, refusals, lists, cuts, and the commands it offers next.
 
 use serde_json::{json, Value};
-use std::{fs, path::PathBuf, process::Command};
+use std::{fs, path::PathBuf, process::Command, sync::OnceLock};
 
 mod alias;
 mod answers;
@@ -27,16 +27,21 @@ mod words;
 
 const DNA: &str = env!("CARGO_BIN_EXE_dna");
 
-/// A capture as the request that `do` sends.
+/// A capture as the request that `do` sends, in the view `chat` when it names none.
 fn captured(capture: &(impl AsRef<str> + ?Sized)) -> String {
     let mut request: Value = serde_json::from_str(capture.as_ref()).unwrap();
     request["do"] = "capture".into();
+    if request["view"].is_null() {
+        request["view"] = "chat".into();
+    }
     request.to_string()
 }
 
 /// A store of its own, with a view, the one who set it up, and a thread.
 struct Place {
     folder: tempfile::TempDir,
+    /// The view that the environment names, once there is one.
+    view: OnceLock<&'static str>,
 }
 
 struct Told {
@@ -62,6 +67,7 @@ impl Place {
     fn new() -> Self {
         Place {
             folder: tempfile::tempdir().unwrap(),
+            view: OnceLock::new(),
         }
     }
 
@@ -79,6 +85,7 @@ impl Place {
     fn run(&self, typed: &[&str]) -> Told {
         let mut command = Command::new(DNA);
         Self::set(&mut command, self.folder.path());
+        command.envs(self.view.get().map(|view| ("DNA_VIEW", view)));
         command.arg("--store").arg(self.store()).args(typed);
         Self::told(command)
     }
@@ -94,6 +101,11 @@ impl Place {
 
     /// Runs a command as it was offered, in a shell, with a value for each placeholder.
     fn follow(&self, offered: &str, me: &str) -> Told {
+        self.follow_in("", offered, me)
+    }
+
+    /// The same, where the environment names a view, as it does in the shell of who typed the first command.
+    fn follow_in(&self, view: &str, offered: &str, me: &str) -> Told {
         if offered.starts_with("export ") {
             // It sets a variable of the shell, and asks nothing of DNA.
             let mut command = Command::new("sh");
@@ -103,14 +115,14 @@ impl Place {
         let typed = offered.strip_prefix("dna ").unwrap();
         let file = self.folder.path().join(format!("copy-{}.dna", typed.len()));
         // Any view that is there stands for the placeholder.
-        let view = match typed.contains("<view>") {
+        let any = match typed.contains("<view>") {
             true => self.json(&["view", "list"])["views"][0]["id"].as_str().map(Into::into),
             false => None,
         };
         let typed = typed
             .replace("<your-identity>", me)
             .replace("<you>", "Somebody")
-            .replace("<view>", &view.unwrap_or("main".to_owned()))
+            .replace("<view>", &any.unwrap_or("main".to_owned()))
             .replace("<text>", "more")
             .replace("<name>", "other")
             .replace("<alias>", "other-alias")
@@ -121,6 +133,7 @@ impl Place {
             .replace("<file>", &file.display().to_string());
         let mut command = Command::new("sh");
         Self::set(&mut command, self.folder.path());
+        command.env("DNA_VIEW", view);
         command.args(["-c", &format!("\"{DNA}\" {typed}")]);
         Self::told(command)
     }
@@ -139,9 +152,15 @@ impl Place {
         serde_json::from_str(&self.run(&typed).done()).unwrap()
     }
 
+    fn json_in(&self, view: &str, typed: &[&str]) -> Value {
+        let typed = [typed, &["--format", "json"]].concat();
+        serde_json::from_str(&self.run_in(view, &typed).done()).unwrap()
+    }
+
     fn chat(&self) -> (String, String) {
         let new_view = self.json(&["view", "add", "chat", "--by", "me"]);
         let me = new_view["by"].as_str().unwrap().to_owned();
+        self.view.set("chat").unwrap();
         let added = self.json(&["datum", "add", "Launch", "--by", &me]);
         (me, added["ids"][0].as_str().unwrap().to_owned())
     }
@@ -530,16 +549,17 @@ fn a_group_alone_shows_data_and_its_own_commands() {
     }
     let service = place.run(&["service"]).done();
     assert!(service.contains("running: true"), "R584: {service}");
-    // The only view is used, and several are offered.
+    // Without a view in use, the views are offered, also the only one.
     assert!(place.run(&["thread"]).out.starts_with("threads[1]"), "R585");
+    assert!(place.run_in("", &["thread"]).out.starts_with("views[1]"), "R585");
     place.run(&["view", "add", "second", "--by", &me]).done();
-    let told = place.run(&["thread"]);
+    let told = place.run_in("", &["thread"]);
     assert!(
         told.status == 0 && told.out.starts_with("views[2]"),
         "R585: {}",
         told.out
     );
-    assert!(told.help()[0].ends_with("thread --view chat"), "R585: {}", told.out);
+    assert!(told.help()[0].ends_with("thread --view <view>"), "R585: {}", told.out);
     assert!(place.run(&["datum"]).out.starts_with("datums["), "R584");
 }
 
@@ -698,7 +718,7 @@ fn every_command_that_is_offered_is_done() {
             ]
         })
         .collect();
-    let many = json!({ "do": "capture", "by": me, "datums": facts });
+    let many = json!({ "do": "capture", "view": "chat", "by": me, "datums": facts });
     place.run(&["do", &many.to_string()]).done();
     let asked: &[&[&str]] = &[
         &["fact", "show", &thread],

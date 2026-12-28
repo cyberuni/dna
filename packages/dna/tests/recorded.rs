@@ -402,7 +402,7 @@ fn anybody_removes_a_view_and_brings_it_back() {
             .collect::<Vec<_>>()
     };
     for view in [&bare, &mission] {
-        let itself = json!({ "do": "remove", "datum": view, "by": bo, "view": view });
+        let itself = json!({ "do": "remove", "datum": view, "by": bo, "fixed_view": view });
         assert_eq!(both.refused(itself), "view-in-use", "R1137");
         let removed = both.ask(json!({ "do": "remove", "datum": view, "by": bo }));
         assert_eq!(removed["taken_away"], json!([view]), "ask#R1147");

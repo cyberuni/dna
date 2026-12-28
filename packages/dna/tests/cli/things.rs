@@ -363,7 +363,7 @@ fn the_only_view_needs_no_name_and_with_several_a_datum_is_shown_as_captured() {
     };
     let told = place.run(&["datum", "add", "Ann", "age=30", "--by", "Ada"]);
     follow(&told);
-    let ann = text(&place.json(&["datum", "show", "Ann"])["datum"]);
+    let ann = text(&place.json(&["datum", "show", "Ann", "--all"])["datum"]);
     place.run(&["view", "add", "other", "--by", &me]).done();
     let told = place.run(&["datum", "show", &ann]);
     assert!(told.out.contains("no view is named"), "R1048: {}", told.out);
@@ -408,7 +408,7 @@ fn datum_alone_shows_the_newest_things_and_notes() {
     let told = ada.run(&["datum"]);
     let rows = table(&told.out, "datums");
     assert!(
-        told.out.starts_with("datums[3]{datum,name,says,by,recorded_at}:"),
+        told.out.starts_with("datums[4]{datum,name,says,by,recorded_at}:"),
         "R1049: {}",
         told.out
     );
@@ -427,7 +427,7 @@ fn datum_alone_shows_the_newest_things_and_notes() {
     assert!(told.out.starts_with("datums[30]"), "R1049: {}", told.out);
     let next = told.help().into_iter().find(|one| one.contains("--before")).unwrap();
     let rest = ada.follow(&next);
-    assert_eq!(table(&rest.out, "datums").len(), 14, "R1049: {}", rest.out);
+    assert_eq!(table(&rest.out, "datums").len(), 15, "R1049: {}", rest.out);
     ada.follow_all(&told);
     ada.follow_all(&rest);
 }
@@ -437,7 +437,7 @@ fn datum_alone_shows_the_newest_things_and_notes() {
 fn a_form_that_went_is_refused_with_the_one_of_today() {
     let ada = Ada::new();
     let ann = ada.add(&["Ann", "--alias", "ann"]);
-    let capture = json!({ "by": ada.me, "datums": [{ "content": "x" }] }).to_string();
+    let capture = json!({ "by": ada.me, "view": "chat", "datums": [{ "content": "x" }] }).to_string();
     for (typed, offered) in [
         (&["datum", "get", "ann"][..], "datum show ann "),
         (&["datum", "get", &ann, "ann"], "datum show"),
@@ -477,7 +477,7 @@ fn a_form_that_went_is_refused_with_the_one_of_today() {
             told.out
         );
         for one in help {
-            let next = ada.place.follow(&one, &ada.me);
+            let next = ada.place.follow_in("chat", &one, &ada.me);
             assert_eq!(next.status, 0, "R1050: {typed:?}: {one}: {}", next.out);
         }
     }
@@ -555,9 +555,6 @@ fn what_dna_did_not_look_at_is_said_or_offered() {
     ada.follow_all(&told);
     ada.follow_all(&ada.run(&["datum", "show", &kept]));
     assert!(ada.done(&["datum"]).contains("Ann is well"), "R1039");
-    ada.done(&["view", "add", "second", "--by", &ada.me]);
-    let told = ada.place.run(&["datum", "add", "Ann", "--by", &ada.me]).done();
-    assert!(told.contains("did not look for others"), "R1045: {told}");
 }
 
 /// R1044: a link has a column of its own, wherever a value is shown.
@@ -1031,11 +1028,12 @@ fn a_fact_of_no_scope_is_told_as_it_is_there() {
 fn more_than_dna_looks_at_is_never_left_unsaid() {
     let ada = Ada::new();
     let doing = ada.add(&["Doing"]);
-    // Nobody whom the view includes.
-    let other = ada.add(&["Zoe"]);
-    let link = |by: &str, many: usize| {
-        let one = json!({ "connects": { "subject": ada.me, "field": "text", "value": doing } });
-        let all = json!({ "by": by, "datums": vec![one; many] });
+    // What links to it from something that is only in another view is not seen here.
+    ada.place.run(&["view", "add", "other", "--by", "Ada"]).done();
+    let other = ada.add(&["Zoe", "--view", "other"]);
+    let link = |of: &str, many: usize| {
+        let one = json!({ "connects": { "subject": of, "field": "text", "value": doing } });
+        let all = json!({ "by": ada.me, "view": "other", "datums": vec![one; many] });
         ada.done(&["do", &captured(&all.to_string())]);
     };
     // One argument of a command holds no more of them.
@@ -1149,7 +1147,7 @@ fn a_search_by_alias_finds_no_thing_by_its_name() {
         { "key": "led", "content": "Carl", "connects": { "subject": "#other", "field": "text" } },
         { "connects": { "alias": "#led", "of": "#it" } },
     ]);
-    let capture = serde_json::json!({ "do": "capture", "by": ada.me, "datums": datums });
+    let capture = serde_json::json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": datums });
     ada.done(&["do", &capture.to_string()]);
     let search = |alias: &str| {
         let facts = serde_json::json!([{ "field": "alias", "content": alias }]);

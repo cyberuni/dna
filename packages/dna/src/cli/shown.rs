@@ -1,6 +1,6 @@
 //! What an answer shows as TOON and as text: the few parts of each item, or all of them with `--full`.
 
-use super::steps::{called, written, Steps, IDENTITY, NAME, TEXT};
+use super::steps::{called, written, Steps, IDENTITY, NAME, TEXT, VIEW};
 use crate::service::{for_a_reader, has_word};
 use serde_json::{json, Map, Value};
 
@@ -403,9 +403,11 @@ fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
             shown.steps.offer(&["thread", "read", &first], view);
             shown
                 .steps
-                .offer(&["thread", "post", &first, TEXT, "--by", IDENTITY], view);
+                .offer(&["thread", "post", &first, TEXT, "--by", IDENTITY], view.or(Some(VIEW)));
         }
-        None => shown.steps.offer(&["datum", "add", NAME, "--by", IDENTITY], view),
+        None => shown
+            .steps
+            .offer(&["datum", "add", NAME, "--by", IDENTITY], view.or(Some(VIEW))),
     }
 }
 

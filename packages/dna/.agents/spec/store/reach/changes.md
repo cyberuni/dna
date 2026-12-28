@@ -2010,6 +2010,8 @@ The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. 
 
 The names of fields, 2026-12-28 (decisions#D254): The third of the [three refusals](https://github.com/cyberuni/dna/issues/161#issuecomment-8145884102) for the types of fields. Updated: text.
 
+The names of fields, 2026-12-28 (decisions#D254): `due=..2026` is a text today and becomes a range with D242, so it is refused as well. Decided by the coordinating agent. Updated: text.
+
 ## R1076
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

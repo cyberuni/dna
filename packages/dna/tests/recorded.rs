@@ -573,14 +573,16 @@ fn a_fixed_view_that_is_not_there_is_refused_beside_a_named_one() {
 #[test]
 fn a_view_stays_one_when_what_makes_it_a_view_is_gone() {
     let typing = |of: &str| json!({ "typed": of, "type": "view" });
-    let ways: [&dyn Fn(&str, &str) -> Value; 5] = [
-        &|by, typed| json!({ "do": "remove", "datum": typed, "by": by, "view": "main" }),
-        &|by, typed| json!({ "do": "erase", "datums": [typed], "by": by }),
-        &|by, typed| json!({ "do": "erase", "datums": [typed], "what": "whole", "by": by }),
-        &|by, typed| json!({ "do": "capture", "by": by, "view": "main", "datums": [{ "connects": { "withdraws": typed } }] }),
-        &|by, typed| json!({ "do": "capture", "by": by, "view": "main", "datums": [{ "connects": { "replaces": typed } }] }),
-    ];
-    for way in ways {
+    let ways = |by: &str, typed: &str| {
+        [
+            json!({ "do": "remove", "datum": typed, "by": by, "view": "main" }),
+            json!({ "do": "erase", "datums": [typed], "by": by }),
+            json!({ "do": "erase", "datums": [typed], "what": "whole", "by": by }),
+            json!({ "do": "capture", "by": by, "view": "main", "datums": [{ "connects": { "withdraws": typed } }] }),
+            json!({ "do": "capture", "by": by, "view": "main", "datums": [{ "connects": { "replaces": typed } }] }),
+        ]
+    };
+    for way in 0..5 {
         let mut both = Both::new();
         both.view("main", None);
         let ada = both.last()["by"].as_str().unwrap().to_owned();
@@ -588,7 +590,7 @@ fn a_view_stays_one_when_what_makes_it_a_view_is_gone() {
             { "key": "crew", "content": "crew" }, { "key": "is", "connects": typing("#crew") },
         ] }));
         let [crew, is] = ["crew", "is"].map(|key| made["keys"][key].as_str().unwrap().to_owned());
-        let request = way(&ada, &is);
+        let request = ways(&ada, &is)[way].clone();
         both.ask(request.clone());
         both.takes(&ada, &crew);
         both.say(&ada, Some("crew"));

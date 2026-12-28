@@ -32,7 +32,7 @@ async function start() {
 		// An issue mentions several others, and has several notes. They do not contradict each other.
 		const [{ id }] = (await ask({ do: 'views' })).views
 		const several = await Promise.all(['mentions', 'note'].map((field) => find(`field:${field}`)))
-		const rules = several.map((field) => ({ connects: { view: id, reads: field, 'by rule': 'every' } }))
+		const rules = several.map((field) => ({ connects: { view: id, reads: field, 'by rule': 'dna:every' } }))
 		await ask({ do: 'capture', by, datums: rules, view: 'work' })
 	}
 	const [{ includes }] = (await ask({ do: 'views' })).views
@@ -115,7 +115,8 @@ const called = (field) => field.replace(/^dna:/, '')
 async function show(alias) {
 	const { facts, names } = await stateOf(await wanted(alias))
 	for (const [field, all] of facts) {
-		for (const fact of all) console.log(`${called(names[field] ?? field)}: ${fact.content ?? names[fact.connects.value[0]]}`)
+		for (const fact of all)
+			console.log(`${called(names[field] ?? field)}: ${fact.content ?? names[fact.connects.value[0]]}`)
 	}
 }
 

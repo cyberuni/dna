@@ -13,13 +13,22 @@ export function store() {
 	const folder = mkdtempSync(join(tmpdir(), 'dna-browse-'))
 	const env = { ...process.env, DNA_STORE: join(folder, 'a.dna'), HOME: folder }
 	const run = (...args) => execFileSync(program, args, { env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })
-	// Something is recorded in the view that the request names, and nearly all of it is in `chat` here.
+	// Something is recorded in the view that the request names. Nearly all of it is in the first view here.
+	let first
 	const isRecorded = (request) => ['capture', 'post'].includes(request.do) && !('view' in request)
-	const ask = (request) =>
-		JSON.parse(run('do', JSON.stringify(isRecorded(request) ? { ...request, view: 'chat' } : request), '--format', 'json'))
+	const ask = (request) => {
+		const sent = isRecorded(request) ? { ...request, view: first } : request
+		const answer = JSON.parse(run('do', JSON.stringify(sent), '--format', 'json'))
+		if (request.do === 'new-view') first ??= request.name
+		return answer
+	}
+	// No view is taken for a person, so an address names one (R633).
+	const inView = (page) =>
+		first && !/[?&]view=/.test(page) ? `${page}${page.includes('?') ? '&' : '?'}view=${first}` : page
 	const door = () => JSON.parse(readFileSync(`${env.DNA_STORE}.door`, 'utf8'))
 	return {
 		ask,
+		inView,
 		run,
 		open: (...page) =>
 			run('open', '--no-browser', '--format', 'text', ...page)
@@ -61,7 +70,7 @@ export function story({ ask }) {
 	}).keys
 	ask({ do: 'capture', by: bot, datums: [{ content: 31, connects: { subject: made.eve, field: made.age } }] })
 	// The application says that an age is one value, so two that hold are a disagreement.
-	ask({ do: 'capture', by: ann, datums: [{ connects: { view, reads: made.age, 'by rule': 'current' } }] })
+	ask({ do: 'capture', by: ann, datums: [{ connects: { view, reads: made.age, 'by rule': 'dna:current' } }] })
 	ask({ do: 'edit', fact: made.moved, content: 'Rome', meaning: 'recorded wrongly', by: ann, view: 'chat' })
 	const first = ask({ do: 'post', thread: made.thread, text: 'Shall we ship?', by: ann })
 	const second = ask({

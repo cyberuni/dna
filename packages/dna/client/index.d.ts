@@ -508,7 +508,7 @@ interface Named {
 
 /** What each request is answered with. */
 export interface Answers {
-	about: { store: string; last: Recording | null; runner: Id | null } & Named
+	about: { store: string; last: Recording | null } & Named
 	check: {
 		whole: boolean
 		/** How many datums were looked at. */

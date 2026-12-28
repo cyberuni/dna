@@ -463,7 +463,7 @@ fn an_erasure_names_the_copies_that_may_hold_the_content() {
     let capture = |datums: Vec<NewDatum>| Capture {
         datums,
         by: Some(me.into()),
-        view: view,
+        view,
         ..Default::default()
     };
     store.capture(&capture(forged.into()), NOW).unwrap();

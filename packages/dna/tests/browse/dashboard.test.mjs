@@ -21,10 +21,11 @@ async function opened(at, fill = story) {
 	const told = fill(dna)
 	const page = await browser.page()
 	await page.size(1000, 800)
-	await page.go(dna.open(...(at ? [`#${at(told)}`] : [])))
+	await page.go(dna.open(...(at ? [`#${dna.inView(at(told))}`] : [])))
 	const { port } = dna.door()
-	const visit = (to) => page.run(`void (location.hash = ${JSON.stringify(to)})`)
-	return { dna, told, page, visit, origin: `http://127.0.0.1:${port}` }
+	const go = (to) => page.run(`void (location.hash = ${JSON.stringify(to)})`)
+	const visit = (to) => go(dna.inView(to))
+	return { dna, told, page, go, visit, origin: `http://127.0.0.1:${port}` }
 }
 const datum = (id, query = '') => `/datum/${id}${query}`
 const main = 'document.getElementById("main").innerText'
@@ -85,7 +86,7 @@ test('a datum is shown whole, and everything on it leads on (R608 to R617, R664)
 	await page.until(has('erased'))
 	await visit(datum(told.empty))
 	await page.until(has('empty text'))
-	await visit(datum('subject'))
+	await visit(datum('dna:subject'))
 	await page.until(has('part of the starting vocabulary'))
 })
 
@@ -129,7 +130,11 @@ test('several values with no rule are shown with who said each, and not as a dis
 					{ content: 'tea', connects: { subject: '#shop', field: 'dna:name' } },
 				],
 			}).keys
-			ask({ do: 'capture', by: you, datums: [{ content: 'coffee', connects: { subject: made.shop, field: 'dna:name' } }] })
+			ask({
+				do: 'capture',
+				by: you,
+				datums: [{ content: 'coffee', connects: { subject: made.shop, field: 'dna:name' } }],
+			})
 			return made
 		},
 	)
@@ -145,7 +150,7 @@ test('what an answer is unsure of is said beside its field, each in its own word
 		({ shop }) => datum(shop),
 		({ ask }) => {
 			const { by, view } = ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
-			const rule = (field, rule) => ({ connects: { view, reads: field, 'by rule': rule } })
+			const rule = (field, rule) => ({ connects: { view, reads: field, 'by rule': `dna:${rule}` } })
 			const about = (field, content, more) => ({ content, connects: { subject: '#shop', field, ...more } })
 			const told = ask({
 				do: 'capture',
@@ -195,7 +200,7 @@ test('what an answer is unsure of is said beside its field, each in its own word
 })
 
 test('an alias and an identity lead to a datum, and a wrong one is told apart (R608, R622)', async () => {
-	const { told, page } = await opened()
+	const { told, page } = await opened(() => '/changes')
 	const find = async (words) => {
 		await page.run('document.getElementById("find-text").value = ""')
 		await page.type('#find-text', words)
@@ -244,7 +249,7 @@ test('what a person types is not lost while a page is still read (R608, R659)', 
 })
 
 test('the last thing that a person looked for is the one that is shown (R608, R622)', async () => {
-	const { told, page, visit } = await opened()
+	const { told, page, visit } = await opened(() => '/changes')
 	await page.sees('erasure')
 	await late(page, 'people/eve', 700)
 	await find(page, 'people/eve')
@@ -367,8 +372,7 @@ test('settings are in the address, mark what they change, and lead back (R623 to
 		'World time',
 		'Scopes',
 		'Who counts',
-		'ann',
-		'bot',
+		'everyone in the view',
 		'Default: now',
 	])
 		assert.ok(bar.includes(words), words)
@@ -686,6 +690,10 @@ test('a post that cannot be shown, or is not possible, says so first (R654 to R6
 	await page.until(has('Then run the checks.'))
 	await page.type('#other', 'a stranger')
 	await page.click('This is me')
+	await page.sees('You are a stranger')
+	// What is posted is in the view, so a page of all that the view has shows it, whoever says it (store#R1200).
+	assert.ok(!(await page.run(has('will not show the message'))))
+	await visit(`/thread/${told.thread}?only=${encodeURIComponent(told.bot)}`)
 	await page.until(has('will not show the message'))
 	await visit(`/thread/${told.thread}?recorded_by=${encodeURIComponent(told.first)}`)
 	await page.until(has('Nothing can be posted or marked on a page of the past'))
@@ -756,15 +764,16 @@ test('a long thread opens at its newest hundred, and an edited message says so (
 })
 
 test('without a view datums are shown as captured, and nothing else is (R633, R641, R665 to R667)', async () => {
-	const { dna, page, visit } = await opened(undefined, () => {})
+	const { dna, page, go } = await opened(undefined, () => {})
 	await page.until(has('Nothing has been captured in this store yet.'))
-	await visit('/threads')
+	await go('/threads')
 	await page.until(has('A view is needed'))
 	const { by: ann } = dna.ask({ do: 'new-view', name: 'one', by: 'ann', include: ['ann'] })
-	await visit('/changes')
+	await go('/changes')
 	await page.until(has('capture'))
-	await visit('/threads')
-	await page.until(has('There is no thread here'))
+	// The only view is not taken for the person either.
+	await go('/threads')
+	await page.until(has('Choose a view'))
 	dna.ask({ do: 'new-view', name: 'two', by: ann, include: [ann] })
 	await page.run('location.reload()')
 	await page.until(has('Choose a view'))
@@ -948,6 +957,7 @@ test('what a person does on a page is recorded in the view that it shows (R1257)
 		(own) => {
 			const made = story(own)
 			own.ask({ do: 'new-view', name: 'other', by: made.ann, include: [made.ann], view: 'chat' })
+			own.ask({ do: 'change-view', view: 'chat', by: made.ann, include: ['other'] })
 			return made
 		},
 	)
@@ -1211,4 +1221,22 @@ test('the inbox shows the first 50 of each part, and says that there are more (R
 	const shown = await page.run(main)
 	assert.ok(shown.includes('question 0.') && shown.includes('question 49.') && !shown.includes('question 50.'))
 	assert.equal(await page.run('document.querySelectorAll("#main li.card").length'), 100)
+})
+
+test('a thread says that messages are not in the view, also when it shows none (R1287)', async () => {
+	const { dna, told, page, go } = await opened(({ thread }) => `/thread/${thread}`)
+	const outside = 'has messages that are not in the view'
+	await page.until(has('Then run the checks.'))
+	assert.ok(!(await page.run(has(outside))))
+	const { ann, thread } = told
+	dna.ask({ do: 'new-view', name: 'other', by: ann, view: 'chat' })
+	dna.ask({ do: 'post', thread, text: 'Said elsewhere', by: ann, view: 'other' })
+	await page.until(has(outside))
+	assert.ok(!(await page.run(has('Said elsewhere'))))
+	await go(`/thread/${thread}?view=other`)
+	await page.until(`${has('Said elsewhere')} && ${has(outside)}`)
+	dna.ask({ do: 'new-view', name: 'empty', by: ann, view: 'chat' })
+	await go(`/thread/${thread}?view=empty`)
+	await page.until(`${has('This thread has no message on this page.')} && ${has(outside)}`)
+	assert.deepEqual(page.errors, [])
 })

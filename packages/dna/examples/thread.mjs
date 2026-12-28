@@ -32,7 +32,14 @@ async function start() {
 		],
 	})
 	await ask({ do: 'post', thread: keys.thread, by: planner, view: 'talk', text: 'We launch on Friday.' })
-	await ask({ do: 'post', thread: keys.thread, by: planner, view: 'talk', text: 'Write the release notes.', direction: true })
+	await ask({
+		do: 'post',
+		thread: keys.thread,
+		by: planner,
+		view: 'talk',
+		text: 'Write the release notes.',
+		direction: true,
+	})
 	return { you, planner, builder, thread: keys.thread }
 }
 

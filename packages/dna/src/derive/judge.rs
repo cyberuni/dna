@@ -66,8 +66,8 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
         })
     }
 
-    /// The network at the moment of the question.
-    pub fn now(&self) -> &Reader<'n, N> {
+    /// The network at the moment of the question, in its view.
+    pub fn in_view(&self) -> &Reader<'n, N> {
         &self.asked
     }
 

@@ -1524,7 +1524,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
             steps.offer(&["store", "show"], None);
             steps.offer(&["store", "check"], None);
             // A copy is made by somebody the store holds, and a new store holds nobody.
-            if !answer["runner"].is_null() {
+            if !answer["last"].is_null() {
                 steps.offer(&["store", "copy", FILE, "--by", IDENTITY], None);
             }
         }

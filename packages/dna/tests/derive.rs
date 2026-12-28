@@ -585,8 +585,9 @@ fn whoever_recorded_it_changes_a_report() {
         view: other,
         ..Default::default()
     };
-    w.store.capture(&capture, w.now).unwrap();
+    let said = w.store.capture(&capture, w.now).unwrap().ids()[0];
     assert_eq!(w.state(on_claim), Stale, "R813");
+    assert!(w.found(Some(&[said])).contains(&on_claim), "R813, R829");
 }
 
 #[test]

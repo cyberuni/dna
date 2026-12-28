@@ -7,11 +7,7 @@ export function noView(screen) {
 	if (!screen.views.length) {
 		return [
 			el('h1', {}, 'A view is needed'),
-			el(
-				'p',
-				{},
-				'A view says what is seen and how fields are read. This store has none yet. To set one up, run:',
-			),
+			el('p', {}, 'A view says what is seen and how fields are read. This store has none yet. To set one up, run:'),
 			el('p', { class: 'id' }, 'dna init --by <your name>'),
 		]
 	}

@@ -3,7 +3,22 @@
 import { asked, scopesOf, write } from './address.js'
 import { ask } from './ask.js'
 import { beforeButton, moments, thenLink } from './moments.js'
-import { connects, content, el, fill, know, link, linkRole, nameOf, note, quiet, recording, tag, text, time } from './show.js'
+import {
+	connects,
+	content,
+	el,
+	fill,
+	know,
+	link,
+	linkRole,
+	nameOf,
+	note,
+	quiet,
+	recording,
+	tag,
+	text,
+	time,
+} from './show.js'
 import { noView } from './view.js'
 
 export const settings = 'all'
@@ -44,8 +59,7 @@ export async function open(screen) {
 					? ['state', states, () => holds(screen, states)]
 					: ['state', 'waits', waits('Reading what holds for it…')],
 			...roles.flatMap((role) => {
-				if (!attached.has(role))
-					return [[`role ${role}`, 'waits', waits(`Reading what connects it as ${role}…`)]]
+				if (!attached.has(role)) return [[`role ${role}`, 'waits', waits(`Reading what connects it as ${role}…`)]]
 				const answers = attached.get(role).filter((one) => one.datums.length || one.more)
 				if (!answers.length) return []
 				return [

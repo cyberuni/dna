@@ -326,7 +326,6 @@ fn about(answer: &Value, shown: &mut Shown<'_>) {
             json!({ "point": last["id"], "recorded_at": last["recorded_at"], "by": who(answer, &last["by"]) }),
         ),
     }
-    shown.put("runner", who(answer, &answer["runner"]));
     shown.steps.offer(&["view", "list"], None);
     shown.steps.offer(&["change", "recent"], None);
 }

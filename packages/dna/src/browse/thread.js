@@ -92,7 +92,8 @@ export async function open(screen) {
 						scopes.length > 1 && el('h2', {}, one.scope ? link(one.scope) : 'In no scope'),
 						el('ol', { class: 'plain', 'aria-label': 'Messages, the newest last' }),
 						el('p', {}, 'This thread has no message on this page.'),
-						one.members_outside && note('', 'This thread has messages that are not in the view, so they are not shown.'),
+						one.members_outside &&
+							note('', 'This thread has messages that are not in the view, so they are not shown.'),
 					),
 			]),
 		)
@@ -243,7 +244,11 @@ function compose(screen, scopes, posted) {
 						note(
 							'',
 							'This page does not count what this person says, so it will not show the message. ',
-							el('a', { href: write({ ...screen, settings: { ...given, only: undefined } }) }, 'Count everyone in the view'),
+							el(
+								'a',
+								{ href: write({ ...screen, settings: { ...given, only: undefined } }) },
+								'Count everyone in the view',
+							),
 						),
 					],
 	})

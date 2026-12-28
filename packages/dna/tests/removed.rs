@@ -478,11 +478,11 @@ fn check_world(seed: u64, store: Box<dyn Store>) {
             }
         };
         let removes: Vec<String> = told["removes"].as_array().unwrap().iter().map(text).collect();
-        for view in 0..2 {
+        for (view, before) in before.iter().enumerate() {
             let gone = gone_in(&world, view, &removes);
             let is_partly = removes.iter().any(|one| !gone.contains_key(one));
             for (question, now) in world.answers(view) {
-                let was = &before[view][&question];
+                let was = &before[&question];
                 let asked: Value = serde_json::from_str(&question).unwrap();
                 let context = format!("{context}\nview {view}: {question}{}", short(was, &now));
                 if gone.is_empty() && !is_partly {

@@ -157,6 +157,7 @@ impl Loader {
             view: self.view,
             fixed_view: None,
             unless: vec![],
+            changes: None,
         });
         if self.next - self.waiting_from >= BATCH as u64 {
             self.flush();

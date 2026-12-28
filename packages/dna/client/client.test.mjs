@@ -187,7 +187,9 @@ test('it goes on when the service stopped, and nothing is done twice (R540)', as
 	const { by } = await ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
 	for (let at = 0; at < 5; at++) {
 		stop()
-		await Promise.all([0, 1, 2].map((one) => ask({ do: 'capture', by, view: 'x', datums: [{ content: at * 3 + one }] })))
+		await Promise.all(
+			[0, 1, 2].map((one) => ask({ do: 'capture', by, view: 'x', datums: [{ content: at * 3 + one }] })),
+		)
 	}
 	const { changes } = await ask({ do: 'changes' })
 	const said = changes.slice(1).map((change) => change.datums[0].content)
@@ -524,7 +526,8 @@ test('a stranger takes no note away by calling it a view', async () => {
 	for (const typedFirst of [false, true]) {
 		const [note] = (await ask({ do: 'capture', by, view: 'main', datums: [{ content: 'tea' }] })).ids
 		const said = [{ connects: { removes: note } }, { connects: { typed: note, type: 'dna:view' } }]
-		await ask({ do: 'capture', by: bo, view: 'main', datums: typedFirst ? said.reverse() : said })
+		const taking = ask({ do: 'capture', by: bo, view: 'main', datums: typedFirst ? said.reverse() : said })
+		await assert.rejects(taking, { cause: 'typed-as-view' })
 		const newest = await ask({ do: 'newest', asked: { view: 'main' } })
 		assert.ok(JSON.stringify(newest).includes(note))
 	}

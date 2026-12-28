@@ -710,6 +710,8 @@ What comes back, 2026-12-28 (decisions#D281): the coordinating agent decided tha
 
 Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): the coordinating agent decided it, a rethink: one rule for what is named cannot fit things and sayings alike, because a summary by Ada kept a wrong value of Bot in place. Updated: text.
 
+Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J254: it was not said whose thing keeps its aliases and its name. Updated: text.
+
 ## R1341
 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D281): the owner agreed to the command (Q120). Added.
@@ -727,3 +729,5 @@ Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the ow
 What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). The answer names them. Updated: text.
 
 Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J253: the preview told values and things only, and not what comes or goes by an inclusion, an exclusion, or a merge. Updated: text.
+
+Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J257 and J258: how many are in doubt or stale afterwards is told, and that the answer follows no further what comes of the removal. Updated: text.

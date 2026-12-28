@@ -435,3 +435,5 @@ Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions
 What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). Updated: text.
 
 Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J253: one table for all that is different then, with a word for each kind. Updated: text.
+
+Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J257: a line for how many are in doubt or stale afterwards. Updated: text.

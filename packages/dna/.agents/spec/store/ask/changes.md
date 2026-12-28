@@ -824,6 +824,8 @@ Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J13: The same s
 
 The commands on views, 2026-12-28 (decisions#D266): A condition can name a content, so that a list can leave out what has a value. Updated: text.
 
+The commands on views, round 1 of the judge, 2026-12-28 (decisions#D266): J139: one rule for what a content fits, the one of a search. Updated: text.
+
 ## R295
 
 decisions#D87

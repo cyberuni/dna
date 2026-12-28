@@ -1470,7 +1470,7 @@ What would change it: people who take the note for a refusal.
 
 **D263. One rule for a `DNA_VIEW` that the store does not hold.** Agent, on 2026-12-28, proposed on [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8139831391), assumed.
 `datum` alone refused it, and `fact` alone passed over it. Now a command that would use the view refuses, and each other one works and says it in a note (commands#R883). Otherwise a person finds the mistake only at the next command. `store copy` is one of those that work, because a copy is of the whole store.
-What never asks the store for a view, such as `update`, says nothing, because it would have to start a service for the note. `do` says nothing, because it sends what was written.
+What never asks the store for a view, such as `update`, says nothing, because it would have to start a service for the note. `do` says nothing, because it sends what was written. A command with `--all` is refused too, because it takes the rules for reading fields from the view in use.
 It answers Q201: `dna datum` in a new store with `DNA_VIEW=work` is refused, and offers `init`. The view that was named is not there, whatever else is.
 Alternative: every command refuses, by which `view list` could not help to find the right name.
 What would change it: scripts that read the note as a failure.
@@ -1486,9 +1486,9 @@ A store that is there keeps the name of its first view, and that view is built i
 What would change it: nothing that is known.
 
 **D266. `set show` leaves out by a value, and shows what was taken off.** Agent, on 2026-12-28, assumed. The first was proposed on [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8140936822), and the second is [dna#207](https://github.com/cyberuni/dna/issues/207).
-`--without state=done` was refused, though it is what somebody would type. So `--without` takes a field, or a field and a value, as `fact add` writes them, and `--without-field` goes. The condition as JSON is for programs. One can now name a content too (ask#R294), or a command would have to filter by itself, and a part of a long list would have holes.
+`--without state=done` was refused, though it is what somebody would type. So `--without` takes a field, or a field and a value, as `fact add` writes them, and `--without-field` goes. The condition as JSON is for programs. One can now name a content too (ask#R294), or a command would have to filter by itself, and a part of a long list would have holes. It fits as in a search, so there is one rule for when two values are equal.
 With `--history` the list has a second table with who put a thing there and who took it off, in the form that `view show --history` has. No question is new for that, because `connecting` gives these memberships already. A history of a past moment, and one of an outline, are left out.
-A history that shows a removed view or list offers the command that shows what was in it (commands#R1314), as was agreed with D174.
+A history that shows a removed view or list offers the command that shows what was in it (commands#R1314), as was agreed with D174, and beside it the one that brings it back.
 Q203 is answered by this and by commands#R574: the point of `change list` goes after `--after`.
 Not done: `datum show --history` does not add former lists to `member_of`.
 Alternatives: former members between the others with a mark, by which a program that counts rows counts wrong.
@@ -1502,7 +1502,7 @@ What would change it: the playbooks, if they get worse without it.
 
 **D268. Nothing new is recorded with `may_erase`, and an inclusion can have an end.** Agent, on 2026-12-28, assumed.
 Anybody may erase since D222, so a view that says `may_erase` promises a guard that is not there. It is refused in a new capture, and goes from the table of `spec.md`. DNA still knows the word, because an older store can hold it (store#R1294).
-An inclusion with `ends_at` was reported to have no effect. Since the switch it has one, by the rule for all that a view says (store#K61, store#K72). It was tried on 2026-12-28: one with an end in 2020 includes nothing, and one with an end in 2999 does. So it is not refused, and `view show` tells the end as `until`. No command sets one.
+An inclusion with `ends_at` was reported to have no effect. Since the switch it has one, by the rule for all that a view says (store#K61, store#K72). It was tried on 2026-12-28: one with an end in 2020 includes nothing, and one with an end in 2999 does. So it is not refused, and `view show` tells the end as `until`. Once it is over, its history tells only until when, because nobody ended it. No command sets one.
 Alternative: to refuse the end, which would be an exception to how everything else ends.
 What would change it: nothing that is known.
 
@@ -1511,6 +1511,12 @@ Against it speaks what the owner said later (D264), and that a mistyped name mak
 The name of a view includes the view and makes nothing new. The name of a removed view is refused, where `view change` made a new datum of it.
 Alternative: to refuse it with `"Tomm" does not exist` and to offer `datum add`, which the agent recommends.
 What would change it: the answer of the owner to Q230 of the spec of views.
+
+**D270. What is offered can be run as it stands.** Agent, on 2026-12-28, assumed.
+The judge found two offers that would be refused. `view show` offered `set show` of a removed list without a view, and `fact` alone offered commands that a wrong `DNA_VIEW` refuses. Both are one rule, and commands#R583 says it for all offers: a step carries what it needs from the command that offers it, and works with the settings that are there.
+With a wrong `DNA_VIEW`, what unsets it comes first, because that mends the cause. The other steps name a view, so they work also for who passes over the first.
+Alternative: a rule for each command that offers something, by which each new offer can be wrong again.
+What would change it: an offer that nobody can make so that it works.
 
 ## Known tensions
 

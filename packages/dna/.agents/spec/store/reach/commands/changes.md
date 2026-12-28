@@ -312,6 +312,8 @@ Review of the switch, 2026-12-27 (decisions#D230): a name that is found only out
 
 Second review of the switch, 2026-12-28 (decisions#D230): F14: as R1285. Updated: text.
 
+The commands on views, round 1 of the judge, 2026-12-28 (decisions#D270): J230 and J232: one rule for all offers. They carry what they need, and a wrong `DNA_VIEW` refuses none. Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -528,6 +530,8 @@ After the first reading of the switch, 2026-12-27 (decisions#D229): R1181 says i
 
 The commands on views, 2026-12-28 (decisions#D263): One rule in place of a list of the commands that pass over it. Updated: text.
 
+The commands on views, round 1 of the judge, 2026-12-28 (decisions#D263): J233: `--all` takes the rules from the view in use. Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -733,6 +737,8 @@ Cold judge, 2026-12-27, a new judge, second round (F9): the hint of R999 was cit
 ## R1314
 
 The commands on views, 2026-12-28 (decisions#D266): Agreed with Q179 of dna#161, and left for this step. Added.
+
+The commands on views, round 1 of the judge, 2026-12-28 (decisions#D266): J231: both commands are offered, and it is said here only. Updated: text.
 
 ## Q201
 

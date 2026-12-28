@@ -1174,6 +1174,8 @@ Review of the switch, 2026-12-27 (decisions#D228): F11: nobody set up the view o
 
 The commands on views, 2026-12-28 (decisions#D261): The kind of each, the views that include it, and an end that an inclusion has. Updated: text.
 
+The commands on views, round 1 of the judge, 2026-12-28 (decisions#D268): J138: nobody ended what ran out by its own end. Updated: text.
+
 ## K61
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The agent's words, so that nobody takes the definition for what DNA does today.
@@ -1947,6 +1949,8 @@ The switch, 2026-12-27 (decisions#D228): The owner answered Q197 of dna#161 with
 The switch, 2026-12-28 (decisions#D228): The owner chose the name (Q210): `dna:` is for what comes with the program and is only read, and the erasures of a store are the record of that one store. Updated: text.
 
 The commands on views, 2026-12-28 (decisions#D261): `view list` shows it. No rule counts it, as before. Updated: text.
+
+The commands on views, round 1 of the judge, 2026-12-28 (decisions#D261): J137: `view` and `dna` alone show it too, since they show the views as `view list` does. Updated: text.
 
 ## R1278
 

@@ -252,42 +252,46 @@ impl Erase {
     /// datums (reach#R1281). What was meant can be in the field of DNA, and nobody is to think that it is gone.
     fn fields_of(&self, names: &Names<'_>, ids: &[String], request: &Value) -> Result<Vec<String>, Stop> {
         let mut fields = vec![];
-        let mut empty: Vec<(WordBeside, &String)> = vec![];
+        let mut said = vec!["Nothing was erased".to_owned()];
+        let mut unknown = None;
         let mut instead = self.fields.clone();
         for (at, text) in self.fields.iter().enumerate() {
             let Some(beside) = WordBeside::of(text, None) else {
                 fields.push(names.field(text)?);
                 continue;
             };
-            let without = match names.field(text) {
+            match names.field(text) {
                 Ok(field) => {
                     let without = self.first_without(names, ids, &field, request)?;
                     fields.push(field);
-                    without
+                    let Some(without) = without else { continue };
+                    said.push(format!("{:?} has nothing in the field {text:?}", self.ids[without]));
                 }
-                Err(stop) if cause(&stop) == "not-named" => Some(0),
+                // A program can make a field without an alias. Then the thing can have a fact there all the same.
+                Err(stop) if cause(&stop) == "not-named" => {
+                    said.push(format!("No field has the alias {text:?}"));
+                    unknown = Some(&self.ids[0]);
+                }
                 Err(stop) => return Err(stop),
-            };
-            if let Some(without) = without {
-                instead[at] = beside.word().into();
-                empty.push((beside, &self.ids[without]));
             }
+            said.push(beside.stays(names, None)?);
+            instead[at] = beside.word().into();
         }
-        if empty.is_empty() {
+        if said.len() == 1 {
             return Ok(fields);
         }
-        let mut said = vec!["Nothing was erased".to_owned()];
-        for (beside, id) in &empty {
-            said.push(format!("{id:?} has nothing in the field {:?}", beside.text()));
-            said.push(beside.stays(names, None)?);
-        }
         let refused = json!({ "cause": "no-fact", "message": said.join(". ") });
-        let offered = vec![self.typed_with(&self.ids, &instead)];
+        let mut offered = vec![self.typed_with(&self.ids, &instead)];
+        if let Some(id) = unknown {
+            // It names each field that has no alias by its identity.
+            offered.push([command(&["fact", "show"]), written(&[id])].concat());
+        }
         let view = names.view_if_any().map(Into::into);
         Err(Stop::offered(refused, Told::Commands(offered, view)))
     }
 
-    /// The place of the first datum of which this field alone would erase nothing, and of which nothing is gone already.
+    /// The place of the first datum of which this field alone would erase nothing, and of which nothing is gone already. A
+    /// fact there that is also about something else stays, and the answer names it (forget#{R431, R432}).
     fn first_without(
         &self,
         names: &Names<'_>,
@@ -302,7 +306,8 @@ impl Erase {
             request["only_tell"] = true.into();
             let answer = names.ask(&request)?;
             let parts = ["erased", "already_erased", "already_dropped", "linked"];
-            if parts.iter().all(|part| is_none(&answer[part])) {
+            let stays = answer["left"].as_array().is_some_and(|left| !left.is_empty());
+            if !stays && parts.iter().all(|part| is_none(&answer[part])) {
                 return Ok(Some(at));
             }
         }

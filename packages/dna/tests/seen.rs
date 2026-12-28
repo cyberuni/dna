@@ -613,7 +613,7 @@ fn a_drop_takes_only_what_is_seen_in_the_view_in_use() {
         .ask(json!({ "do": "remove", "datum": said_there, "by": ada, "view": "scratch" }));
     assert_eq!(said.both.ask(drop.clone())["dropped"], json!([]), "forget#R416");
 
-    // It goes once both views see it: the thing and the field.
+    // It goes once both views see it: the thing and the field. The field was there only by what was taken back (F31).
     let scratch = said.both.ask(json!({ "do": "view", "view": "scratch" }))["view"].clone();
     let include = |what: &str| json!([{ "connects": { "view": scratch, "includes": what } }]);
     let (tom, job) = (include(&said.tom), include(&said.job));

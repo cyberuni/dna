@@ -245,22 +245,22 @@ fn an_erase_of_a_field_with_the_plain_name_of_a_word_never_says_that_the_word_is
     let other = ada.add(&["Other"]);
     let there = |ada: &Ada| ada.done(&["datum", "search", "secret"]).contains("Note");
     let expected = "dna datum erase Note --field dna:text";
-    let refuses = |ada: &Ada, field: &str| {
+    let refuses = |ada: &Ada, field: &str, more_offered: &[&str]| {
         for more in [&[][..], &["--yes"]] {
             let typed = [&["datum", "erase", "Note", "--field", field], more].concat();
             ada.refused(&typed, "no-fact");
             let (_, told) = said(ada, &typed);
             assert!(told.contains("Nothing was erased"), "R1281: {told}");
             assert!(told.contains("dna:text") && told.contains("stays"), "R1281: {told}");
-            assert_eq!(offered(ada, &typed), [expected], "R1281");
+            assert_eq!(offered(ada, &typed), [&[expected], more_offered].concat(), "R1281");
         }
         assert!(there(ada));
     };
     // There is no field `text` of a person yet, then one that only something else has.
-    refuses(&ada, "text");
+    refuses(&ada, "text", &["dna fact show Note"]);
     ada.done(&["fact", "add", &other, "text=mine"]);
-    refuses(&ada, "text");
-    refuses(&ada, "Text");
+    refuses(&ada, "text", &[]);
+    refuses(&ada, "Text", &[]);
     let two = ["datum", "erase", "Other", "Note", "--field", "text", "--yes"];
     ada.refused(&two, "no-fact");
     assert!(
@@ -289,4 +289,62 @@ fn an_erase_of_a_field_with_the_plain_name_of_a_word_never_says_that_the_word_is
         .contains("also mine"));
     ada.done(&["datum", "erase", "Note", "--field", "dna:text", "--yes"]);
     assert!(!there(&ada));
+}
+
+/// F30 of the review of the switch: a fact that is about something else too is in the field, stays, and is named.
+#[test]
+fn an_erase_of_a_field_names_the_fact_there_that_is_also_about_something_else() {
+    let ada = Ada::new();
+    let note = ada.add(&["Note"]);
+    let other = ada.add(&["Other", "text=mine"]);
+    let field = ada.json(&["fact", "show", &other, "text"])["facts"][0]["field"].clone();
+    let datums = json!([{ "content": "shared", "connects": { "subject": [note, other], "field": field } }]);
+    let capture = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
+    let fact = ada.json(&["do", &capture.to_string()])["ids"][0].clone();
+    for more in [&[][..], &["--yes"]] {
+        let typed = [&["datum", "erase", "Note", "--field", "text"], more].concat();
+        let answer = ada.json(&typed);
+        let left = &answer["left"];
+        assert_eq!(left.as_array().map(Vec::len), Some(1), "forget#R431: {answer}");
+        assert_eq!(left[0]["datum"], fact, "forget#R432: {answer}");
+        assert_eq!(left[0]["also_about"], json!([other]), "forget#R432: {answer}");
+        let (_, told) = said(&ada, &typed);
+        assert!(
+            told.contains("nothing") && told.contains("Other"),
+            "forget#R432: {told}"
+        );
+        assert!(!told.contains("has nothing in the field"), "forget#R431: {told}");
+        assert!(told.contains("dna:text") && told.contains("stays"), "R1281: {told}");
+    }
+    assert!(ada.done(&["fact", "show", "Note", "text"]).contains("shared"));
+}
+
+/// F32 of the review of the switch: a program made the field, and gave it no alias.
+#[test]
+fn an_erase_of_a_field_that_has_no_alias_does_not_say_that_the_field_is_empty() {
+    let ada = Ada::new();
+    let note = ada.add(&["Note"]);
+    let datums = json!([
+        { "key": "text", "content": "text" },
+        { "content": "a secret", "connects": { "subject": note, "field": "#text" } },
+    ]);
+    let capture = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
+    let field = ada.json(&["do", &capture.to_string()])["keys"]["text"].clone();
+    let field = field.as_str().unwrap();
+    let typed = ["datum", "erase", "Note", "--field", "text", "--yes"];
+    ada.refused(&typed, "no-fact");
+    let (_, told) = said(&ada, &typed);
+    assert!(!told.contains("has nothing in the field"), "R1281: {told}");
+    assert!(told.contains("No field has the alias"), "R1281: {told}");
+    let show = "dna fact show Note";
+    assert_eq!(
+        offered(&ada, &typed),
+        ["dna datum erase Note --field dna:text", show],
+        "R1281"
+    );
+
+    // What is offered names the field in a way that the command takes.
+    assert!(ada.done(&["fact", "show", "Note"]).contains(field));
+    ada.done(&["datum", "erase", "Note", "--field", field, "--yes"]);
+    assert!(!ada.done(&["fact", "show", "Note", "--history"]).contains("a secret"));
 }

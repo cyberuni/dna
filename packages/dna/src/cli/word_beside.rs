@@ -63,10 +63,6 @@ impl WordBeside {
         Ok(note)
     }
 
-    pub fn text(&self) -> &str {
-        &self.text
-    }
-
     pub fn word(&self) -> &'static str {
         self.word
     }

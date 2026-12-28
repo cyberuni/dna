@@ -246,8 +246,11 @@ impl World {
         };
         let now = START + self.captures as i64;
         let written = match self.record(&capture, now) {
-            // A case that is left out for this would say nothing about what is recorded there.
-            Err(CaptureRefusal::Asking(Refusal::NotAView(id))) => panic!("R1252: {id} is no view of a capture"),
+            // A case that is left out for this would say nothing about what is recorded there. A datum that changes the view of
+            // erasures is refused for the same cause, and rightly (store#R1277).
+            Err(CaptureRefusal::Asking(Refusal::NotAView(id))) if capture.view == Some(id) => {
+                panic!("R1252: {id} is no view of a capture")
+            }
             written => written.ok()?,
         };
         Some(self.take_in(&written))

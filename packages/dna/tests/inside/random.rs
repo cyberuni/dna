@@ -136,15 +136,6 @@ impl Maker {
         To::There(entries[entries.len() - 1 - self.dice.roll(near)])
     }
 
-    /// Whether it takes back something that a view rests on, however far.
-    fn is_of_a_view(&self, at: At) -> bool {
-        let of = [Role::Removes, Role::Withdraws, Role::Replaces];
-        self.views.contains(&at)
-            || of
-                .iter()
-                .any(|role| self.has(at, *role).iter().any(|one| self.is_of_a_view(*one)))
-    }
-
     /// On how many ways it replaced something. The model goes each of them, so there are only a few.
     fn ways_back(&self, at: At) -> usize {
         let before = self.has(at, Role::Replaces);
@@ -169,14 +160,12 @@ impl Maker {
             let To::There(other) = self.entry_to_correct() else {
                 return links;
             };
-            // Today the views say who may remove them, so these go no such ways.
-            let is_free = !self.is_of_a_view(old) && !self.is_of_a_view(other);
             match self.dice.roll(4) {
                 0 => {}
                 1 => links.extend(again(self, Role::Removes, v::REMOVES)),
                 // Something else, also a removal that removes this one, which makes a circle.
-                2 if is_free => links.push((v::REMOVES, To::There(other))),
-                3 if is_free && self.are_few(old, other) && !self.world.model.removes(other).is_empty() => {
+                2 => links.push((v::REMOVES, To::There(other))),
+                3 if self.are_few(old, other) && !self.world.model.removes(other).is_empty() => {
                     links.push((v::REPLACES, To::There(other)));
                 }
                 _ => {}
@@ -335,9 +324,6 @@ impl Maker {
         let To::There(gone) = self.entry_to_correct() else {
             return;
         };
-        if self.is_of_a_view(gone) {
-            return;
-        }
         let views = self.views.clone();
         let say = |maker: &mut Self, links: &[(Id, At)]| {
             let view = maker.dice.one(&views);
@@ -380,18 +366,15 @@ impl Maker {
         }
         for _ in 0..2 + self.dice.roll(2) {
             let To::There(at) = old else { return };
-            // A fact is only replaced by one about the same, and today the views say who may take back what is theirs.
-            if !self.has(at, Role::Subject).is_empty() || self.is_of_a_view(at) {
+            // A fact is only replaced by one about the same.
+            if !self.has(at, Role::Subject).is_empty() {
                 return;
             }
             let mut links = vec![(v::REPLACES, old)];
             if !self.dice.chance(4) {
                 let role = self.dice.one(&[v::WITHDRAWS, v::CONFIRMS, v::CONFIRMS, v::REMOVES]);
                 let other = self.some_thing();
-                let To::There(one) = other else { return };
-                if !self.is_of_a_view(one) {
-                    links.push((role, other));
-                }
+                links.push((role, other));
             }
             let view = self.views[self.dice.roll(self.views.len())];
             let entries = [Entry { date: None, links }];
@@ -526,8 +509,7 @@ impl Maker {
                 return;
             };
             let old = three[giver];
-            // Today the views say who may take back what is theirs.
-            if !self.is_of_a_view(other) && self.ways_back(old) <= 2 {
+            if self.ways_back(old) <= 2 {
                 let made = say(self, &[(v::REPLACES, old), (role, other)]);
                 if self.views.len() < 7 {
                     self.views.extend(made);
@@ -567,16 +549,8 @@ impl Maker {
                 links: self.links(count),
             })
             .collect();
-        let takes_back = [v::REMOVES, v::WITHDRAWS, v::REPLACES];
-        let mut touched = entries.iter().flat_map(|entry| &entry.links);
-        let is_of_a_view = touched
-            .any(|(role, to)| takes_back.contains(role) && matches!(to, To::There(at) if self.is_of_a_view(*at)));
-        // DNA still lets only those remove a view whom it includes, and that is Ada.
         let things = self.things();
-        let by = match is_of_a_view {
-            true => self.world.ada,
-            false => self.dice.one(&things),
-        };
+        let by = self.dice.one(&things);
         let views = self.views.clone();
         let view = (!self.dice.chance(12)).then(|| self.dice.one(&views));
         let made = self.world.try_capture(view, by, &entries);

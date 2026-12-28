@@ -32,7 +32,7 @@ These pages describe the next version of DNA. For the version that you can insta
 - [dna datum](https://cyberuni.github.io/dna/next/commands/datum/): Add a person, a note or any other thing, look at it, find it again, take it away, or erase it for good.
 - [dna fact](https://cyberuni.github.io/dna/next/commands/fact/): Say something about a thing, change it when the world changes, correct a mistake, and see how it was before.
 - [dna alias](https://cyberuni.github.io/dna/next/commands/alias/): Give a thing a short text that finds it again, change or remove that text, and see which ones there are.
-- [dna view](https://cyberuni.github.io/dna/next/commands/view/): Say whose datums you see. Make a view, include and exclude people and agents, see who is in it, and take it away.
+- [dna view](https://cyberuni.github.io/dna/next/commands/view/): Say what you see. Make a view, include people, lists and other views, see what is in it, and take it away.
 - [The others](https://cyberuni.github.io/dna/next/commands/others/): Beginning a store, lists, messages, changes, the store and its service, requests as JSON, and updates.
 
 ## Using DNA
@@ -52,10 +52,10 @@ These pages describe the next version of DNA. For the version that you can insta
 - [Connections](https://cyberuni.github.io/dna/next/concepts/connections/): A connection between datums is made by a datum, so it can be described, dated, disputed and connected too.
 - [Events](https://cyberuni.github.io/dna/next/concepts/events/): An event is a datum that several others take part in, each in a named role. Its effects are facts that name it as their cause.
 - [Time](https://cyberuni.github.io/dna/next/concepts/time/): World time is when something holds in the world described. Author time is when it was recorded. A question can choose a point in each.
-- [Asking](https://cyberuni.github.io/dna/next/concepts/asking/): State is the answer to a question. Every question has four settings, recorded by, world time, scope and who counts, and each has a default.
+- [Asking](https://cyberuni.github.io/dna/next/concepts/asking/): State is the answer to a question. Every question has four settings, recorded by, world time, scope and what is seen, and each has a default.
 - [Sets and scope](https://cyberuni.github.io/dna/next/concepts/sets-and-scope/): A set is a datum that others are members of. A scope is a set that a claim holds in, such as one story.
 - [Types](https://cyberuni.github.io/dna/next/concepts/types/): A type is attached to a datum. The owning store gives one, and any reader may attach others for its own use.
-- [Views](https://cyberuni.github.io/dna/next/concepts/views/): A view includes what was recorded by the datums you choose, and says how to read it. Its schema says whose datums count, how fields are read, and what an edit means.
+- [Views](https://cyberuni.github.io/dna/next/concepts/views/): You record in a view, and you see what is in it. A view can include people, lists and other views, and says how its fields are read.
 - [Splitting and merging](https://cyberuni.github.io/dna/next/concepts/splitting-and-merging/): A split makes new datums and keeps the original. A merge connects a duplicate to the datum that stands for both.
 - [Derived texts](https://cyberuni.github.io/dna/next/concepts/kept-answers/): A text can name what it was derived from, so DNA can tell when it is stale.
 - [Context](https://cyberuni.github.io/dna/next/concepts/context/): A context is the unit a store controls access by, such as a repository or a channel. It is not a scope.

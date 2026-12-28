@@ -152,14 +152,6 @@ An edit through DNA cannot name sources, so without this an edited note would st
 
 A drop keeps what a dropped answer was derived from. Updated through the command: text.
 
-## R816
-
-A stranger who takes back the claim is not counted either, so DNA would say fresh and be wrong.
-
-The switch, 2026-12-27 (decisions#D221): Without that every source is counted, whatever the view. Updated: text.
-
-Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J13: What is stale is judged by the whole store (R813), so a source is not unknown because of who recorded it. Removed.
-
 ## R817
 
 The specification: "It is unknown when DNA cannot tell, such as when a source gives no version."

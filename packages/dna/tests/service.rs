@@ -2986,6 +2986,20 @@ fn an_agent_records_in_the_view_that_it_was_started_with() {
     assert_eq!(agent.call("dna_post", &post)["isError"], false);
     assert_eq!(recorded_in(&place), chat, "R1257: the one that the call names");
     let third = json!({ "name": "third", "include": [me] });
+    // What the agent does without naming a view (store#R1200): a note, an erasure, and a view that a capture sets up.
+    let note = agent.call("dna_capture", &json!({ "datums": [{ "content": "a note" }] }));
+    assert_eq!(recorded_in(&place), mission, "{note}");
+    let note = note["structuredContent"]["ids"][0].clone();
+    let erased = agent.call("dna_erase", &json!({ "datums": [note] }));
+    assert_eq!(erased["structuredContent"]["erased"], json!([note]), "{erased}");
+    assert_eq!(recorded_in(&place), Value::Null, "an erasure that names no view");
+    let made = agent.call("dna_capture", &json!({ "datums": [{ "content": "another" }] }));
+    let another = made["structuredContent"]["ids"][0].clone();
+    agent.call("dna_erase", &json!({ "datums": [another], "view": "chat" }));
+    assert_eq!(recorded_in(&place), chat, "an erasure that names one");
+    let sets_up = json!([{ "key": "s", "content": "side" }, { "connects": { "typed": "#s", "type": "view" } }]);
+    let made = agent.call("dna_capture", &json!({ "datums": sets_up }));
+    assert_eq!(recorded_in(&place), made["structuredContent"]["keys"]["s"], "{made}");
     let third = agent.call("dna_new_view", &third);
     assert_eq!(
         recorded_in(&place),

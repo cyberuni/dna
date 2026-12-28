@@ -1,13 +1,6 @@
 //! In which view something was recorded (capture#R1250 to R1254), asked of both stores as a program asks.
 
-use dna::{
-    api,
-    ask::{Network, Refusal},
-    datum::vocabulary as v,
-    memory::Memory,
-    sqlite::Sqlite,
-    store::Store,
-};
+use dna::{api, ask::Network, datum::vocabulary as v, memory::Memory, sqlite::Sqlite, store::Store};
 use serde_json::{json, Value};
 
 const NOW: i64 = 1_800_000_000_000_000;
@@ -673,9 +666,9 @@ fn a_recording_read_as_a_datum_connects_its_view() {
     }
 }
 
-/// The withdrawal of a copy goes to where the copy was recorded, also when that view is removed since.
+/// The withdrawal of a copy goes to where the copy was recorded: in no view.
 #[test]
-fn a_copy_and_its_withdrawal_are_recorded_in_one_view() {
+fn a_copy_and_its_withdrawal_are_recorded_in_no_view() {
     let folder = tempfile::tempdir().unwrap();
     let mut store = Sqlite::open(&folder.path().join("a.dna")).unwrap();
     let ask =
@@ -688,19 +681,14 @@ fn a_copy_and_its_withdrawal_are_recorded_in_one_view() {
         &mut store,
         json!({ "do": "new-view", "name": "mission", "by": made["by"], "include": [made["by"]] }),
     );
-    let mission = dna::capture::views(&store).unwrap()[1];
     let by = store.last().unwrap().unwrap().by;
-    let mut request = dna::copy::Request {
+    let request = dna::copy::Request {
         place: folder.path().join("b.dna"),
         by,
         why: None,
-        view: Some(by),
     };
-    let refused = store.begin_copy(&request, NOW).map(|_| ()).unwrap_err();
-    assert_eq!(refused, dna::copy::CopyRefusal::Asking(Refusal::NotAView(by)), "R1252");
-    request.view = Some(mission);
     let begun = store.begin_copy(&request, NOW).unwrap();
-    assert_eq!(begun.recording.view, Some(mission), "R1253");
+    assert_eq!(begun.recording.view, None, "store#R1200");
     let token = begun.token.clone();
     drop(begun);
     ask(
@@ -708,6 +696,6 @@ fn a_copy_and_its_withdrawal_are_recorded_in_one_view() {
         json!({ "do": "remove", "datum": made["view"], "by": made["by"], "view": "main" }),
     );
     store.settle_copy(&token, NOW).unwrap();
-    assert_eq!(store.last().unwrap().unwrap().view, Some(mission), "R1253, copy#R711");
+    assert_eq!(store.last().unwrap().unwrap().view, None, "store#R1200, copy#R711");
     assert_eq!(store.check().unwrap().problems, vec![]);
 }

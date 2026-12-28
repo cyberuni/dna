@@ -223,10 +223,11 @@ impl Erase {
                 .map(|one| format!("{of} of {}", one.as_str().unwrap_or_default()).into())
                 .collect();
         }
-        let request = json!({
+        let mut request = json!({
             "do": "erase", "datums": ids, "fields": fields, "what": what, "only_tell": !self.yes, "by": by,
-            "view": self.view,
         });
+        // Only a view that the command itself names takes the record of it (store#R1200).
+        request[if cli.out.names_a_view() { "view" } else { "fixed_view" }] = self.view.clone().into();
         let mut answer = names.ask(&request)?;
         let left = answer["left"].as_array().cloned().unwrap_or_default();
         let linked = answer["linked"].as_array().cloned().unwrap_or_default();

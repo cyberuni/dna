@@ -269,11 +269,7 @@ impl<'a> Steps<'a> {
         let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
         // Where a placeholder stands, which is not quoted.
         let mut is_open = None;
-        let names_one = |word: &String| {
-            let flag = word.split('=').next().unwrap_or_default();
-            ["--view", "--instance"].contains(&flag) || word.starts_with("-i")
-        };
-        if let Some(view) = view.filter(|_| !words[..end].iter().any(names_one)) {
+        if let Some(view) = view.filter(|_| !names_a_view(&words)) {
             match view.starts_with('-') {
                 true => words.insert(end, format!("--view={view}")),
                 false => drop(words.splice(end..end, ["--view".to_owned(), view.to_owned()])),
@@ -314,6 +310,15 @@ fn with(words: &[String], flag: &str, set: &[&str]) -> Vec<String> {
     kept.extend(set.iter().map(|word| (*word).to_owned()));
     kept.extend_from_slice(&words[end..]);
     kept
+}
+
+/// Whether the words of a command name the view, before a `--`.
+pub fn names_a_view(words: &[String]) -> bool {
+    let mut words = words.iter().take_while(|word| *word != "--");
+    words.any(|word| {
+        let flag = word.split('=').next().unwrap_or_default();
+        ["--view", "--instance"].contains(&flag) || word.starts_with("-i")
+    })
 }
 
 /// A shell has no way to write a line break at the end of a word without breaking the line.

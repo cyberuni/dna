@@ -548,6 +548,8 @@ Ten cases that a reader answered from the specs alone, 2026-12-27: said more pla
 
 The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
 
+The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27. It is the one home of where something is recorded, so this links to it. The record of a copy and an erasure that names no view are in none. The order is of the coordinating agent. Updated: text.
+
 ## R1251
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -555,6 +557,8 @@ Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cy
 Cold judge, 2026-12-27, first round: J6. Updated: text.
 
 The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
+
+The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27. It is the one home of where something is recorded, so this links to it. The record of a copy and an erasure that names no view are in none. The order is of the coordinating agent. Updated: text.
 
 ## R1252
 
@@ -567,6 +571,8 @@ Merge of the reworked definition, 2026-12-27: What replaced a view is a view for
 2026-12-27. A reader who saw only the specs read a withdrawn replacement, and one of a list and a view, as refused. Said anew. Updated: text.
 
 Cold judge, 2026-12-27, by the rule of [Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576): passed, with wording left (J1, in UC3.9 and E926). Updated: text.
+
+The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27. It is the one home of where something is recorded, so this links to it. The record of a copy and an erasure that names no view are in none. The order is of the coordinating agent. Updated: text.
 
 ## R1253
 
@@ -585,6 +591,8 @@ Read again before the judge, 2026-12-27, against a later withdrawal, removal and
 Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
 
 The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
+
+The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27. It is the one home of where something is recorded, so this links to it. The record of a copy and an erasure that names no view are in none. The order is of the coordinating agent. Updated: text.
 
 ## R1254
 

@@ -38,7 +38,6 @@ fn each_command_that_records_names_the_view_in_use() {
     ada.done(&["fact", "add", &tom, "job=cook"]);
     let list = ada.add(&["crew"]);
     let thread = ada.add(&["talk"]);
-    let copied = ada.place.folder.path().join("copied.dna").display().to_string();
     let commands: &[&[&str]] = &[
         &["datum", "add", "Ben"],
         &["fact", "add", &tom, "city=Rome"],
@@ -50,7 +49,6 @@ fn each_command_that_records_names_the_view_in_use() {
         &["alias", "remove", "who/tommy"],
         &["set", "add", &list, &tom],
         &["thread", "post", &thread, "hello"],
-        &["store", "copy", &copied],
         &["datum", "remove", &thread],
         &["datum", "erase", &tom, "--yes"],
     ];
@@ -61,6 +59,34 @@ fn each_command_that_records_names_the_view_in_use() {
         assert_eq!(newest(&ada.place), mission, "R1257: {typed:?}");
     }
     assert_eq!(ada.place.json(&["store", "check"])["whole"], true);
+}
+
+/// store#R1200: a copy is of the whole store, and an erasure goes only to a view that the command names.
+#[test]
+fn a_copy_and_an_erasure_are_recorded_in_no_view() {
+    let (ada, _, mission) = two();
+    let copied = |name: &str| ada.place.folder.path().join(name).display().to_string();
+    ada.done(&["store", "copy", &copied("a.copy")]);
+    assert_eq!(newest(&ada.place), Value::Null, "DNA_VIEW is set");
+    ada.done(&["store", "copy", &copied("b.copy"), "--view", "mission"]);
+    assert_eq!(
+        newest(&ada.place),
+        Value::Null,
+        "also with --view, which only says how names are read"
+    );
+    let [tom, ben] = ["Tom", "Ben"].map(|name| ada.add(&[name]));
+    ada.done(&["datum", "erase", &tom, "--yes"]);
+    assert_eq!(newest(&ada.place), Value::Null, "DNA_VIEW is set");
+    ada.done(&["datum", "erase", &ben, "--yes", "--view=mission"]);
+    assert_eq!(newest(&ada.place), mission);
+    assert_eq!(ada.place.json(&["store", "check"])["whole"], true);
+
+    // It is so with one view too.
+    let place = Place::new();
+    place.run(&["init", "--by", "Ann"]).done();
+    place.run(&["datum", "add", "Tea", "--by", "Ann"]).done();
+    place.run(&["datum", "erase", "Tea", "--by", "Ann", "--yes"]).done();
+    assert_eq!(newest(&place), Value::Null);
 }
 
 #[test]

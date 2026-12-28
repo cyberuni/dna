@@ -262,6 +262,8 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
     let is_new = action == "new-view" && agent.view.as_deref().is_some_and(|view| request["name"] == view);
     let filled_in =
         agent.view.is_some() && !is_new && place_in(&mut request, action).is_some_and(|place| place.is_null());
+    // DNA has to know that the call does not name it, because it decides then where something is recorded (store#R1200).
+    let is_told = tools::tells_what_is_fixed(action);
     let mut questions = questions_without_view(&mut request);
     if filled_in || (agent.view.is_some() && !questions.is_empty()) {
         let view = match agent.view_now(client) {
@@ -271,7 +273,9 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
         questions
             .iter_mut()
             .for_each(|question| question["asked"]["view"] = view.clone());
-        if let Some(place) = place_in(&mut request, action).filter(|_| filled_in) {
+        if filled_in && is_told {
+            request["fixed_view"] = view;
+        } else if let Some(place) = place_in(&mut request, action).filter(|_| filled_in) {
             *place = view;
         }
     }
@@ -282,6 +286,9 @@ fn call(client: &Client, agent: &Agent, params: &Value) -> Result<Value, Fault> 
         let views = client.ask(&json!({ "do": "views", "most": 1 }), Duration::ZERO);
         if views.is_ok_and(|views| views["count"] == 0) {
             request["view"] = Value::Null;
+            if is_told {
+                request["fixed_view"] = Value::Null;
+            }
             told = client.ask(&request, wait);
         }
     }

@@ -65,6 +65,11 @@ pub fn place_of_view(action: &str) -> Place {
     }
 }
 
+/// Whether the request says apart which view is only fixed for the agent.
+pub fn tells_what_is_fixed(action: &str) -> bool {
+    ["capture", "erase"].contains(&action)
+}
+
 /// Whether the request is done in a store that has no view.
 pub fn needs_no_view(action: &str) -> bool {
     ["capture", "post", "new-view"].contains(&action)

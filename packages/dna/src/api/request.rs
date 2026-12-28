@@ -432,8 +432,10 @@ pub struct NewCapture {
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,
-    /// The view in which it is recorded. Without one it is the only one that is there, if any.
+    /// The view in which it is recorded. Without one, R1200 of the store says which one it is.
     pub view: Option<String>,
+    /// The view that is only fixed for the way into DNA (R24, R1200). It gives way to a view that the capture sets up.
+    pub fixed_view: Option<String>,
     #[serde(default)]
     pub unless: Vec<AskedUnless>,
 }
@@ -628,6 +630,9 @@ pub struct AskedErase {
     pub by: Option<String>,
     pub why: Option<String>,
     pub view: Option<String>,
+    /// The view that is only fixed for the way into DNA (R24, R1200). It allows what it allows, and the
+    /// erasure is not recorded in it.
+    pub fixed_view: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
@@ -653,6 +658,4 @@ pub struct AskedCopy {
     pub place: String,
     pub by: Option<String>,
     pub why: Option<String>,
-    /// The view in which it is recorded. Without one it is the only one that is there, if any.
-    pub view: Option<String>,
 }

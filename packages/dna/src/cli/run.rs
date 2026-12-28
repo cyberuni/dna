@@ -134,6 +134,11 @@ impl Out<'_> {
         say(&pretty(&for_a_reader(value.clone())));
     }
 
+    /// Whether the command itself names the view, and not only the environment or the store.
+    pub fn names_a_view(&self) -> bool {
+        steps::names_a_view(self.typed.words)
+    }
+
     pub fn steps(&self) -> Steps<'_> {
         Steps::new(self.typed)
     }
@@ -1059,7 +1064,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
                 let by = names.person(by)?;
                 let why = names.optional(why.as_ref())?;
                 cli.answer(
-                    json!({ "do": "copy", "place": full, "by": by, "why": why, "view": names.view_if_any() }),
+                    json!({ "do": "copy", "place": full, "by": by, "why": why }),
                     &names,
                     false,
                 )?;

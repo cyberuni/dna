@@ -469,7 +469,7 @@ flowchart TD
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D144 -->
 - **R1255** (assumed) A store that an older DNA wrote names no view in the recordings that it has, and DNA adds none to them. A question about it has the same answer before and after, but that the view of a recording is told as none (capture#R1254). As an exception, where somebody gave a datum the alias `recorded in view`, or a field the alias `field:recorded in view`, and the first is a word now, a command that names it by that text is refused as `several-named`, with the word and that datum, and its identity still leads to it (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D181 -->
-- **R1256** (assumed) A program of an older DNA records through a newer service as before. Where its request names a view already, as an edit does, capture#R1253 says in which view that is recorded. Where it cannot name one, as in a plain capture, capture#R1250 does. A service of a DNA before this one is too old for a program of this one, also for a request that it would know, so what reach#R506 and reach#R555 say of such a service holds (E1).
+- **R1256** (assumed) A program of an older DNA records through a newer service as before, until the new views take effect (K61). From then on, one that names no view is refused where there are several (R1200). Where its request names a view already, as an edit does, capture#R1253 says in which view that is recorded. Where it cannot name one, as in a plain capture, R1200 does. A service of a DNA before this one is too old for a program of this one, also for a request that it would know, so what reach#R506 and reach#R555 say of such a service holds (E1).
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D182 -->
 
 ### UC2

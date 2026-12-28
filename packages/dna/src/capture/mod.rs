@@ -89,8 +89,10 @@ pub struct Capture {
     pub by: Option<Ref>,
     pub from: Option<Ref>,
     pub why: Option<Ref>,
-    /// The view in which it is made. Without one it is the only one that is there, if any (R1250).
+    /// The view that the request names for it. Without one, R1200 of the store says where it is recorded.
     pub view: Option<Id>,
+    /// The view that is only fixed for the way into DNA.
+    pub fixed_view: Option<Id>,
     /// Nothing is captured when one of these finds something.
     pub unless: Vec<Unless>,
 }
@@ -239,9 +241,9 @@ pub fn prepare<N: Network + ?Sized>(
         from: capture.from.map(|from| named(v::FROM, from)).transpose()?,
         why: capture.why.map(|why| named(v::WHY, why)).transpose()?,
         view: match first_view_of(&datums).filter(|_| capture.view.is_none()) {
-            // A new view is recorded in itself (R1251).
+            // A new view is recorded in itself (store#R1200).
             Some(new) => Some(new),
-            None => view_to_record_in(network, capture.view)?,
+            None => view_to_record_in(network, capture.view.or(capture.fixed_view))?,
         },
     };
     if left_empty(network, (recording.by, recording.id, &datums))?.is_some() {

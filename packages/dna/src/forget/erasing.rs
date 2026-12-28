@@ -1,7 +1,7 @@
 use super::record;
 use crate::{
     ask::{person, Made, Network, Refusal, Schema, Toward},
-    capture::{lasting_among, runner, view_to_record_in, Written},
+    capture::{lasting_among, runner, Written},
     datum::{vocabulary as v, Content, Datum, Id, Link, Recording},
 };
 use std::collections::HashSet;
@@ -22,6 +22,8 @@ pub struct Request {
     pub why: Option<Id>,
     /// The view that allows it, when that is what does.
     pub view: Option<Id>,
+    /// The view that the request names, in which the erasure is recorded (store#R1200).
+    pub recorded_in: Option<Id>,
     pub what: What,
 }
 
@@ -277,15 +279,13 @@ pub fn plan_erasure<N: Network + ?Sized>(
         return Ok((planned, None));
     }
     let at = last.map_or(now, |last| now.max(last.at + 1));
-    // Asked before anything is erased, so a view that goes here is still one.
-    let view = view_to_record_in(network, request.view)?;
     let recording = Recording {
         id: next.later(1),
         at,
         by: request.by,
         from: None,
         why: request.why,
-        view,
+        view: request.recorded_in,
     };
     // One that was erased before and has nothing else is named again, so that the record says what it is.
     let named = match planned.erased.is_empty() {

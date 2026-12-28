@@ -1635,3 +1635,5 @@ Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cy
 Cold judge, 2026-12-27, second round: J13. Updated: text.
 
 Cold judge, 2026-12-27, third round: J16. Updated: text.
+
+The ordered list of R1200, 2026-12-27: after the switch an older program that names no view is refused where there are several. Decided by the coordinating agent. Updated: text.

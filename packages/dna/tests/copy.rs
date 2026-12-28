@@ -52,7 +52,6 @@ fn begin(store: &mut Sqlite, place: &Path, me: Id) -> Result<Begun, CopyRefusal>
         place: place.into(),
         by: me,
         why: None,
-        view: None,
     };
     store.begin_copy(&request, NOW)
 }
@@ -204,6 +203,7 @@ fn what_was_erased_is_not_in_a_copy() {
                 why: None,
                 what: Default::default(),
                 view: None,
+                recorded_in: None,
             };
             assert!(store.erase(&request, NOW).unwrap().pending);
             copy(&mut store, &place, me);
@@ -470,6 +470,7 @@ fn an_erasure_names_the_copies_that_may_hold_the_content() {
         why: None,
         what: Default::default(),
         view: None,
+        recorded_in: None,
     };
     assert_eq!(
         store.erase(&request(held), NOW),
@@ -559,6 +560,7 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
         why: None,
         what: Default::default(),
         view: None,
+        recorded_in: None,
     };
     store.erase(&erase, NOW).unwrap();
     assert_eq!(store.check().unwrap().problems, vec![]);

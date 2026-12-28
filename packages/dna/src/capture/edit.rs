@@ -231,6 +231,7 @@ impl Edit {
             from: self.from,
             why: self.why,
             view: settings.view,
+            fixed_view: None,
             unless: vec![],
         })
     }

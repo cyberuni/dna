@@ -333,7 +333,6 @@ pub fn to_copy(store: &dyn Store, asked: &AskedCopy) -> Result<copy::Request, Fa
     Ok(copy::Request {
         by: person(held(asked.by.as_ref().ok_or_else(Failure::no_author)?)?)?,
         why: asked.why.as_ref().map(held).transpose()?,
-        view: names.view_to_record_in(asked.view.as_deref())?,
         place: asked.place.clone().into(),
     })
 }
@@ -345,10 +344,8 @@ fn to_erasure(names: &Names<'_>, asked: &AskedErase) -> Result<forget::Request, 
         fields: asked.fields.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
         by: names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?,
         why: asked.why.as_deref().map(|why| names.id(why)).transpose()?,
-        view: match &asked.view {
-            Some(view) => names.view(Some(view))?,
-            None => None,
-        },
+        view: names.view(asked.view.as_deref().or(asked.fixed_view.as_deref()))?,
+        recorded_in: names.view(asked.view.as_deref())?,
         what: match asked.what {
             None => What::Content,
             Some(AskedWhat::OnlyFields) => What::OnlyFields,
@@ -1424,6 +1421,7 @@ fn to_post(store: &dyn Store, asked: &request::NewPost, now: i64) -> Result<Capt
         from: held(&asked.from)?,
         why: held(&asked.why)?,
         view: names.view_to_record_in(asked.view.as_deref())?,
+        fixed_view: None,
         unless: to_unless(&names, &asked.unless, now)?,
     })
 }
@@ -1477,6 +1475,7 @@ pub fn to_capture(store: &dyn Store, asked: &request::NewCapture, now: i64) -> R
         from: named(&asked.from)?,
         why: named(&asked.why)?,
         view: names.view_to_record_in(asked.view.as_deref())?,
+        fixed_view: names.view_to_record_in(asked.fixed_view.as_deref())?,
         unless: to_unless(&names, &asked.unless, now)?,
     })
 }

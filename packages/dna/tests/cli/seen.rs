@@ -182,3 +182,19 @@ fn only_says_what_it_leaves_out_that_no_longer_holds() {
         told.out
     );
 }
+
+#[test]
+fn a_thing_keeps_its_name_where_only_what_somebody_recorded_is_shown() {
+    let place = started();
+    place.run(&["datum", "add", "Hanna", "--by", "Ada"]).done();
+    for typed in [
+        &["datum", "show", "Tom", "--only", "Hanna"][..],
+        &["datum", "show", "Tom", "--only", "Hanna", "--history"],
+        &["datum", "show", "Tom", "--only", "Hanna", "--at", "2030-01-01"],
+    ] {
+        let told = place.run(typed).done();
+        assert!(told.contains("\nname: Tom\n"), "ask#R239: {told}");
+        assert!(!told.contains("nurse"), "ask#R239: {told}");
+        assert_eq!(place.json(typed)["name"], "Tom", "ask#R239");
+    }
+}

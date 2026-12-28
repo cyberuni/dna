@@ -114,6 +114,25 @@ struct Reading<'c, 'n> {
 }
 
 impl Reading<'_, '_> {
+    /// What the datum is called. That is told whoever said it, also where only what some people recorded is shown
+    /// (ask#R239).
+    fn called(&self, table: &facts::Table) -> Result<Vec<Value>, Stop> {
+        if self.asked["only"].is_null() {
+            let named = table.detail.iter();
+            let named = named.filter(|row| row["field"] == "dna:name" && row["became"] == "holds");
+            return Ok(named.map(|row| row["value"].clone()).collect());
+        }
+        let mut asked = self.asked.clone();
+        if let Some(asked) = asked.as_object_mut() {
+            asked.shift_remove("only");
+        }
+        let request = json!({ "do": "state", "thing": self.id, "field": "dna:name", "asked": asked });
+        let answer = self.names.ask(&request)?;
+        let states = answer["state"].as_array().into_iter().flatten();
+        let facts = states.flat_map(|state| state["facts"].as_array().into_iter().flatten());
+        Ok(facts.map(|fact| links::columns(fact).0).collect())
+    }
+
     /// The datums of some kinds that connect it in this role, the ones recorded last, and how many there are. What
     /// connects one that it was merged with connects it too.
     fn linking(&self, role: &str, kinds: Option<(&str, &str)>, most: usize) -> Result<Linking, Stop> {
@@ -553,9 +572,7 @@ impl Show {
             }
         };
         put("datum", datum["id"].clone());
-        let named = table.detail.iter();
-        let named = named.filter(|row| row["field"] == "dna:name" && row["became"] == "holds");
-        put("name", shown::together(named.map(|row| row["value"].clone()).collect()));
+        put("name", shown::together(reading.called(table)?));
         let request = json!({ "thing": reading.id, "asked": reading.asked });
         let aliases = names.aliases_of(&request)?;
         if !aliases.is_empty() {

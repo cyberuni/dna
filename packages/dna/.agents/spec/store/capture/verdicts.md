@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 1 | J1, R1250: whether a view stays one when the datum that makes it a view is removed or erased (undecided) | claude-sonnet-5-6 |  |  |  | add9b8164eea | 2026-12-27 | a21a612f |
+| README.md | 1, 1 | J1, R1250 and R1137: who removes a view that a later capture includes somebody in (contradiction) | claude-sonnet-5-6 |  |  |  | 24cc11589b0b | 2026-12-27 | 1bc38684 |

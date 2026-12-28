@@ -554,6 +554,8 @@ The owner, 2026-12-27 (decisions#D176): no view is used by default once the new 
 
 Cold judge, 2026-12-27, first round after the merge of the final definition: J1 and J2. A view stays one when what makes it a view is removed or erased, as DNA does it. Updated: text.
 
+Cold judge, 2026-12-27, second round after the merge of the final definition: J1. By R18 of the parent a later inclusion has no effect there. Said here too. Updated: text.
+
 ## R1251
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.

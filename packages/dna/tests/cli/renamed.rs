@@ -265,6 +265,15 @@ fn a_store_of_0_1_0_keeps_what_it_calls_as_dna_calls_the_view_of_a_recording() {
         assert_eq!(found[0], "recorded in view", "{refused}");
         fields.push(found[1].as_str().unwrap().to_owned());
     }
+    // As a person it is refused as any word is, and nobody is taken for it (R27).
+    for typed in [
+        &["datum", "add", "x", "--by", "recorded in view"][..],
+        &["datum", "search", "a", "--only", "recorded in view"],
+    ] {
+        let told = run(typed);
+        assert_eq!(told.status, 1, "{typed:?}: {}", told.out);
+        assert!(told.out.contains("not-a-person"), "{typed:?}: {}", told.out);
+    }
     // By its identity it is as before, and all of Tom is still shown.
     let shown = run(&["fact", "show", "tom", &fields[0]]).done();
     assert!(shown.contains("Rome"), "{shown}");

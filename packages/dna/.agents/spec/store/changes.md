@@ -1654,6 +1654,8 @@ Cold judge, 2026-12-27, after the review of the rows: which alias a field has. U
 
 Cold judge, 2026-12-27, first round after the merge of the final definition: J1 and J3. The word comes before a name and before an alias in other letters, as reach#R880 has it. Updated: text.
 
+Cold judge, 2026-12-27, second round after the merge of the final definition: J1 and J2. Updated: text.
+
 ## R1256
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -1667,3 +1669,5 @@ The ordered list of R1200, 2026-12-27: after the switch an older program that na
 The owner, 2026-12-27 (decisions#D176): a view is not used by default, also when there is only one. So an older program is refused there too. Updated: text.
 
 Cold judge, 2026-12-27, first round after the merge of the final definition: J2. The service is not told of a view that is fixed for an older program. Updated: text.
+
+Cold judge, 2026-12-27, second round after the merge of the final definition: J3 and J4. Updated: text.

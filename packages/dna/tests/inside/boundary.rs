@@ -649,3 +649,27 @@ fn history_finds_a_removed_fact_that_is_on_a_view() {
         }
     }
 }
+
+/// R1212, R1202: the mission includes the crew and a list, and both are removed. Its history shows these two, and nothing that
+/// came through them.
+#[test]
+fn history_shows_a_removed_view_and_a_removed_list_and_nothing_through_them() {
+    let (mut world, main, [mission, crew]) = views();
+    let [tom, ben, job, list] = [(); 4].map(|()| world.thing(None));
+    let fact = world.fact(Some(crew), tom, job);
+    world.say(Some(main), &[(v::SET, list), (v::MEMBER, ben)]);
+    world.include(mission, crew);
+    world.include(mission, list);
+    sees_all(&world, mission, &[crew, list, tom, fact, ben], &[]);
+    for what in [crew, list] {
+        world.say(Some(main), &[(v::REMOVES, what)]);
+    }
+    sees_all(&world, mission, &[], &[crew, list, tom, fact, ben]);
+    let history = Moment {
+        for_history: true,
+        ..world.now()
+    };
+    for (at, is_seen) in [(crew, true), (list, true), (tom, false), (fact, false), (ben, false)] {
+        assert_eq!(world.sees_at(history, mission, at), is_seen, "{at}");
+    }
+}

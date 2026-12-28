@@ -1134,6 +1134,8 @@ The review of the short form of the views, 2026-12-27 (F348): a view can be the 
 
 A second reader who saw only K24 and K60 to K73 answered the same 16 cases, 2026-12-27: the words were read as the date of the chapter. Updated through the command: text.
 
+The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decisions#D174): R1212 says what history shows of a removed view. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1287,6 +1289,8 @@ The review of the short form of the views, 2026-12-27 (F348): so is it for what 
 A reader who saw only K24 and K60 to K73 answered 16 cases, 2026-12-27: "those that are one" was read as merged datums only. Updated through the command: text.
 
 A second reader who saw only K24 and K60 to K73 answered the same 16 cases, 2026-12-27: a removed view was read as empty. Updated through the command: text.
+
+The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decisions#D174): R1212 says what history shows of a removed view. Updated through the command: text.
 
 ## K70
 
@@ -1476,6 +1480,8 @@ A new judge on the whole spec, 2026-12-27, first round (J1): the view can be the
 
 A new judge on the whole spec, 2026-12-27, first round (J1): the view can be the list. Updated through the command: text.
 
+The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decisions#D174): R1212 says what history shows of a removed view. Updated through the command: text.
+
 ## R1203
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G10 of the plan. K26 says how it is until the switch.
@@ -1579,3 +1585,9 @@ The review of the code, 2026-12-27 (F340): as DNA does it with facts today. Upda
 The review of the laws of the views, 2026-12-27 (F343): what K69 gives already is taken out. Updated through the command: text.
 
 A new judge after the rethink of the place, 2026-12-27, first round (J1, J2). Updated through the command: text.
+
+The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decisions#D174): R1212 says what history shows of a removed view. Updated through the command: text.
+
+## R1212
+
+The owner, 2026-12-27 (Q179, decisions#D174, https://github.com/cyberuni/dna/issues/161#issuecomment-8135390357). Proposed by the agent as O22. The owner: "Agree with o22."

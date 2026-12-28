@@ -380,7 +380,7 @@ fn rule_of(place: &Place, me: &str, view: &str, field: &str) {
     let id = all.iter().find(|one| one["name"] == view).unwrap()["id"]
         .as_str()
         .unwrap();
-    let says = serde_json::json!({ "view": id, "reads": field, "by rule": "dna:current" });
+    let says = serde_json::json!({ "view": id, "reads": field, "by_rule": "dna:current" });
     let capture = serde_json::json!({ "by": me, "datums": [{ "connects": says }] });
     place.run(&["do", &captured(&capture.to_string())]).done();
 }
@@ -715,7 +715,7 @@ fn every_command_that_is_offered_is_done() {
         .flat_map(|n| {
             let member = json!({ "content": n, "connects": { "member": format!("#thing{n}"), "set": thread } });
             let fact =
-                json!({ "content": n, "connects": { "subject": thread, "field": "dna:text", "added beside": "dna:text" } });
+                json!({ "content": n, "connects": { "subject": thread, "field": "dna:text", "added_beside": "dna:text" } });
             [
                 json!({ "key": format!("thing{n}"), "content": format!("many {n}") }),
                 member,

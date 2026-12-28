@@ -215,8 +215,8 @@ impl<'a> Names<'a> {
 
     /// What a text stands for where only a role does: a word of DNA by its plain name, or else a datum (store#K74).
     pub fn role(&self, text: &str) -> Result<String, Stop> {
-        match is_a_word(&text.replace('-', " ")) {
-            true => Ok(text.replace('-', " ")),
+        match is_a_word(&text.replace('-', "_")) {
+            true => Ok(text.replace('-', "_")),
             false => self.datum(text),
         }
     }

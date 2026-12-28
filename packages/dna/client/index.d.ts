@@ -40,7 +40,7 @@ export interface NewDatum {
 	 * Role to one datum or several.
 	 *
 	 * A fact connects its `subject` and its `field`. A plain fact takes the place of the one that its author said before
-	 * in that field. To say one more value, so that the others go on, connect the field as `'added beside'` too. To give
+	 * in that field. To say one more value, so that the others go on, connect the field as `'added_beside'` too. To give
 	 * a value another one, use the request `edit`.
 	 *
 	 * To say that a fact holds no longer, with nothing in its place, use the request `remove`. What is captured as `withdraws` never held.
@@ -99,7 +99,7 @@ export interface Requests {
 		by?: string
 		include: string[]
 		reads?: Record<Id, 'current' | 'every' | 'sum'>
-		edits?: Record<Id, 'happened' | 'recorded wrongly'>
+		edits?: Record<Id, 'happened' | 'recorded_wrongly'>
 		may_drop?: Id[]
 		/** A name that nobody has exactly is looked for without regard to letter case. */
 		any_case?: boolean
@@ -134,7 +134,7 @@ export interface Requests {
 		fact: Id
 		content?: Content
 		value?: Id
-		meaning?: 'happened' | 'recorded wrongly'
+		meaning?: 'happened' | 'recorded_wrongly'
 		starts?: string
 		/** What the new value was derived from. Without it, what happened is derived from what holds now in the place of the old ones. */
 		derived_from?: Id[]
@@ -226,7 +226,7 @@ export interface Requests {
 	 */
 	newest: { before?: Id; most?: number; fields?: Id[]; asked?: Omit<Asked, 'at' | 'scopes'> }
 	steps: { from: Id; ways: Way[]; steps?: number; most?: number; asked?: Asked }
-	/** Whether kept answers still stand. Each must name what it was `derived from`. */
+	/** Whether kept answers still stand. Each must name what it was `derived_from`. */
 	/** What holds now in the place of each datum: itself, or what took its place. */
 	holding: { datums: Id[]; asked?: Omit<Asked, 'at'> }
 	fresh: { answers: Id[]; asked?: Omit<Asked, 'at'> }
@@ -311,7 +311,7 @@ export interface Fact extends Datum {
 }
 
 /** A role that a replacement need not say again. */
-export type TakenRole = 'starts at' | 'ends at' | 'claimed in' | 'derived from' | 'follows'
+export type TakenRole = 'starts_at' | 'ends_at' | 'claimed_in' | 'derived_from' | 'follows'
 
 /**
  * Given for a datum that replaced another, by the roles that the question names in `takes_over`: what it has from that
@@ -497,7 +497,7 @@ export interface Change {
 interface Named {
 	/**
 	 * Short names of the datums that the answer mentions. In an answer to `state` or `members`, a fact that is only
-	 * mentioned under `follows`, `replaces`, or `added beside` has none.
+	 * mentioned under `follows`, `replaces`, or `added_beside` has none.
 	 */
 	names: Record<Id, string>
 	/** For each datum in the answer that is removed, what removed it. Given with a view, when there is one. */

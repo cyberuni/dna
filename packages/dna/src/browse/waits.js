@@ -6,7 +6,7 @@ import { checkName } from './person.js'
 /** A wait ends when the one who is waited for answers, or it is dealt with. An answer by anyone else leaves it. */
 const OVER = [
 	{ role: 'answers', step: 'subject', author: 'value' },
-	{ role: 'subject', connects: [{ role: 'field', to: 'dna:dealt with' }] },
+	{ role: 'subject', connects: [{ role: 'field', to: 'dna:dealt_with' }] },
 ]
 export const MOST = 50
 const COUNTED = 100
@@ -69,7 +69,7 @@ async function markOf(thread, person, asked) {
 	const { state } = await ask({
 		do: 'state',
 		thing: thread,
-		field: 'dna:read to',
+		field: 'dna:read_to',
 		asked: { ...asked, only: [person] },
 	})
 	const number = (fact) => Number(fact.id.split('/').at(-1))
@@ -109,7 +109,7 @@ const isNow = (who, told) => (who.by.includes('/') ? who : { ...who, by: told.ke
 export async function markRead(thread, last, who, asked) {
 	const mark = who.by.includes('/') && (await markOf(thread, who.by, asked))
 	if (!mark) {
-		const datums = [{ connects: { subject: thread, field: 'dna:read to', value: last } }]
+		const datums = [{ connects: { subject: thread, field: 'dna:read_to', value: last } }]
 		return isNow(who, await capture(who, datums, asked.view))
 	}
 	await ask({ do: 'edit', fact: mark.id, value: last, meaning: 'happened', by: who.by, view: asked.view })
@@ -126,7 +126,7 @@ export async function dealWith(message, who, asked) {
 	const { answers } = await ask({ do: 'connecting', connects, without: OVER, asked })
 	const datums = answers[0].datums.map((wait) => ({
 		content: true,
-		connects: { subject: wait.id, field: 'dna:dealt with' },
+		connects: { subject: wait.id, field: 'dna:dealt_with' },
 	}))
 	if (datums.length) await capture(who, datums, asked.view)
 }

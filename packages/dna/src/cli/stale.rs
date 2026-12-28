@@ -115,7 +115,7 @@ impl Told {
 
 /// Whether a datum is a kept answer (K38): it names what it was derived from, or takes the place of one that is kept.
 pub fn is_kept(chain: &[Value]) -> bool {
-    let sources = |one: &Value| one["connects"]["derived from"].as_array().map_or(0, Vec::len);
+    let sources = |one: &Value| one["connects"]["derived_from"].as_array().map_or(0, Vec::len);
     chain.iter().any(|one| sources(one) > 0)
 }
 
@@ -381,7 +381,7 @@ impl<'n, 'a> Known<'n, 'a> {
     fn look_up(&mut self, ids: &[&str]) -> Result<(), Stop> {
         let mut request = json!({ "do": "get", "ids": ids, "view": self.asked["view"] });
         if !self.asked["view"].is_null() {
-            request["takes_over"] = json!(["claimed in"]);
+            request["takes_over"] = json!(["claimed_in"]);
         }
         let mut got = self.names.ask(&request)?;
         self.learn(&got);
@@ -474,7 +474,7 @@ impl<'n, 'a> Known<'n, 'a> {
     fn field_of(&self, id: &str) -> Option<Field> {
         let one = self.datums.get(id)?;
         // A fact that replaced another can have the scope of that one.
-        let own = strings(&one["connects"]["claimed in"]).chain(strings(&one["takes_over"]["claimed in"]));
+        let own = strings(&one["connects"]["claimed_in"]).chain(strings(&one["takes_over"]["claimed_in"]));
         let mut scopes: Vec<String> = own.map(str::to_owned).collect();
         scopes.sort_unstable();
         scopes.dedup();
@@ -640,7 +640,7 @@ impl<'n, 'a> Known<'n, 'a> {
 
     /// What became of a plan when what took its place says the same.
     fn what_became_of_a_plan(&mut self, source: &str, field: &Field, place: &[&str]) -> &'static str {
-        let start = |id: &str| self.connects(id, "starts at").map(|start| self.name(start));
+        let start = |id: &str| self.connects(id, "starts_at").map(|start| self.name(start));
         if place.iter().all(|one| start(one) == start(source)) {
             return "was said again";
         }
@@ -680,7 +680,7 @@ impl<'n, 'a> Known<'n, 'a> {
         while seen.insert(at.clone()) {
             let one = got(&at)?;
             let connects = |role: &str| one["connects"][role][0].as_str().map(str::to_owned);
-            if connects("derived from").is_none() {
+            if connects("derived_from").is_none() {
                 match connects("replaces") {
                     Some(replaced) => at = replaced,
                     None => return Ok(None),
@@ -688,7 +688,7 @@ impl<'n, 'a> Known<'n, 'a> {
                 continue;
             }
             let time = |one: &Value| one["recording"]["at"].as_str().map(str::to_owned);
-            let Some(named) = connects("seen at") else {
+            let Some(named) = connects("seen_at") else {
                 // All that was recorded together has one recording, so what is asked at it is asked once.
                 let recording = one["recording"]["id"].as_str().unwrap_or(&at).to_owned();
                 return Ok(time(&one).map(|time| (recording, time)));

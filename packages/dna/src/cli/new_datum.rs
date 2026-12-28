@@ -34,7 +34,7 @@ impl New<'_> {
         if let Some(name) = self.name {
             let mut fact = json!({ "content": name, "connects": { "subject": "#it", "field": "dna:name" } });
             if !self.from.is_empty() {
-                fact["connects"]["derived from"] = self.from.clone().into();
+                fact["connects"]["derived_from"] = self.from.clone().into();
             }
             datums.push(fact);
         }

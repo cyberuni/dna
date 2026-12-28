@@ -453,7 +453,7 @@ fn what_is_left_is_told_in_plain_words() {
         &json!([
             { "content": "of both", "connects": { "subject": [its, other], "field": "dna:text" } },
             { "connects": { "subject": other, "field": "dna:text", "value": its } },
-            { "content": "a summary", "connects": { "derived from": its } },
+            { "content": "a summary", "connects": { "derived_from": its } },
             { "content": "an answer", "connects": { "answers": its } },
             { "connects": { "duplicate": its, "of": other } },
         ]),
@@ -462,7 +462,7 @@ fn what_is_left_is_told_in_plain_words() {
     for what in [
         "a fact about it",
         "a fact that links to it",
-        "links to it as derived from",
+        "links to it as derived_from",
         "links to it as answers",
         "merged with it",
     ] {
@@ -509,7 +509,7 @@ fn many_facts_that_go_do_not_hide_what_stays() {
     let note = capture(
         &ada,
         &ada.me,
-        &json!([{ "content": "a late note", "connects": { "derived from": many } }]),
+        &json!([{ "content": "a late note", "connects": { "derived_from": many } }]),
     );
     let told = ada.json(&["datum", "erase", &many]);
     assert_eq!(told["more_left"], false, "R432: {}", told["left"]);

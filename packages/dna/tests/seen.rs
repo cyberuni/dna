@@ -197,7 +197,7 @@ fn a_drop_is_refused_by_the_view_in_use_and_can_be_asked_about() {
     let new = json!({ "do": "new-view", "name": "lean", "by": ada, "include": ["main"], "may_drop": [said.job] });
     said.both.ask(new);
     let nurse = said.fact(&ada, "main", "nurse");
-    let edit = |fact: &str, says: &str, view: &str| json!({ "do": "edit", "fact": fact, "content": says, "meaning": "recorded wrongly", "by": ada, "view": view });
+    let edit = |fact: &str, says: &str, view: &str| json!({ "do": "edit", "fact": fact, "content": says, "meaning": "recorded_wrongly", "by": ada, "view": view });
     said.both.ask(edit(&nurse, "doctor", "main"));
     // Another thing and another field of the same names, which only the mission has.
     let datums = json!([
@@ -340,7 +340,7 @@ fn a_view_includes_who_is_on_a_list_at_that_point_of_a_story() {
         { "content": 5, "connects": { "member": "#five", "set": "#line" } },
         { "content": 6, "connects": { "member": "#six", "set": "#line" } },
         { "key": "list", "content": "a list" },
-        { "connects": { "member": said.tom, "set": "#list", "claimed in": "#tale", "starts at": "#five" } },
+        { "connects": { "member": said.tom, "set": "#list", "claimed_in": "#tale", "starts_at": "#five" } },
     ]);
     let keys = said.capture(&ada, "mission", datums)["keys"].clone();
     let include = json!([keys["list"]]);
@@ -532,7 +532,7 @@ fn a_drop_takes_what_is_about_a_membership_or_a_fact_that_the_view_sees() {
             "main",
             json!({ "content": "open", "connects": { "subject": about, "field": status } }),
         );
-        said.both.ask(json!({ "do": "edit", "fact": was, "content": "done", "meaning": "recorded wrongly", "by": ada, "view": "main" }));
+        said.both.ask(json!({ "do": "edit", "fact": was, "content": "done", "meaning": "recorded_wrongly", "by": ada, "view": "main" }));
         was
     };
     let of_both = [replaced(&mut said, &place), replaced(&mut said, &fact)];
@@ -569,7 +569,7 @@ fn a_drop_leaves_a_fact_of_which_the_view_sees_only_the_field() {
     let mut said = Said::new();
     let ada = said.ada.clone();
     let king = said.fact(&ada, "main", "king");
-    said.both.ask(json!({ "do": "edit", "fact": king, "content": "queen", "meaning": "recorded wrongly", "by": ada, "view": "main" }));
+    said.both.ask(json!({ "do": "edit", "fact": king, "content": "queen", "meaning": "recorded_wrongly", "by": ada, "view": "main" }));
     said.both
         .ask(json!({ "do": "new-view", "name": "work", "by": ada, "may_drop": [said.job] }));
     let ann = said.one("work", json!({ "content": "Ann" }));
@@ -582,7 +582,7 @@ fn a_drop_leaves_a_fact_of_which_the_view_sees_only_the_field() {
     assert_eq!(said.both.ask(drop.clone())["dropped"], json!([]), "forget#R416");
 
     // The job of Ann is seen there, by its thing and its field.
-    said.both.ask(json!({ "do": "edit", "fact": judge, "content": "pilot", "meaning": "recorded wrongly", "by": ada, "view": "work" }));
+    said.both.ask(json!({ "do": "edit", "fact": judge, "content": "pilot", "meaning": "recorded_wrongly", "by": ada, "view": "work" }));
     assert_eq!(said.both.ask(drop)["dropped"], json!([judge]), "forget#R416");
     let got = said.both.ask(json!({ "do": "get", "ids": [king] }));
     assert_eq!(got["datums"][0]["content"], "king", "forget#R416");
@@ -595,7 +595,7 @@ fn a_drop_takes_only_what_is_seen_in_the_view_in_use() {
     let ada = said.ada.clone();
     let replaced = |said: &mut Said, view: &str, was: &str, now: &str| {
         let fact = said.fact(&ada, view, was);
-        let edit = json!({ "do": "edit", "fact": fact, "content": now, "meaning": "recorded wrongly", "by": ada, "view": view });
+        let edit = json!({ "do": "edit", "fact": fact, "content": now, "meaning": "recorded_wrongly", "by": ada, "view": view });
         said.both.ask(edit);
         fact
     };

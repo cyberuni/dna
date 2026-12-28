@@ -397,13 +397,13 @@ fn a_history_in_a_story_goes_by_its_timeline_and_not_by_the_names_of_its_points(
         { "connects": { "member": "#ten", "set": "#line" } },
         { "connects": { "subject": "#story", "timeline": "#line" } },
         { "key": "nurse", "content": "nurse",
-          "connects": { "subject": ann, "field": job, "claimed in": "#story", "starts at": "#nine" } },
+          "connects": { "subject": ann, "field": job, "claimed_in": "#story", "starts_at": "#nine" } },
         { "content": "vet",
-          "connects": { "subject": ann, "field": job, "claimed in": "#story", "starts at": "#ten", "follows": "#nurse" } },
+          "connects": { "subject": ann, "field": job, "claimed_in": "#story", "starts_at": "#ten", "follows": "#nurse" } },
         { "key": "inn", "content": "inn",
-          "connects": { "subject": ann, "field": home, "claimed in": "#story", "starts at": "#ten" } },
+          "connects": { "subject": ann, "field": home, "claimed_in": "#story", "starts_at": "#ten" } },
         { "content": "ship",
-          "connects": { "subject": ann, "field": home, "claimed in": "#story", "starts at": "#nine", "follows": "#inn" } },
+          "connects": { "subject": ann, "field": home, "claimed_in": "#story", "starts_at": "#nine", "follows": "#inn" } },
     ] });
     let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
     let scope = keys["story"].as_str().unwrap();
@@ -446,13 +446,13 @@ fn a_history_of_points_with_no_known_order_does_not_say_that_a_fact_never_held()
         { "connects": { "member": "#ten", "set": "#line" } },
         { "connects": { "subject": "#story", "timeline": "#line" } },
         { "key": "nurse", "content": "nurse",
-          "connects": { "subject": ann, "field": job, "claimed in": "#story", "starts at": "#loose" } },
+          "connects": { "subject": ann, "field": job, "claimed_in": "#story", "starts_at": "#loose" } },
         { "content": "vet",
-          "connects": { "subject": ann, "field": job, "claimed in": "#story", "starts at": "#ten", "follows": "#nurse" } },
+          "connects": { "subject": ann, "field": job, "claimed_in": "#story", "starts_at": "#ten", "follows": "#nurse" } },
         { "key": "inn", "content": "inn",
-          "connects": { "subject": ann, "field": home, "claimed in": "#story", "starts at": "#ten" } },
+          "connects": { "subject": ann, "field": home, "claimed_in": "#story", "starts_at": "#ten" } },
         { "content": "ship",
-          "connects": { "subject": ann, "field": home, "claimed in": "#story", "starts at": "#loose", "follows": "#inn" } },
+          "connects": { "subject": ann, "field": home, "claimed_in": "#story", "starts_at": "#loose", "follows": "#inn" } },
     ] });
     let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
     let scope = keys["story"].as_str().unwrap();
@@ -516,9 +516,9 @@ fn a_history_takes_the_timeline_that_the_question_takes() {
         { "connects": { "member": "#three", "set": "#line" } },
         { "connects": { "subject": "#story", "timeline": "#line" } },
         { "key": "smith", "content": "smith",
-          "connects": { "subject": ann, "field": job, "claimed in": "#story", "starts at": "#one" } },
+          "connects": { "subject": ann, "field": job, "claimed_in": "#story", "starts_at": "#one" } },
         { "content": "captain",
-          "connects": { "subject": ann, "field": job, "claimed in": "#story", "starts at": "#two", "follows": "#smith" } },
+          "connects": { "subject": ann, "field": job, "claimed_in": "#story", "starts_at": "#two", "follows": "#smith" } },
     ] });
     let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
     let key = |name: &str| keys[name].as_str().unwrap().to_owned();
@@ -562,16 +562,16 @@ fn what_a_fact_with_no_start_follows_never_held() {
         { "connects": { "member": "#eleven", "set": "#line" } },
         { "connects": { "subject": "#story", "timeline": "#line" } },
         { "key": "inn", "content": "inn",
-          "connects": { "subject": ann, "field": home, "claimed in": "#story", "starts at": "#ten" } },
+          "connects": { "subject": ann, "field": home, "claimed_in": "#story", "starts_at": "#ten" } },
         { "content": "ship",
-          "connects": { "subject": ann, "field": home, "claimed in": "#story", "follows": "#inn" } },
+          "connects": { "subject": ann, "field": home, "claimed_in": "#story", "follows": "#inn" } },
         // Of two that follow one, the one with no start still starts first.
         { "key": "cook", "content": "cook",
-          "connects": { "subject": ann, "field": job, "claimed in": "#story", "starts at": "#ten" } },
+          "connects": { "subject": ann, "field": job, "claimed_in": "#story", "starts_at": "#ten" } },
         { "content": "mate",
-          "connects": { "subject": ann, "field": job, "claimed in": "#story", "follows": "#cook" } },
+          "connects": { "subject": ann, "field": job, "claimed_in": "#story", "follows": "#cook" } },
         { "content": "pilot",
-          "connects": { "subject": ann, "field": job, "claimed in": "#story", "starts at": "#eleven", "follows": "#cook" } },
+          "connects": { "subject": ann, "field": job, "claimed_in": "#story", "starts_at": "#eleven", "follows": "#cook" } },
     ] });
     let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
     let scope = keys["story"].as_str().unwrap();

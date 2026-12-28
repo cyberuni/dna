@@ -48,7 +48,7 @@ pub fn is_a_word(text: &str) -> bool {
 /// The name of the word of DNA that a text is without its prefix, in any letter case, such as `dna:name` for `Name`.
 pub fn word_without_prefix(text: &str) -> Option<&'static str> {
     use crate::datum::vocabulary as v;
-    let text = caseless(text.trim()).replace('-', " ");
+    let text = caseless(text.trim()).replace(['-', ' '], "_");
     v::plainly(&text).map(v::named_as)
 }
 

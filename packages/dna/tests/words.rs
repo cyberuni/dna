@@ -201,7 +201,7 @@ fn a_match_is_the_datum_that_says_the_words<S: Store>(mut w: World<S>) {
         { "connects": { "alias": "#alias", "of": "#thing" } },
         { "content": 30, "connects": { "subject": "#thing", "field": "dna:name", "because": "#why" } },
         { "key": "why", "content": "bread is slow" },
-        { "content": "kept: bread rises", "connects": { "derived from": "#thing" } },
+        { "content": "kept: bread rises", "connects": { "derived_from": "#thing" } },
     ]));
     let (thing, me) = (text(&made["keys"]["thing"]), w.me.clone());
     let answer = w.words("bread", json!({}));
@@ -240,7 +240,7 @@ fn what_is_corrected_is_not_found_by_its_old_words<S: Store>(mut w: World<S>) {
     let before = w.point();
     let by = w.me.clone();
     w.run(
-        json!({ "do": "edit", "fact": fact, "content": "the newword", "meaning": "recorded wrongly", "by": by,
+        json!({ "do": "edit", "fact": fact, "content": "the newword", "meaning": "recorded_wrongly", "by": by,
                   "view": "nb" }),
     );
     assert_eq!(w.found("oldword"), [""; 0], "R935");
@@ -289,10 +289,10 @@ fn a_question_for_words_keeps_to_its_scope_and_world_time<S: Store>(mut w: World
     let story = w.say("the long road");
     let date = w.say("2026-03-01");
     w.say("a dragon in the world");
-    w.add(json!({ "content": "a dragon in the story", "connects": { "claimed in": story } }));
+    w.add(json!({ "content": "a dragon in the story", "connects": { "claimed_in": story } }));
     let thing = w.say("thing");
     w.add(json!({ "content": "a dragon from march",
-                  "connects": { "subject": thing, "field": "dna:text", "starts at": date } }));
+                  "connects": { "subject": thing, "field": "dna:text", "starts_at": date } }));
     assert_eq!(
         w.found("dragon"),
         ["a dragon from march", "a dragon in the world"],
@@ -449,7 +449,7 @@ fn a_dropped_fact_that_could_have_matched_is_told<S: Store>(mut w: World<S>) {
     let fact = w.add(json!({ "content": "zebra draft", "connects": { "subject": thing, "field": note } }));
     let before = w.point();
     w.run(
-        json!({ "do": "edit", "fact": fact, "content": "final note", "meaning": "recorded wrongly", "by": me,
+        json!({ "do": "edit", "fact": fact, "content": "final note", "meaning": "recorded_wrongly", "by": me,
                   "view": "nb" }),
     );
     let told = |w: &mut World<S>, words: &str, more: Value| {
@@ -709,13 +709,13 @@ fn a_store_that_is_being_prepared_takes_captures_erasures_and_drops() {
         step(w);
         let edited = text(&w.words("newword", json!({}))["answers"][0]["datums"][0]["id"]);
         w.run(
-            json!({ "do": "edit", "fact": edited, "content": "the lastword starter", "meaning": "recorded wrongly",
+            json!({ "do": "edit", "fact": edited, "content": "the lastword starter", "meaning": "recorded_wrongly",
                       "by": by, "view": "nb" }),
         );
         step(w);
         let note = text(&w.words("final", json!({}))["answers"][0]["datums"][0]["id"]);
         w.run(
-            json!({ "do": "edit", "fact": note, "content": "very final note", "meaning": "recorded wrongly",
+            json!({ "do": "edit", "fact": note, "content": "very final note", "meaning": "recorded_wrongly",
                       "by": by, "view": "nb" }),
         );
         let dropped = w.run(json!({ "do": "drop", "by": by, "view": "nb" }));
@@ -817,7 +817,7 @@ fn no_word_of_an_erased_or_a_dropped_datum_is_in_any_file() {
     }
     let fact = w.add(json!({ "content": "okapidraftwording", "connects": { "subject": thing, "field": note } }));
     w.run(
-        json!({ "do": "edit", "fact": fact, "content": "final", "meaning": "recorded wrongly", "by": me,
+        json!({ "do": "edit", "fact": fact, "content": "final", "meaning": "recorded_wrongly", "by": me,
                   "view": "nb" }),
     );
     let some: Vec<&[u8]> = secrets

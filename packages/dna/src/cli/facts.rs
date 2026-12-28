@@ -709,15 +709,15 @@ impl Facts {
             connects.insert("subject".into(), self.thing.clone().into());
             connects.insert("field".into(), field.clone().into());
             // It is one more value, so it ends none that is there.
-            connects.insert("added beside".into(), field.clone().into());
-            for (role, all) in [("because", &self.reasons.because), ("derived from", &self.reasons.from)] {
+            connects.insert("added_beside".into(), field.clone().into());
+            for (role, all) in [("because", &self.reasons.because), ("derived_from", &self.reasons.from)] {
                 if !all.is_empty() {
                     connects.insert(role.into(), all.clone().into());
                 }
             }
             if let Some((date, point)) = &self.since {
                 let point = if date.is_some() { "#since" } else { point };
-                connects.insert("starts at".into(), point.into());
+                connects.insert("starts_at".into(), point.into());
             }
             let key = match at {
                 0 => "fact".to_owned(),
@@ -1405,7 +1405,7 @@ impl Change {
         let words: Vec<&str> = self.words.iter().map(String::as_str).collect();
         let from = sources(names, &self.derived_from, &|from| self.typed_from(verb, &words, from))?;
         let meaning = match verb {
-            "correct" => "recorded wrongly",
+            "correct" => "recorded_wrongly",
             _ => "happened",
         };
         let mut request = json!({
@@ -1714,7 +1714,7 @@ impl Remove {
         let chain = replaced_by(names, &datum)?;
         let scope = scope_of(&chain);
         can_end(names, &id, &thing_id, &field_id, &scope)?;
-        let removal = json!([{ "connects": { "removes": id, "starts at": "#recording" } }]);
+        let removal = json!([{ "connects": { "removes": id, "starts_at": "#recording" } }]);
         // Nobody else has corrected or removed it meanwhile, or changed it where a change ends it: a field read as
         // "current" is the only one that a fact leaves when another one follows it (ask#R217, ask#R218).
         let before = state(names, &thing_id, &field_id, &scope, "")?;
@@ -1816,7 +1816,7 @@ fn state(names: &Names<'_>, thing: &str, field: &str, scope: &Value, with: &str)
     let mut request = json!({ "do": "state", "thing": thing, "field": field, "asked": asked_in(names, scope)? });
     if !with.is_empty() {
         request[with] = true.into();
-        request["takes_over"] = json!(["starts at"]);
+        request["takes_over"] = json!(["starts_at"]);
     }
     let answer = names.ask(&request)?;
     Ok(answer["state"][0].clone())
@@ -1830,7 +1830,7 @@ fn planned(names: &Names<'_>, state: &Value) -> Result<Vec<Value>, Stop> {
     let mut planned = vec![];
     for one in others {
         let chain = replaced_by(names, one)?;
-        let since = match chain.iter().find_map(|one| first(one, "starts at")) {
+        let since = match chain.iter().find_map(|one| first(one, "starts_at")) {
             Some(point) => gathered.date(point)?,
             None => None,
         };
@@ -1850,7 +1850,7 @@ pub(super) fn replaced_by(names: &Names<'_>, datum: &Value) -> Result<Vec<Value>
         let taken = match &datum["takes_over"] {
             // It was not asked for.
             Value::Null => {
-                let roles = ["starts at", "ends at", "claimed in", "derived from", "follows"];
+                let roles = ["starts_at", "ends_at", "claimed_in", "derived_from", "follows"];
                 let request =
                     json!({ "do": "get", "ids": [datum["id"]], "view": names.view_if_any(), "takes_over": roles });
                 names.ask(&request)?["datums"][0]["takes_over"].clone()
@@ -1864,7 +1864,7 @@ pub(super) fn replaced_by(names: &Names<'_>, datum: &Value) -> Result<Vec<Value>
 
 /// The scope of a fact, which it can have from what it replaced.
 fn scope_of(chain: &[Value]) -> Value {
-    let claimed = chain.iter().map(|one| &one["connects"]["claimed in"][0]);
+    let claimed = chain.iter().map(|one| &one["connects"]["claimed_in"][0]);
     claimed
         .into_iter()
         .find(|scope| !scope.is_null())

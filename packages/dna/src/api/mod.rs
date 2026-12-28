@@ -1718,7 +1718,7 @@ fn to_meaning(text: &str) -> Result<Meaning, Failure> {
         Some(v::RECORDED_WRONGLY) => Ok(Meaning::RecordedWrongly),
         _ => Err(Failure::new(
             "which-meaning",
-            format!("{text:?} is neither \"happened\" nor \"recorded wrongly\""),
+            format!("{text:?} is neither \"happened\" nor \"recorded_wrongly\""),
         )),
     }
 }

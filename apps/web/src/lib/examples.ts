@@ -450,7 +450,7 @@ export const messageParts: Graph = {
 		{ id: 'text', type: 'fact', label: '"Shall we ship?"', store: 'cynapse', shape: 'pill', x: 420, y: 50, w: 160 },
 		{ id: 'waits', type: 'fact', label: 'awaits: council', store: 'cynapse', shape: 'pill', x: 640, y: 50, w: 160 },
 		{ id: 'answer', type: 'message', label: 'Message 13', store: 'cynapse', x: 420, y: 300 },
-		{ id: 'handled', type: 'fact', label: 'dealt with', store: 'cynapse', shape: 'pill', x: 640, y: 300, w: 140 },
+		{ id: 'handled', type: 'fact', label: 'dealt_with', store: 'cynapse', shape: 'pill', x: 640, y: 300, w: 140 },
 	],
 	edges: [
 		{ from: 'thread', to: 'issue', fromLabel: 'about', labelAt: [0.5, 0.5] },

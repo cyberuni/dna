@@ -167,7 +167,7 @@ fn a_datum_is_named_by_identity_word_or_handle() {
     }
     assert_eq!(
         ada.json(&["datum", "show", "dna:claimed-in"])["datum"],
-        "dna:claimed in",
+        "dna:claimed_in",
         "R880"
     );
     // An alias that looks like a word is read as the word.

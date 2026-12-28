@@ -958,6 +958,8 @@ Letter case (decisions#D146). Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): A name is found in a view when the datum is in it, whoever gave it. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a name of a datum outside of the view was found by store#R12 and not by this. Updated: text.
+
 ## UC10.5
 
 The extension for a name that nothing has (decisions#D145). Added.
@@ -1053,6 +1055,8 @@ Revised on 2026-12-25 after a last cold judge and the test over random stores (d
 The switch, 2026-12-27 (decisions#D221): The list of a view is what is in it. That it leaves out what was removed, and gives the first recorded of those that were merged, stands: what walks through a view from the newest on has to follow it. Updated: text.
 
 The switch, 2026-12-27 (decisions#D228): Such a record is `held`, so without this the view of erasures would list nothing. Updated: text.
+
+Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a new thing outside of the view was given by store#R12 and not by this. Updated: text.
 
 ## R1052
 
@@ -1179,6 +1183,8 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 [dna#155](https://github.com/cyberuni/dna/issues/155), 2026-12-26, decided by the coordinating agent. Of two that were merged, one was removed and the other was there. By the order in which they were recorded, a search with the history could give the removed one, while the same search without it gave the other. The history adds what is old, and never takes the place of what is there. Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): F262 of dna#161: a reason, or any other text, leads only to what is in the view. Updated: text.
+
+Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a search gave a thing outside of the view by store#R12 and not by this. Updated: text.
 
 ## R1065
 

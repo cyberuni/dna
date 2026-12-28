@@ -348,6 +348,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The switch, 2026-12-27 (decisions#D221): A view no longer says whose datums count or who may erase. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28: J16: A question of the whole store can name a view, and that one does not limit what it gives. Updated: text.
+
 ## K16
 
 Named so that each refusal is stated once.
@@ -630,6 +632,8 @@ Review of the switch, 2026-12-27 (decisions#D230): F2, F8: it said that what is 
 
 Round 1 of the judge on the switch, 2026-12-28 (decisions#D221): J3, J101 to J104, J113: what a view does and what naming whose datums count does is said once, here. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28: J15: A question can also ask for what was corrected or removed, and gets it. Updated: text.
+
 ## R13
 
 The specification, "Instances", and D23.
@@ -723,6 +727,8 @@ Finding of the cold judge, second round, 2026-12-22. It states the whole excepti
 Cold judge for D116, 2026-12-23. Some requests are not offered everywhere, such as a copy (N23, reach#R551). Updated through the command: text. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+Round 2 of the judge on the switch, 2026-12-28: J2: This said that a fixed view always counts, and R1256 refuses a capture of an older program that has one. Updated: text.
 
 ## N21
 

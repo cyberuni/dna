@@ -952,6 +952,8 @@ Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163).
 
 The switch, 2026-12-27 (decisions#D176): No view is used by default, also when there is only one. Updated: text.
 
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D232): J209: DNA picks no view in an offer, here neither. Updated: text.
+
 ## R586
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -1025,6 +1027,8 @@ Second review of the switch, 2026-12-28 (decisions#D230): F14: `datum erase Ada 
 Second review of the switch, 2026-12-28 (decisions#D230): F17: an erasure takes one of several merged datums, so the same command, typed again, erased the next. Updated: text.
 
 Round 1 of the judge on the switch, 2026-12-28: J202, J203: `datum erase crew` took the view `Crew`, and `datum erase Crew` a note `crew` once that view was removed. Updated: text.
+
+Round 2 of the judge on the switch, 2026-12-28: J211: The offer to remove a view that was removed already was refused when it was followed. Updated: text.
 
 ## R881
 
@@ -2413,6 +2417,8 @@ the owner on 2026-12-27, to the coordinating agent, on the words of the note aft
 The switch, 2026-12-27 (decisions#D176): No view is used by default, also when there is only one. Which views include who acts tells nothing any more, so `yours` goes. Updated: text.
 
 Round 1 of the judge on the switch, 2026-12-28 (decisions#D230): J201: an offer erased a Tom of a view that nobody had named. Updated: text.
+
+Round 2 of the judge on the switch, 2026-12-28 (decisions#D232): J209, J210: The offer picked the view that was set up first, also for `fact remove`, `alias remove`, and `set move`, and for `DNA_VIEW`. A person who follows it changes something in a view that nobody chose. One rule for each command takes the place of the one for two of them. Updated: text.
 
 ## R1185
 

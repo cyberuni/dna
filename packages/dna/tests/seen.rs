@@ -418,3 +418,50 @@ fn what_an_excluded_person_said_of_a_thing_in_the_view_is_seen_once_the_store_is
     assert!(!state.to_string().contains("pirate"), "R1289: {state}");
     assert_eq!(store.check().unwrap().problems, vec![]);
 }
+
+/// `fixtures/stranger-form-6.dna` was written by a DNA before the switch. Bot, whom Ada's views never included, included
+/// an intruder in `main` and removed `mission`. Neither had an effect then.
+#[test]
+fn what_a_stranger_did_to_a_view_has_no_effect_once_the_store_is_raised() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("old.dna");
+    let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/stranger-form-6.dna");
+    fs::copy(fixture, &path).unwrap();
+    let mut store = Sqlite::open(&path).unwrap();
+    let mut ask = |request: Value| -> Value {
+        let request: api::Request = serde_json::from_value(request).unwrap();
+        let told = api::run(&mut store, &request, NOW).unwrap_or_else(|why| panic!("{why:?}"));
+        serde_json::from_str(&told.to_string()).unwrap()
+    };
+    let views = ask(json!({ "do": "views" }))["views"].clone();
+    let names: Vec<&str> = views
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|one| one["name"].as_str().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        ["main", "bots", "mission"],
+        "store#R1273: a stranger removed none"
+    );
+    let mut intruders = |asked: Value| {
+        let named = ask(json!({ "do": "named", "name": "intruder", "asked": asked }));
+        named["datums"].as_array().unwrap().len()
+    };
+    assert_eq!(intruders(json!({ "all": true })), 1);
+    assert_eq!(
+        intruders(json!({ "view": "main" })),
+        0,
+        "store#R1273: a stranger included nothing"
+    );
+
+    // From now on it has an effect whoever does it.
+    let bot = views[1]["includes"][0].clone();
+    let intruder = ask(json!({ "do": "named", "name": "intruder", "asked": { "all": true } }))["datums"][0].clone();
+    let datums = json!([{ "connects": { "view": views[0]["id"], "includes": intruder } }]);
+    ask(json!({ "do": "capture", "by": bot, "view": "main", "datums": datums }));
+    let named = ask(json!({ "do": "named", "name": "intruder", "asked": { "view": "main" } }));
+    assert_eq!(named["datums"], json!([intruder]), "store#R1204");
+    assert_eq!(store.check().unwrap().problems, vec![]);
+}

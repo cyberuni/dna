@@ -118,7 +118,7 @@ fn a_store_that_0_1_0_wrote_answers_the_same() {
         ("name", "dna:name"),
     ] {
         let got = ask(&mut store, &json!({ "do": "get", "ids": [new] })).unwrap();
-        assert_eq!(got["datums"][0]["content"], new);
+        assert_eq!(got["datums"][0]["content"], new, "R29");
         let refused = ask(&mut store, &json!({ "do": "get", "ids": [old] })).unwrap_err();
         assert_eq!(refused.cause, "not-an-identity", "R983");
         assert!(refused.message.contains(&format!("{new:?}")), "{}", refused.message);

@@ -19,6 +19,7 @@ mod removed;
 mod renamed;
 mod reviewed;
 mod search;
+mod seen;
 mod sets;
 mod show;
 mod things;

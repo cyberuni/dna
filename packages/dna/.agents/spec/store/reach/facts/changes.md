@@ -380,6 +380,8 @@ The second review of the names of fields, 2026-12-28 (decisions#D253): F39: a pe
 
 The rethink after round 4 of the judge, 2026-12-28 (decisions#D253): J240 to J243. What failed: that the person's own field needs offers of its own. Those said nothing of a done `fact add` or of `fact remove`, a value removed long ago could count, and `type` had two answers. The field needs none, because it is a field like any other once the thing holds a value in it. The sentence on `voice` and `type` says it for all, and the exception is cut. Updated: text.
 
+The same rethink, 2026-12-28 (decisions#D253): what an erase leaves is told where the answer of an erase is specified. Updated: text.
+
 ## R1291
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): `--only` gives nothing that was corrected, and a reader has to see how to get it. It takes the place of R1290, which marked what no longer holds. Added.

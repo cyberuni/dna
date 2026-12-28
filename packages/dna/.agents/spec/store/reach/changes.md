@@ -1052,6 +1052,8 @@ The brief of the work, 2026-12-27: no statement said what an empty `DNA_VIEW` is
 
 Cold judge, 2026-12-27, first round after the merge of the final definition: J5. Updated: text.
 
+Cold judge, 2026-12-27, third round: J2. Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -1649,6 +1651,8 @@ A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
 The rethink after round 2 of the judge, 2026-12-27: what came first in the world says what became of a fact that changed or ended and was removed too, as DNA does it. Updated: text.
+
+Cold judge, 2026-12-27, third round: J1. Updated: text.
 
 ## R1027
 

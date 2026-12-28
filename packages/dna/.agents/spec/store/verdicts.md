@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 2, 1, 0 |  | claude-sonnet-5-6 | The rule has to say each case that a raw request can cause until the new views take effect | Each case that was added left another one open. No person meets them, since no DNA is released before (D181). They are cut, and Q78 of the parent asks about them |  | a90e550c68e9 | 2026-12-27 | fb8edffc |
+| README.md | 1 | J1, R1255, R1214 and R29: the same answer as before is said with no end, and the switch and the renamed words change some (contradiction) | claude-sonnet-5-6 |  |  |  | 4941697f91b7 | 2026-12-27 | a6e006b4 |

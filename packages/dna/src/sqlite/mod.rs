@@ -1548,6 +1548,24 @@ mod tests {
         assert_eq!(reader.kept(), before);
     }
 
+    /// A service answers for days, so what one question read must not stay.
+    #[test]
+    fn what_a_question_about_a_view_read_is_freed_with_it() {
+        let mut store = Sqlite::open(Path::new("")).unwrap();
+        let (view, thing, _) = one_capture_of(&mut store, 0);
+        for history in [false, true] {
+            let reader = Reader::new(&store, &Settings::of(view, 4)).unwrap();
+            if history {
+                reader.for_history();
+            }
+            assert!(reader.is_shown(thing).unwrap());
+            let memory = reader.memory();
+            assert!(memory.upgrade().is_some());
+            drop(reader);
+            assert!(memory.upgrade().is_none(), "for history: {history}");
+        }
+    }
+
     /// F31. The steps that SQLite takes are counted, so this does not depend on how fast the machine is.
     #[test]
     fn a_question_does_not_go_through_all_that_was_captured_together() {

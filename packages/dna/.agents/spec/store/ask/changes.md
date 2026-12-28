@@ -1330,6 +1330,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 The switch, 2026-12-27 (decisions#D221): A removal is seen where what it names is, also when the thing left the view by it. U4 of dna#161: one that names several is given with all of them, since bringing it back brings all back. Updated: text.
 
+Review of the switch, 2026-12-27 (decisions#D229): The example of a removed view. Updated: text.
+
 ## R1151
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.

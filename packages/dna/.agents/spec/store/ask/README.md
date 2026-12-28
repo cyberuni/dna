@@ -646,8 +646,8 @@ flowchart TD
   <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
 - **R1149** (assumed) Once a datum is brought back, each answer about the present is as it was before the removal, as far as nothing else was recorded, except that a question that names one of the two removals, or that asks for the changes of the store, still finds them. A question for what is removed (R1150) then gives neither (E923).
   <!-- ail sdd.from: UC52; sdd.decided-by: decisions#D151 -->
-- **R1150** (assumed) A question for what is removed gives each removal that is in effect and seen in the view in use, as a question for history sees it (store#R1202), the one recorded last first, each with what it removes, who recorded it, and when. It can be asked for in parts. The record of an erasure is not among them, and neither is a removal of a removal (E924).
-  <!-- ail sdd.from: UC52; sdd.decided-by: decisions#{D151, D221, D222} -->
+- **R1150** (assumed) A question for what is removed gives each removal that is in effect and seen in the view in use, as a question for history sees it (store#R1202), the one recorded last first, each with what it removes, who recorded it, and when. So when the mission includes the crew, and the crew is removed, the mission gives that removal, in whichever view it was recorded. It can be asked for in parts. The record of an erasure is not among them, and neither is a removal of a removal (E924).
+  <!-- ail sdd.from: UC52; sdd.decided-by: decisions#{D151, D221, D222, D229} -->
 - **R1151** (assumed) A search and a question for words that also take what no longer holds find what is removed, and what goes with it, as before the removal. The answer says what removed each datum that is removed (R1145), and for what goes with one, what removed that one (E921).
   <!-- ail sdd.from: UC52, R1067; sdd.decided-by: decisions#D151 -->
 

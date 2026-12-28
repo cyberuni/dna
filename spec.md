@@ -243,7 +243,7 @@ dropped, or its world time was "the present".
 
 ## Forgetting
 
-- **Dropping.** A view may drop facts that were replaced, if whoever recorded them replaced them too, nothing is attached to them but their recording and their
+- **Dropping.** A view may drop facts that were replaced, if they are corrected in the whole store and also when only what their author recorded counts, nothing is attached to them but their recording and their
   correction, and nothing was derived from them. Earlier questions that would have used them then say that history was dropped.
 - **Erasing.** Erasing removes a datum's content for good, such as a pasted secret. The identity and a
   record of the erasure stay. So does what it connects, but for the value that a fact links to and the text of an alias,

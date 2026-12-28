@@ -73,7 +73,7 @@ flowchart TD
   J -->|E409: the schema allows none| j2[Refused]
   T([A replaced fact of a field that may be dropped])
   T -->|E406: only its recording and its correction are attached| t1[Dropped, and the drop recorded]
-  T -->|E407: something else is attached, or it is not corrected for a question that counts only who recorded it| t2[Kept]
+  T -->|E407: something else is attached, or it is not corrected as R418 asks| t2[Kept]
   V([A question that reaches what is gone])
   V -->|E410: it was erased| v1[Returned as erased]
   V -->|E411: it was dropped| v2[Told that history was dropped]
@@ -123,7 +123,7 @@ flowchart TD
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D85 -->
 - **R1160** (assumed) What a fact or an alias says by what it connects goes with it. An erasure of a fact takes away its connection to the datum in the role value. An erasure of the datum that connects an alias erases the text of the alias too, whether the request names that datum itself or R1161 does. The text stays only when it connects something itself, or when something still needs it: an alias that is not erased; any other datum that connects it in another role than alias, erased or not, except to correct, withdraw, or remove it, and except a fact that goes too and whose value it is; or a recording that names it as its reason. A text that stays is named as left (R432) with the role alias, and stays the text of an alias, so it is no thing and no note. An alias that is erased leads nowhere, also when its text stays. Where an earlier DNA erased the datum, what it said goes when a request names it again (E400).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#{D151, D222} -->
-- **R1161** (assumed) A request to erase can ask for the whole of one or more datums. It then erases the datums; every fact about them in any version; every datum that connects an alias to them, in any version; and every fact about one of these facts or aliases, or about a place of the datums in a set, through any number of steps. Of these facts and aliases it erases only those that tell, in the end, of no datum that the request does not name. The value of a fact does not count for this, and neither does a thing or a note that was erased as a whole before: it holds nothing back. A fact about two things, or an alias that leads to two, goes when the request names both, when the other one was erased as a whole before, or when the request names the fact or the alias itself. Otherwise it stays, and is named as left (R432), for a fact with the other datums that it is about. A fact about one that stays so stays with it, and is named too. (E400).
+- **R1161** (assumed) A request to erase can ask for the whole of one or more datums. It then erases the datums; every fact about them in any version; every datum that connects an alias to them, in any version; and every fact about one of these facts or aliases, or about a place of the datums in a set, through any number of steps. Of these facts and aliases it erases only those that tell, in the end, of no datum that the request does not name. The value of a fact does not count for this, and neither does a thing or a note that was erased as a whole before: it holds nothing back. A fact about two things, or an alias that leads to two, goes when the request names both, when the other one was erased as a whole before, or when the request names the fact or the alias itself. Otherwise it stays, and is named as left (R432), for a fact with the other datums that it is about. A fact about one that stays so stays with it, and is named too (E400).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#{D151, D222} -->
 - **R1162** (assumed) When a thing or a note was erased as a whole, it is removed from then on (K60) in every view and at every world time, and a request to remove it, or to remove the record of the erasure, is refused. This is so too when its content was erased before, and that first request for the whole is recorded as well, as an exception to R413. Its identity still leads to it, as erased, with who erased it and when. A fact that is erased as a whole stays in the state of its field, as erased (R405) (E400, E410).
   <!-- ail sdd.from: UC13; sdd.decided-by: decisions#D151 -->
@@ -146,7 +146,7 @@ flowchart TD
   <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D222 -->
 - **R417** (induced) A replaced fact to which anything else is attached stays after a drop, and can be read (E407).
   <!-- ail sdd.from: UC14, dna-spec -->
-- **R418** (assumed) A replaced fact stays after a drop when it is not corrected (K24) for a question that counts only who recorded it (ask#R239). So what Hanna said, and somebody else replaced, stays, and a question for what Hanna said still gives it (E407).
+- **R418** (assumed) A drop takes a fact only when it is corrected (K24) both in the whole store and for a question that counts only who recorded it (ask#R239). So what Hanna said, and somebody else replaced, stays, and a question for what Hanna said still gives it. And when Hanna replaced one value by another, and Ada withdrew the second, the first holds again and stays (E407).
   <!-- ail sdd.from: UC14; sdd.decided-by: decisions#{D19, D221} -->
 - **R419** (induced) A fact that was withdrawn with nothing in its place stays after a drop (E407).
   <!-- ail sdd.from: UC14, dna-spec -->

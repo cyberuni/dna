@@ -164,6 +164,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 The switch, 2026-12-27 (decisions#D221): S2 of dna#161. By the old words, what somebody said could be dropped because somebody else had corrected it, and a question for that one person would no longer give it. Updated: text.
 
+Review of the switch, 2026-12-27: F6: a drop could delete the value that holds now. Updated: text.
+
 ## R419
 
 The specification lets an instance drop facts that were replaced, and no others.
@@ -287,6 +289,8 @@ The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, d
 The fault report [dna#137](https://github.com/cyberuni/dna/issues/137), 2026-12-26, decided by the coordinating agent (decisions#D151). The wording is the agent's choice. Updated: text.
 
 The switch, 2026-12-27 (decisions#D222): Who asks decides nothing about what can be erased. Updated: text.
+
+Review of the switch, 2026-12-27: A full stop too many. Updated: text.
 
 ## R1162
 

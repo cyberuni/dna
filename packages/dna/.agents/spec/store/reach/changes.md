@@ -368,6 +368,10 @@ Finding of the second cold judge, 2026-12-22. The form of R521. Updated through 
 
 Erasing cannot be undone.
 
+## R1283
+
+Review of the switch, 2026-12-27 (decisions#D222): anybody may erase now, and an agent did so in one call. Added.
+
 ## R534
 
 A fault of the protocol is often hidden from the agent, which then cannot correct itself.
@@ -902,6 +906,8 @@ The judge's round of 2026-12-27 (J50): a fourth case in which `init` is offered 
 
 The switch, 2026-12-27 (decisions#D176): No view is used by default, also when there is only one. Updated: text.
 
+Review of the switch, 2026-12-27 (decisions#D230): a name that is found only outside of the view leads nowhere in a command that changes something. Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -997,6 +1003,12 @@ Cold judge, 2026-12-27, a new judge, first round (F6): the last sentence lost wh
 The switch, 2026-12-27 (decisions#D226): A name is looked for in the view in use and then in the whole store, and nobody has to be included to act. Updated: text.
 
 The switch, 2026-12-27 (decisions#D227): A new word begins with `dna:`, so it meets no alias of anybody, and the refusal for that goes. Updated: text.
+
+Review of the switch, 2026-12-27 (decisions#D230): F1, F2: R1282 says which texts are read in the view alone, and an answer says what came into the view. Updated: text.
+
+## R1282
+
+Review of the switch, 2026-12-27 (decisions#D230): F1, F2: a name fell back to the whole store, so a command that was typed twice erased another Tom. Added.
 
 ## R881
 
@@ -1104,6 +1116,8 @@ The owner approved that the name comes first, that more facts follow, and that `
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
+Review of the switch, 2026-12-27 (decisions#D176): F3: a name alone needed no view, which store#R1200 refuses. Updated: text.
+
 ## R886
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle that leads to two things is refused everywhere it is used.
@@ -1121,6 +1135,8 @@ Letter case (decisions#D146). Updated: text.
 `datum get` went, 2026-12-25 (decisions#D148). Updated: text.
 
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
+
+Review of the switch, 2026-12-27 (decisions#D176): F3: R885 says it. Updated: text.
 
 ## R887
 
@@ -1159,6 +1175,8 @@ A field that was used was named only when it was the only one, found by a review
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
 
 The switch, 2026-12-27 (decisions#D227): A person's field may have the text of an older word. R1281 says what the answer then tells. Updated: text.
+
+Review of the switch, 2026-12-27: F4: `fact add <message> awaits=@ben` made a field without a word, and nothing waited for Ben. Updated: text.
 
 ## R889
 
@@ -1372,6 +1390,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
 
+Review of the switch, 2026-12-27 (decisions#D230): F10: a task that is on the list by another view. Updated: text.
+
 ## R904
 
 Agent's choice, 2026-12-24 (decisions#D123). A card moves between lists, and must not be left in both or in neither.
@@ -1399,6 +1419,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
+
+Review of the switch, 2026-12-27 (decisions#D230): F10: as R903. Updated: text.
 
 ## R906
 
@@ -1577,6 +1599,8 @@ A field that was used was named only when it was the only one, found by a review
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
 
 The switch, 2026-12-27 (decisions#D226): A name is looked for in the view in use and then in the whole store, and nobody has to be included to act. Updated: text.
+
+Review of the switch, 2026-12-27 (decisions#D230): F1: as R880. Updated: text.
 
 ## R1004
 
@@ -1781,6 +1805,8 @@ The owner approved that a name can be given twice, and that the answer says so, 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
 `datum add --alias` took over the name of another without a word, found by an independent review, 2026-12-25 (decisions#D148). Updated: text.
+
+Review of the switch, 2026-12-27 (decisions#{D176, D227}): F3, F9: `datum add` needs a view now, and a name that begins with `dna:` is refused (store#R1279). Updated: text.
 
 ## R1046
 
@@ -2300,6 +2326,8 @@ The switch, 2026-12-27 (decisions#D221): A view tells what it includes and takes
 
 After the first reading of the switch, 2026-12-27 (decisions#D229): No other view is needed to remove a view or to bring it back. Updated: text.
 
+Review of the switch, 2026-12-27 (decisions#D228): F11: nobody set up the view of erasures. Updated: text.
+
 ## R1181
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -2432,6 +2460,8 @@ Cold judge, 2026-12-27, second round (G3): `set add --name` was not named. Updat
 
 Cold judge, 2026-12-27, a new judge, first round (F4). Updated through the command: text.
 
+Review of the switch, 2026-12-27 (decisions#D176): F3: `datum add` needs a view now. Updated: text.
+
 ## R1246
 
 Agent's choice, 2026-12-27 (decisions#D172). An independent review of 8dacf042 found a write that was recorded and told as failed.
@@ -2489,3 +2519,5 @@ The switch, 2026-12-27 (decisions#D227): The word has a shorter name. Updated: t
 ## R1281
 
 The switch, 2026-12-27 (decisions#D227): Without the note, a person who goes on typing `from` would not know why the older facts are elsewhere. Added.
+
+Review of the switch, 2026-12-27: F4: R888 says what is told of a new field, whether the store has older facts or not. Updated: text.

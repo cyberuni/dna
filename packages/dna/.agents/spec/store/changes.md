@@ -1984,9 +1984,13 @@ The names of fields, 2026-12-28 (decisions#D254): An older DNA took `type` for i
 
 The names of fields, 2026-12-28 (decisions#D250): The owner chose the characters (Q219 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8159774476)). That it begins with a letter is the agent's. Added.
 
+Round 1 of the judge on the names of fields, 2026-12-28: J226: the identity of a datum was taken for a name. Updated: text.
+
 ## R1293
 
 The names of fields, 2026-12-28 (decisions#D250, decisions#D252): The owner: "It's better, it's easier to relax later on than keep it open from the beginning." That a raw capture is checked, and that the rule is one for all aliases that begin with `field:`, is the agent's. It has in it that no alias begins with `field:dna:` or `field:dna_`, which the [check for the core library](https://github.com/cyberuni/dna/issues/205#issuecomment-8159568719) asked for. Added.
+
+Round 1 of the judge on the names of fields, 2026-12-28: J132: a removal of an old alias could not be taken back. Updated: text.
 
 ## R1294
 

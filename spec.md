@@ -171,7 +171,7 @@ has four settings, and each has a default.
 3. Leave out each one with a correction that passes recorded by, and is not itself corrected.
 4. Keep the facts that hold at the chosen world time. Only a fact that reached this step can end another.
 5. Read what is left by the field's **reading rule**: **current** (all that still hold), **every** (all that started, ended
-   or not, except those that were removed), **newest from its owner**, a sum, and so on.
+   or not, except those that were removed), **newest_from_its_owner**, a sum, and so on.
 6. When the question names people, keep only what they recorded. A sum adds up only that.
 
 A reading rule is attached to the field. Without one, the rule is "current", and for the fields `mentions` and `awaits` it is "every". When more than one fact is still left,
@@ -274,7 +274,7 @@ observations.
 
 - **The owning store is the home.** DNA keeps an **observation**: what a field was, at which version, and when it
   was seen. GitHub overwrites, so DNA can report only what it saw.
-- **Fields from an owner are read "newest from its owner".** Two observations are a change, not a disagreement. Newest
+- **Fields from an owner are read "newest_from_its_owner".** Two observations are a change, not a disagreement. Newest
   goes by the owner's version where versions have an order, then by when it was seen, never by when DNA recorded it.
 - **A change is written to the owning store,** and then observed. DNA does not record it as done before the store
   confirms it.

@@ -1262,6 +1262,8 @@ Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J214: The two s
 
 The names of fields, 2026-12-28 (decisions#D250): No offer makes a field with a name that does not fit. Updated: text.
 
+Round 1 of the judge on the names of fields, 2026-12-28: J222, J224: an offer to change a field was itself refused when the thing holds nothing there. One rule for all offers. Updated: text.
+
 ## R891
 
 Agent's choice, 2026-12-24 (decisions#D123). What a thing was before could only be worked out by hand.
@@ -1560,6 +1562,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The names of fields, 2026-12-28 (decisions#D253): It holds for the names with a space too. Updated: text.
 
+Round 1 of the judge on the names of fields, 2026-12-28: J223: `dealt with` was offered as `dealt_with`, a field of the person, so the message went on waiting. Updated: text.
+
 ## R984
 
 The owner approved `alias add` as the command, 2026-12-25 (decisions#D145). Added.
@@ -1840,6 +1844,8 @@ Found by a review: `job = nurse` made a field with a space at its end, 2026-12-2
 
 The names of fields, 2026-12-28 (decisions#D250): It was only about spaces at the ends. Now it is what a command says of every name that does not fit. Updated: text.
 
+Round 1 of the judge on the names of fields, 2026-12-28: J222, J223, J226: the offer follows R890, the old name of a word leads to the word, and an identity is no name. Updated: text.
+
 ## R1041
 
 The owner approved `@` for a link, 2026-12-25 (decisions#D148). What each form means was written down before the build, and is tested over all short values. Added.
@@ -1853,6 +1859,8 @@ A person who links to somebody new mostly wants to add them, and only the text w
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
+Round 1 of the judge on the names of fields, 2026-12-28: found in the same look: `about=@dna:date` offered `datum add dna:date`, which is refused. Updated: text.
 
 ## R1043
 
@@ -2657,6 +2665,8 @@ Round 4 of the judge on the switch, 2026-12-28: J216: A refused correction offer
 Round 5 of the judge on the switch, 2026-12-28: J221: After a correction that was done, the offer was still a change. Updated: text.
 
 The names of fields, 2026-12-28 (decisions#D254): `dna:type` takes no new fact, so it is not offered. Updated: text.
+
+Round 1 of the judge on the names of fields, 2026-12-28: J224, J225: the offer with `type` was refused when `type` holds nothing, and it was not clear whether `fact add` stays. What is offered for no fact or several is now in R890. A full stop was missing. Updated: text.
 
 ## R1291
 

@@ -1056,6 +1056,8 @@ Cold judge, 2026-12-27, third round: J2. Updated: text.
 
 Cold judge, 2026-12-27, fourth round: passed, with wording left (J2). Updated: text.
 
+Cold judge, 2026-12-27, fifth round: J2. The sentence about the commands of `view` is as it was before the fourth round. Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -1657,6 +1659,8 @@ The rethink after round 2 of the judge, 2026-12-27: what came first in the world
 Cold judge, 2026-12-27, third round: J1. Updated: text.
 
 Cold judge, 2026-12-27, fourth round: passed, with wording left (J1). Updated: text.
+
+Cold judge, 2026-12-27, fifth round: J1. Updated: text.
 
 ## R1027
 

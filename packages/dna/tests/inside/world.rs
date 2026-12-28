@@ -387,6 +387,17 @@ impl World {
                 date: self.present(),
                 ..moment
             });
+            if let Some(moment) = at_present {
+                // The model speaks only of views, as in `check`. This can be one at the other date and none at this one.
+                if !self.model.at(moment).is_view_now[view] {
+                    let (told, look) = (self.told(moment), self.look(view, moment));
+                    for id in &self.ids {
+                        let is_in = is_in(&told, look, *id).unwrap();
+                        assert_eq!(asked.is_in(*id).unwrap(), is_in, "asked, no view: {id:?} in {whether}");
+                    }
+                    return;
+                }
+            }
             let at_present = at_present.map(|moment| self.model.at(moment));
             let answers = at_present.as_ref().unwrap_or(answers);
             let seen = answers.seen(view);

@@ -701,7 +701,7 @@ pub fn can_take_out(whole: &impl Whole, view: Id, id: Id) -> Result<bool, Refusa
 pub struct Recorded<'c> {
     /// It is the record of a copy.
     pub is_copy: bool,
-    /// The view that the request itself names, also a removed one. Not the one that a new view starts from.
+    /// The view that the request itself names, also a removed one. Not the one that a new view becomes a part of.
     pub named: Option<Id>,
     /// The views that it sets up, in their order.
     pub sets_up: &'c [Id],

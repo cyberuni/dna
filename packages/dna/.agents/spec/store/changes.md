@@ -1474,6 +1474,8 @@ The owner, 2026-12-27 (Q181, decisions#D175): a new view is recorded in itself (
 
 The rethink after round 5 of 6 and the review of it, 2026-12-27 (J1 to J3, F352 to F355, decisions#D175): one ordered list in place of rules with exceptions. Updated through the command: text.
 
+The owner, 2026-12-27 (Q182, https://github.com/cyberuni/dna/issues/161): a new view that is made with a view named is an empty part of that one, and nothing is copied. The words of line 2 are of the coordinating agent, assumed. Updated through the command: text.
+
 ## R1201
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G9 of the plan.

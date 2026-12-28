@@ -20,6 +20,8 @@ Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw
 
 The commands on views, 2026-12-28 (decisions#D267): The group is not understood any more. It is said as R1083 does it for `answer`. Updated: text.
 
+The review of step 6, 2026-12-28 (decisions#D267): F44: the offer for `x=1` recorded `=x=1`, and the one for `@Ada` was refused. F49: a list that is not there was offered. F54: `thread zork` offered the help of a group that is gone. Updated: text.
+
 ## R899
 
 Agent's choice, 2026-12-24 (decisions#D123). `set` is the model's word, and a list is read with a command about sets. It replaces `datum members`.

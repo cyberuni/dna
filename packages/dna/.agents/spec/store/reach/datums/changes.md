@@ -364,6 +364,8 @@ Revised on 2026-12-26 after an independent review of the work (decisions#D150). 
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
+The review of step 6, 2026-12-28 (decisions#D267): F54: `answer zork` offered the help of a group that is gone, as `thread zork` did. Updated: text.
+
 ## R1084
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

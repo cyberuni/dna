@@ -511,3 +511,35 @@ fn whom_a_question_wants_to_hear_brings_nothing_into_the_view() {
         "whom the store never held"
     );
 }
+
+/// F21 of the review of the switch.
+#[test]
+fn a_drop_takes_only_what_is_seen_in_the_view_in_use() {
+    let mut said = Said::new();
+    let ada = said.ada.clone();
+    let replaced = |said: &mut Said, view: &str, was: &str, now: &str| {
+        let fact = said.fact(&ada, view, was);
+        let edit = json!({ "do": "edit", "fact": fact, "content": now, "meaning": "recorded wrongly", "by": ada, "view": view });
+        said.both.ask(edit);
+        fact
+    };
+    let king = replaced(&mut said, "main", "king", "queen");
+    let new = json!({ "do": "new-view", "name": "scratch", "by": ada, "may_drop": [said.job] });
+    said.both.ask(new);
+    let drop = json!({ "do": "drop", "by": ada, "view": "scratch" });
+    assert_eq!(said.both.ask(drop.clone())["dropped"], json!([]), "forget#R416");
+    let got = said.both.ask(json!({ "do": "get", "ids": [king] }));
+    assert_eq!(got["datums"][0]["content"], "king", "forget#R416");
+
+    // Something was once said of Tom there, and taken back. That gives the view no part in him.
+    let said_there = said.fact(&ada, "scratch", "jester");
+    said.both
+        .ask(json!({ "do": "remove", "datum": said_there, "by": ada, "view": "scratch" }));
+    assert_eq!(said.both.ask(drop.clone())["dropped"], json!([]), "forget#R416");
+
+    // Once both views see it, it goes.
+    let scratch = said.both.ask(json!({ "do": "view", "view": "scratch" }))["view"].clone();
+    let include = json!([{ "connects": { "view": scratch, "includes": said.tom } }]);
+    said.capture(&ada, "scratch", include);
+    assert_eq!(said.both.ask(drop)["dropped"], json!([king]), "forget#R416");
+}

@@ -150,6 +150,8 @@ The specification: it never guesses.
 
 The specification, "Forgetting", dropping. Its condition "nothing was derived from them" is covered, since what is derived is attached.
 
+Independent review of the build of the switch, 2026-12-28 (decisions#D243): F21: a view that has neither the thing nor the field dropped a replaced fact of another view, for good. Now a drop takes only what is seen in the view in use. Updated: text, induced to assumed.
+
 ## R417
 
 The specification, "Forgetting", dropping.

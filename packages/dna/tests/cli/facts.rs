@@ -448,7 +448,7 @@ fn a_long_history_stops_at_30_and_says_what_was_dropped() {
         .as_str()
         .unwrap()
         .to_owned();
-    let new_view = json!({ "do": "new-view", "name": "tidy", "by": ada.me, "include": [ada.me], "may_drop": [field] });
+    let new_view = json!({ "do": "new-view", "name": "tidy", "by": ada.me, "include": ["chat"], "may_drop": [field] });
     ada.done(&["do", &new_view.to_string()]);
     let drop = json!({ "do": "drop", "view": "tidy", "by": ada.me });
     let dropped = ada.json(&["do", &drop.to_string()]);

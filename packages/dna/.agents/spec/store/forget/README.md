@@ -140,7 +140,7 @@ flowchart TD
 
 ### UC14
 
-- **R416** (induced) A drop removes each fact of the fields the schema names that a replacement corrects, and to which nothing but its recording and replacements of it is attached (E406, E408).
+- **R416** (assumed) A drop removes each fact of the fields the schema names that is about a thing in the view in use and that a question for history sees there (store#{R12, R1202}), that a replacement corrects, and to which nothing but its recording and replacements of it is attached. What only another view sees stays (E406, E408).
   <!-- ail sdd.from: UC14, dna-spec; sdd.decided-by: decisions#D36 -->
 - **R1276** (assumed) A drop is refused when the schema of the view in use allows none (E409).
   <!-- ail sdd.from: UC14; sdd.decided-by: decisions#D222 -->

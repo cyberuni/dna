@@ -46,6 +46,20 @@ fn is_corrected_by_its_author<N: Network + ?Sized>(reader: &Reader<'_, N>, fact:
     Ok(false)
 }
 
+/// Whether the view shows this replaced fact, and has a thing that it is about. What only another view shows is not for this one
+/// to take, and neither is what it has only because something was once said there (R416).
+fn is_within<N: Network + ?Sized>(now: &Reader<'_, N>, past: &Reader<'_, N>, fact: Id) -> Result<bool, Refusal> {
+    if !past.is_shown(fact)? {
+        return Ok(false);
+    }
+    for thing in now.held(fact)?.all(v::SUBJECT) {
+        if now.is_shown(thing)? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Finds the replaced facts that nothing depends on, and writes the record of dropping them.
 pub fn plan_drop<N: Network + ?Sized>(
     network: &N,
@@ -63,6 +77,9 @@ pub fn plan_drop<N: Network + ?Sized>(
     if reader.schema().may_drop.is_empty() {
         return Err(DropRefusal::NotAllowed(view));
     }
+    // Only a question for history shows what was replaced.
+    let past = Reader::new(network, &Settings::of(view, now))?;
+    past.for_history();
     let mut dropped = BTreeSet::new();
     for field in &reader.schema().may_drop {
         for (_, id) in network.attached(*field, Some(v::FIELD))? {
@@ -74,7 +91,7 @@ pub fn plan_drop<N: Network + ?Sized>(
             {
                 continue;
             }
-            if reader.is_corrected(id)? && is_corrected_by_its_author(&reader, id)? {
+            if reader.is_corrected(id)? && is_within(&reader, &past, id)? && is_corrected_by_its_author(&reader, id)? {
                 dropped.insert(id);
             }
         }

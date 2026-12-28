@@ -1,5 +1,5 @@
-//! Measures how long it takes to tell what is in a view (decisions#D165, D190), in a store of some 940,000 datums. It asks what
-//! `ask::within` finds. It only runs by hand:
+//! Measures how long it takes to tell what is in a view (ask#R1270, decisions#D165, D190), in a store of some 940,000
+//! datums. It asks what `ask::within` finds. It only runs by hand:
 //!
 //! ```text
 //! cargo bench --bench views -- load <folder>

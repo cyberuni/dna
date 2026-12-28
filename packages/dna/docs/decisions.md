@@ -1378,6 +1378,21 @@ It is one cause for a thing, a field, a person, and a view (store#R1279), and `n
 A request takes no text for a field, only an identity or a word of DNA. So only a command can meet a plain `name` that is a field of a person, and only a command says what reach#R1281 asks.
 What would change it: requests that take a text for a field.
 
+**D239. The tools that erase and drop take `yes`, and only tell without it.** Agent, on 2026-12-28, assumed.
+reach#R1283 has an agent read what would go before it erases or drops. The request has `only_tell` for that, which an agent can leave out. So `dna_erase` and `dna_drop` have the part `yes` in its place. Until it is true they only tell, and a `note` in the answer says how to go on. Programs that send the request keep `only_tell`.
+Alternatives: `only_tell` stays and a second part beside it, which gives two ways to say one thing; a refusal without `yes`, which tells nothing of what would go.
+What would change it: agents that always send `yes` at once.
+
+**D240. With `--only`, an answer says that a fact no longer holds, and not what it said.** Agent, on 2026-12-28, assumed.
+reach#R1291 asks that the answer says so. It says `1 fact of what Hanna recorded no longer holds, so it is not shown`, and offers the same command with `--history`. The old value itself is not in the answer, because an agent could take it for what holds.
+Alternatives: the old value beside the note.
+What would change it: people who always ask for the history next.
+
+**D241. A search asks the store once for the texts that hold its words.** Agent, on 2026-12-28.
+SQLite gathers all texts that hold the beginning of a word each time it is asked, about 11 ms for 100,000. A search that asked for a few and then for more paid that twice. It now asks at once for all that it may look at (R937). This shows most for a word whose texts are all in another view, where each has to be looked at.
+Alternatives: an index of words for each view, which every change of a view would have to write again.
+What would change it: a store in which searches that find nothing in the view are common and slow.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

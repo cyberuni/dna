@@ -46,7 +46,7 @@ export function draw(screen, kind) {
 		controls.recorded_by = input('recorded_by', 'now')
 		controls.at = input('at', 'the present')
 		controls.scopes = input('scopes', 'none')
-		controls.only = input('only', 'everyone in the view')
+		controls.only = input('only', 'everybody, as far as it is in the view')
 		fields.push(
 			field(
 				'recorded_by',
@@ -72,7 +72,7 @@ export function draw(screen, kind) {
 				'only',
 				'Who counts',
 				controls.only,
-				given.only === 'every' ? 'Everything in the store counts' : says('only', 'everyone in the view'),
+				given.only === 'every' ? 'Everything in the store is shown' : says('only', 'everybody, as far as it is in the view'),
 			),
 			el('div', { class: 'do' }, el('button', {}, 'Apply')),
 		)

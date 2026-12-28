@@ -383,7 +383,7 @@ impl Show {
         Stop::misread(refused, Told::Commands(offered, self.asked.view.clone()))
     }
 
-    /// This command on these words, with the options that say whose datums are read, and in which scopes.
+    /// This command on these words, with the options that say what is seen, and in which scopes.
     fn typed(&self, words: &[String], history: bool) -> Vec<Word> {
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
         let mut all = command(&["fact", "show"]);

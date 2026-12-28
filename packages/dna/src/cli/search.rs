@@ -118,7 +118,7 @@ impl Search {
         all
     }
 
-    /// The same with the options that say whose datums are read, as of when, and in these scopes.
+    /// The same with the options that say what is seen, as of when, and in these scopes.
     fn typed(&self, parts: &[Part], history: bool, scopes: &[String]) -> Vec<Word> {
         let mut all = self.command_of(parts, history);
         for (flag, value) in [("--at", &self.asked.at), ("--recorded-by", &self.asked.recorded_by)] {

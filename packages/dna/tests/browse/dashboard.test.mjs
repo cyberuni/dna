@@ -372,7 +372,7 @@ test('settings are in the address, mark what they change, and lead back (R623 to
 		'World time',
 		'Scopes',
 		'Who counts',
-		'everyone in the view',
+		'everybody, as far as it is in the view',
 		'Default: now',
 	])
 		assert.ok(bar.includes(words), words)

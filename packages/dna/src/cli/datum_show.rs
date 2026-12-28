@@ -381,7 +381,7 @@ impl Show {
         self.asked.at.is_some() || self.asked.recorded_by.is_some()
     }
 
-    /// This command on another datum, with the options that say whose datums are read, and in which scopes.
+    /// This command on another datum, with the options that say what is seen, and in which scopes.
     fn typed(&self, thing: &str, history: bool) -> Vec<Word> {
         let mut all = command(&["datum", "show"]);
         all.push(steps::written(thing));
@@ -417,7 +417,7 @@ impl Show {
         let Ok(view) = names.view_if_needed() else {
             return self.as_captured(cli);
         };
-        // Whose datums are read says how a name is read, so it comes first.
+        // The view says how a name is read, so it comes first.
         let mut asked = self.asked.resolved(&names)?;
         let id = names.datum(&self.thing)?;
         asked["view"] = view.into();

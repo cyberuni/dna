@@ -530,7 +530,10 @@ fn refuse(stop: Stop, format: Format, path: &[String], programs: bool, store: Op
         Stop::Offered(refused, next) => (refused, ExitCode::FAILURE, next_steps(*next, store)),
         Stop::Misread(refused, next) => {
             let steps = next_steps(*next, store);
-            let steps = if steps.is_empty() { help() } else { steps };
+            let steps = match steps.is_empty() && refused["cause"] == "not-understood" {
+                true => help(),
+                false => steps,
+            };
             (refused, ExitCode::from(NOT_UNDERSTOOD), steps)
         }
     };

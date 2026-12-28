@@ -610,7 +610,11 @@ fn the_view_of_a_recording_changes_no_answer() {
         // Only the role itself tells it.
         let asked = json!({ "do": "connecting", "connects": [{ "to": main, "role": "recorded in view" }], "asked": { "view": "main" } });
         let found = both.ask(asked)["answers"][0]["datums"].as_array().unwrap().len();
-        assert_eq!(found, 2 + usize::from(view == Some("main")), "R1254");
+        assert_eq!(
+            found,
+            1 + usize::from(view == Some("main")),
+            "R1254: main itself, and what names it"
+        );
         told.push(answers);
     }
     for (nth, answer) in told[0].iter().enumerate() {

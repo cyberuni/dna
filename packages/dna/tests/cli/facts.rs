@@ -234,6 +234,33 @@ fn a_fact_is_changed_by_thing_and_field_or_by_itself() {
     ada.not_understood(&["fact", "change", one, "job", "x"]);
 }
 
+/// R1026: what came first says what became of a fact. No command removes one that had changed, and a program can.
+#[test]
+fn a_fact_that_changed_and_was_removed_is_told_by_what_came_first() {
+    let ada = Ada::new();
+    let todo = ada.add(&["Ship"]);
+    let first = ada.json(&["fact", "add", &todo, "size=small"])["keys"]["fact"].clone();
+    ada.done(&["fact", "change", &todo, "size=big"]);
+    let became = || {
+        let rows = ada.json(&["fact", "show", &todo, "size", "--history"])["facts"].clone();
+        assert_eq!(
+            (&rows[0]["value"], &rows[0]["became"]),
+            (&json!("big"), &json!("holds"))
+        );
+        assert_eq!(rows[1]["value"], "small", "{rows}");
+        rows[1]["became"].clone()
+    };
+    ada.refused(&["fact", "remove", first.as_str().unwrap()], "not-holding");
+    let remove = json!({ "do": "remove", "datum": first, "by": ada.me, "view": "chat" });
+    ada.done(&["do", &remove.to_string()]);
+    assert_eq!(became(), "changed", "it was removed after that");
+    // A removal with no start is in effect from the beginning (ask#R1032).
+    let datums = json!([{ "connects": { "removes": first } }]);
+    let capture = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
+    ada.done(&["do", &capture.to_string()]);
+    assert_eq!(became(), "removed");
+}
+
 #[test]
 fn a_fact_is_removed() {
     let ada = Ada::new();

@@ -1648,6 +1648,8 @@ A link and a word are not one kind of data, 2026-12-25 (decisions#D148). Updated
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
 
+The rethink after round 2 of the judge, 2026-12-27: what came first in the world says what became of a fact that changed or ended and was removed too, as DNA does it. Updated: text.
+
 ## R1027
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
@@ -2170,6 +2172,8 @@ The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated
 
 Cold judge, 2026-12-27, first round after the merge of the final definition: J4. Updated: text.
 
+The rethink after round 2 of the judge, 2026-12-27: `view change` was offered for a view that includes nobody, and was refused whoever ran it. Updated: text.
+
 ## R1180
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -2221,6 +2225,8 @@ Cold judge, 2026-12-27, next round: J5, a store in which no view includes anybod
 Cold judge, 2026-12-27: J6 and J7, the second failed round in a row, so the rule was thought through anew ([Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576)). In place of a list of what is offered in which case, `view show` offers only what would succeed, and a view is removed and brought back from another one. The program now asks before it offers. Decided by the coordinating agent. Updated: text.
 
 Cold judge, 2026-12-27, after the rethink: J8, the first view stays also where no other view includes anybody. It passed in the round after. Updated: text.
+
+The rethink after round 2 of the judge, 2026-12-27: what it said of a view that never included anybody is cut (Q78 of the store). Updated: text.
 
 ## R1182
 

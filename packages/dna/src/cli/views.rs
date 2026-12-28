@@ -370,17 +370,15 @@ impl Add {
     /// A view that begins as another one is: whom it includes, and the rules by which it reads.
     fn starting(&self, names: &Names<'_>, from: &str) -> Result<Value, Stop> {
         let by = match names.person(&self.by) {
-            Err(stop) if ["not-included", "no-such-included"].contains(&cause(&stop)) => {
-                return Err(self.not_in(from));
-            }
-            by => by?,
+            Err(stop) if ["not-included", "no-such-included"].contains(&cause(&stop)) => None,
+            by => Some(by?),
         };
         let start = names.ask(&json!({ "do": "view", "view": from }))?;
         let rows = start["includes"].as_array().into_iter().flatten();
         let include: Vec<&str> = rows.filter_map(|row| row["datum"].as_str()).collect();
-        if !include.contains(&by.as_str()) {
-            return Err(self.not_in(from));
-        }
+        let Some(by) = by.filter(|by| include.contains(&by.as_str())) else {
+            return Err(self.not_in(from, !include.is_empty()));
+        };
         let mut reads = json!({});
         for (field, rules) in start["reads"].as_object().into_iter().flatten() {
             // Several rules for one field cannot be used, there or here.
@@ -392,11 +390,16 @@ impl Add {
     }
 
     /// Whoever makes a view and is not in the one that it starts from would record what neither includes.
-    fn not_in(&self, from: &str) -> Stop {
+    /// Nobody can include them in a view that includes nobody, so that is offered for no such view.
+    fn not_in(&self, from: &str, includes_somebody: bool) -> Stop {
         let message = format!(
             "the new view would start from the view {from}, which does not include {:?}. \
-             Start with only those that you name with --include, or let somebody include you in {from} first",
-            self.by
+             Start with only those that you name with --include{}",
+            self.by,
+            match includes_somebody {
+                true => format!(", or let somebody include you in {from} first"),
+                false => String::new(),
+            }
         );
         let refused = json!({ "cause": "not-included", "message": message });
         let alone = [
@@ -408,7 +411,10 @@ impl Add {
             command(&["--include", &self.by]),
             vec!["--by".into(), IDENTITY.into()],
         ];
-        let commands = vec![with_by(alone.concat(), &self.by), join.concat()];
+        let mut commands = vec![with_by(alone.concat(), &self.by)];
+        if includes_somebody {
+            commands.push(join.concat());
+        }
         Stop::offered(refused, Told::Commands(commands, None))
     }
 

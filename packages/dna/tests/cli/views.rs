@@ -280,6 +280,24 @@ fn a_view_that_includes_nobody_is_listed_and_can_be_removed() {
     assert!(done(&["view", "list"]).out.contains("odd"));
 }
 
+/// reach#R1179, R583: nobody can include Ada in a view that includes nobody, so that is not offered.
+#[test]
+fn a_view_that_would_start_from_one_that_includes_nobody_is_offered_only_what_works() {
+    let place = Place::new();
+    place.run(&["init", "--by", "Ada"]).done();
+    let ada = place.json(&["view", "list"])["views"][0]["includes"][0].clone();
+    let odd = json!({ "do": "capture", "by": ada, "datums": [
+        { "key": "odd", "content": "odd" }, { "connects": { "typed": "#odd", "type": "view" } },
+        { "connects": { "view": "#odd", "may drop": "name" } },
+    ] });
+    asked(&place, &odd);
+    let told = place.run(&["view", "add", "next", "--by", "Ada", "--view", "odd"]);
+    refused(&told, "not-included");
+    assert_eq!(help(&told), ["dna view add next --include Ada --by Ada"]);
+    assert!(!told.out.contains("let somebody include you"), "{}", told.out);
+    place.follow(&told.help()[0], "Ada").done();
+}
+
 /// capture#R1137: DNA 0.1.0 let a view lose everybody. What anybody records of it has no effect, so it is not taken for one
 /// that never included anybody.
 #[test]

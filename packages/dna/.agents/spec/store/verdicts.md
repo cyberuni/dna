@@ -7,10 +7,4 @@
 
 | Spec | Sections | Judge | Date | Commit | Inputs |
 | --- | --- | --- | --- | --- | --- |
-| README.md | all | claude-sonnet-5-6 | 2026-12-27 | 4e24e21b | README.md@f7dc077e7404 |
-
-## Review rounds
-
-| Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 3, 3, 1, 0 |  | claude-sonnet-5-6 | R1272 has to say by itself what a list of a view gives | Each round asked for one more kind of thing: words, merged ones, removed ones. ask#R1039 says it for all of them already. So R1272 keeps only the recordings that are there as entries, and a new case shows the same for a view that includes the first one |  | 11a4563c0be6 | 2026-12-27 | fd0ec399 |
+| README.md | all | claude-sonnet-5-6 | 2026-12-27 | e2ce70da | README.md@b70afa0bf6aa |

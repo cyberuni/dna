@@ -667,8 +667,16 @@ fn what_is_left(store: &dyn Store, settings: &Settings, thing: Id, cast: &Cast) 
             continue;
         };
         let whoever = of_anybody(store, settings);
-        // What a question names is in the view for that question alone (store#R12), so this one asks nothing else.
+        // What a question names is in the view for that question alone (store#R12), so this one asks nothing else. It names
+        // what the condition names, which can bring in what connects that.
         let reader = Reader::new(store, settings).unwrap();
+        for id in others
+            .iter()
+            .flat_map(|(role, to)| role.iter().chain([to]))
+            .chain([&role])
+        {
+            reader.named(*id).unwrap();
+        }
         let is_left = |id: Id, at: usize| {
             let named = [vec![(Some(role), id)], others.clone()].concat();
             whoever.connecting(&named, false).unwrap()[at].matches.is_empty()

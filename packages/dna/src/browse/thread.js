@@ -243,11 +243,11 @@ function compose(screen, scopes, posted) {
 				: [
 						note(
 							'',
-							'This page does not count what this person says, so it will not show the message. ',
+							'This page does not show what this person says, so it will not show the message. ',
 							el(
 								'a',
 								{ href: write({ ...screen, settings: { ...given, only: undefined } }) },
-								'Count everyone in the view',
+								'Show what everybody recorded',
 							),
 						),
 					],

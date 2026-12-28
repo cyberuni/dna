@@ -72,7 +72,9 @@ export function draw(screen, kind) {
 				'only',
 				'Who counts',
 				controls.only,
-				given.only === 'every' ? 'Everything in the store is shown' : says('only', 'everybody, as far as it is in the view'),
+				given.only === 'every'
+					? 'Everything in the store is shown'
+					: says('only', 'everybody, as far as it is in the view'),
 			),
 			el('div', { class: 'do' }, el('button', {}, 'Apply')),
 		)

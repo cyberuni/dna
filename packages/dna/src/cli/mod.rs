@@ -313,8 +313,8 @@ enum DatumDo {
     Remove(remove::Remove),
     /// Erase all about a datum for good
     ///
-    /// That is its name, its aliases, and its facts, also old ones. Only the identity is left. Without `--yes` it erases
-    /// nothing, and says what it would erase. For one fact, name the fact.
+    /// That is its name, its aliases, and its facts, also old ones, whoever recorded them. Only the identity is left.
+    /// Without `--yes` it erases nothing, and says what it would erase. For one fact, name the fact.
     ///
     /// What is recorded about it between the two commands goes too, and the answer says what was erased. A fact about two
     /// things stays for the other one, until that one is erased too.

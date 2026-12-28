@@ -620,8 +620,7 @@ pub struct AskedErase {
     pub by: Option<String>,
     pub why: Option<String>,
     pub view: Option<String>,
-    /// The view that is only fixed for the way into DNA (R24, R1200). It allows what it allows, and the
-    /// erasure is not recorded in it.
+    /// The view that is only fixed for the way into DNA (R24, R1200). The erasure is not recorded in it.
     pub fixed_view: Option<String>,
 }
 

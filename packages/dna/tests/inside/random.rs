@@ -57,7 +57,7 @@ pub struct Maker {
 impl Maker {
     pub fn new(seed: u64, store: Box<dyn Store>) -> Self {
         let mut world = World::new(store);
-        let first = world.view(None);
+        let first = world.view();
         let dates = [100, 200, 300].map(|day| Entry {
             date: Some(day * DAY),
             links: vec![],
@@ -65,7 +65,7 @@ impl Maker {
         let dates = world.capture(None, &dates)[..3].to_vec();
         let mut views = vec![first];
         for _ in 0..3 {
-            views.push(world.view(Some(first)));
+            views.push(world.view());
         }
         let mut kept: Vec<At> = views.iter().map(|view| view + 2).collect();
         let (story, chapters, said) = world.story(Some(first), 4);
@@ -195,8 +195,8 @@ impl Maker {
             // Mostly it says the same again, of the same things and of a new one, or the other way round.
             links.push((v::VIEW, To::There(views[0])));
             let (included, out) = match self.dice.chance(4) {
-                true => (self.world.excludes, v::INCLUDES),
-                false => (v::INCLUDES, self.world.excludes),
+                true => (v::EXCLUDES, v::INCLUDES),
+                false => (v::INCLUDES, v::EXCLUDES),
             };
             links.extend(again(self, Role::Includes, included));
             links.extend(again(self, Role::Excludes, out));
@@ -280,7 +280,7 @@ impl Maker {
                     _ => self.anything(count),
                 };
                 let role = if self.dice.chance(3) {
-                    self.world.excludes
+                    v::EXCLUDES
                 } else {
                     v::INCLUDES
                 };
@@ -426,7 +426,7 @@ impl Maker {
         let picked = if is_view { self.some_view() } else { self.some_thing() };
         let To::There(what) = picked else { return };
         let role = if self.dice.chance(4) {
-            self.world.excludes
+            v::EXCLUDES
         } else {
             v::INCLUDES
         };
@@ -482,7 +482,7 @@ impl Maker {
                 0 | 1 => links.push((v::STARTS_AT, To::There(self.dates[self.dice.roll(3)]))),
                 2 => links.push((v::VIEW, self.some_view())),
                 3 => links.push((v::INCLUDES, self.some_thing())),
-                4 => links.push((self.world.excludes, self.some_thing())),
+                4 => links.push((v::EXCLUDES, self.some_thing())),
                 _ => {
                     // One that the same view said, or another one.
                     let is_same = self.dice.chance(2);
@@ -553,7 +553,7 @@ impl Maker {
                 giver + 1
             };
             let out = if self.dice.chance(4) { by + 2 } else { giver };
-            say(self, &[(v::VIEW, three[by % 3]), (self.world.excludes, three[out % 3])]);
+            say(self, &[(v::VIEW, three[by % 3]), (v::EXCLUDES, three[out % 3])]);
         }
     }
 

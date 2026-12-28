@@ -13,8 +13,8 @@ use std::{sync::mpsc, thread, time::Duration};
 /// A store with the view `main`, and more views that are recorded there.
 pub fn views<const COUNT: usize>() -> (World, usize, [usize; COUNT]) {
     let mut world = World::in_both();
-    let main = world.view(None);
-    let views = [(); COUNT].map(|()| world.view(Some(main)));
+    let main = world.view();
+    let views = [(); COUNT].map(|()| world.view());
     (world, main, views)
 }
 
@@ -186,7 +186,7 @@ fn what_came_only_through_a_view_goes_when_that_view_is_taken_out() {
     sees_all(&world, mission, &[crew], &of_night);
     sees_all(&world, crew, &of_night, &[]);
     // It is so for a view that includes the mission as well.
-    let above = world.view(Some(main));
+    let above = world.view();
     world.include(above, mission);
     sees_all(&world, above, &[mission, crew], &of_night);
     // The guests come in another way too.
@@ -242,7 +242,7 @@ fn a_circle_of_views_ends() {
     for count in [1, 2, 3, 200] {
         in_time(move || {
             let (mut world, main, []) = views();
-            let views: Vec<usize> = (0..count).map(|_| world.view(Some(main))).collect();
+            let views: Vec<usize> = (0..count).map(|_| world.view()).collect();
             let [tom, eve, bots, rex] = [(); 4].map(|()| world.thing(Some(main)));
             world.say(Some(main), &[(v::SET, bots), (v::MEMBER, rex)]);
             for (at, view) in views.iter().enumerate() {
@@ -277,13 +277,13 @@ fn ladder(steps: usize) {
     let mut before = vec![top];
     let mut last = vec![];
     for _ in 0..steps {
-        let two = [world.view(Some(main)), world.view(Some(main))];
+        let two = [world.view(), world.view()];
         for from in &before {
             for to in two {
                 world.include(*from, to);
             }
         }
-        last.push(world.view(Some(main)));
+        last.push(world.view());
         world.exclude(two[0], last[last.len() - 1]);
         before = two.to_vec();
     }
@@ -513,7 +513,7 @@ fn a_view_has_what_is_on_it_as_a_list() {
     sees_all(&world, mission, &[crew, tom], &[night]);
     sees_all(&world, crew, &[tom, night], &[]);
     sees_all(&world, night, &[tom], &[]);
-    let over = world.view(None);
+    let over = world.view();
     world.include(over, mission);
     sees_all(&world, over, &[tom, crew], &[night]);
 
@@ -602,23 +602,27 @@ fn a_datum_that_replaces_a_view_gives_only_that_view() {
         world.include(crew, mission);
         world.include(night, list);
         world.say(Some(main), &[(v::SET, list), (v::MEMBER, by)]);
-        for view in [mission, crew, night] {
-            sees_all(&world, view, &[mission, by], &[tom]);
+        sees_all(&world, night, &[mission, by], &[tom]);
+        // The mission is recorded in itself, and what replaces it is an entry there too, so what it confirms is there.
+        for view in [mission, crew] {
+            let tom_is_there = role == v::CONFIRMS;
+            sees_all(&world, view, &[mission, by], &[]);
+            assert_eq!(world.sees(view, tom), tom_is_there, "{role:?}");
         }
         // Naming that datum is naming the mission.
-        let over = world.view(None);
+        let over = world.view();
         world.include(over, by);
-        sees_all(&world, over, &[mission, by], &[tom]);
+        sees_all(&world, over, &[mission, by], &[]);
+        assert_eq!(world.sees(over, tom), role == v::CONFIRMS);
     }
-    // A fact that somebody calls a view gives only itself, so it is seen where Tom and the job are.
+    // Nobody can call a fact a view later (R1275), so it still gives Tom and the job.
     let (mut world, main, [mission]) = views();
     let (tom, job) = (world.thing(None), world.thing(None));
     let fact = world.fact(Some(main), tom, job);
     world.include(mission, fact);
+    let typing = entry(&[(v::TYPED, fact), (v::TYPE, world.word(v::VIEW))]);
+    assert_eq!(world.try_capture(Some(main), world.ada, &[typing]), None);
     sees_all(&world, mission, &[tom, job, fact], &[]);
-    let view = world.word(v::VIEW);
-    world.say(Some(main), &[(v::TYPED, fact), (v::TYPE, view)]);
-    sees_all(&world, mission, &[], &[tom, job, fact]);
 }
 
 /// R1202: a fact about Tom is on the mission as a list, and is removed. A question for history finds Tom there, in what includes

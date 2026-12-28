@@ -474,7 +474,7 @@ impl Add {
             links::tell_could(cli, names, &kept, &self.by, &mut lead, &mut answer, &mut steps)?;
         }
         let ends = |words| with_by(with_sources(words, &self.derived_from), &self.by);
-        let (said, offered) = word_beside::told(beside, names, &id, For::Value("change"), &ends)?;
+        let (said, offered) = word_beside::told(beside, names, &id, For::Value("change"), &ends, &|_| false)?;
         notes.extend(said);
         for words in offered {
             steps.command(&words, names.view_if_any());

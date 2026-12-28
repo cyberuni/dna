@@ -7,7 +7,7 @@ use super::{
     links::{settled, Reads},
     names::{is_identity, Names},
     run::{Stop, Told},
-    steps::{unwritten, Word},
+    steps::{unwritten, Word, FIELD},
     word_beside::WordBeside,
 };
 use crate::service::{is_named_so, why_no_field_name, Client, A_FIELD_NAME, IN_TYPE};
@@ -102,8 +102,12 @@ fn meant(names: Option<&Names<'_>>, thing: Option<&str>, typed: &str) -> Result<
         Some(names) => WordBeside::of_thing(text, names, || thing.map(Into::into)),
         None => WordBeside::of(text, None),
     };
-    // `dna:type` takes no value.
-    if let Some(beside) = beside.filter(|one| one.word() != TYPE) {
+    // `dna:type` takes no value, and a field of the person that holds one for the thing is what was meant.
+    let is_of_person = |one: &WordBeside| {
+        let there = names.zip(thing);
+        there.is_some_and(|(names, thing)| one.is_of_person(names, thing, &[]))
+    };
+    if let Some(beside) = beside.filter(|one| one.word() != TYPE && !is_of_person(one)) {
         let word = format!("{}={value}", beside.word());
         return Ok(Some(Meant {
             word: match names {
@@ -129,7 +133,7 @@ fn meant(names: Option<&Names<'_>>, thing: Option<&str>, typed: &str) -> Result<
 }
 
 /// The value without the space before it, when there is one before the `=` too: `job = nurse` is `job=nurse`.
-fn after_a_space<'v>(field: &str, value: &'v str) -> &'v str {
+pub fn after_a_space<'v>(field: &str, value: &'v str) -> &'v str {
     match field.ends_with(char::is_whitespace) {
         true => value.trim_start(),
         false => value,
@@ -254,7 +258,10 @@ fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Mended, Stop> {
         }
     }
     if all.is_empty() {
-        return Ok(Mended::default());
+        return Ok(Mended {
+            left_out,
+            ..Mended::default()
+        });
     }
     let (Some(names), Some(thing)) = (names, thing) else {
         let pairs = all.iter().flat_map(|(one, _)| written(&[&one.word]));
@@ -320,9 +327,40 @@ fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Mended, Stop> {
 /// The most letters of a value that is told.
 const MOST_TOLD: usize = 60;
 
+/// A `field=value` as it was typed, for one that an offer would have written in another way: a link that leads nowhere as a
+/// text, and a value that was typed alone with a placeholder for its field.
+fn as_typed(word: &str, typed: &[String]) -> String {
+    if typed.iter().any(|one| one == word) {
+        return word.into();
+    }
+    let (text, value) = pair(word).unwrap_or_default();
+    let link = value.strip_prefix('@').filter(|link| link.starts_with('@'));
+    let link = link.map(|link| format!("{text}={link}"));
+    let is_typed = |one: &String| typed.contains(one);
+    let alone = (text == FIELD).then(|| value.to_owned());
+    link.filter(is_typed)
+        .or(alone.filter(is_typed))
+        .unwrap_or_else(|| word.into())
+}
+
+/// Why nothing is offered for these `field=value`, unless it is said already: their fields cannot be made.
+fn not_made(left_out: &[String], said: &str) -> Option<String> {
+    let mut why: Vec<String> = vec![];
+    for (text, _) in left_out
+        .iter()
+        .filter_map(|word| pair(word))
+        .filter(|(text, _)| *text != FIELD)
+    {
+        why.extend(why_no_field_name(text).filter(|one| !said.contains(one) && !why.contains(one)));
+    }
+    why.extend((!why.is_empty()).then(|| A_FIELD_NAME.to_owned()));
+    (!why.is_empty()).then(|| why.join(". "))
+}
+
 /// What the offers do not have of what was typed: values that are left out, and links that are offered as texts.
 fn not_offered(commands: &[Vec<Word>], left_out: &[String], typed: &[String], said: &str) -> Vec<String> {
     let mut notes = vec![];
+    let left_out: Vec<String> = left_out.iter().map(|word| as_typed(word, typed)).collect();
     let told: Vec<String> = left_out
         .iter()
         .map(|one| match one.char_indices().nth(MOST_TOLD) {
@@ -375,6 +413,8 @@ pub fn settled_in(client: Option<&Client>, named: Option<&str>, typed: &[String]
                 }
             }
             let mut message = refused["message"].as_str().unwrap_or_default().to_owned();
+            let why = not_made(&left_out, &message).filter(|_| all.is_empty());
+            message += &why.map_or_else(String::new, |why| format!(". {why}"));
             for note in not_offered(&all, &left_out, typed, &message) {
                 message += &format!(". {note}");
             }

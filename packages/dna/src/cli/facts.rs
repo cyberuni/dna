@@ -595,7 +595,9 @@ impl Add {
         }
         links::tell(cli, names, &kept, &self.by, &mut lead, answer, &mut steps)?;
         let ends = |words| self.with_options(words, &self.derived_from);
-        let (said, offered) = word_beside::told(beside, names, thing, For::Value("change"), &ends)?;
+        let made: Vec<&str> = kept.iter().map(|one| one.fact.as_str()).collect();
+        let is_of_person = |one: &WordBeside| one.is_of_person(names, thing, &made);
+        let (said, offered) = word_beside::told(beside, names, thing, For::Value("change"), &ends, &is_of_person)?;
         notes.extend(said);
         for words in offered {
             steps.command(&words, Some(view));
@@ -1443,8 +1445,9 @@ impl Change {
         links::tell(cli, names, &kept, &self.by, &mut linked, &mut answer, &mut steps)?;
         let typed = WordBeside::all_of(&self.words[1..]);
         if let (false, Some(thing)) = (typed.is_empty(), &thing) {
-            let (notes, offered) =
-                word_beside::told(&typed, names, thing, For::Value(verb), &|words| self.ended(words))?;
+            // Each field held the value that was changed.
+            let ends = |words| self.ended(words);
+            let (notes, offered) = word_beside::told(&typed, names, thing, For::Value(verb), &ends, &|_| true)?;
             add_note(&mut linked, &mut answer, &notes.join(". "));
             for words in offered {
                 steps.command(&words, Some(&view));
@@ -1654,7 +1657,7 @@ impl Remove {
                 }
                 // What the word of DNA holds is only shown, and never offered to be taken away.
                 let shows = |mut lines: Vec<Vec<Word>>| -> Result<Told, Stop> {
-                    lines.extend(word_beside::told(beside, names, &held, For::Removal, &|words| words)?.1);
+                    lines.extend(word_beside::told(beside, names, &held, For::Removal, &|words| words, &|_| false)?.1);
                     Ok(Told::Commands(lines, Some(view.clone())))
                 };
                 let field = match names.field_if_any(text)? {
@@ -1724,7 +1727,7 @@ impl Remove {
             &history_of(&names.said(&thing), &names.typed(&field), &scope),
             Some(&view),
         );
-        let (notes, offered) = word_beside::told(beside, names, &thing_id, For::Removal, &|words| words)?;
+        let (notes, offered) = word_beside::told(beside, names, &thing_id, For::Removal, &|words| words, &|_| false)?;
         for words in offered {
             steps.command(&words, Some(&view));
         }

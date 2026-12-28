@@ -65,6 +65,7 @@ fn a_name_in_the_form_of_a_name_of_dna_is_given_to_nothing() {
 fn who_adds_a_name_without_its_beginning_is_told_of_the_word() {
     let ada = Ada::new();
     let tom = ada.add(&["Tom"]);
+    let bo = ada.add(&["Bo"]);
     let out = ada.done(&["fact", "add", &tom, "name=Thomas"]);
     assert!(
         out.contains("dna:name") && out.contains("Tom") && out.contains("field of a person"),
@@ -73,16 +74,16 @@ fn who_adds_a_name_without_its_beginning_is_told_of_the_word() {
     assert_eq!(ada.json(&["datum", "show", &tom])["name"], "Tom", "R1281");
     offers(
         &ada,
-        &["fact", "add", &tom, "name=Tomas"],
-        &format!("dna fact change {tom} dna:name=Tomas"),
+        &["fact", "add", &bo, "name=Bob"],
+        &format!("dna fact change {bo} dna:name=Bob"),
     );
     // It is said each time, also when the word is no name, and then nothing is said of what the thing is called.
     let out = ada.done(&["fact", "add", &tom, "text=hello"]);
     assert!(out.contains("dna:text") && !out.contains("is called"), "R1281: {out}");
     offers(
         &ada,
-        &["fact", "add", &tom, "text=bye"],
-        &format!("dna fact add {tom} dna:text=bye"),
+        &["fact", "add", &bo, "text=bye"],
+        &format!("dna fact add {bo} dna:text=bye"),
     );
     // A field that holds several is shown.
     let kim = ada.add(&["Kim"]);
@@ -137,11 +138,9 @@ fn who_changes_or_removes_by_a_name_without_its_beginning_is_told_of_the_word() 
     ada.done(&["fact", "add", &tom, "name=Thomas"]);
     let out = ada.done(&["fact", "correct", &tom, "name=Thom"]);
     assert!(out.contains("dna:name"), "R1281: {out}");
-    offers(
-        &ada,
-        &["fact", "correct", &tom, "name=Tommy"],
-        &format!("dna fact correct {tom} dna:name=Tommy"),
-    );
+    // The field of the person held a value, so it was meant, and nothing else is offered.
+    let all = offered(&ada, &["fact", "correct", &tom, "name=Tommy"]);
+    assert!(!all.iter().any(|one| one.contains("dna:name")), "R1281: {all:?}");
     let told = ada.run(&["fact", "remove", &tom, "name"]);
     assert_eq!(told.status, 0, "{}", told.out);
     let shown = format!("fact show {tom} dna:name");
@@ -155,7 +154,7 @@ fn who_changes_or_removes_by_a_name_without_its_beginning_is_told_of_the_word() 
     let all = offered(&ada, &["fact", "remove", &tom, "name"]);
     assert!(all.contains(&shows), "R1281: {all:?}");
     assert!(!all.iter().any(|one| one.contains("fact remove")), "R1281: {all:?}");
-    assert_eq!(ada.json(&["datum", "show", &tom])["name"], "Tommy", "R1281");
+    assert_eq!(ada.json(&["datum", "show", &tom])["name"], "Tom", "R1281");
 }
 
 #[test]

@@ -59,6 +59,16 @@ impl WordBeside {
         !self.only_held || thing.is_some_and(has_one)
     }
 
+    /// Whether the field of the person holds a value for the thing, apart from those that a command `made`. Then that field
+    /// is what was meant (reach#R1281).
+    pub fn is_of_person(&self, names: &Names<'_>, thing: &str, made: &[&str]) -> bool {
+        let Ok(Some(field)) = names.field_if_any(&self.text) else {
+            return false;
+        };
+        let is_other = |one: &Value| !one["fact"].as_str().is_some_and(|fact| made.contains(&fact));
+        facts::holding(names, thing, &field).is_ok_and(|held| held.iter().any(is_other))
+    }
+
     /// Whether it is told only where a fact is in the field of the word.
     pub fn is_only_held(&self) -> bool {
         self.only_held
@@ -135,13 +145,15 @@ impl WordBeside {
     }
 }
 
-/// What is said of all of them, and what is offered.
+/// What is said of all of them, and what is offered, but for those of which `is_of_person` says that the field of the person
+/// was meant.
 pub fn told(
     all: &[WordBeside],
     names: &Names<'_>,
     thing: &str,
     what: For,
     ends: &dyn Fn(Vec<Word>) -> Vec<Word>,
+    is_of_person: &dyn Fn(&WordBeside) -> bool,
 ) -> Result<(Vec<String>, Vec<Vec<Word>>), Stop> {
     let all: Vec<&WordBeside> = all.iter().filter(|one| one.is_of(names, Some(thing))).collect();
     let notes = all
@@ -150,6 +162,7 @@ pub fn told(
         .collect::<Result<_, _>>()?;
     let offered = all
         .iter()
+        .filter(|one| !is_of_person(one))
         .map(|one| one.instead(names, thing, what, ends))
         .collect::<Result<_, _>>()?;
     Ok((notes, offered))

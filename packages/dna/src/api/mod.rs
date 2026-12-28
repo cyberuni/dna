@@ -9,7 +9,8 @@ pub mod renamed;
 mod request;
 mod shape;
 
-pub use failure::{reserved, Failure};
+pub use crate::capture::{field_named_by, why_no_field_name};
+pub use failure::{reserved, Failure, IN_TYPE};
 pub use reading::for_a_reader;
 pub use request::Request;
 
@@ -1625,7 +1626,7 @@ fn to_unless(names: &Names<'_>, asked: &[AskedUnless], now: i64) -> Result<Vec<U
 
 /// Whether this is an alias that DNA makes for a field.
 fn is_for_a_field(alias: &str) -> bool {
-    alias.starts_with("field:")
+    field_named_by(alias).is_some()
 }
 
 /// What an actor is told once a capture is held.
@@ -1718,7 +1719,7 @@ fn to_meaning(text: &str) -> Result<Meaning, Failure> {
         Some(v::RECORDED_WRONGLY) => Ok(Meaning::RecordedWrongly),
         _ => Err(Failure::new(
             "which-meaning",
-            format!("{text:?} is neither \"happened\" nor \"recorded wrongly\""),
+            format!("{text:?} is neither \"happened\" nor \"recorded_wrongly\""),
         )),
     }
 }

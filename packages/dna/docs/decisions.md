@@ -1406,7 +1406,7 @@ What would change it: a use that has to drop in the whole store, which would the
 
 **D249. What the review of the switch changed in the build.** Agent, on 2026-12-28, assumed.
 
-- `datum erase --field text` is refused when the thing has nothing in the person's field `text`, and says that nothing was erased (reach#R1281). "Erased: nothing", with success, left a secret in `dna:text` that the person took for gone. Of several things, one that has nothing there is enough to refuse all. When something is there, it goes, and the answer says that what is in `dna:text` stays.
+- `datum erase --field text` is refused when the thing has nothing in the person's field `text`, and says that nothing was erased (reach#R1281). "Erased: nothing", with success, left a secret in `dna:text` that the person took for gone. A fact there that is also about something else stays and is named, and nothing is refused for it (forget#R431). When no field has the alias, the refusal says only that, because a program can have made one without. Of several things, one that has nothing there is enough to refuse all. When something is there, it goes, and the answer says that what is in `dna:text` stays.
 - Whom `--only` names is checked to be held, and is otherwise a plain filter (ask#R239). Naming a removed person asks for no history.
 - A form 7 was never released. Only a build from `main` between two releases wrote one. There an erasure that named a view stays in that view after the raise, and is not in the view of erasures. That is left so.
 
@@ -1446,6 +1446,13 @@ A value with exactly two dots in a row, such as `due=..2026`, is refused in a se
 Nothing else is taken that a type will need: no option `--type` or `--sort`, no other meaning of a group `field`, no order of the values in a field without a type, and no kind of content for dates.
 Alternative: to allow them and to tell in the notes of the release that they will change, which nobody reads at the time.
 What would change it: the types of fields, which take their place.
+
+**D255. What DNA offers after a refusal passes one place.** Agent, on 2026-12-28, assumed.
+reach#R890, R1031 and R1281 say what an offered command does with a field, wherever DNA offers one. Refusals are made in many places, and each would have to know all three. So a refusal says what was typed, and one function reads the offer, asks what each field holds, and splits the command where its fields need different ones.
+It asks the store also for a command of 0.1.0 that nothing was sent for, as `fact edit`, but only when the store is there. Where it cannot ask, it looks only at the names.
+A refused `fact change` is so offered whole: with `fact add` for the fields that hold nothing, and with `fact change` for the others. Before, the others were left to whoever typed it.
+Alternative: each refusal makes its own offers, which is how `fact change m1 name=Tom` was once offered a field of a person in one place and the word of DNA in another.
+What would change it: an offer that has to name a field as it was typed, although the rule says another.
 
 **D260. The spec of reach is divided by what a command is about.** Agent, on 2026-12-28, assumed. It was announced on [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8140936822): "The spec of `reach` is divided by groups of commands, so that a judge reads less at once."
 The parts are `commands`, for what holds for every command, and `datums`, `facts`, `lists`, and `views`. The service, the endpoint for agents, and the client stay in reach. Every ID is kept, because the code and this log name statements by them, so an older `reach#R880` here is R880 of the part that has it.

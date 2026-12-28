@@ -1508,7 +1508,7 @@ fn no_shape_of_data_holds_up_a_question() {
         ];
         if !["merged", "circle", "removals", "with a removed one"].contains(&shape) {
             let by = text(cast.people[0]);
-            let how = "recorded wrongly";
+            let how = "recorded_wrongly";
             questions.push(json!({
                 "do": "edit", "fact": last, "content": 1, "meaning": how, "view": view, "by": by,
             }));
@@ -1686,7 +1686,7 @@ fn words_among_others(store: &mut dyn Store) -> Vec<String> {
         NewDatum::new().link(v::SUBJECT, thing),
     ];
     for role in [v::ANSWERS, v::OF, v::SUBJECT, v::DEALT_WITH, v::DERIVED_FROM] {
-        pointing.push(NewDatum::new().link(role, thing).link(v::FIELD, v::TYPE));
+        pointing.push(NewDatum::new().link(role, thing).link(v::FIELD, v::READ_TO));
     }
     put(store, pointing);
     // One membership of three sets, of which two are words.
@@ -2083,7 +2083,7 @@ fn a_message_waits_for_each_person_on_its_own() {
                 "connects": [{ "role": role, "to": to }, { "role": "field", "to": "dna:awaits" }],
                 "without": [
                     { "role": "answers", "step": "subject" },
-                    { "role": "subject", "connects": [{ "role": "field", "to": "dna:dealt with" }] },
+                    { "role": "subject", "connects": [{ "role": "field", "to": "dna:dealt_with" }] },
                 ],
                 "asked": { "view": view },
             }));
@@ -2145,7 +2145,7 @@ fn a_message_waits_for_each_person_on_its_own() {
 
         // Dealing with one ends it for the one it names, and taking that back brings it back.
         let for_cy = wait(&mut ask, &message, &cy);
-        let dealt = json!({ "content": true, "connects": { "subject": for_cy, "field": "dna:dealt with" } });
+        let dealt = json!({ "content": true, "connects": { "subject": for_cy, "field": "dna:dealt_with" } });
         let dealt = say(&mut ask, dealt);
         assert_eq!(still(&mut ask, &message, "chat"), json!([ben]));
         say(&mut ask, json!({ "connects": { "withdraws": dealt } }));
@@ -2247,7 +2247,7 @@ fn a_message_mentions_whom_the_app_names() {
         );
 
         // A kept answer that was worked out from the message has to look again when one more is mentioned (R837).
-        let kept = json!([{ "content": "it is for Ben", "connects": { "derived from": message } }]);
+        let kept = json!([{ "content": "it is for Ben", "connects": { "derived_from": message } }]);
         let kept = ask(json!({ "do": "capture", "by": me, "datums": kept }))["ids"][0].clone();
         let stands = |ask: &mut Ask| {
             let told = ask(json!({ "do": "fresh", "answers": [kept], "asked": { "view": "chat" } }));
@@ -2275,7 +2275,7 @@ fn a_message_mentions_whom_the_app_names() {
         assert_eq!(naming(&mut ask, &ben), json!([]));
         assert_eq!(naming(&mut ask, &me), json!([both]));
         // One that says that it was a mistake takes its place.
-        let edit = json!({ "do": "edit", "fact": facts[1]["id"], "value": ben, "meaning": "recorded wrongly", "by": me,
+        let edit = json!({ "do": "edit", "fact": facts[1]["id"], "value": ben, "meaning": "recorded_wrongly", "by": me,
             "view": "chat" });
         ask(edit);
         assert_eq!(whole(&mut ask, &both), json!([ben, me, ben]));
@@ -2283,7 +2283,7 @@ fn a_message_mentions_whom_the_app_names() {
 
         // R220: a rule that cannot be used leaves the default one.
         let chat = ask(json!({ "do": "views" }))["views"][0]["id"].clone();
-        let rule = json!([{ "connects": { "view": chat, "reads": "dna:mentions", "by rule": "dna:happened" } }]);
+        let rule = json!([{ "connects": { "view": chat, "reads": "dna:mentions", "by_rule": "dna:happened" } }]);
         ask(json!({ "do": "capture", "by": me, "datums": rule }));
         assert_eq!(whole(&mut ask, &both).as_array().unwrap().len(), 3);
     }

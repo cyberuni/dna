@@ -60,7 +60,7 @@ only goes up**. The numbers begin at 1, and none is ever reused, also after a dr
   datums this took about a third less space, and following connections was about 3 times faster, than a separate table.
 - **`attached`**: for each connection, what it points at, the role, the field, and the datum that points. This index answers "what is
   attached to this?"
-  A second index, `derivation`, holds only the entries in the role `derived from`. SQLite is told to choose its way once for each question, and not again for
+  A second index, `derivation`, holds only the entries in the role `derived_from`. SQLite is told to choose its way once for each question, and not again for
   each role, so a question that needs that index writes the role out.
   The field is the one that the pointing datum names. So one field of a thing is found without reading its other facts. 0 stands there for no field, and the
   lowest number there is for several. No datum has either.
@@ -81,7 +81,7 @@ only goes up**. The numbers begin at 1, and none is ever reused, also after a dr
   A capture can be very large, so a question that wants only the recording never goes through the run. What does go through a long one first looks whether it can
   be real, in a few steps however long it is, because damage can make a recording name any number.
 
-The file has a **form**, a number that rises when an older DNA would read a store wrongly or not at all: the tables change (D127), or a new word is added, because an older program cannot read a store that holds a word it does not know. It is 7 since D181, which added the word `recorded in view`, the view of a recording, the two tables of what is brought into a view, and the names of the views. It was 6 since D147, with the words `added beside` and `removes`. The first release wrote 5. A store of a later form is refused, and so is one of the forms 1 to 3.
+The file has a **form**, a number that rises when an older DNA would read a store wrongly or not at all: the tables change (D127), or a new word is added, because an older program cannot read a store that holds a word it does not know. It is 7 since D181, which added the word `recorded in view`, the view of a recording, the two tables of what is brought into a view, and the names of the views. It was 6 since D147, with the words `added_beside` and `removes`. The first release wrote 5. A store of a later form is refused, and so is one of the forms 1 to 3.
 Only a DNA from before the first release wrote the forms 1 to 4. A store of form 4, or of one that a release wrote, is given the newest one when it is opened (D138). All of that is one transaction, so a store is raised whole or stays as it was.
 So a unit test plays the later DNA, and nothing can show yet that a service keeps such a store in its list (D115).
 

@@ -19,8 +19,8 @@ const ROLES: [&str; 28] = [
     "by",
     "from",
     "why",
-    "starts at",
-    "ends at",
+    "starts_at",
+    "ends_at",
     "follows",
     "timeline",
     "replaces",
@@ -29,14 +29,14 @@ const ROLES: [&str; 28] = [
     "removes",
     "member",
     "set",
-    "claimed in",
+    "claimed_in",
     "alias",
     "duplicate",
     "of",
     "reads",
     "view",
     "observed",
-    "derived from",
+    "derived_from",
     "answers",
     "typed",
     "type",
@@ -53,7 +53,7 @@ fn is_word(id: &Value) -> bool {
 /// What DNA holds itself: aliases, merges, views, removals, and types.
 fn is_held(datum: &Value) -> bool {
     let has = |role| has(datum, role);
-    let of_a_view = ["includes", "reads", "field", "may drop", "may erase"]
+    let of_a_view = ["includes", "reads", "field", "may_drop", "may_erase"]
         .into_iter()
         .any(has);
     let types = datum["connects"]["type"].as_array().into_iter().flatten().any(is_word);
@@ -87,7 +87,7 @@ fn is_listed(datum: &Value, change: &Value) -> bool {
         && !is_membership(datum)
         && (datum["content"].is_string() || has(datum, "answers"));
     let beside: Vec<&Value> = change["datums"].as_array().unwrap().iter().collect();
-    let parts = ["alias", "field", "starts at", "ends at", "reads", "view"];
+    let parts = ["alias", "field", "starts_at", "ends_at", "reads", "view"];
     let is_part = beside
         .iter()
         .any(|one| parts.iter().any(|role| connects(one, role, id)));
@@ -119,23 +119,23 @@ const KEYS: [&str; 8] = ["subject", "field", "set", "member", "typed", "view", "
 const HELD_BY: [&str; 24] = [
     "alias",
     "by",
-    "by rule",
+    "by_rule",
     "copied",
     "dropped",
     "duplicate",
-    "edits as",
-    "ends at",
+    "edits_as",
+    "ends_at",
     "erased",
     "field",
     "from",
     "includes",
-    "may drop",
-    "may erase",
+    "may_drop",
+    "may_erase",
     "of",
     "reads",
     "recorded",
     "removes",
-    "starts at",
+    "starts_at",
     "timeline",
     "type",
     "typed",

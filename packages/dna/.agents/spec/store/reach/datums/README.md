@@ -1,6 +1,6 @@
 ---
 metadata:
-  ail: "1.0"
+  ail: "0.1"
   ail.imports.store: ../../README.md
   ail.imports.axi: https://clibuilder.github.io/clibuilder/getting-started/axi/
   ail.imports.ask: ../../ask/README.md

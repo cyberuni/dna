@@ -8,7 +8,7 @@ use super::{
     run::{Stop, Told},
     word_beside::{self, WordBeside},
 };
-use crate::service::{caseless, has_word, is_a_word, is_reserved, renamed, reserved, Client};
+use crate::service::{caseless, field_named_by, has_word, is_a_word, is_reserved, renamed, reserved, Client};
 use serde_json::{json, Value};
 use std::{
     cell::{Cell, RefCell},
@@ -215,8 +215,8 @@ impl<'a> Names<'a> {
 
     /// What a text stands for where only a role does: a word of DNA by its plain name, or else a datum (store#K74).
     pub fn role(&self, text: &str) -> Result<String, Stop> {
-        match is_a_word(&text.replace('-', " ")) {
-            true => Ok(text.replace('-', " ")),
+        match is_a_word(&text.replace('-', "_")) {
+            true => Ok(text.replace('-', "_")),
             false => self.datum(text),
         }
     }
@@ -409,8 +409,12 @@ impl<'a> Names<'a> {
         // Whether a datum names it as a field is looked at in every scope, whoever recorded that datum.
         let mut aliases = answer["aliases"].as_array().into_iter().flatten();
         Ok(answer["used_as_field"] == true
-            || aliases
-                .any(|one| one["of"] == id && one["alias"].as_str().is_some_and(|alias| alias.starts_with("field:"))))
+            || aliases.any(|one| {
+                one["of"] == id
+                    && one["alias"]
+                        .as_str()
+                        .is_some_and(|alias| field_named_by(alias).is_some())
+            }))
     }
 
     /// Refuses a text that would never lead where it is given: one that is read as something else before any alias is,
@@ -424,7 +428,7 @@ impl<'a> Names<'a> {
             format!("{alias:?} is a word of DNA, and is read as that word. Use another text")
         } else if is_reserved(alias) {
             reserved(alias)
-        } else if caseless(alias).starts_with("field:")
+        } else if field_named_by(alias).is_some()
             && !datum.map(|datum| self.is_field(datum)).transpose()?.unwrap_or(false)
         {
             format!("{alias:?} begins with `field:`, which is for the alias of a field. Use another text")
@@ -830,13 +834,15 @@ impl<'a> Names<'a> {
     /// What DNA has for each field that was typed by the name of one of its words without the prefix (reach#R1281).
     pub fn words_beside(&self, thing: Option<&str>) -> Result<Option<String>, Stop> {
         let typed = self.beside.borrow().clone();
-        let notes = typed.iter().filter_map(|text| WordBeside::of(text, None));
+        let notes = typed
+            .iter()
+            .filter_map(|text| WordBeside::of_thing(text, self, || thing.map(Into::into)));
         let notes: Vec<String> = notes.map(|one| one.note(self, thing)).collect::<Result<_, _>>()?;
         Ok((!notes.is_empty()).then(|| notes.join(". ")))
     }
 
     fn field_led(&self, text: &str) -> Result<Option<String>, Stop> {
-        if WordBeside::of(text, None).is_some() && !self.beside.borrow().iter().any(|known| known == text) {
+        if WordBeside::of_any(text, None).is_some() && !self.beside.borrow().iter().any(|known| known == text) {
             self.beside.borrow_mut().push(text.into());
         }
         let alias = format!("field:{text}");

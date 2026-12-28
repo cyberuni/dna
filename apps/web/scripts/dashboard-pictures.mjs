@@ -15,7 +15,7 @@ function novel({ ask }) {
 	const [, editor, researcher] = ask({ do: 'views' }).views[0].includes
 	const inStory = (field, content, from) => ({
 		content,
-		connects: { subject: '#ann', field, 'claimed in': '#story', 'starts at': `#c${from}` },
+		connects: { subject: '#ann', field, claimed_in: '#story', starts_at: `#c${from}` },
 	})
 	const named = (key, name) => [{ key }, { content: name, connects: { subject: `#${key}`, field: 'name' } }]
 	const { keys } = ask({
@@ -41,7 +41,7 @@ function novel({ ask }) {
 			inStory('#arms', 1, 8),
 		],
 	})
-	ask({ do: 'edit', fact: keys.captain, content: 'spy', meaning: 'recorded wrongly', by: mia, view: 'novel' })
+	ask({ do: 'edit', fact: keys.captain, content: 'spy', meaning: 'recorded_wrongly', by: mia, view: 'novel' })
 	const post = (thread, by, text, more) => ask({ do: 'post', thread, by, text, ...more }).message
 	const asks = post(
 		keys.bridge,

@@ -440,7 +440,7 @@ fn every_request_that_records_says_where() {
     let keys = both.ask(json!({ "do": "capture", "by": ada, "datums": datums, "view": "main" }))["keys"].clone();
     let requests = [
         json!({ "do": "post", "thread": keys["thread"], "text": "hello" }),
-        json!({ "do": "edit", "fact": keys["is"], "content": "nurse", "meaning": "recorded wrongly" }),
+        json!({ "do": "edit", "fact": keys["is"], "content": "nurse", "meaning": "recorded_wrongly" }),
         json!({ "do": "remove", "datum": keys["thread"] }),
         json!({ "do": "change-view", "include": ["job"] }),
     ];
@@ -451,7 +451,7 @@ fn every_request_that_records_says_where() {
         assert_eq!(both.last()["view"], json!(mission), "R1253: {request}");
     }
 
-    let reads = json!([{ "connects": { "view": main, "may drop": keys["job"] } }]);
+    let reads = json!([{ "connects": { "view": main, "may_drop": keys["job"] } }]);
     both.ask(json!({ "do": "capture", "by": ada, "datums": reads, "view": "main" }));
     let dropped = both.ask(json!({ "do": "drop", "by": ada, "view": "main" }));
     assert_eq!(dropped["dropped"], json!([keys["is"]]));
@@ -497,7 +497,7 @@ fn the_view_of_a_recording_changes_what_is_seen_and_not_what_holds() {
         );
     }
     // Only the role itself tells where it was recorded.
-    let asked = json!({ "do": "connecting", "connects": [{ "to": mission, "role": "recorded in" }], "asked": { "view": "mission" } });
+    let asked = json!({ "do": "connecting", "connects": [{ "to": mission, "role": "recorded_in" }], "asked": { "view": "mission" } });
     let told = both.ask(asked);
     assert_eq!(
         told["answers"][0]["datums"].as_array().unwrap().len(),
@@ -528,7 +528,7 @@ fn a_recording_read_as_a_datum_connects_its_view() {
     let recording = both.last()["id"].clone();
     let got = both.ask(json!({ "do": "get", "ids": [recording] }));
     assert_eq!(
-        got["datums"][0]["connects"]["recorded in"],
+        got["datums"][0]["connects"]["recorded_in"],
         json!([main]),
         "R1250, R1254: {got}"
     );

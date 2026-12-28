@@ -48,7 +48,7 @@ fn a_fact_is_added_and_makes_its_field() {
     assert_eq!(fact["field"], field, "R887");
     let fact = fact["facts"][0].clone();
     assert_eq!(fact["connects"]["because"][0], *why, "R887");
-    assert!(fact["connects"]["starts at"][0].is_string(), "R887");
+    assert!(fact["connects"]["starts_at"][0].is_string(), "R887");
     let bob = ada.add(&["Bob"]);
     let second = ada.json(&["fact", "add", &bob, "age=\"30\""]);
     assert!(second["keys"].get("field").is_none(), "R888");
@@ -112,7 +112,7 @@ fn a_field_is_read_by_the_rule_that_has_effect() {
     let says = |by: &str, connects: Value| {
         done(json!({ "do": "capture", "view": "chat", "by": by, "datums": [{ "connects": connects }] }));
     };
-    says(&cy, json!({ "view": view, "reads": cost, "by rule": "dna:every" }));
+    says(&cy, json!({ "view": view, "reads": cost, "by_rule": "dna:every" }));
     ada.done(&["fact", "add", &ann, "cost=1"]);
     ada.done(&["fact", "add", &ann, "cost=2"]);
     let told = ada.json(&["fact", "show", &ann, "cost"]);
@@ -131,7 +131,7 @@ fn a_field_is_read_by_the_rule_that_has_effect() {
     for (value, since) in [(5, "2026-02-01"), (4, "2026-01-01")] {
         let made = done(json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [
             { "key": "since", "content": since },
-            { "key": "fact", "content": value, "connects": { "subject": bob, "field": pay, "starts at": "#since" } },
+            { "key": "fact", "content": value, "connects": { "subject": bob, "field": pay, "starts_at": "#since" } },
         ]}));
         facts.push(made["keys"]["fact"].clone());
     }
@@ -364,7 +364,7 @@ fn the_history_of_a_field_is_listed_newest_first() {
         .unwrap()
         .to_owned();
     let earlier = format!(
-        r##"{{"by":"{}","datums":[{{"key":"d","content":"2020-01-01"}},{{"content":"student","connects":{{"subject":"{ann}","field":"{field}","starts at":"#d"}}}}]}}"##,
+        r##"{{"by":"{}","datums":[{{"key":"d","content":"2020-01-01"}},{{"content":"student","connects":{{"subject":"{ann}","field":"{field}","starts_at":"#d"}}}}]}}"##,
         ada.me
     );
     ada.done(&["do", &captured(&earlier)]);
@@ -521,8 +521,11 @@ fn several_fields_are_written_together_or_none_is() {
     assert_eq!(held(&ada, &ann, "city"), [json!("Oslo")], "R890");
     // One field holds nothing, so neither is changed.
     ada.refused(&["fact", "correct", &ann, "job=vet", "age=3"], "no-fact");
-    ada.follow_all(&ada.run(&["fact", "correct", &ann, "job=vet", "age=3"]));
     assert_eq!(held(&ada, &ann, "job"), [json!("doctor")], "R890, R1022");
+    // Each is offered by what its field holds.
+    ada.follow_all(&ada.run(&["fact", "correct", &ann, "job=vet", "age=3"]));
+    assert_eq!(held(&ada, &ann, "job"), [json!("vet")], "R890");
+    assert_eq!(held(&ada, &ann, "age"), [json!(3)], "R890");
     ada.refused(&["fact", "change", &ann, "job=a", "Job=b"], "twice");
 }
 
@@ -541,11 +544,9 @@ fn a_word_without_an_equals_sign_is_refused_with_the_right_form() {
         assert!(told.out.contains("datum add"), "R1010: {}", told.out);
         ada.follow_all(&told);
     }
-    // A field whose text holds `=` is not taken for the part before it.
-    ada.done(&["do", &captured(&format!(
-        r##"{{"by":"{}","datums":[{{"key":"f","content":"a=b"}},{{"key":"a","content":"field:a=b"}},{{"connects":{{"alias":"#a","of":"#f"}}}}]}}"##,
-        ada.me
-    ))]);
+    // A field that is found by a text with `=` is not taken for the part before it.
+    let likes = ada.json(&["alias", "show", "field:likes"])["datum"].clone();
+    ada.done(&["alias", "add", likes.as_str().unwrap(), "a=b"]);
     ada.refused(&["fact", "add", "ann", "a=b=c"], "two-fields");
     for typed in [["fact", "add"], ["fact", "change"], ["fact", "correct"]] {
         let help = ada.done(&[typed[0], typed[1], "--help"]);
@@ -706,7 +707,7 @@ fn a_removal_holds_for_a_fact_of_another_a_rival_and_a_merged_thing() {
     let field = ada.json(&["alias", "show", "field:city"])["datum"].clone();
     for city in ["Oslo", "Kyiv"] {
         let rival = json!({ "by": ada.me, "datums": [{ "content": city, "connects": {
-            "subject": ann, "field": field, "follows": first, "added beside": field, "starts at": "#recording",
+            "subject": ann, "field": field, "follows": first, "added_beside": field, "starts_at": "#recording",
         } }] });
         ada.done(&["do", &captured(&rival.to_string())]);
     }
@@ -739,9 +740,9 @@ fn a_fact_that_now_says_nothing_about_is_not_removed() {
         { "key": "line", "content": "line" },
         { "connects": { "member": "#day", "set": "#line" } },
         { "connects": { "subject": "#story", "timeline": "#line" } },
-        { "key": "told", "content": "pirate", "connects": { "subject": ann, "field": field, "claimed in": "#story" } },
+        { "key": "told", "content": "pirate", "connects": { "subject": ann, "field": field, "claimed_in": "#story" } },
         { "key": "essay", "content": "essay" },
-        { "key": "dated", "content": "judge", "connects": { "subject": ann, "field": field, "claimed in": "#essay" } },
+        { "key": "dated", "content": "judge", "connects": { "subject": ann, "field": field, "claimed_in": "#essay" } },
     ] });
     let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
     let told = keys["told"].as_str().unwrap();

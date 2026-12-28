@@ -2,14 +2,16 @@
 //! R1079).
 
 use super::{
-    facts::{command, one_field, pair, show as facts, spaced, unspaced},
+    facts::{command, one_field, pair, show as facts},
     links::{self, Meant, Reads, MOST_OFFERED},
     names::Names,
-    run::{Cli, Stop, Told, LISTED, SHOWN},
+    offers::TYPE,
+    run::{content, Cli, Stop, Told, LISTED, SHOWN},
     shown::{self, Shown},
     stale::{self, Report},
     steps::{self, Word, DATUM, FIELD, REST, VALUE, WORDS},
-    word_beside, Asked,
+    word_beside::{self, WordBeside},
+    Asked,
 };
 use crate::service::has_word;
 use clap::Args;
@@ -18,7 +20,8 @@ use serde_json::{json, Map, Value};
 #[derive(Args)]
 pub struct Search {
     /// Words that it says or is called, in any order, and facts that hold about it. A word also finds longer words that
-    /// begin with it. A value that begins with `@` links to a datum, as in assignee=@ben
+    /// begin with it. A value that begins with `@` links to a datum, as in assignee=@ben. A word with `<` or `>` goes
+    /// after `--`, and a value with two dots is written as in due='"..2026"'
     #[arg(value_name = "WORD|FIELD=VALUE", allow_negative_numbers = true)]
     parts: Vec<String>,
     /// After `--`, everything is a word, also a=b
@@ -43,6 +46,35 @@ pub struct Search {
     most: Option<String>,
     #[command(flatten)]
     asked: Asked,
+}
+
+/// The words with no space around a field that is none yet, when one of them has such a space: `job = nurse` asks
+/// for the field `job`.
+fn unspaced(names: &Names<'_>, words: &[String]) -> Result<Option<Vec<String>>, Stop> {
+    let mut all = words.to_vec();
+    let mut found = false;
+    for word in &mut all {
+        let Some((field, value)) = pair(word) else {
+            continue;
+        };
+        if field != field.trim() && !field.trim().is_empty() && names.field_if_any(field)?.is_none() {
+            // The space before the value belongs to the one before the `=`.
+            let value = match field.ends_with(char::is_whitespace) {
+                true => value.trim_start(),
+                false => value,
+            };
+            *word = format!("{}={value}", field.trim());
+            found = true;
+        }
+    }
+    Ok(found.then_some(all))
+}
+
+/// The refusal of such a field, with the command without the space.
+fn spaced(offered: Vec<Word>, view: Option<&str>) -> Stop {
+    let message = "a field does not start or end with a space. Write field=value with none around the field";
+    let refused = json!({ "cause": "not-named", "message": message });
+    Stop::offered(refused, Told::Commands(vec![offered], view.map(Into::into)))
 }
 
 /// One thing that was typed to search for.
@@ -97,7 +129,7 @@ impl Search {
         // Such a word can only follow `--`, so it comes last.
         let is_plain = |part: &&Part| match part {
             Part::Fact(_) => true,
-            Part::Words(word) => pair(word).is_none() && !word.starts_with('-'),
+            Part::Words(word) => pair(word).is_none() && !word.starts_with('-') && !is_compared(word),
         };
         let (plain, others): (Vec<&Part>, Vec<&Part>) = parts.iter().partition(is_plain);
         let mut all = command(&["datum", "search"]);
@@ -239,8 +271,64 @@ impl Search {
         Ok(())
     }
 
+    /// Refuses the two forms that are kept for a later DNA (reach#R1075). Each can still be searched for as words, and a
+    /// value with two dots as a JSON string.
+    fn keeps_for_later(&self, names: &Names<'_>) -> Result<(), Stop> {
+        let is_kept = |word: &String| is_compared(word) || is_range(word);
+        let Some(first) = self.parts.iter().find(|word| is_kept(word)) else {
+            return Ok(());
+        };
+        let compares = self.parts.iter().any(|word| is_compared(word));
+        let ranges = self.parts.iter().any(|word| !is_compared(word) && is_range(word));
+        let why = match (compares, ranges) {
+            (true, true) => "`<` and `>` before a `=` are kept for comparisons, and two dots in a value for ranges",
+            (true, false) => "`<` and `>` before a `=` are kept for comparisons",
+            (false, _) => "two dots in a value are kept for ranges",
+        };
+        let message = format!(
+            "{first:?} is not searched for as it stands: {why}, which a later DNA will have. After `--`, everything is a \
+             word"
+        );
+        // Each of the parts as one that is searched for, by what is done with such a one.
+        let with = |change: &dyn Fn(&str) -> Option<String>| {
+            let parts = self.parts().into_iter().enumerate().map(|(at, part)| match part {
+                Part::Words(word) | Part::Fact(word) if at < self.parts.len() && is_kept(&word) => {
+                    match change(&word) {
+                        Some(fact) => Part::Fact(fact),
+                        None => Part::Words(word),
+                    }
+                }
+                other => other,
+            });
+            self.again(&parts.collect::<Vec<_>>())
+        };
+        let as_text = |word: &str| pair(word).map(|(field, value)| as_json(names, field, field, value));
+        // A field from before can be called `prio<`. Its identity finds what is in it.
+        let by_identity = |word: &str| {
+            let (field, value) = pair(word)?;
+            let id = names.field_if_any(field).ok().flatten()?;
+            Some(as_json(names, field, &id, value))
+        };
+        let mut offered = vec![with(&|_| None)];
+        if ranges {
+            offered.push(with(&|word| as_text(word).filter(|_| !is_compared(word))));
+        }
+        if self
+            .parts
+            .iter()
+            .any(|word| is_compared(word) && by_identity(word).is_some())
+        {
+            offered.push(with(&|word| match is_compared(word) {
+                true => by_identity(word),
+                false => as_text(word),
+            }));
+        }
+        Err(self.misread(&message, offered))
+    }
+
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.asking(&self.asked);
+        self.keeps_for_later(&names)?;
         let view = names.view_if_needed()?;
         let mut asked = self.asked.resolved(&names)?;
         asked["view"] = view.into();
@@ -478,11 +566,35 @@ impl Search {
         Ok(())
     }
 
+    /// The facts with `dna:type` in the place of `type`, when an older DNA recorded there what is looked for (reach#R1281).
+    fn in_type(&self, names: &Names<'_>, facts: &[String]) -> Result<Option<Vec<String>>, Stop> {
+        let with = facts.iter().map(|word| match pair(word) {
+            Some((text, value)) if WordBeside::of_any(text, None).is_some_and(|one| one.word() == TYPE) => {
+                format!("{TYPE}={value}")
+            }
+            _ => word.clone(),
+        });
+        let with: Vec<String> = with.collect();
+        if with == facts {
+            return Ok(None);
+        }
+        let typed: Vec<String> = with.iter().filter(|word| !facts.contains(word)).cloned().collect();
+        let (facts, _) = self.read(names, &typed)?;
+        let mut asked = self.asked.resolved(names)?;
+        asked["view"] = names.view_if_any().into();
+        let found = names.ask(&json!({ "do": "search", "facts": facts, "most": 1, "asked": asked }))?;
+        let has_one = lists(&found).any(|(_, list, _)| each(&list["datums"]).next().is_some());
+        Ok(has_one.then_some(with))
+    }
+
     /// The searches that may find something where this one found nothing.
     fn instead(&self, names: &Names<'_>, parts: &[Part], past: bool) -> Result<Vec<Vec<Word>>, Stop> {
         let mut offered = vec![];
         let facts: Vec<String> = self.facts();
         if let Some(with) = word_beside::with_words(&facts) {
+            offered.push(self.again(&self.with_facts(&with)));
+        }
+        if let Some(with) = self.in_type(names, &facts)? {
             offered.push(self.again(&self.with_facts(&with)));
         }
         if past {
@@ -690,6 +802,36 @@ impl Answer {
 }
 
 /// Whether a field that was typed is the word of DNA for an alias.
+/// Whether a word has a `<` or a `>` with no `=` before it, as `prio<=3` and `1 < prio` have.
+pub(super) fn is_compared(word: &str) -> bool {
+    let before = word.split('=').next().unwrap_or_default();
+    before.contains(['<', '>'])
+}
+
+/// Whether the value of a `field=value` holds exactly two dots in a row, as `due=2026..2027` does. An alias and a JSON
+/// string are always texts.
+fn is_range(word: &str) -> bool {
+    let Some((field, value)) = pair(word) else {
+        return false;
+    };
+    let mut runs = value.split(|one| one != '.');
+    !of_alias(field) && runs.any(|run| run.len() == 2) && !(value.starts_with('"') && content(value) != value)
+}
+
+/// `field=value` with a text as a JSON string, when it holds two dots. What links stays a link, by the identity.
+fn as_json(names: &Names<'_>, typed: &str, field: &str, value: &str) -> String {
+    if !is_range(&format!("{typed}={value}")) {
+        return format!("{field}={value}");
+    }
+    let id = names.field_if_any(typed).ok().flatten();
+    let value = match links::meant(names, id.as_deref(), value) {
+        Ok(Ok(Meant::Links(to))) => format!("@{to}"),
+        Ok(Ok(Meant::Holds(held))) => held.to_string(),
+        _ => Value::from(value).to_string(),
+    };
+    format!("{field}={value}")
+}
+
 fn of_alias(field: &str) -> bool {
     field.trim().eq_ignore_ascii_case("dna:alias")
 }

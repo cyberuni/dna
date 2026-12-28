@@ -13,7 +13,7 @@ mod server;
 mod visits;
 
 /// Whether there is a word in a text, as a question for words reads it.
-pub use crate::api::{for_a_reader, renamed, reserved, NO_VIEW_YET};
+pub use crate::api::{field_named_by, for_a_reader, renamed, reserved, why_no_field_name, IN_TYPE, NO_VIEW_YET};
 pub use crate::ask::moment::parse as date_time;
 pub use crate::ask::words::{caseless, has_word};
 
@@ -45,11 +45,18 @@ pub fn is_a_word(text: &str) -> bool {
     crate::datum::vocabulary::plainly(text).is_some()
 }
 
+/// Whether a text is the name of a word of DNA, with its prefix.
+pub fn is_named_so(text: &str) -> bool {
+    crate::datum::vocabulary::named(text).is_some()
+}
+
 /// The name of the word of DNA that a text is without its prefix, in any letter case, such as `dna:name` for `Name`.
-pub fn word_without_prefix(text: &str) -> Option<&'static str> {
+pub fn word_without_prefix(given: &str) -> Option<&'static str> {
     use crate::datum::vocabulary as v;
-    let text = caseless(text.trim()).replace('-', " ");
-    v::plainly(&text).map(v::named_as)
+    let text = caseless(given.trim()).replace(['-', ' '], "_");
+    v::plainly(&text)
+        .map(v::named_as)
+        .or_else(|| renamed::word(&caseless(given.trim())))
 }
 
 /// Whether a text has the form of a name of DNA, which nobody gives to anything (store#R1279).

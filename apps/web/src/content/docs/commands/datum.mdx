@@ -110,6 +110,13 @@ help[1]:
 
 A search finds each thing and note that fits all that you give: those that are called so first, and then the newest. A word also finds longer words that begin with it. [By words](/dna/concepts/asking/#by-words) says how words match.
 
+After `--`, everything is a word. A few forms are kept for a later DNA, and are refused before it:
+
+| You type | Type this |
+| --- | --- |
+| `"prio<=3"`, `"1 < prio"` | `-- "prio<=3"` for the words |
+| `due=2026..2027`, `due=..2026` | `due='"2026..2027"'` for exactly that text |
+
 When you wrote down where a text came from, `--stale` finds the texts of which a [source](/dna/concepts/kept-answers/) has changed since:
 
 ```sh
@@ -193,7 +200,7 @@ parts[4]{what,count}:
   current facts,3
   old facts,1
 left[1]{datum,what,field,by}:
-  Ann likes strong tea (42r4rq4b/29),links to it as derived from,"dna:name",Ada (42r4rq4b/3)
+  Ann likes strong tea (42r4rq4b/29),links to it as derived_from,"dna:name",Ada (42r4rq4b/3)
 copies: 0 copies are known
 note: DNA cannot tell whether other texts say the same
 help[1]:

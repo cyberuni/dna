@@ -194,7 +194,7 @@ impl World {
                     _ => {
                         let view = self.views[0].clone();
                         let by = self.people[by].clone();
-                        let meaning = ["happened", "recorded wrongly"][dice.roll(2)];
+                        let meaning = ["happened", "recorded_wrongly"][dice.roll(2)];
                         let edit = json!({
                             "do": "edit", "fact": fact, "content": word, "by": by, "view": view, "meaning": meaning,
                         });
@@ -210,16 +210,16 @@ impl World {
                 } else {
                     dice.one(&self.facts).to_owned()
                 };
-                let connects = json!({ "subject": other, "field": "dna:text", "derived from": source });
+                let connects = json!({ "subject": other, "field": "dna:text", "derived_from": source });
                 self.capture(
                     by,
                     json!([{ "content": format!("{word} summary"), "connects": connects }]),
                 )
             }
             12 => {
-                let mut connects = json!({ "subject": thing, "field": "dna:text", "claimed in": self.story });
+                let mut connects = json!({ "subject": thing, "field": "dna:text", "claimed_in": self.story });
                 if dice.roll(2) == 0 {
-                    connects["starts at"] = self.points[dice.roll(2)].clone().into();
+                    connects["starts_at"] = self.points[dice.roll(2)].clone().into();
                 }
                 self.capture(by, json!([{ "content": word, "connects": connects }]))
             }
@@ -680,7 +680,7 @@ fn every_short_history_of_removals_ends_as_the_words_say() {
             let things = world.capture(0, json!([{ "content": "red" }, { "content": "blue" }]));
             let mut made = things.clone();
             for (of, by) in steps.iter() {
-                let removal = json!([{ "connects": { "removes": made[*of], "starts at": "#recording" } }]);
+                let removal = json!([{ "connects": { "removes": made[*of], "starts_at": "#recording" } }]);
                 made.extend(world.capture(*by, removal));
             }
             for view in 0..2 {

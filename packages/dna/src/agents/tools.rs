@@ -239,7 +239,7 @@ pub fn all() -> Vec<Value> {
                 "by": text("Who sets it up: an identity, a name or an alias, or a name for a new person"),
                 "include": texts("What the view includes from the start, such as another view, a list, a thing or a person: identities, names or aliases, or names for new ones"),
                 "reads": { "type": "object", "description": "Field to reading rule: current, every, or sum" },
-                "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded wrongly" },
+                "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded_wrongly" },
                 "may_drop": texts("Fields whose replaced facts may be dropped"),
                 "any_case": any_case(),
                 "view": text("The view in use, by name or identity. It changes nothing: the new view is recorded in itself")
@@ -267,13 +267,13 @@ pub fn all() -> Vec<Value> {
              Give a datum a `key` to connect others of the same capture to it as `#key`. Example, a titled note: \
              [{\"key\":\"note\"},{\"content\":\"Launch plan\",\"connects\":{\"subject\":\"#note\",\"field\":\"<identity of the title field>\"}}]. \
              A fact takes the place of the one that you said before in the same field. To say one more value, so that the \
-             others go on, connect the field as `added beside` too. To change a value, use dna_edit. To say that a fact \
-             holds no longer, with nothing in its place, capture {\"connects\":{\"removes\":\"<fact>\",\"starts at\":\"#recording\"}}. \
-             When you keep something you worked out, such as a summary, connect what you read in the role `derived from`, \
+             others go on, connect the field as `added_beside` too. To change a value, use dna_edit. To say that a fact \
+             holds no longer, with nothing in its place, capture {\"connects\":{\"removes\":\"<fact>\",\"starts_at\":\"#recording\"}}. \
+             When you keep something you worked out, such as a summary, connect what you read in the role `derived_from`, \
              so dna_fresh can tell when it is stale. Name the facts that you used. A thing or a set can be named too, but \
              then each new fact about the thing, or new member, makes it stale. For one field of a thing, or what \
              connects it in one role, name a datum such as {\"key\":\"read\",\"connects\":{\"of\":\"<thing>\",\"part\":\"<field or role>\"}}. \
-             Before you start to read, take the `last.id` of dna_about, and connect it in the role `seen at`, so a change \
+             Before you start to read, take the `last.id` of dna_about, and connect it in the role `seen_at`, so a change \
              made while you were thinking is noticed.",
             &["datums"],
             json!({
@@ -339,7 +339,7 @@ pub fn all() -> Vec<Value> {
                 "fact": text("The identity of the fact to edit, from dna_state"),
                 "content": content("The new value"),
                 "value": text("The new value when it is a datum: its identity"),
-                "meaning": { "type": "string", "enum": ["happened", "recorded wrongly"], "description": "Did the world change, or was it a mistake" },
+                "meaning": { "type": "string", "enum": ["happened", "recorded_wrongly"], "description": "Did the world change, or was it a mistake" },
                 "starts": text("When it happened: a date, or a point on a timeline"),
                 "view": text("The view in use"),
                 "by": by(),
@@ -498,7 +498,7 @@ pub fn all() -> Vec<Value> {
             "dna_fresh",
             "Does an answer still stand",
             "Tell whether a text that was derived from others, such as a summary, is fresh, stale or unknown, and which source \
-             makes it so. Use it before you rely on one. It needs a datum that names what it was `derived from`. Unknown \
+             makes it so. Use it before you rely on one. It needs a datum that names what it was `derived_from`. Unknown \
              means that DNA is unsure, so look for yourself.",
             &["answers"],
             json!({ "answers": texts("The identities of the texts"), "asked": asked_untimed() }),

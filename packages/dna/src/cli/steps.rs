@@ -44,6 +44,11 @@ pub fn written(word: &str) -> Word {
     format!("{WRITTEN}{word}").into()
 }
 
+/// The word that somebody wrote, when it is one.
+pub fn unwritten(word: &str) -> Option<&str> {
+    word.strip_prefix(WRITTEN)
+}
+
 fn is_the_text(one: &str, word: &str) -> bool {
     std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len()
 }
@@ -200,12 +205,12 @@ impl<'a> Steps<'a> {
     pub fn search(&mut self, words: &str, view: &str, history: bool) {
         // A line break ends a word as a space does, and would split the line that offers this.
         let words = words.replace(char::is_control, " ");
-        // A word with a `=` would be read as a fact.
+        // A word with a `=` would be read as a fact, and one with a `<` or a `>` as a comparison.
         let mut all = vec!["datum".into(), "search".into()];
         if history {
             all.push("--history".into());
         }
-        if words.contains('=') {
+        if words.contains(['=', '<', '>']) {
             all.push(REST.into());
         }
         all.push(written(&words));

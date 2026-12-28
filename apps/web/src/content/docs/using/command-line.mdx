@@ -84,7 +84,11 @@ dna fact add Ann city=Rome note="likes strong tea"
 | `friend=@Ben` | A [link](/dna/concepts/connections/) to Ben |
 | `nickname=@@ben` | The text "@ben" |
 
-The first `=` parts the field from the value, so a value can hold more of them. A field that is new is made. When a command has several facts, all are recorded or none is.
+The first `=` parts the field from the value, so a value can hold more of them. When a command has several facts, all are recorded or none is.
+
+A field that is new is made. Its name has letters from A to Z, digits, `_`, and `-`, and begins with a letter, as in `due_date`. Any other is refused, and `"due date"=friday` is offered as `due_date=friday`. A field that you made with DNA 0.1.0 keeps its name.
+
+`dna:type` takes no new fact, because a later DNA settles what is said there. Your own field `type` is free.
 
 When a field holds several values, [name the one that you mean](/dna/commands/fact/#one-of-several-values).
 

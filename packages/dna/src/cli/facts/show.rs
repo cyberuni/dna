@@ -151,10 +151,10 @@ fn tell_stale(names: &Names<'_>, asked: &Value, rows: &mut [Row]) -> Result<(), 
         }
     }
     for part in replaced.chunks(AT_ONCE) {
-        let request = json!({ "do": "get", "ids": part, "view": names.view_if_any(), "takes_over": ["derived from"] });
+        let request = json!({ "do": "get", "ids": part, "view": names.view_if_any(), "takes_over": ["derived_from"] });
         let got = names.ask(&request)?;
         for (fact, datum) in part.iter().zip(got["datums"].as_array().into_iter().flatten()) {
-            if !datum["takes_over"]["derived from"].is_null() {
+            if !datum["takes_over"]["derived_from"].is_null() {
                 kept.push((*fact).to_owned());
             }
         }
@@ -272,7 +272,7 @@ pub fn table(
 /// Since when a fact holds, and in which scope, also when it has them from what it replaced.
 pub fn since_and_scope(names: &Names<'_>, asked: &Value, datum: &Value) -> Result<(Value, Value), Stop> {
     let chain = replaced_by(names, datum)?;
-    let since = match chain.iter().find_map(|one| first(one, "starts at")) {
+    let since = match chain.iter().find_map(|one| first(one, "starts_at")) {
         Some(point) => Gathered::of(names).date(point)?,
         None => None,
     };
@@ -281,7 +281,7 @@ pub fn since_and_scope(names: &Names<'_>, asked: &Value, datum: &Value) -> Resul
 
 /// The scope that one fact is told in: of several, the one that the question names, or else the first.
 fn told_in(chain: &[Value], asked: &Value) -> Value {
-    let its_own = chain.iter().map(|one| &one["connects"]["claimed in"]);
+    let its_own = chain.iter().map(|one| &one["connects"]["claimed_in"]);
     let its_own = its_own.filter_map(Value::as_array).find(|all| !all.is_empty());
     let asked = asked["scopes"].as_array();
     let named = its_own
@@ -395,10 +395,13 @@ impl Show {
     }
 
     /// This command with the word of DNA in place of a field that was typed without its prefix (reach#R1281).
-    fn by_the_word(&self) -> Option<Vec<Word>> {
-        let field = word_beside::with_words(self.words.get(1..)?)?;
-        let words = [&self.words[..1], &field[..]].concat();
-        Some(self.typed(&words, self.history))
+    fn by_the_word(&self, names: &Names<'_>, thing: &str) -> Option<Vec<Word>> {
+        let beside = self.beside(names, thing)?;
+        Some(self.typed(&[self.words[0].clone(), beside.word().into()], self.history))
+    }
+
+    fn beside(&self, names: &Names<'_>, thing: &str) -> Option<WordBeside> {
+        WordBeside::of_thing(self.words.get(1)?, names, || Some(thing.into()))
     }
 
     /// Another command that asks in these scopes, about what the same people said.
@@ -429,11 +432,14 @@ impl Show {
         let thing = names.datum(&self.words[0])?;
         let field = match self.words.get(1) {
             Some(field) => match names.field_if_any(field)? {
-                None if word_beside::with_words(&self.words[1..]).is_some() => {
+                None if self.beside(&names, &thing).is_some() => {
                     let message = format!("there is no field {field:?}");
                     let refused = json!({ "cause": "not-named", "message": message });
-                    let offered = Told::Commands(self.by_the_word().into_iter().collect(), view.map(Into::into));
-                    let beside: Vec<WordBeside> = WordBeside::of(field, None).into_iter().collect();
+                    let offered = Told::Commands(
+                        self.by_the_word(&names, &thing).into_iter().collect(),
+                        view.map(Into::into),
+                    );
+                    let beside: Vec<WordBeside> = self.beside(&names, &thing).into_iter().collect();
                     return Err(word_beside::refused(
                         &beside,
                         &names,
@@ -540,7 +546,7 @@ impl Show {
             listing.put("more", true);
             listing.steps.again_full(view);
         }
-        if let (0, Some(words)) = (count, self.by_the_word()) {
+        if let (0, Some(words)) = (count, self.by_the_word(names, thing)) {
             listing.steps.command(&words, view);
         }
         for words in self.in_scopes(&also_in) {
@@ -576,7 +582,7 @@ impl Show {
         let none = self.asked.nothing(none);
         let mut next = [self.in_scopes(&also_in), vec![self.typed(&self.words, false)]].concat();
         if rows.is_empty() {
-            next.splice(0..0, self.by_the_word());
+            next.splice(0..0, self.by_the_word(names, thing));
         }
         let account = Account {
             of: (thing, field),
@@ -764,7 +770,7 @@ impl Now {
         // What is planned is asked for now, and not for another moment.
         let request = json!({
             "do": "state", "thing": thing, "field": field, "planned_too": planned_too, "scopes_too": true,
-            "most": most, "count_to": most.map(|_| COUNTED), "takes_over": ["starts at", "derived from"], "asked": asked,
+            "most": most, "count_to": most.map(|_| COUNTED), "takes_over": ["starts_at", "derived_from"], "asked": asked,
         });
         let answer = names.ask(&request)?;
         let mut gathered = Gathered::of(names);
@@ -828,7 +834,7 @@ impl Now {
                 if became == Became::Holds && stale::is_kept(&chain) {
                     kept.extend(one["id"].as_str().map(str::to_owned));
                 }
-                let since = match chain.iter().find_map(|one| first(one, "starts at")) {
+                let since = match chain.iter().find_map(|one| first(one, "starts_at")) {
                     Some(point) => gathered.date(point)?,
                     None => None,
                 };
@@ -955,7 +961,7 @@ impl<'n, 'a> History<'n, 'a> {
             also_in: vec![],
             asked: asked.clone(),
         };
-        let mut roles = vec!["starts at", "ends at"];
+        let mut roles = vec!["starts_at", "ends_at"];
         // Only the past of one fact is told by what it followed.
         if field.is_some() && only.is_none() {
             roles.push("follows");
@@ -1085,7 +1091,7 @@ impl<'n, 'a> History<'n, 'a> {
         if let Some(removal) = past.removed_by.first() {
             let one = self.gathered.datum(removal)?;
             let by = one["recording"]["by"].as_str().unwrap_or_default().to_owned();
-            let until = match first(&one, "starts at") {
+            let until = match first(&one, "starts_at") {
                 Some(point) => self.gathered.date(point)?,
                 None => None,
             };
@@ -1101,7 +1107,7 @@ impl<'n, 'a> History<'n, 'a> {
         if past.starts_later {
             return Ok((Became::NotYet, None));
         }
-        if let Some(point) = self.gathered.taken(id, "ends at")? {
+        if let Some(point) = self.gathered.taken(id, "ends_at")? {
             return Ok((Became::Ended, self.gathered.date(&point)?));
         }
         Ok((Became::Gone, None))
@@ -1138,7 +1144,7 @@ impl<'n, 'a> History<'n, 'a> {
     /// Where a fact starts on the timeline of a scope, with the point that it says. No place means that the point has
     /// none there, and no point that it starts at the beginning.
     fn start(&mut self, scope: &Value, id: &str) -> Result<(Option<i64>, Option<String>), Stop> {
-        Ok(match self.gathered.taken(id, "starts at")? {
+        Ok(match self.gathered.taken(id, "starts_at")? {
             Some(point) => (self.gathered.place(&self.asked, scope, &point)?, Some(point)),
             None => (Some(i64::MIN), None),
         })
@@ -1148,7 +1154,7 @@ impl<'n, 'a> History<'n, 'a> {
     fn unlisted(&mut self, datum: &Value, chain: &[Value], asked: &Value) -> Result<Row, Stop> {
         let id = datum["id"].as_str().unwrap_or_default().to_owned();
         let by = datum["recording"]["by"].clone();
-        let from = match chain.iter().find_map(|one| first(one, "starts at")) {
+        let from = match chain.iter().find_map(|one| first(one, "starts_at")) {
             Some(point) => self.gathered.date(point)?,
             None => None,
         };
@@ -1370,7 +1376,7 @@ fn strings(all: &Value) -> Vec<String> {
     all.filter_map(|one| one.as_str().map(Into::into)).collect()
 }
 
-pub(super) fn first<'v>(fact: &'v Value, role: &str) -> Option<&'v str> {
+pub(in crate::cli) fn first<'v>(fact: &'v Value, role: &str) -> Option<&'v str> {
     fact["connects"][role][0].as_str()
 }
 
@@ -1412,7 +1418,7 @@ impl<'n, 'a> Gathered<'n, 'a> {
     /// Gets the dates of many datums together, since asking for one at a time is slow for a long history.
     pub(super) fn ahead<'v>(&mut self, datums: impl Iterator<Item = &'v Value>) -> Result<(), Stop> {
         let points: BTreeSet<&str> = datums
-            .flat_map(|one| ["starts at", "ends at"].map(|role| first(one, role)))
+            .flat_map(|one| ["starts_at", "ends_at"].map(|role| first(one, role)))
             .flatten()
             .filter(|point| !self.dates.contains_key(*point))
             .collect();
@@ -1438,7 +1444,7 @@ impl<'n, 'a> Gathered<'n, 'a> {
         let by: Vec<&String> = by.into_iter().collect();
         for part in by.chunks(AT_ONCE) {
             let request =
-                json!({ "do": "get", "ids": part, "view": self.names.view_if_any(), "takes_over": ["starts at"] });
+                json!({ "do": "get", "ids": part, "view": self.names.view_if_any(), "takes_over": ["starts_at"] });
             let got = self.names.ask(&request)?;
             let datums = got["datums"].as_array().into_iter().flatten();
             self.others
@@ -1562,7 +1568,7 @@ impl<'n, 'a> Gathered<'n, 'a> {
     }
 
     fn since(&mut self, id: &str) -> Result<Option<String>, Stop> {
-        match self.taken(id, "starts at")? {
+        match self.taken(id, "starts_at")? {
             Some(point) => self.date(&point),
             None => Ok(None),
         }

@@ -116,7 +116,7 @@ fn an_offered_line_takes_no_word_for_a_placeholder_and_stays_one_line() {
     let out = ada.run(&["datum", "show", "<text>"]);
     assert_eq!(
         bare(&offered(&out.out)[0]),
-        "dna datum search '<text>' --view chat",
+        "dna datum search --view chat -- '<text>'",
         "R583"
     );
     ada.follow(&offered(&out.out)[0]).done();

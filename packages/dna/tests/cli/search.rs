@@ -339,7 +339,7 @@ fn scopes_and_who_counts_are_kept_and_another_scope_is_offered() {
     let World { ada, ben, trip, .. } = world();
     let tale = ada.add(&["Tale", "--alias", "tale"]);
     let fact = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "content": "dragon",
-        "connects": { "subject": trip, "field": "dna:name", "claimed in": tale } }] });
+        "connects": { "subject": trip, "field": "dna:name", "claimed_in": tale } }] });
     ada.done(&["do", &fact.to_string()]);
     let told = ada.run(&["datum", "search", "dragon"]);
     assert!(told.out.contains("also_in[1]"), "R1077: {}", told.out);
@@ -773,7 +773,7 @@ fn what_dna_is_unsure_of_is_in_a_table_beside_what_is_stale() {
     // As a program can record it, and as DNA did before.
     let old = |of: &str, field: &str, says: &str, from: &str| {
         let old = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "key": "it", "content": says,
-            "connects": { "subject": of, "field": field, "derived from": from } }] });
+            "connects": { "subject": of, "field": field, "derived_from": from } }] });
         let kept = ada.json(&["do", &old.to_string()]);
         kept["keys"]["it"].as_str().unwrap().to_owned()
     };
@@ -874,7 +874,7 @@ fn each_table_of_what_is_stale_stops_by_itself() {
     let World { ada, cleo, .. } = world();
     let nurse = fact_of(&ada, &cleo, "job");
     ada.done(&["fact", "change", &cleo, "job=doctor"]);
-    let texts = (0..35).map(|at| json!({ "content": format!("Tip {at}"), "connects": { "derived from": nurse } }));
+    let texts = (0..35).map(|at| json!({ "content": format!("Tip {at}"), "connects": { "derived_from": nurse } }));
     let all = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": texts.collect::<Vec<_>>() });
     ada.done(&["do", &all.to_string()]);
     let told = ada.run(&["datum", "search", "--stale"]);
@@ -902,7 +902,7 @@ fn a_text_on_a_plan_that_was_called_off_before_is_never_fresh() {
     let plan = shown["facts"][0]["fact"].as_str().unwrap().to_owned();
     ada.done(&["fact", "remove", &plan]);
     let raw = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "content": "Pack for Rome",
-        "connects": { "subject": ben, "field": "dna:text", "derived from": plan } }] });
+        "connects": { "subject": ben, "field": "dna:text", "derived_from": plan } }] });
     ada.done(&["do", &raw.to_string()]);
     let out = ada.done(&["datum", "search", "--stale"]);
     let row = format!("{ben},Ben,\"dna:text\",Pack for Rome,trip Rome of Cleo had ended before this was said");

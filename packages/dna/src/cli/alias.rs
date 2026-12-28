@@ -368,12 +368,20 @@ fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
     let unless = json!([{ "do": "alias", "alias": alias, "any_case": true, "asked": names.now()? }]);
     let capture = json!({ "do": "capture", "by": by, "datums": given(alias, &datum), "unless": unless, "view": names.view_if_any() });
     let answer = names.ask(&capture).map_err(|stop| {
-        stop.map_refused(|refused| match refused["cause"] == "already-there" {
-            true => taken(cli, &names, (alias, &datum), &who.by, &refused, None),
-            false => refused.into(),
+        stop.map_refused(|refused| match refused["cause"].as_str() {
+            Some("already-there") => taken(cli, &names, (alias, &datum), &who.by, &refused, None),
+            _ => no_alias(refused),
         })
     })?;
     told(cli, &names, answer, &datum, alias, vec![])
+}
+
+/// A name that does not fit a field, given as its alias, is no alias (reach#R986).
+fn no_alias(mut refused: Value) -> Stop {
+    if refused["cause"] == "not-a-name" {
+        refused["cause"] = "not-an-alias".into();
+    }
+    refused.into()
 }
 
 fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) -> Result<(), Stop> {
@@ -403,7 +411,7 @@ fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) ->
             |refused| match (refused["cause"] == "already-there", refused["question"].as_u64()) {
                 (true, Some(0)) => taken(cli, &names, (new, &datum), &who.by, &refused, changed),
                 (true, _) => gone(alias, &view),
-                _ => refused.into(),
+                _ => no_alias(refused),
             },
         )
     })?;

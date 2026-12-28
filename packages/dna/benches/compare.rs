@@ -342,7 +342,7 @@ impl Cast {
             if connects.get("removes").is_some() || any("replaces", &self.removals) {
                 self.removals.push(id.clone());
             }
-            if connects.get("derived from").is_some() || any("replaces", &self.answers) {
+            if connects.get("derived_from").is_some() || any("replaces", &self.answers) {
                 self.answers.push(id.clone());
             }
             let telling = [
@@ -375,16 +375,16 @@ impl Cast {
         };
         let mut connects = json!({ "subject": thing, "field": field });
         if dice.one_in(3) {
-            connects["starts at"] = dice.pick(&self.days).into();
+            connects["starts_at"] = dice.pick(&self.days).into();
         }
         if dice.one_in(9) {
-            connects["ends at"] = dice.pick(&self.days).into();
+            connects["ends_at"] = dice.pick(&self.days).into();
         }
         if dice.one_in(8) {
-            connects["claimed in"] = self.things[4].as_str().into();
+            connects["claimed_in"] = self.things[4].as_str().into();
         }
         if dice.one_in(6) {
-            connects["added beside"] = field.into();
+            connects["added_beside"] = field.into();
         }
         if dice.one_in(6) && !self.facts.is_empty() {
             connects["because"] = dice.late(&self.facts).into();
@@ -404,14 +404,14 @@ impl Cast {
         to.dedup();
         fact["connects"][role] = to.into();
         if role == "follows" {
-            fact["connects"]["starts at"] = if dice.one_in(3) {
+            fact["connects"]["starts_at"] = if dice.one_in(3) {
                 dice.pick(&self.days)
             } else {
                 "#recording"
             }
             .into();
             if dice.one_in(4) {
-                fact["connects"]["added beside"] = dice.pick(&self.facts).into();
+                fact["connects"]["added_beside"] = dice.pick(&self.facts).into();
             }
         }
         fact
@@ -454,7 +454,7 @@ impl Cast {
                     7 => json!({ "connects": { "duplicate": dice.pick(&self.things), "of": dice.pick(&self.things) } }),
                     8 => json!({ "connects": { "view": self.view, "includes": dice.pick(&self.people) } }),
                     9 => {
-                        json!({ "content": "a text", "connects": { "derived from": [dice.late(&self.all), dice.pick(&self.all)] } })
+                        json!({ "content": "a text", "connects": { "derived_from": [dice.late(&self.all), dice.pick(&self.all)] } })
                     }
                     10 if has_facts => json!({ "connects": { "confirms": dice.late(&self.facts) } }),
                     11 => json!({ "connects": { "withdraws": dice.late(&self.all) } }),
@@ -465,7 +465,7 @@ impl Cast {
                     _ => self.fact(dice),
                 };
                 if dice.one_in(8) && ![7, 8, 12, 13].contains(&what) {
-                    datum["connects"]["starts at"] = dice.pick(&self.days).into();
+                    datum["connects"]["starts_at"] = dice.pick(&self.days).into();
                 }
                 datums.push(datum);
             }
@@ -479,13 +479,13 @@ impl Cast {
         for at in 0..3 + dice.of(4) {
             let mut fact = json!({ "content": at, "connects": { "subject": self.things[0], "field": self.fields[3 * dice.of(2)] } });
             if dice.one_in(3) {
-                fact["connects"]["starts at"] = dice.pick(&self.days).into();
+                fact["connects"]["starts_at"] = dice.pick(&self.days).into();
             }
             if !self.facts.is_empty() && dice.one_in(2) {
-                fact["connects"]["derived from"] = dice.late(&self.facts).into();
+                fact["connects"]["derived_from"] = dice.late(&self.facts).into();
             }
             if !self.facts.is_empty() && dice.one_in(4) {
-                fact["connects"]["added beside"] = dice.late(&self.facts).into();
+                fact["connects"]["added_beside"] = dice.late(&self.facts).into();
             }
             let by = if dice.one_in(3) { 2 } else { 0 };
             self.capture(both, by, &[fact]);
@@ -508,7 +508,7 @@ impl Cast {
             json!({ "do": "edit", "fact": first, "content": format!("e{}", dice.of(99)), "view": self.view });
         edit["by"] = self.people[if dice.one_in(6) { 2 } else { dice.of(2) }].as_str().into();
         match dice.of(5) {
-            0 | 1 => edit["meaning"] = "recorded wrongly".into(),
+            0 | 1 => edit["meaning"] = "recorded_wrongly".into(),
             2 | 3 => edit["meaning"] = "happened".into(),
             _ => {}
         }

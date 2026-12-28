@@ -516,7 +516,7 @@ pub struct AskedEdit {
     pub fact: String,
     pub content: Option<Value>,
     pub value: Option<String>,
-    /// `"happened"` or `"recorded wrongly"`.
+    /// `"happened"` or `"recorded_wrongly"`.
     pub meaning: Option<String>,
     /// A date, or the identity of a point on a timeline.
     pub starts: Option<String>,

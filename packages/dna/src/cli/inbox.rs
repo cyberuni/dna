@@ -31,7 +31,7 @@ impl Inbox {
             "connects": [{ "role": "value", "to": person }, { "role": "field", "to": "dna:awaits" }],
             "without": [
                 { "role": "answers", "step": "subject", "author": "value" },
-                { "role": "subject", "connects": [{ "role": "field", "to": "dna:dealt with" }] },
+                { "role": "subject", "connects": [{ "role": "field", "to": "dna:dealt_with" }] },
             ],
             "asked": asked,
         }))?;

@@ -30,7 +30,7 @@ fn trip() -> (Ada, String) {
 }
 
 fn sources(ada: &Ada, fact: &Value) -> Value {
-    ada.got(fact.as_str().unwrap())["connects"]["derived from"].clone()
+    ada.got(fact.as_str().unwrap())["connects"]["derived_from"].clone()
 }
 
 #[test]
@@ -309,7 +309,7 @@ fn a_datum_whose_name_or_text_was_worked_out_has_a_line() {
     let ada = Ada::new();
     let sales = ada.add(&["Sales", "spring=9"]);
     let best = ada.add(&["Spring was best", "--derived-from", "Sales"]);
-    let note = json!({ "by": ada.me, "datums": [{ "content": "of 0.1.0", "connects": { "derived from": sales } }] });
+    let note = json!({ "by": ada.me, "datums": [{ "content": "of 0.1.0", "connects": { "derived_from": sales } }] });
     let note = ada.json(&["do", &captured(&note.to_string())])["ids"][0].clone();
     let note = note.as_str().unwrap();
     for id in [best.as_str(), note] {
@@ -661,9 +661,9 @@ fn what_came_after_the_sources_were_read_is_new() {
     let texts: Vec<String> = ["id", "at"]
         .map(|named| {
             let mut datums =
-                vec![json!({ "content": "a text", "connects": { "derived from": [one], "seen at": ["#t"] } })];
+                vec![json!({ "content": "a text", "connects": { "derived_from": [one], "seen_at": ["#t"] } })];
             match named {
-                "id" => datums[0]["connects"]["seen at"] = json!([last["id"]]),
+                "id" => datums[0]["connects"]["seen_at"] = json!([last["id"]]),
                 _ => datums.push(json!({ "key": "t", "content": last["at"] })),
             }
             let request = json!({ "by": ada.me, "datums": datums }).to_string();
@@ -991,7 +991,7 @@ fn a_fact_of_a_sum_that_is_gone_is_told_by_the_total() {
     let view = json!({ "do": "views" });
     let view = ada.json(&["do", &view.to_string()])["views"][0]["id"].clone();
     let sum =
-        json!({ "by": ada.me, "datums": [{ "connects": { "view": view, "reads": size, "by rule": "dna:sum" } }] });
+        json!({ "by": ada.me, "datums": [{ "connects": { "view": view, "reads": size, "by_rule": "dna:sum" } }] });
     ada.done(&["do", &captured(&sum.to_string())]);
     let eel = ada.add(&["Eel"]);
     let add = |value: i64| {
@@ -1031,7 +1031,7 @@ fn a_fact_that_had_ended_is_not_told_as_a_plan() {
     let shown = ada.json(&["fact", "show", "Trip", "hotel"]);
     let old = shown["facts"][0]["fact"].as_str().unwrap();
     ada.done(&["fact", "change", old, "Ritz"]);
-    let text = json!({ "by": ada.me, "datums": [{ "content": "a text", "connects": { "derived from": [old] } }] });
+    let text = json!({ "by": ada.me, "datums": [{ "content": "a text", "connects": { "derived_from": [old] } }] });
     let made = ada.json(&["do", &captured(&text.to_string())]);
     let mut connects = ada.got(old)["connects"].clone();
     connects["replaces"] = json!([old]);
@@ -1193,7 +1193,7 @@ fn a_place_in_a_list_is_named_by_its_member_and_its_list() {
     // What DNA cannot tell names the place too.
     let (_, _, ids, _) = trip("Trip to Linz");
     ada.done(&["fact", "change", &ids[1], "cook"]);
-    let text = json!({ "content": "a text", "connects": { "derived from": [ids[1]] } });
+    let text = json!({ "content": "a text", "connects": { "derived_from": [ids[1]] } });
     let made = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": [text] }).to_string())]);
     let shown = ada.json(&["datum", "show", made["ids"][0].as_str().unwrap()]);
     assert_eq!(

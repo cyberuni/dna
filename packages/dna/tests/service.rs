@@ -848,7 +848,7 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
         ("dna_post", json!({ "thread": thread, "text": "x" })),
         (
             "dna_edit",
-            json!({ "fact": fact, "content": "x", "meaning": "recorded wrongly", "view": "x" }),
+            json!({ "fact": fact, "content": "x", "meaning": "recorded_wrongly", "view": "x" }),
         ),
         ("dna_new_view", json!({ "name": "y", "include": [me] })),
         ("dna_erase", json!({ "datums": [fact] })),
@@ -2210,7 +2210,7 @@ fn a_person_and_an_agent_ask_what_went_stale() {
     let datums =
         json!([{ "key": "ann" }, { "content": "Ann", "connects": { "subject": "#ann", "field": "dna:name" } }]);
     let ann = agent.call("dna_capture", &json!({ "datums": datums }))["structuredContent"]["keys"]["ann"].clone();
-    let datums = json!([{ "content": "She is called Ann.", "connects": { "derived from": ann } }]);
+    let datums = json!([{ "content": "She is called Ann.", "connects": { "derived_from": ann } }]);
     let kept = agent.call("dna_capture", &json!({ "datums": datums }))["structuredContent"]["ids"][0].clone();
     let state = |answer: &Value| answer["answers"][0]["state"].clone();
     let told = agent.call("dna_fresh", &json!({ "answers": [kept] }));

@@ -3,7 +3,7 @@
 use super::{
     browser, encode, examples, facts, init,
     names::{is_identity, Names},
-    old_answer,
+    offers, old_answer,
     shown::{self, who, How, Shown},
     steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE, VIEW},
     teach, views, ChangeDo, Control, DatumDo, Format, StoreDo, ThreadDo, Typed, ViewDo, What,
@@ -1677,7 +1677,10 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
         _ => {}
     }
     // What is not understood is found before the store is touched.
-    let input = typed.what.as_ref().map(understood).transpose()?.unwrap_or_default();
+    let input = typed.what.as_ref().map(understood).transpose();
+    let input = input
+        .map_err(|stop| meant_in(typed, stop, view.as_ref()))?
+        .unwrap_or_default();
     // These are answered from the program itself.
     match &typed.what {
         Some(What::Docs { topic, find }) => return teach::docs(topic.as_deref(), find, out),
@@ -1724,12 +1727,28 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
     }
     let client = Client::of(&store)?;
     done(typed, out, &client, &store, page, input).map_err(|stop| {
+        let named = view.as_ref().and_then(Option::as_deref);
+        let stop = offers::settled_in(Some(&client), named, stop);
         let stop = match &view {
             Some(None) => which_view(&client, out.typed.words, stop),
             _ => stop,
         };
         without_a_view(&client, view.flatten().as_deref(), removed_view(&client, by, stop))
     })
+}
+
+/// What was not understood, with what is offered as it can be done in this store. The store is only asked, and only when
+/// it is there.
+fn meant_in(typed: &Typed, stop: Stop, view: Option<&Option<String>>) -> Stop {
+    if !matches!(stop, Stop::Misread(..)) {
+        return stop;
+    }
+    let store = typed.store.clone().map_or_else(|| usual_place().ok(), Some);
+    let client = store
+        .filter(|store| store.exists())
+        .and_then(|store| Client::of(&store).ok());
+    let named = view.and_then(Option::as_deref);
+    offers::settled_in(client.as_ref(), named, stop)
 }
 
 /// Does a command that needs the store.

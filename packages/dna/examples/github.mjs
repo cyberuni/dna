@@ -32,7 +32,7 @@ async function start() {
 		// An issue mentions several others, and has several notes. They do not contradict each other.
 		const [{ id }] = (await ask({ do: 'views' })).views
 		const several = await Promise.all(['mentions', 'note'].map((field) => find(`field:${field}`)))
-		const rules = several.map((field) => ({ connects: { view: id, reads: field, 'by rule': 'dna:every' } }))
+		const rules = several.map((field) => ({ connects: { view: id, reads: field, by_rule: 'dna:every' } }))
 		await ask({ do: 'capture', by, datums: rules, view: 'work' })
 	}
 	const [{ includes }] = (await ask({ do: 'views' })).views
@@ -86,7 +86,7 @@ async function read(repository) {
 		const datums = [{ key: 'when', content: issue.updatedAt }]
 		// GitHub says since when only for the whole issue. That is when DNA takes a change to hold from.
 		const fact = (field, value) =>
-			datums.push({ ...value, connects: { subject, field, 'starts at': '#when', ...value.connects } })
+			datums.push({ ...value, connects: { subject, field, starts_at: '#when', ...value.connects } })
 		if (says(fields.name)[0] !== issue.title) fact(fields.name, { content: issue.title })
 		if (says(fields.state)[0] !== issue.state.toLowerCase()) fact(fields.state, { content: issue.state.toLowerCase() })
 		const mentioned = new Set(
@@ -128,7 +128,7 @@ async function note(alias) {
 	await ask({
 		do: 'capture',
 		by: me,
-		datums: [{ content: words.join(' '), connects: { subject, field: fields.note, 'derived from': rests } }],
+		datums: [{ content: words.join(' '), connects: { subject, field: fields.note, derived_from: rests } }],
 		view: 'work',
 	})
 	console.log('Noted.')

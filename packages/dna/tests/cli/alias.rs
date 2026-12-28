@@ -779,7 +779,7 @@ fn a_field_of_a_scope_is_a_field_and_a_new_one_beside_an_alias_is_said() {
     let [cat, story, bob] = ["Cat", "Story", "Bob"].map(|name| ada.add(&[name]));
     let field = ada.add(&["Humor"]);
     ada.done(&["alias", "add", &field, "humour"]);
-    let datums = json!([{ "content": "dry", "connects": { "subject": cat, "field": field, "claimed in": story } }]);
+    let datums = json!([{ "content": "dry", "connects": { "subject": cat, "field": field, "claimed_in": story } }]);
     ada.done(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
     let shown = ada.json(&["fact", "show", &cat, "humour", "--scope", &story]);
     assert_eq!(shown["state"][0]["facts"][0]["content"], "dry", "{shown}");

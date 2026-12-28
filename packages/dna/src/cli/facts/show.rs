@@ -128,7 +128,8 @@ fn recalled(
         rows.extend(of_field);
     }
     tell_stale(names, asked, &mut rows)?;
-    let empty = (!nothing.is_empty()).then(|| format!("0 facts hold in {} for {:?}", nothing.join(", "), words[0]));
+    let said = || format!("0 facts hold in {} for {:?}", nothing.join(", "), words[0]);
+    let empty = (!nothing.is_empty()).then(said);
     Ok(Recalled {
         rows,
         dropped: history.dropped,
@@ -483,6 +484,12 @@ impl Show {
             dropped,
             ..
         } = read;
+        let notes = [
+            left_out(names, &self.asked, asked, thing, field)?,
+            names.words_beside(Some(thing))?,
+        ];
+        let notes: Vec<String> = notes.into_iter().flatten().collect();
+        let note = (!notes.is_empty()).then(|| notes.join(". "));
         if cli.out.is_json() {
             // What does not hold is told by the rows, as far as it is told here.
             for state in answer["state"].as_array_mut().into_iter().flatten() {
@@ -498,7 +505,7 @@ impl Show {
                 });
             }
             answer["facts"] = detail.into();
-            if let Some(note) = names.words_beside(Some(thing))? {
+            if let Some(note) = note {
                 answer["note"] = note.into();
             }
             cli.out.json(&answer);
@@ -510,6 +517,7 @@ impl Show {
             Some(field) => format!("0 facts hold in {field:?} for {:?}", self.words[0]),
             None => format!("0 facts hold about {:?}", self.words[0]),
         };
+        let none = self.asked.nothing(none);
         let mut listing = Shown::new(cli.out.steps());
         listing.list("facts", rows, &none);
         if held == 0 && count > 0 && counted_all {
@@ -525,7 +533,7 @@ impl Show {
         if !also_in.is_empty() {
             listing.put("also_holds_in", cli.named(names, &also_in)?);
         }
-        if let Some(note) = names.words_beside(Some(thing))? {
+        if let Some(note) = note {
             listing.put("note", note);
         }
         if count > most {
@@ -538,7 +546,9 @@ impl Show {
         for words in self.in_scopes(&also_in) {
             listing.steps.command(&words, view);
         }
-        listing.steps.command(&self.typed(&self.words, true), view);
+        if self.asked.only.is_empty() || !self.at_a_moment() {
+            listing.steps.command(&self.typed(&self.words, true), view);
+        }
         cli.out.shown(listing);
         Ok(())
     }
@@ -558,10 +568,12 @@ impl Show {
             empty,
             also_in,
         } = recalled(cli, names, asked, thing, field, &self.words)?;
+        let empty = empty.map(|words| self.asked.nothing(words));
         let none = match self.words.get(1) {
             Some(field) => format!("0 facts of {field:?} about {:?}", self.words[0]),
             None => format!("0 facts about {:?}", self.words[0]),
         };
+        let none = self.asked.nothing(none);
         let mut next = [self.in_scopes(&also_in), vec![self.typed(&self.words, false)]].concat();
         if rows.is_empty() {
             next.splice(0..0, self.by_the_word());
@@ -642,6 +654,30 @@ impl Show {
         };
         tell(cli, names, view, account)
     }
+}
+
+/// Says that a fact of those whom `--only` names no longer holds, so that it is not shown (reach#R1291).
+pub fn left_out(
+    names: &Names<'_>,
+    typed: &Asked,
+    asked: &Value,
+    thing: &str,
+    field: Option<&str>,
+) -> Result<Option<String>, Stop> {
+    let Some(theirs) = typed.recorded_by_these() else {
+        return Ok(None);
+    };
+    let request = json!({ "do": "state", "thing": thing, "field": field, "others_too": true, "asked": asked });
+    let answer = names.ask(&request)?;
+    let states = answer["state"].as_array().into_iter().flatten();
+    let others = states.flat_map(|state| state["others"].as_array().into_iter().flatten());
+    Ok(match others.filter(|one| one["starts_later"] != true).count() {
+        0 => None,
+        1 => Some(format!("1 fact of {theirs} no longer holds, so it is not shown")),
+        count => Some(format!(
+            "{count} facts of {theirs} no longer hold, so they are not shown"
+        )),
+    })
 }
 
 /// The facts that hold for a thing, with what is planned.

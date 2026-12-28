@@ -92,8 +92,8 @@ def ask():
         ('two words of middle rank', lambda: f'{mid()} {mid()}'),
         ('one letter', letter),
         ('two words of one letter', lambda: f'{letter()} {letter()}'),
-        ('a word of uncounted authors', lambda: 'zyxwv'),
-        ('uncounted and a common word', lambda: f'zyxwv {common()}'),
+        ('a word of another view only', lambda: 'zyxwv'),
+        ('that word and a common one', lambda: f'zyxwv {common()}'),
         ('no datum says it', lambda: 'qqq' + mid()),
     ]
     agent = Agent()
@@ -126,7 +126,7 @@ def ask():
 def capture(agent, content):
     thing = whole(names['things'][random.randrange(300)])
     datums = [{'content': content, 'connects': {'subject': thing, 'field': whole(names['fixed'][3])}}]
-    return timed(agent, 'dna_capture', {'datums': datums})
+    return timed(agent, 'dna_capture', {'datums': datums, 'view': 'nb'})
 
 
 def erase():
@@ -143,7 +143,7 @@ def erase():
     last.close()
     print('load', load())
     by = whole(names['fixed'][1])
-    waits = [timed(agent, 'dna_erase', {'datums': [whole(one)], 'by': by})[0] for one in texts]
+    waits = [timed(agent, 'dna_erase', {'datums': [whole(one)], 'by': by, 'yes': True})[0] for one in texts]
     shown('erase of one text', waits)
     print(f'    {sum(wait > .25 for wait in waits)} took more than 250 ms')
     print('load', load())

@@ -473,6 +473,19 @@ struct Asked {
 }
 
 impl Asked {
+    /// What `--only` names, as it was typed: `what Ann or Ben recorded`.
+    fn recorded_by_these(&self) -> Option<String> {
+        (!self.only.is_empty()).then(|| format!("what {} recorded", self.only.join(" or ")))
+    }
+
+    /// Says that nothing was found of these people, where `--only` names some (reach#R1291).
+    fn nothing(&self, words: String) -> String {
+        match self.recorded_by_these() {
+            Some(theirs) => format!("{words}, of {theirs}"),
+            None => words,
+        }
+    }
+
     fn json(&self) -> Value {
         let mut asked = Map::new();
         let mut put = |name: &str, value: Value| drop(asked.insert(name.into(), value));

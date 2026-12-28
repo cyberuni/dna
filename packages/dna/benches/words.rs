@@ -84,6 +84,8 @@ struct Loader {
     store: Sqlite,
     view: Id,
     me: Id,
+    /// Another view, and who writes in it.
+    theirs: Id,
     other: Id,
     fields: Vec<Id>,
 }
@@ -106,11 +108,12 @@ impl Loader {
             (written.ids()[0], written.recording.by)
         };
         let (view, me) = new_view("nb", "me");
-        let (_, other) = new_view("theirs", "other");
+        let (theirs, other) = new_view("theirs", "other");
         let mut loader = Loader {
             store,
             view,
             me,
+            theirs,
             other,
             fields: vec![],
         };
@@ -126,6 +129,7 @@ impl Loader {
         let capture = Capture {
             datums,
             by: Some(by.into()),
+            view: Some(self.view),
             ..Default::default()
         };
         self.store.capture(&capture, START).unwrap().ids()[0]
@@ -151,16 +155,17 @@ impl Loader {
     }
 }
 
-fn capture_of(by: Id, datums: Vec<NewDatum>) -> Capture {
+fn capture_of(by: Id, view: Id, datums: Vec<NewDatum>) -> Capture {
     Capture {
         datums,
         by: Some(by.into()),
+        view: Some(view),
         ..Default::default()
     }
 }
 
-/// About eight datums to a thing, four of them texts. One thing in ten was written by somebody whom the view does
-/// not count, and whose texts all hold `zyxwv`.
+/// About eight datums to a thing, four of them texts. One thing in ten was written in another view, and all
+/// its texts hold `zyxwv`.
 fn texts(folder: &Path, things: usize) {
     let mut loader = Loader::new(folder);
     let (mut dice, begun) = (Dice(7), Instant::now());
@@ -183,7 +188,10 @@ fn texts(folder: &Path, things: usize) {
                         NewDatum::fact(Ref::New(0), field).with(said.as_str())
                     });
                 }
-                capture_of(if other { loader.other } else { loader.me }, datums)
+                match other {
+                    true => capture_of(loader.other, loader.theirs, datums),
+                    false => capture_of(loader.me, loader.view, datums),
+                }
             })
             .collect();
         let ids = loader.all(&captures);
@@ -231,7 +239,7 @@ fn facts(folder: &Path, count: usize) {
                         fact.with(at as i64)
                     }
                 });
-                capture_of(loader.me, [thing].into_iter().chain(facts).collect())
+                capture_of(loader.me, loader.view, [thing].into_iter().chain(facts).collect())
             })
             .collect();
         loader.all(&captures);

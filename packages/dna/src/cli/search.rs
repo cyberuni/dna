@@ -135,6 +135,10 @@ impl Search {
 
     /// The words for a search that found nothing. When only `--stale` asked for it, they say it plainly.
     fn found_nothing(&self, counted_all: bool, has_unsure: bool) -> String {
+        self.asked.nothing(self.said_of_nothing(counted_all, has_unsure))
+    }
+
+    fn said_of_nothing(&self, counted_all: bool, has_unsure: bool) -> String {
         let of = match self.derived_from.as_slice() {
             [] => String::new(),
             [from, ..] => format!(" that was derived from {from}"),

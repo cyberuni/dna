@@ -497,7 +497,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
     listing.list(
         "members",
         shown::filled(shown::alike(items), &may_go),
-        &format!("0 members of {root}"),
+        &shown::nothing_of(asked, &|id| names.typed(id), format!("0 members of {root}")),
     );
     let view = asked["view"].as_str();
     if order.len() > shown {

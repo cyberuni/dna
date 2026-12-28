@@ -1,79 +1,10 @@
 //! In which view something was recorded (capture#R1250 to R1254), asked of both stores as a program asks.
 
-use dna::{api, ask::Network, datum::vocabulary as v, memory::Memory, sqlite::Sqlite, store::Store};
+use dna::{api, ask::Network, datum::vocabulary as v, sqlite::Sqlite, store::Store};
 use serde_json::{json, Value};
 
-const NOW: i64 = 1_800_000_000_000_000;
-
-struct Both {
-    _folder: tempfile::TempDir,
-    stores: Vec<Box<dyn Store>>,
-}
-
-impl Both {
-    fn new() -> Both {
-        let folder = tempfile::tempdir().unwrap();
-        let file = Sqlite::open(&folder.path().join("a.dna")).unwrap();
-        Both {
-            _folder: folder,
-            stores: vec![Box::new(Memory::default()), Box::new(file)],
-        }
-    }
-
-    /// Asks both, which have to say the same but for the mark of the store.
-    fn try_ask(&mut self, request: &Value) -> Result<Value, (String, String)> {
-        let mut told = vec![];
-        for store in &mut self.stores {
-            let mark = store.marks().unwrap()[0].1.clone();
-            let own = request.to_string().replace("~/", &format!("{mark}/"));
-            let request: api::Request = serde_json::from_str(&own).unwrap();
-            let answer = api::run(&mut **store, &request, NOW);
-            let plain = |text: String| text.replace(&format!("{mark}/"), "~/");
-            told.push(match answer {
-                Ok(answer) => Ok(serde_json::from_str::<Value>(&plain(answer.to_string())).unwrap()),
-                Err(failure) => Err((failure.cause.to_owned(), plain(failure.message))),
-            });
-            assert_eq!(store.check().unwrap().problems, vec![], "copy#R725: after {request:?}");
-        }
-        assert_eq!(told[0], told[1], "{request}");
-        told.remove(0)
-    }
-
-    fn ask(&mut self, request: Value) -> Value {
-        self.try_ask(&request)
-            .unwrap_or_else(|refused| panic!("{request}: {refused:?}"))
-    }
-
-    fn refused(&mut self, request: Value) -> String {
-        let before = self.last();
-        let (cause, _) = self.try_ask(&request).unwrap_err();
-        assert_eq!(self.last(), before, "nothing was recorded: {request}");
-        cause
-    }
-
-    fn last(&mut self) -> Value {
-        self.ask(json!({ "do": "recent", "most": 1 }))["changes"][0]["recording"].clone()
-    }
-
-    fn view(&mut self, name: &str, within: Option<&str>) -> String {
-        let made = self.ask(json!({ "do": "new-view", "name": name, "by": "Ada", "include": ["Ada"], "view": within }));
-        made["view"].as_str().unwrap().into()
-    }
-
-    /// Two views, `main` and `mission`, and Ada, whom both include.
-    fn two() -> (Both, String, String, String) {
-        let mut both = Both::new();
-        let main = both.view("main", None);
-        let ada = both.last()["by"].as_str().unwrap().to_owned();
-        let mission = both.view("mission", Some("main"));
-        (both, main, mission, ada)
-    }
-
-    fn say(&mut self, by: &str, view: Option<&str>) -> Value {
-        let datums = json!([{ "content": "a thing" }]);
-        self.ask(json!({ "do": "capture", "by": by, "datums": datums, "view": view }))["ids"][0].clone()
-    }
-}
+mod both;
+use both::{Both, NOW};
 
 #[test]
 fn each_new_view_is_recorded_in_itself() {

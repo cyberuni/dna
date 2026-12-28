@@ -47,6 +47,11 @@ const ACTIONS: &[&str] = &[
     "drop",
 ];
 
+/// Whether a tool takes content away for good.
+pub fn cannot_be_undone(action: &str) -> bool {
+    matches!(action, "erase" | "drop")
+}
+
 pub fn has_author(action: &str) -> bool {
     matches!(
         action,
@@ -585,13 +590,13 @@ pub fn all() -> Vec<Value> {
         tool(
             "dna_erase",
             "Erase for good",
-            "Erase the content of datums for good. It cannot be undone. Use it only when a person asks for it; to correct something, use dna_edit, and to take something away, dna_remove. With `what` as `whole`, all about each datum goes: its name, its aliases, and its facts, also old ones. Give `only_tell` first, and tell the person what would go. Without `what`, what is attached stays, and the answer names under `left` what can still be read. The words of a message are attached to it: give `fields` as [\"dna:text\"] to erase them too. When the answer names `copies`, or says `copied_from_another`, tell the person: those stores may still hold the content.",
+            "Erase the content of datums for good. It cannot be undone. Use it only when a person asks for it; to correct something, use dna_edit, and to take something away, dna_remove. With `what` as `whole`, all about each datum goes: its name, its aliases, and its facts, also old ones. Without `yes`, nothing is erased, and the answer tells what would go: tell the person that first. Without `what`, what is attached stays, and the answer names under `left` what can still be read. The words of a message are attached to it: give `fields` as [\"dna:text\"] to erase them too. When the answer names `copies`, or says `copied_from_another`, tell the person: those stores may still hold the content.",
             &["datums"],
             json!({
                 "datums": texts("Identities to erase"),
                 "fields": texts("Erase the facts about the datums in these fields too, in every version, such as `dna:text`"),
                 "what": { "type": "string", "enum": ["whole", "only-fields"], "description": "`whole`: all about each datum. `only-fields`: only the facts in `fields`" },
-                "only_tell": { "type": "boolean", "description": "Erase nothing, and answer what would be erased" },
+                "yes": { "type": "boolean", "description": "Erase it. Without this, the answer only tells what would be erased" },
                 "by": by(),
                 "why": text("Why: an identity"),
                 "view": text("The view in use, in which each datum to erase has to be, unless it is named by its identity. The record of an erasure is in the view of erasures, `dna_log:erasures`")
@@ -601,9 +606,13 @@ pub fn all() -> Vec<Value> {
         tool(
             "dna_drop",
             "Drop replaced facts",
-            "Drop the content of replaced facts that nothing depends on, for good. Only for fields whose schema allows it. Use it only when a person asks for it.",
+            "Drop the content of replaced facts that nothing depends on, for good. Only for fields whose schema allows it. Use it only when a person asks for it. Without `yes`, nothing is dropped, and the answer tells what would go: tell the person that first.",
             &[],
-            json!({ "by": by(), "view": text("The view in use") }),
+            json!({
+                "yes": { "type": "boolean", "description": "Drop it. Without this, the answer only tells what would be dropped" },
+                "by": by(),
+                "view": text("The view in use")
+            }),
             destroys(),
         ),
     ]

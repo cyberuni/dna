@@ -108,13 +108,17 @@ struct Loader {
 
 impl Loader {
     fn put(&mut self, view: Id, datums: Vec<NewDatum>) -> Id {
+        self.wait(Some(view), datums)
+    }
+
+    fn wait(&mut self, view: Option<Id>, datums: Vec<NewDatum>) -> Id {
         let first = self.next;
         self.next = first.later(datums.len() + 1);
         self.count += datums.len() + 1;
         self.waiting.push(Capture {
             datums,
             by: Some(self.me.into()),
-            view: Some(view),
+            view,
             ..Capture::default()
         });
         if self.count >= BATCH {
@@ -139,8 +143,8 @@ impl Loader {
         self.put(view, vec![NewDatum::saying(name)])
     }
 
-    /// A view that includes these. It is written at once, because a capture that names a view needs it to be there.
-    fn view(&mut self, within: Id, includes: &[Id]) -> Id {
+    /// A view that includes these, recorded in itself. It is written at once, because a capture that names a view needs it to be there.
+    fn view(&mut self, includes: &[Id]) -> Id {
         let mut datums = vec![
             NewDatum::default(),
             NewDatum::default().link(v::TYPED, Ref::New(0)).link(v::TYPE, v::VIEW),
@@ -151,7 +155,7 @@ impl Loader {
                 .iter()
                 .map(|what| NewDatum::default().link(v::VIEW, Ref::New(0)).link(v::INCLUDES, *what)),
         );
-        let view = self.put(within, datums);
+        let view = self.wait(None, datums);
         self.flush();
         view
     }
@@ -224,25 +228,25 @@ fn load(folder: &Path) {
     }
     loader.flush();
 
-    let channels: Vec<Id> = (0..CHANNELS).map(|_| loader.view(main, &[])).collect();
+    let channels: Vec<Id> = (0..CHANNELS).map(|_| loader.view(&[])).collect();
     let long_list = loader.named(main, "a long list");
     // Two channels at the lowest level, and one more at each other one.
-    let mut deep = loader.view(main, &channels[..2]);
+    let mut deep = loader.view(&channels[..2]);
     for channel in &channels[2..5] {
-        deep = loader.view(main, &[deep, *channel]);
+        deep = loader.view(&[deep, *channel]);
     }
-    let hundred = loader.view(main, &channels[100..200]);
-    let thousand = loader.view(main, &channels);
+    let hundred = loader.view(&channels[100..200]);
+    let thousand = loader.view(&channels);
     // The same hundred, without one of them, and without some things that others of them have.
-    let less = loader.view(main, &[hundred]);
+    let less = loader.view(&[hundred]);
     let out = [&[channels[100]], &things[..20]].concat();
     let out = out
         .iter()
         .map(|what| NewDatum::default().link(v::VIEW, less).link(v::EXCLUDES, *what));
     loader.put(main, out.collect());
-    let with_list = loader.view(main, &[long_list]);
-    let sharing: Vec<Id> = (0..100).map(|_| loader.view(main, &[long_list])).collect();
-    let shared = loader.view(main, &sharing);
+    let with_list = loader.view(&[long_list]);
+    let sharing: Vec<Id> = (0..100).map(|_| loader.view(&[long_list])).collect();
+    let shared = loader.view(&sharing);
 
     let known = loader.named(main, "known everywhere");
     let mut halfway = known;
@@ -277,7 +281,7 @@ fn load(folder: &Path) {
     loader.fill(long_list, main, &long);
 
     // One thing each, with an entry that holds and then thousands that no longer do, or none that does.
-    let worn_view = loader.view(main, &[]);
+    let worn_view = loader.view(&[]);
     let mut worn = vec![];
     for (how, first_holds) in [(0, true), (1, true), (2, true), (1, false)] {
         let thing = loader.named(main, "worn");
@@ -312,7 +316,7 @@ fn load(folder: &Path) {
         worn.push(thing);
     }
     // A view whose newest things were all removed at once.
-    let emptied = loader.view(main, &[]);
+    let emptied = loader.view(&[]);
     let here: Vec<Id> = (0..40).map(|_| loader.named(emptied, "still here")).collect();
     let gone: Vec<Id> = (0..20_000).map(|_| loader.named(emptied, "gone")).collect();
     let removal = gone
@@ -674,14 +678,14 @@ fn adopt(folder: &Path) {
     let (lists, fields) = (ranked(v::SET, 50), ranked(v::FIELD, 5));
     let things = ranked(v::SUBJECT, 20_000);
     let mut names = vec![("main", vec![main]), ("fields", fields)];
-    let less = loader.view(main, &[main]);
+    let less = loader.view(&[main]);
     let out = things.iter().skip(1000).take(21);
     let out = out.map(|what| NewDatum::default().link(v::VIEW, less).link(v::EXCLUDES, *what));
     loader.put(main, out.collect());
     names.push(("less", vec![less]));
     if let [longest, next @ ..] = &lists[..] {
-        names.push(("with_list", vec![loader.view(main, &[*longest])]));
-        names.push(("with_lists", vec![loader.view(main, next)]));
+        names.push(("with_list", vec![loader.view(&[*longest])]));
+        names.push(("with_lists", vec![loader.view(next)]));
     }
     loader.flush();
     names.push(("things", things));

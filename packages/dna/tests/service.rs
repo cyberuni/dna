@@ -1947,11 +1947,29 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
         .unwrap()["by"]
         .clone();
     let keeper = keeper.as_str().unwrap();
-    let new = json!({ "do": "new-view", "name": "kept", "by": me, "include": [me] });
+    let new = json!({ "do": "new-view", "name": "kept", "by": me, "include": [me], "may_drop": ["dna:text"] });
     place.dna(&["do", &new.to_string()]).unwrap();
     let secret = place.note("a secret", &me).unwrap()["ids"][0].clone();
     let mut agent = Agent::new(&place, &["--by", keeper, "--view", "kept"]);
-    let erased = agent.call("dna_erase", &json!({ "datums": [secret] }));
+    // It only tells what would go, until the call says that it is meant (R1283).
+    let before = place.dna(&["change", "list"]).unwrap();
+    let whole = json!({ "datums": [secret], "what": "whole" });
+    for (tool, arguments, does) in [
+        ("dna_erase", json!({ "datums": [secret] }), "erased"),
+        ("dna_erase", json!({ "datums": [secret], "yes": false }), "erased"),
+        ("dna_erase", whole, "erased"),
+        ("dna_drop", json!({}), "dropped"),
+    ] {
+        let told = agent.call(tool, &arguments)["structuredContent"].clone();
+        assert_eq!(told["only_told"], true, "R1283: {told}");
+        let note = format!("Nothing was {does}. Call {tool} again with `yes` as true to do it");
+        assert_eq!(told["note"], *note, "R1283");
+        let would: Value = if does == "erased" { json!([secret]) } else { json!([]) };
+        assert_eq!(told[does], would, "R1283: {told}");
+    }
+    assert_eq!(place.dna(&["change", "list"]).unwrap(), before, "R1283");
+    let erased = agent.call("dna_erase", &json!({ "datums": [secret], "yes": true }));
+    assert_eq!(erased["structuredContent"]["note"], Value::Null, "{erased}");
     assert_eq!(erased["structuredContent"]["erased"], json!([secret]), "R24: {erased}");
     // A removal that only tells removes nothing.
     let note = place.note("a note", keeper).unwrap()["ids"][0].clone();
@@ -1963,9 +1981,12 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     let thread = place.note("a thread", keeper).unwrap()["ids"][0].clone();
     let post = json!({ "thread": thread, "text": "a secret" });
     let message = agent.call("dna_post", &post)["structuredContent"]["message"].clone();
-    let alone = agent.call("dna_erase", &json!({ "datums": [message] }));
+    let alone = agent.call("dna_erase", &json!({ "datums": [message], "yes": true }));
     assert_eq!(alone["structuredContent"]["left"][0]["field"], "dna:text", "{alone}");
-    let whole = agent.call("dna_erase", &json!({ "datums": [message], "fields": ["dna:text"] }));
+    let whole = agent.call(
+        "dna_erase",
+        &json!({ "datums": [message], "yes": true, "fields": ["dna:text"] }),
+    );
     assert_eq!(whole["structuredContent"]["left"], json!([]), "{whole}");
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
@@ -3007,12 +3028,15 @@ fn an_agent_records_in_the_view_that_it_was_started_with() {
     let note = agent.call("dna_capture", &json!({ "datums": [{ "content": "a note" }] }));
     assert_eq!(recorded_in(&place), mission, "{note}");
     let note = note["structuredContent"]["ids"][0].clone();
-    let erased = agent.call("dna_erase", &json!({ "datums": [note] }));
+    let erased = agent.call("dna_erase", &json!({ "datums": [note], "yes": true }));
     assert_eq!(erased["structuredContent"]["erased"], json!([note]), "{erased}");
     assert_eq!(recorded_in(&place), "dna_log:erasures", "an erasure that names no view");
     let made = agent.call("dna_capture", &json!({ "datums": [{ "content": "another" }] }));
     let another = made["structuredContent"]["ids"][0].clone();
-    agent.call("dna_erase", &json!({ "datums": [another], "view": "chat" }));
+    agent.call(
+        "dna_erase",
+        &json!({ "datums": [another], "yes": true, "view": "chat" }),
+    );
     assert_eq!(recorded_in(&place), "dna_log:erasures", "an erasure that names one");
     let sets_up = json!([{ "key": "s", "content": "side" }, { "connects": { "typed": "#s", "type": "dna:view" } }]);
     let made = agent.call("dna_capture", &json!({ "datums": sets_up }));

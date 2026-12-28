@@ -401,13 +401,7 @@ impl Add {
         let facts = checked(&self.pairs)?;
         new.can_be_made(names)?;
         let mut notes = self.notes(names, name)?;
-        let also = match names.view_if_any() {
-            Some(_) => names.having_with_views(name, false)?,
-            None => {
-                notes.push("no view is named, so DNA did not look for others of this name".into());
-                vec![]
-            }
-        };
+        let also = names.having_with_views(name, false)?;
         let taken = name_is_alias_of(names, Some(name));
         let like = differing_by_case(names, Some(name));
         // Another command may make a field between looking and capturing. Then it is used.

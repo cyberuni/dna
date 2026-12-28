@@ -638,6 +638,12 @@ impl Show {
                 head.insert(name.into(), value);
             }
         };
+        if !self.history {
+            put(
+                "note",
+                facts::left_out(names, &self.asked, &reading.asked, &reading.id, None)?.into(),
+            );
+        }
         if !datum["merged_with"].is_null() {
             match &datum["merged_into"] {
                 into if *into != reading.id => put("merged_into", into.clone()),
@@ -695,6 +701,7 @@ impl Show {
             true => format!("0 facts about {:?}", self.thing),
             false => format!("0 facts hold about {:?}", self.thing),
         };
+        let none = self.asked.nothing(none);
         if all.facts.shown.len() < count || !all.facts.counted_all {
             let counted = Linking {
                 datums: vec![],
@@ -708,7 +715,7 @@ impl Show {
             told.list("facts", all.facts.shown, &none);
         }
         if let Some(empty) = all.facts.empty {
-            told.put("holding", empty);
+            told.put("holding", self.asked.nothing(empty));
         }
         if all.facts.dropped {
             told.put("history_dropped", true);
@@ -746,7 +753,11 @@ impl Show {
                 }
             }
             let rows = shown::filled(rows, &["about", "field", "says", "scope"]);
-            told.list(table.name, rows, &format!("0 facts link to {:?}", self.thing));
+            told.list(
+                table.name,
+                rows,
+                &self.asked.nothing(format!("0 facts link to {:?}", self.thing)),
+            );
         }
         if let Some(members) = &all.members {
             told.put("members", members.told());
@@ -800,6 +811,9 @@ impl Show {
             // Nothing more is said of what is removed.
             0 if all.head.get("became") == Some(&"removed".into()) => {}
             0 if !self.at_a_moment() => {
+                if !self.history && !self.asked.only.is_empty() {
+                    next.push(self.typed(&typed, true));
+                }
                 let mut words = [command(&["fact", "add"]), written(&[&typed])].concat();
                 words.push(format!("{FIELD}={VALUE}").into());
                 words.extend([Word::from("--by"), IDENTITY.into()]);

@@ -21,6 +21,16 @@ pub struct How<'a> {
     pub thread: bool,
 }
 
+/// Says that nothing was found of these people, where the question names some (reach#R1291).
+pub fn nothing_of(asked: &Value, typed: &dyn Fn(&str) -> String, words: String) -> String {
+    let these = asked["only"].as_array().into_iter().flatten().filter_map(Value::as_str);
+    let these: Vec<String> = these.map(typed).collect();
+    match these.is_empty() {
+        true => words,
+        false => format!("{words}, of what {} recorded", these.join(" or ")),
+    }
+}
+
 /// What is shown, and what may be typed next.
 pub struct Shown<'s> {
     shown: Map<String, Value>,
@@ -527,7 +537,11 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let mut may_go: Vec<&str> = vec!["marks", "content"];
     let labels: Vec<String> = fields.iter().map(|field| column((how.typed)(field))).collect();
     may_go.extend(labels.iter().map(String::as_str));
-    shown.list("members", filled(items, &may_go), &format!("0 members of {set}"));
+    shown.list(
+        "members",
+        filled(items, &may_go),
+        &nothing_of(&how.request["asked"], how.typed, format!("0 members of {set}")),
+    );
     if more {
         shown.put("more", true);
         for next in nexts {

@@ -1079,7 +1079,7 @@ What would change it: a view in which people miss something that they recorded t
 - G5. A question for history also takes what was corrected or removed (R1202). Else the history that tells why Tom is gone would be gone with Tom. The plan names removed entries only. A withdrawn one is the same case.
 - G6. A list on an included list is inside, and its members are not (K68, R1197). `spec.md` has it so for sets: a member of a member is not a member. A view on a list gives nothing of its own either.
 - G7. A single saying cannot be taken out (R1199). It would need a second way to hide something, beside removing it.
-- G8. A capture that names no view goes to the only one, and is refused when there are several (R1200), as an edit is today.
+- G8. A capture that names no view goes to the only one, and is refused when there are several (R1200), as an edit is today. One that sets up a view goes to that view then. So `view add` works in a store with several views of which none is in use, as it does today. The coordinating agent decided this on 2026-12-27, assumed. Merged views are still several, since each can be removed by itself, and whoever is refused can name one.
 - G9. Sayings that lead only to each other are not seen, and bring nothing in (K63, R1201).
 - G10. Only a merge makes two datums one, and it does so in the whole store. So a program that is not sure records a plain fact, such as "may be the same as" (R1203). K26 says today that a view can leave out such a program, and goes with the switch. This is the price of deciding for the whole store what holds.
 

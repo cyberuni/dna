@@ -725,6 +725,36 @@ impl Answers<'_> {
         })
     }
 
+    /// R1200. In which view the next capture is recorded, by the view that it names and those that it sets up. `Err` when it is
+    /// refused. A view that was corrected or merged is one still, and only its own removal takes it away.
+    pub fn view_of_next(&self, named: Option<At>, sets_up: &[At]) -> Result<Option<At>, ()> {
+        if named.is_some() {
+            return Ok(named);
+        }
+        let is_made_a_view = |view: At| {
+            self.recorded().any(|entry| {
+                let types = self.world.named(entry, Role::Type);
+                let is_typing = types.iter().any(|to| self.world.all[*to].kind == Kind::WordView);
+                is_typing && self.world.named(entry, Role::Typed).contains(&view)
+            })
+        };
+        let there: Vec<At> = self
+            .recorded()
+            .filter(|at| is_made_a_view(*at) && !self.removed[*at])
+            .collect();
+        if there.len() == 1 {
+            return Ok(Some(there[0]));
+        }
+        if !sets_up.is_empty() {
+            return Ok(Some(sets_up[0]));
+        }
+        if there.is_empty() {
+            Ok(None)
+        } else {
+            Err(())
+        }
+    }
+
     /// K65 to K71. All views at once, because they can include each other, and for each thing apart. Most things are taken out
     /// by nobody, so the links are the same for many.
     fn fill_the_views(&mut self) {

@@ -697,12 +697,14 @@ pub fn can_take_out(whole: &impl Whole, view: Id, id: Id) -> Result<bool, Refusa
 }
 
 /// The view that a capture is recorded in (R1200): the one that it names, also a removed one, or else the only one that is
-/// there. `None` in a store that has none. `there` has the views that are not removed.
-pub fn view_of_capture(named: Option<Id>, there: &[Id]) -> Result<Option<Id>, Refusal> {
-    match (named, there) {
-        (Some(_), _) => Ok(named),
-        (None, []) => Ok(None),
-        (None, [only]) => Ok(Some(*only)),
-        (None, _) => Err(Refusal::NoView),
+/// there. When none or several are there, it is the first one that it sets up. Without that it is in none, or is refused.
+/// `there` has the views that are not removed just before, and `sets_up` those that the capture makes.
+pub fn view_of_capture(named: Option<Id>, there: &[Id], sets_up: &[Id]) -> Result<Option<Id>, Refusal> {
+    match (named, there, sets_up) {
+        (Some(_), ..) => Ok(named),
+        (None, [only], _) => Ok(Some(*only)),
+        (None, _, [first, ..]) => Ok(Some(*first)),
+        (None, [], []) => Ok(None),
+        (None, ..) => Err(Refusal::NoView),
     }
 }

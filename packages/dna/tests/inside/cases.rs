@@ -6,7 +6,7 @@ use crate::{
 };
 use dna::{
     ask::{
-        inside::{about, can_take_out, is_in, members_seen, view_of_capture, Keys, Whole},
+        inside::{about, can_take_out, is_in, members_seen, view_of_capture, Keys},
         Refusal,
     },
     datum::{vocabulary as v, Id},
@@ -407,31 +407,38 @@ fn a_saying_goes_with_what_it_is_about() {
     assert_eq!(refused, Err(Refusal::NotHeld(world.ids[fact])));
 }
 
-/// R1200 (G8): the view of a capture that names none.
+/// R1200 (G8): the view of a capture that names none, as the function and the model have it.
 #[test]
-fn a_capture_that_names_no_view_goes_to_the_only_one() {
-    let (mut world, main, mission) = two_views();
-    let (main, mission) = (world.ids[main], world.ids[mission]);
-    assert_eq!(view_of_capture(None, &[]), Ok(None));
-    assert_eq!(view_of_capture(None, &[main]), Ok(Some(main)));
-    assert_eq!(view_of_capture(None, &[main, mission]), Err(Refusal::NoView));
-    assert_eq!(view_of_capture(Some(mission), &[main, mission]), Ok(Some(mission)));
-    // `there` has no view that is removed. One that is named is taken all the same.
-    assert_eq!(view_of_capture(Some(mission), &[main]), Ok(Some(mission)));
-    // Two that are merged are still two that are not removed, so it is refused as well.
-    let two = [main, mission].map(|id| world.ids.iter().position(|one| *one == id).unwrap());
-    world.say(None, &[(v::DUPLICATE, two[1]), (v::OF, two[0])]);
-    let there: Vec<Id> = {
-        let (told, now) = (world.told(world.now()), world.now());
-        let answers = world.model.at(now);
-        assert!(answers.are_one(two[0], two[1]));
-        let stands = |at: &usize| {
-            assert_eq!(told.stands(world.ids[*at]).unwrap(), answers.stands(*at));
-            answers.stands(*at)
-        };
-        two.into_iter().filter(stands).map(|at| world.ids[at]).collect()
+fn a_capture_that_names_no_view_goes_to_the_only_one_or_to_the_one_that_it_sets_up() {
+    let asks = |world: &World, there: &[usize], named: Option<usize>, sets_up: &[usize]| {
+        let ids = |those: &[usize]| -> Vec<Id> { those.iter().map(|at| world.ids[*at]).collect() };
+        let told = view_of_capture(named.map(|at| world.ids[at]), &ids(there), &ids(sets_up));
+        let answer = world.model.at(world.now()).view_of_next(named, sets_up);
+        assert_eq!(told.clone().ok(), answer.ok().map(|at| at.map(|at| world.ids[at])));
+        assert!(told.is_ok() || told == Err(Refusal::NoView));
+        answer
     };
-    assert_eq!(view_of_capture(None, &there), Err(Refusal::NoView));
+    // Any datum can stand for the views that the next capture makes.
+    let mut world = World::new(Box::new(Memory::default()));
+    let new = [world.thing(None), world.thing(None)];
+    assert_eq!(asks(&world, &[], None, &[]), Ok(None));
+    assert_eq!(asks(&world, &[], None, &new), Ok(Some(new[0])));
+    let main = world.view(None);
+    for sets_up in [&[][..], &new] {
+        assert_eq!(asks(&world, &[main], None, sets_up), Ok(Some(main)));
+    }
+    let mission = world.view(Some(main));
+    let both = [main, mission];
+    assert_eq!(asks(&world, &both, None, &[]), Err(()));
+    assert_eq!(asks(&world, &both, None, &new), Ok(Some(new[0])));
+    assert_eq!(asks(&world, &both, Some(mission), &new), Ok(Some(mission)));
+    // Two that are merged are still two that are not removed.
+    world.say(None, &[(v::DUPLICATE, mission), (v::OF, main)]);
+    assert_eq!(asks(&world, &both, None, &[]), Err(()));
+    // One that is removed is not there. When it is named, it is taken all the same.
+    world.say(None, &[(v::REMOVES, mission)]);
+    assert_eq!(asks(&world, &[main], None, &[]), Ok(Some(main)));
+    assert_eq!(asks(&world, &[main], Some(mission), &[]), Ok(Some(mission)));
     // What was recorded in no view is in none, until somebody includes it or says something of it there.
     let loose = world.thing(None);
     for view in (0..world.ids.len()).filter(|view| *view != loose) {

@@ -1462,6 +1462,8 @@ Independent review, 2026-12-27, F275. Updated through the command: text.
 
 A new judge, 2026-12-27, round 1 of 6 (Q180) (J1): the function refuses it, and the words say so when each view is taken as one datum. Updated through the command: text.
 
+The rethink after round 2 of 6, 2026-12-27 (J3, Q180): one rule for a capture that sets up a view, and which view a command names is left to reach. Updated through the command: text.
+
 ## R1201
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G9 of the plan.

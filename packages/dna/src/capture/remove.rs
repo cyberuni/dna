@@ -21,7 +21,7 @@ pub enum RemoveRefusal {
     /// It was erased as a whole, and cannot come back.
     Erased(Id),
     ViewInUse(Id),
-    /// Only somebody whom this view includes can remove it.
+    /// Only somebody whom this view includes can remove it, or its author, when it never included anybody.
     ViewOfOthers(Id),
     /// Its scope counts no time in dates, so it cannot end now.
     NoEnd(Id),
@@ -61,7 +61,16 @@ impl Removing {
         if id.is_vocabulary() {
             return Err(RemoveRefusal::OfDna(id));
         }
-        let reader = Reader::new(network, settings)?;
+        let reader = match Reader::new(network, settings) {
+            // The view in use is the one to remove, and says nothing that could be read.
+            Err(Refusal::NotAView(view)) if view == id => {
+                return Err(match lasting_among(network, &[id])? {
+                    Some(view) => CaptureRefusal::Stays(view).into(),
+                    None => RemoveRefusal::ViewInUse(id),
+                });
+            }
+            reader => reader?,
+        };
         let datum = reader.named(id)?;
         // Of a view, the view itself says what counts, whatever view is in use (R1137).
         let about = match datum.is_removal() {
@@ -92,6 +101,7 @@ impl Removing {
             datums: vec![removal.link(v::STARTS_AT, Ref::Recording)],
             by: Some(by.into()),
             why: why.map(Ref::Held),
+            view: settings.view,
             ..Capture::default()
         };
         Ok(Removing {
@@ -189,7 +199,8 @@ fn is_field_in_use<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Resul
     Ok(false)
 }
 
-/// Whether somebody can remove some views, or a removal of them: one whom each view includes. The one that always stays
+/// Whether somebody can remove some views, or a removal of them: one whom each view includes, or its author when it
+/// never included anybody (R1250). The one that always stays
 /// does not go then, and neither does the one in use. `removes` is what the removal names, with the views that were
 /// merged.
 fn can_views_change<N: Network + ?Sized>(
@@ -209,7 +220,7 @@ fn can_views_change<N: Network + ?Sized>(
             return Err(RemoveRefusal::ViewInUse(*view));
         }
         let its_own = Reader::of_view_itself(network, *view, settings.now)?;
-        if !its_own.schema().includes.contains(&by) {
+        if !its_own.is_decided_by(by) {
             return Err(RemoveRefusal::ViewOfOthers(*view));
         }
         if removes.contains(view) && is_removed_view(network, *view)? {

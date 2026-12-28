@@ -6,6 +6,7 @@ use super::{
     new_datum::{differing_by_case, hinted, name_is_alias_of, New},
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
+    steps::written,
     Asked, Only, Part,
 };
 use crate::service::for_a_reader;
@@ -187,7 +188,8 @@ impl Add {
                 (datums, new.guards(&names)?)
             }
         };
-        let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
+        let capture =
+            json!({ "do": "capture", "by": by, "datums": datums, "unless": unless, "view": names.view_if_any() });
         let taken = name_is_alias_of(&names, self.name.as_deref());
         let like = differing_by_case(&names, self.name.as_deref());
         let mut answer = names.ask(&capture).map_err(|stop| {
@@ -198,7 +200,7 @@ impl Add {
         })?;
         let added = datum.clone().or_else(|| answer["keys"]["it"].as_str().map(Into::into));
         let mut steps = cli.out.steps();
-        steps.offer(&["set", "show", &names.said(&set)], Some(&view));
+        steps.offer(&["set", "show", &written(&names.said(&set))], Some(&view));
         let mut lead = vec![
             ("datum", added.unwrap_or_default().into()),
             ("membership", answer["keys"]["place"].clone()),
@@ -279,7 +281,8 @@ impl Move {
             unless.push(connecting(&names, &[("withdraws", one)])?);
             unless.push(connecting(&names, &[("replaces", one)])?);
         }
-        let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
+        let capture =
+            json!({ "do": "capture", "by": by, "datums": datums, "unless": unless, "view": names.view_if_any() });
         let answer = names.ask(&capture).map_err(|stop| {
             stop.map_refused(|refused| match refused["question"].as_u64() {
                 Some(0) if refused["cause"] == "already-there" => member_already(&names, &datum, &to),
@@ -288,7 +291,7 @@ impl Move {
             })
         })?;
         let mut steps = cli.out.steps();
-        steps.offer(&["set", "show", &names.said(&to)], Some(&view));
+        steps.offer(&["set", "show", &written(&names.said(&to))], Some(&view));
         let lead = [
             ("datum", datum.clone().into()),
             ("withdrawn", old.into()),

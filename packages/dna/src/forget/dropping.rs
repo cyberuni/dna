@@ -1,7 +1,7 @@
 use super::record;
 use crate::{
     ask::{person, Network, Reader, Refusal, Settings},
-    capture::{runner, views, Written},
+    capture::{as_it_reads, runner, views, Written},
     datum::{vocabulary as v, Id, Recording},
 };
 use std::collections::BTreeSet;
@@ -51,7 +51,13 @@ pub fn plan_drop<N: Network + ?Sized>(
     // One view must not drop what still holds for another (R418).
     let every: Vec<Reader<'_, N>> = views(network)?
         .into_iter()
-        .map(|view| Reader::new(network, &Settings::of(view, now)))
+        .map(|view| as_it_reads(network, view, now))
+        // Nothing holds in one that includes nobody.
+        .filter(|reader| {
+            reader
+                .as_ref()
+                .map_or(true, |reader| !reader.schema().includes.is_empty())
+        })
         .collect::<Result<_, _>>()?;
     let mut dropped = BTreeSet::new();
     for field in &reader.schema().may_drop {
@@ -87,6 +93,7 @@ pub fn plan_drop<N: Network + ?Sized>(
         by,
         from: None,
         why: None,
+        view: Some(view),
     };
     let (datums, recording) = record(next, v::DROPPED, &plan.dropped, recording);
     plan.record = Some(next);

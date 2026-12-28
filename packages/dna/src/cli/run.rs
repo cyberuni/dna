@@ -134,6 +134,11 @@ impl Out<'_> {
         say(&pretty(&for_a_reader(value.clone())));
     }
 
+    /// Whether the command itself names the view, and not only the environment or the store.
+    pub fn names_a_view(&self) -> bool {
+        steps::names_a_view(self.typed.words)
+    }
+
     pub fn steps(&self) -> Steps<'_> {
         Steps::new(self.typed)
     }
@@ -234,6 +239,10 @@ fn asked_form(words: &[String]) -> Option<Format> {
 pub fn run() -> ExitCode {
     // Asked first, because the file of this program can be replaced while it runs.
     let _ = place();
+    // No view has an empty name, so a variable that is empty names none (reach#R883).
+    if std::env::var_os("DNA_VIEW").is_some_and(|view| view.is_empty()) {
+        std::env::remove_var("DNA_VIEW");
+    }
     let words: Vec<String> = std::env::args_os()
         .skip(1)
         .map(|word| word.to_string_lossy().into_owned())
@@ -416,6 +425,7 @@ fn after_refusal(refused: &Value, store: Option<&str>) -> Vec<String> {
 
 /// The commands that are offered after a refusal of a composed command.
 fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
+    use steps::written;
     let mut steps = Steps::new(steps::Typed {
         words: &[],
         store,
@@ -433,6 +443,7 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         Told::Include(found, view) => {
             steps.datums(&found, Some(&view));
             if let Some(first) = found.first() {
+                let view = written(&view);
                 steps.offer(&["view", "change", &view, "--include", first, "--by", IDENTITY], None);
             }
         }
@@ -440,12 +451,15 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
         Told::Aliases(view) => steps.offer(&["alias", "list"], Some(&view)),
         Told::Aliased(datum, view) => steps.offer(&["datum", "show", &datum], Some(&view)),
         Told::Shadowed(alias, named, other, view) => {
+            let alias = written(&alias);
             steps.offer(&["alias", "remove", &alias, "--by", &named], Some(&view));
+            let view = written(&view);
             steps.offer(&["view", "change", &view, "--include", &other, "--by", &named], None);
         }
         Told::Taken(found, alias, by, view) => {
             let ids: Vec<_> = found.iter().map(String::as_str).collect();
             steps.datums(&found, Some(&view));
+            let alias = written(&alias);
             let mut words = vec!["alias", "remove", &alias];
             if let [first, _, ..] = ids.as_slice() {
                 words.extend(["--of", first]);
@@ -454,9 +468,11 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
             steps.offer(&words, Some(&view));
         }
         Told::Remove(alias, of, by, view) => {
+            let alias = written(&alias);
             steps.offer(&["alias", "remove", &alias, "--of", &of, "--by", &by], Some(&view));
         }
         Told::Change([alias, new], of, by, view) => {
+            let [alias, new] = [written(&alias), written(&new)];
             steps.offer(
                 &["alias", "change", &alias, &new, "--of", &of, "--by", &by],
                 Some(&view),
@@ -469,7 +485,7 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
             steps.again_in(words, view);
             steps.offer(&["view", "list"], None);
         }
-        Told::Show(set, view) => steps.offer(&["set", "show", &set], view.as_deref()),
+        Told::Show(set, view) => steps.offer(&["set", "show", &written(&set)], view.as_deref()),
         Told::Commands(commands, view) => {
             for words in commands {
                 let words: Vec<&str> = words.iter().map(|word| word.as_ref()).collect();
@@ -483,6 +499,7 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
             steps.search(&words, &view, false);
         }
         Told::History([thing, field], view) => {
+            let [thing, field] = [written(&thing), written(&field)];
             steps.offer(&["fact", "show", &thing, &field, "--history"], Some(&view));
         }
         // A next step of `docs` names no store.
@@ -504,23 +521,26 @@ fn next_steps(next: Told, store: Option<&str>) -> Vec<String> {
 
 fn refuse(stop: Stop, format: Format, path: &[String], programs: bool, store: Option<&str>) -> ExitCode {
     let is_install = path.first().is_some_and(|one| one == "install-this");
+    let help = || vec![format!("dna {} --help", path.join(" ")).replace("  ", " ")];
     let (mut refused, status, steps) = match stop {
-        Stop::NotUnderstood(why) => {
-            let mut help = vec!["dna"];
-            help.extend(path.iter().map(String::as_str));
-            help.push("--help");
-            (
-                json!({ "cause": "not-understood", "message": why }),
-                ExitCode::from(NOT_UNDERSTOOD),
-                vec![help.join(" ")],
-            )
-        }
+        Stop::NotUnderstood(why) => (
+            json!({ "cause": "not-understood", "message": why }),
+            ExitCode::from(NOT_UNDERSTOOD),
+            help(),
+        ),
         Stop::Refused(refused) => {
             let steps = after_refusal(&refused, store);
             (refused, ExitCode::FAILURE, steps)
         }
         Stop::Offered(refused, next) => (refused, ExitCode::FAILURE, next_steps(*next, store)),
-        Stop::Misread(refused, next) => (refused, ExitCode::from(NOT_UNDERSTOOD), next_steps(*next, store)),
+        Stop::Misread(refused, next) => {
+            let steps = next_steps(*next, store);
+            let steps = match steps.is_empty() && refused["cause"] == "not-understood" {
+                true => help(),
+                false => steps,
+            };
+            (refused, ExitCode::from(NOT_UNDERSTOOD), steps)
+        }
     };
     let message = refused["message"].as_str().unwrap_or_default().to_owned();
     if is_install {
@@ -1098,11 +1118,12 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
                 let request = json!({
                     "do": "post", "thread": thread, "text": text, "by": by, "direction": direction,
                     "answers": answers, "awaits": awaits, "claimed_in": claimed_in, "unless": input.conditions,
+                    "view": names.view_if_any(),
                 });
                 let answer = names.ask(&request)?;
                 let mut steps = cli.out.steps();
                 match names.view_if_any() {
-                    Some(view) => steps.offer(&["thread", "read", &names.typed(&thread)], Some(view)),
+                    Some(view) => steps.offer(&["thread", "read", &steps::written(&names.typed(&thread))], Some(view)),
                     None => steps.offer(&["datum", "show", answer["message"].as_str().unwrap_or_default()], None),
                 }
                 cli.told(&answer, steps);
@@ -1354,7 +1375,9 @@ fn answer(
     shown::show(&action, answer, &how, &mut shown);
     if let (true, Some(view)) = (aliases.is_some(), request["asked"]["view"].as_str()) {
         let thing = request["thing"].as_str().unwrap_or_default();
-        shown.steps.offer(&["alias", "show", thing], Some(view));
+        shown
+            .steps
+            .offer(&["alias", "show", &steps::written(thing)], Some(view));
     }
     out.shown(shown);
     Ok(())
@@ -1433,7 +1456,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
         }
         What::View { .. } => match called(&answer["views"][0]) {
             Some(first) => {
-                steps.offer(&["view", "show", first], None);
+                steps.offer(&["view", "show", &steps::written(first)], None);
                 steps.offer(&["view", "add", NAME, "--by", IDENTITY], None);
             }
             None => steps.command(&init::command(), None),
@@ -1485,7 +1508,7 @@ fn group(client: &Client, store: &Path, out: &Out<'_>, what: &What) -> Result<()
         }
         What::Alias { .. } => match answer["aliases"][0]["alias"].as_str() {
             Some(first) => {
-                steps.offer(&["alias", "show", first], view);
+                steps.offer(&["alias", "show", &steps::written(first)], view);
                 steps.offer(&["alias", "list"], view);
             }
             _ => steps.offer(&["alias", "add", "--help"], None),
@@ -1615,7 +1638,7 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
                 }
                 None => None,
             };
-            agents::attend(client, agents::Agent { by, view });
+            agents::attend(client, agents::Agent::new(by, view));
             return Ok(());
         }
         Some(What::Change {

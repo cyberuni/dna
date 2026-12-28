@@ -2,6 +2,7 @@
 
 use super::captured;
 use super::names::Ada;
+use super::Told;
 use serde_json::{json, Value};
 
 /// Two that the view includes and that have the name Ann.
@@ -848,6 +849,115 @@ fn an_offered_command_is_understood_with_a_text_that_begins_with_a_hyphen() {
     // The offered command took the alias from the first.
     let gone = ada.run(&["datum", "show", "--", "-d"]);
     assert!(gone.out.contains("cause: not-named"), "{}", gone.out);
+}
+
+/// R583: a name that is also an option stays a name in each command that is offered.
+#[test]
+fn an_offered_command_is_understood_with_a_name_that_is_an_option() {
+    for name in ["--by", "--view", "--of", "--full"] {
+        let ada = Ada::new();
+        let [_, milk, tea] = ["Bo", "Milk", "Tea"].map(|one| ada.add(&[one]));
+        let in_view = format!("--view={name}");
+        ada.done(&["alias", "add", &milk, "--", name]);
+        ada.done(&["view", "add", "--include", "Ada", "--", name]);
+        // Somebody whom the view does not include.
+        let told = ada.run(&["datum", "add", "x", &in_view, "--by", "Bo"]);
+        assert!(told.out.contains("not-included"), "{}", told.out);
+        ada.understands(&told);
+        // What was offered included Bo there.
+        ada.done(&["datum", "add", "x", &in_view, "--by", "Bo"]);
+        // The alias, where it is taken, leads to several, or is not there.
+        let typed: [&[&str]; 12] = [
+            &["alias", "add", &tea, "--", name],
+            &["alias"],
+            &["alias", "show", "--", name],
+            &["alias", "change", "--", name, "Milk"],
+            &["fact", "remove", "--", name, "text"],
+            &["fact", "history", "--", name, "text"],
+            &["fact", "add", "--", name, "text=white"],
+            &["view"],
+            &["view", "list"],
+            &["set", "show", "--", name],
+            &["thread", "read", "--", name],
+            &[
+                "do",
+                &json!({ "do": "alias", "alias": name, "asked": { "view": "chat" } }).to_string(),
+            ],
+        ];
+        for one in typed {
+            // An offered command can have taken it away.
+            ada.run(&["alias", "add", &milk, "--", name]);
+            ada.understands(&ada.run(one));
+        }
+    }
+}
+
+/// R583: each command that names a list, a thread or a field by an option leads on.
+#[test]
+fn a_list_and_a_field_are_named_by_an_option_in_an_offered_command() {
+    for name in ["--by", "--view", "--of", "--full"] {
+        let ada = Ada::new();
+        let milk = ada.add(&["Milk"]);
+        let list = ada.add(&["Shop"]);
+        ada.done(&["alias", "add", &list, "--", name]);
+        let typed: [&[&str]; 7] = [
+            &["set", "add", "--", name, &milk],
+            &["set", "add", "--", name, &milk],
+            &["set", "show", "--", name],
+            &["thread", "post", "--", name, "hello"],
+            &["thread", "read", "--", name],
+            &["set", "move", &milk, &format!("--from={list}"), &format!("--to={name}")],
+            &["fact", "remove", "--", &milk, name],
+        ];
+        for one in typed {
+            ada.understands(&ada.run(one));
+        }
+    }
+}
+
+impl Ada {
+    /// Follows each offered step of an answer, of which one can undo what another one needs.
+    fn understands(&self, told: &Told) {
+        // The help is all that is offered for a command that a test wrote wrongly.
+        assert!(!told.out.contains(" --help"), "{}", told.out);
+        for one in told.help() {
+            let next = self.place.follow(&one, &self.me);
+            assert_ne!(
+                next.status, 2,
+                "R583: {one}: {}{}\noffered by {}",
+                next.out, next.err, told.out
+            );
+        }
+    }
+}
+
+/// F322, R583: nothing is offered for a field with an empty name, because it would be refused.
+#[test]
+fn a_field_with_an_empty_name_is_offered_nowhere() {
+    let ada = Ada::new();
+    ada.add(&["Milk", "colour=white"]);
+    for typed in [
+        &["fact", "change", "Milk", " =5"][..],
+        &["fact", "change", "Milk", "colour=red", " = 5"],
+        &["fact", "correct", "Milk", "\t=5", "a=1"],
+        &["fact", "change", "Milk", " ", "5"],
+        &["fact", "add", "Milk", " ", "5"],
+        &["fact", "add", "Milk", " =5", "b"],
+        &["fact", "add", " =5"],
+        &["fact", "remove", "Milk", " =5"],
+        &["fact", "history", "Milk", " "],
+        &["datum", "add", "Tea", " =5", "c"],
+        &["datum", "add", "--name", "Tea", " =5"],
+    ] {
+        let told = ada.run(typed);
+        assert_ne!(told.status, 0, "{typed:?}");
+        for one in told.help() {
+            let next = ada.place.follow(&one, &ada.me);
+            assert_eq!(next.status, 0, "{typed:?}: {one}: {}{}", next.out, next.err);
+        }
+        // What is not understood leads to the help at least.
+        assert!(told.status != 2 || !told.help().is_empty(), "{typed:?}: {}", told.out);
+    }
 }
 
 /// R991: datums merged in a circle are one.

@@ -230,6 +230,8 @@ impl Edit {
             by: Some(by),
             from: self.from,
             why: self.why,
+            view: settings.view,
+            fixed_view: None,
             unless: vec![],
         })
     }

@@ -1,0 +1,173 @@
+//! What each entry can bring into a view, kept so that a question finds it from the thing or from the view (D181).
+//!
+//! What it is about, and which views it is in, is for `ask::inside` to say. A row is written with the entry and never
+//! changed after it. It says where to look, and not what holds.
+
+use super::{packed, stored::stored, Sqlite};
+use crate::{
+    ask::{
+        inside::{brought_by, replaced_in, rests, Keys, KeysOf, Said},
+        Network, Refusal,
+    },
+    capture::Written,
+    datum::{vocabulary as v, Content, Datum, Id, Link},
+};
+use rusqlite::{params, OptionalExtension};
+use std::collections::{BTreeSet, HashMap};
+
+/// Since form 7. `source` is the entry that brings `datum` into `view`. With `history`, it does so only for a question that
+/// asks for history. `brought_other` is the way back from a thing to the views. An entry that
+/// replaces one of another view has rows there too. No row says that a recording is in its own view, since the recording does. `view_name` has the text of each view, by the entry that makes it one.
+pub(super) const TABLES: &str = "
+create table brought (view integer, datum integer, source integer, history integer not null, primary key (view, datum, source)) without rowid;
+create table brought_other (datum integer, view integer, primary key (datum, view)) without rowid;
+create table view_name (entry integer primary key, view integer not null, text text not null);
+create index view_called on view_name (text);
+";
+
+/// The recordings of an earlier form name no view, so nothing is worked out for them.
+pub(super) const COLUMN: &str = "alter table recording add column view integer";
+
+impl Sqlite {
+    /// The entry makes something a view when it says so, and this gives that with its text.
+    pub(super) fn view_made_by(&self, entry: &Datum) -> Result<Option<(Id, String)>, Refusal> {
+        let Some(view) = entry.one(v::TYPED).filter(|_| entry.connects(Some(v::TYPE), v::VIEW)) else {
+            return Ok(None);
+        };
+        Ok(match self.find(view)?.and_then(|datum| datum.content().cloned()) {
+            Some(Content::Text(text)) => Some((view, text)),
+            _ => None,
+        })
+    }
+
+    /// Notes the name of what the entry makes a view, so that it is found by it. Its text never changes, and can be erased.
+    pub(super) fn name_view(&self, entry: &Datum) -> Result<(), Refusal> {
+        if let Some((view, text)) = self.view_made_by(entry)? {
+            let mut keep = self.file.prepare_cached("insert into view_name values (?, ?, ?)")?;
+            keep.execute(params![stored(entry.id), stored(view), text])?;
+        }
+        Ok(())
+    }
+
+    /// The same for the views of a store of an earlier form.
+    pub(super) fn name_views(&self) -> Result<(), Refusal> {
+        for (_, entry) in self.attached(v::VIEW, Some(v::TYPE))? {
+            self.find(entry)?.map(|entry| self.name_view(&entry)).transpose()?;
+        }
+        Ok(())
+    }
+
+    /// What a datum names. Its content is not read.
+    pub(super) fn links(&self, id: Id) -> Result<Option<Vec<Link>>, Refusal> {
+        if id.is_vocabulary() {
+            return Ok(Some(vec![]));
+        }
+        let mut find = self.file.prepare_cached("select links from datum where id = ?")?;
+        let links: Option<Vec<u8>> = find.query_row([stored(id)], |row| row.get(0)).optional()?;
+        match links {
+            Some(links) => match packed::unpack(&links) {
+                Some(links) => Ok(Some(links)),
+                None => Err(Refusal::Damaged(format!("datum {id} cannot be read"))),
+            },
+            // A recording is in a table of its own.
+            None => Ok(self.find(id)?.map(|datum| datum.links)),
+        }
+    }
+
+    pub(super) fn keys(&self, id: Id) -> Result<Option<Keys>, Refusal> {
+        Ok(self.links(id)?.map(|links| Keys::among(&links)))
+    }
+
+    /// What an entry says in each view that it is in. `known` has that of others that replaced something, and gets it.
+    pub(super) fn said<'k>(
+        &self,
+        entry: Id,
+        known: &'k mut HashMap<Id, Said>,
+        keys_of: &mut KeysOf<'_>,
+    ) -> Result<Option<&'k Said>, Refusal> {
+        let mut does_rest: HashMap<Id, bool> = HashMap::new();
+        let (mut found, mut open) = (HashMap::new(), vec![entry]);
+        while let Some(one) = open.pop() {
+            if known.contains_key(&one) || found.contains_key(&one) {
+                continue;
+            }
+            if let Some(links) = self.links(one)? {
+                open.extend(replaced_in(&links));
+                found.insert(one, links);
+            }
+        }
+        // What replaces something is recorded after it, and has the greater identity.
+        for one in found.keys().copied().collect::<BTreeSet<Id>>() {
+            let own = match one.is_vocabulary() {
+                true => None,
+                false => self.recording(one)?.and_then(|recording| recording.view),
+            };
+            let links = &found[&one];
+            let before: Vec<&Said> = replaced_in(links).filter_map(|old| known.get(&old)).collect();
+            let said = Said::of(one, links, own, &before, &mut |id| {
+                if let Some(does) = does_rest.get(&id) {
+                    return Ok(*does);
+                }
+                let does = rests(id, keys_of)?;
+                does_rest.insert(id, does);
+                Ok(does)
+            })?;
+            known.insert(one, said);
+        }
+        // There are many that replaced nothing, and each is found again at once.
+        for (one, links) in &found {
+            if *one != entry && replaced_in(links).next().is_none() {
+                known.remove(one);
+            }
+        }
+        Ok(known.get(&entry))
+    }
+
+    /// Notes what the entries of a capture bring in. All its datums have to be written, because one can name a later one.
+    pub(super) fn bring(&self, written: &Written) -> Result<(), Refusal> {
+        // Facts of one capture are mostly about the same few things.
+        let mut known: HashMap<Id, Option<Keys>> = HashMap::new();
+        let mut keys_of = |id: Id| {
+            if let Some(keys) = known.get(&id) {
+                return Ok(keys.clone());
+            }
+            let keys = self.keys(id)?;
+            known.insert(id, keys.clone());
+            Ok(keys)
+        };
+        let (mut views, mut entries, mut said) = (vec![], vec![], HashMap::new());
+        for datum in written.datums.iter().filter(|datum| datum.id != written.recording.id) {
+            if replaced_in(&datum.links).next().is_some() {
+                let said = self.said(datum.id, &mut said, &mut keys_of)?;
+                for (view, says) in said.into_iter().flat_map(Said::keys) {
+                    views.push(view);
+                    entries.push((datum.id, says));
+                }
+            } else if let Some(view) = written.recording.view {
+                views.push(view);
+                entries.push((datum.id, vec![Keys::of(datum)]));
+            }
+        }
+        if entries.is_empty() {
+            return Ok(());
+        }
+        let brought = brought_by(&entries, &mut keys_of)?;
+        let mut keep = self.file.prepare_cached("insert into brought values (?, ?, ?, ?)")?;
+        let mut way_back = self
+            .file
+            .prepare_cached("insert or ignore into brought_other values (?, ?)")?;
+        for ((view, (entry, _)), things) in views.iter().zip(&entries).zip(brought) {
+            // A word is in every view.
+            for (thing, only_for_history) in things.into_iter().filter(|(thing, _)| !thing.is_vocabulary()) {
+                keep.execute(row(*view, thing, *entry, only_for_history))?;
+                way_back.execute([stored(thing), stored(*view)])?;
+            }
+        }
+        Ok(())
+    }
+}
+
+/// A row of `brought`.
+pub(super) fn row(view: Id, thing: Id, entry: Id, only_for_history: bool) -> [i64; 4] {
+    [stored(view), stored(thing), stored(entry), only_for_history.into()]
+}

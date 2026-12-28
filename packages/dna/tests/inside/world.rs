@@ -6,7 +6,7 @@ use dna::{
         inside::{about, is_in, is_seen, members_seen, Looked, Whole},
         moment, Reader, RecordedBy, Refusal, Settings, Whose, WorldTime,
     },
-    capture::{Capture, NewDatum, Ref},
+    capture::{Capture, CaptureRefusal, NewDatum, Ref},
     datum::{vocabulary as v, Content, Datum, Id},
     store::Store,
 };
@@ -172,10 +172,16 @@ impl World {
         let capture = Capture {
             datums: datums.collect(),
             by: Some(Ref::Held(self.ids[by])),
+            // The first view is not there yet, and is recorded in itself.
+            view: view.and_then(|view| self.ids.get(view)).copied(),
             ..Capture::default()
         };
         let now = START + self.captures as i64;
-        let written = self.store.capture(&capture, now).ok()?;
+        let written = match self.store.capture(&capture, now) {
+            // A case that is left out for this would say nothing about what is recorded there.
+            Err(CaptureRefusal::Asking(Refusal::NotAView(id))) => panic!("R1252: {id} is no view of a capture"),
+            written => written.ok()?,
+        };
         Some(self.take_in(&written.datums, view))
     }
 

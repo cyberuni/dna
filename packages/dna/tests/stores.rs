@@ -400,6 +400,7 @@ fn act(step: &Step, cast: &Cast, store: &Memory, facts: &[Id], all: &[Id]) -> Ac
                 why: None,
                 what: Default::default(),
                 view: None,
+                recorded_in: None,
             })
         }),
         Step::Read {
@@ -1530,6 +1531,7 @@ fn an_erased_secret_is_in_no_file() {
         why: None,
         what: Default::default(),
         view: None,
+        recorded_in: None,
     };
     let stranger = store.erase(&request(cast.people[2], &[ids[0]]), NOW);
     assert_eq!(stranger, Err(EraseRefusal::NotAllowed(ids[0])), "R410");
@@ -1949,6 +1951,7 @@ fn neither_store_records_a_word_as_a_person() {
             why: None,
             what: Default::default(),
             view: None,
+            recorded_in: None,
         };
         assert_eq!(store.erase(&erase, NOW).unwrap_err(), Refusal::NotAPerson(word).into());
         let dropped = store.drop_replaced(Some(cast.view), word, NOW);

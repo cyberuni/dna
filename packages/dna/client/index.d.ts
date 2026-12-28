@@ -85,8 +85,8 @@ export interface Requests {
 	 * names nobody, all are given.
 	 */
 	views: { most?: number; newest_first?: boolean; including?: string }
-	/** All about one view, by name or identity. */
-	view: { view: string }
+	/** All about one view, by name or identity. With `only_identity`, it gives only `view`, however many the view includes. */
+	view: { view: string; only_identity?: boolean }
 	/** Each text is an identity, a name or an alias. A name or an alias that some view has for one whom it includes means that one,
 	 * and else a new person. */
 	'new-view': {
@@ -99,10 +99,16 @@ export interface Requests {
 		may_erase?: string[]
 		/** A name that nobody has exactly is looked for without regard to letter case. */
 		any_case?: boolean
+		/** The view in use, which has to be there. It changes nothing: a new view is recorded in itself. */
+		view?: string
 	}
 	/** Changes whom a view includes, all or nothing. An exclusion counts from now on. */
 	'change-view': { view: string; by: string; include?: string[]; exclude?: string[]; any_case?: boolean }
-	capture: { datums: NewDatum[]; by: Id; unless?: Unless[] } & Why
+	/**
+	 * `view` is the one in which it is recorded, by name or identity. Without it, that is a view that it sets up, or else
+	 * `fixed_view`, the one that your program always works in, or else the only one that is there.
+	 */
+	capture: { datums: NewDatum[]; by: Id; view?: string; fixed_view?: string; unless?: Unless[] } & Why
 	post: {
 		thread: Id
 		text: string
@@ -112,6 +118,8 @@ export interface Requests {
 		/** The people it waits for. It shows in the inbox of each until that person answers it, or deals with it. */
 		awaits?: Id[]
 		claimed_in?: Id
+		/** The view in which it is recorded, by name or identity. Without it, the only one that is there. */
+		view?: string
 		unless?: Unless[]
 	} & Why
 	edit: {
@@ -231,7 +239,14 @@ export interface Requests {
 	recent: { before?: Id | 'beginning'; most?: number; within?: number; view?: string }
 	changes: { after?: Id | 'beginning' | 'now'; most?: number; within?: number; view?: string }
 	/** Takes a datum away from now on, or, given a removal, brings back what that took away. */
-	remove: { datum: Id; by: Id; why?: Id; view?: string }
+	remove: {
+		datum: Id
+		/** With `true`, remove nothing, and answer what the removal would name, as `OnlyTold`. It is refused as the removal would be. */
+		only_tell?: false
+		by: Id
+		why?: Id
+		view?: string
+	}
 	erase: {
 		datums: Id[]
 		/** The facts about the datums in these fields go too, in every version. `text` for the words of a message. */
@@ -245,10 +260,14 @@ export interface Requests {
 		only_tell?: boolean
 		by: Id
 		why?: Id
+		/** The view that allows it, and in which it is recorded. */
 		view?: string
+		/** The view that allows it when `view` is not given. The erasure is then recorded in no view. */
+		fixed_view?: string
 	}
 	drop: { by: Id; view?: string }
 	/** `place` is the full path of the file to make. */
+	/** A copy is of the whole store, so it is recorded in no view. */
 	copy: { place: string; by: Id; why?: Id }
 }
 
@@ -258,6 +277,8 @@ export interface Recording {
 	by: Id
 	from: Id | null
 	why: Id | null
+	/** The view in which it was recorded. `null` when that is not known, as for all that DNA 0.1.0 recorded. */
+	view: Id | null
 }
 
 export interface Datum {
@@ -706,6 +727,13 @@ export interface Answers {
 	copy: { copy: string; record: Id; point: Id; at: string }
 }
 
+/** The answer to `remove` with `only_tell`. Nothing was removed. */
+export type OnlyTold = {
+	only_told: true
+	/** What the removal would name: the datum with those that it was merged with, or a removal. */
+	removes: Id[]
+} & Named
+
 export type Action = keyof Requests
 
 /**
@@ -790,6 +818,11 @@ export class DnaError extends Error {
 }
 
 export interface Dna {
+	/** Asks what a removal would name. Nothing is removed. */
+	ask(
+		request: { do: 'remove'; only_tell: true } & Omit<Requests['remove'], 'only_tell'>,
+		how?: { wait?: number; signal?: AbortSignal },
+	): Promise<OnlyTold>
 	/**
 	 * Sends one request, and starts DNA when it is not running. A refusal is thrown as a `DnaError`. When its cause is
 	 * `result-not-known`, look before you send the request again. With `wait`, in milliseconds and 60,000 at most, a

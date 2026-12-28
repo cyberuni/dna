@@ -14,6 +14,9 @@ export async function right(error: DnaError) {
 	const next = await ask({ do: 'state', thing: 'a/1', others_too: true })
 	if (next.state[0]?.others?.[0]?.starts_later) return next.state[0].others[0].removed_by
 	const [match] = (await ask({ do: 'connecting', connects: [{ to: 'a/1' }], corrected_too: true })).answers
+	const would = await ask({ do: 'remove', datum: 'a/1', only_tell: true, by: 'a/1' })
+	const { removal } = await ask({ do: 'remove', datum: 'a/1', by: 'a/1' })
+	if (would.only_told) return [removal, ...would.removes]
 	if (error.cause === 'removed') return match?.datums[0]?.removed_by
 	for await (const change of follow({ after: 'beginning' })) if (change.kind === 'erased') return change.gone
 	return error.cause === 'result-not-known' ? said : undefined
@@ -40,6 +43,8 @@ export async function wrong(error: DnaError) {
 	await ask({ do: 'capture', by: 'a/1', datums: [], unless: [{ do: 'members', set: 'a/1' }] })
 	// @ts-expect-error: a capture needs an author
 	await ask({ do: 'capture', datums: [] })
+	// @ts-expect-error: what only tells makes no removal
+	;(await ask({ do: 'remove', datum: 'a/1', only_tell: true, by: 'a/1' })).removal
 	const { state } = await ask({ do: 'state', thing: 'a/1' })
 	// @ts-expect-error: a part of the answer is misspelled
 	state[0]?.fact

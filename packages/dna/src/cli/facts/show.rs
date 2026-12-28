@@ -84,6 +84,7 @@ struct Row {
     from: Option<String>,
     until: Option<String>,
     became: Became,
+    removed_by: Option<String>,
     scope: Value,
     marks: Vec<String>,
     /// What DNA says of it, when it holds and is a kept answer.
@@ -951,12 +952,14 @@ impl<'n, 'a> History<'n, 'a> {
                     in_doubt: one["in_doubt"] == true,
                     is_unplaced: unplaced.contains(&id),
                     holds,
+                    also_removed_by: None,
                     fact: one,
                 };
                 history.gathered.facts.entry(number(&id)).or_insert((id, past));
             }
         }
         history.gathered.what_became()?;
+        history.gathered.who_removed(&question.asked)?;
         Ok(history)
     }
 
@@ -995,6 +998,10 @@ impl<'n, 'a> History<'n, 'a> {
             by: past.by,
             from,
             until,
+            removed_by: match &became {
+                Became::Removed(by) => Some(by.clone()),
+                _ => past.also_removed_by,
+            },
             became,
             scope: past.scope,
             marks,
@@ -1105,6 +1112,7 @@ impl<'n, 'a> History<'n, 'a> {
             by,
             from,
             until: None,
+            removed_by: None,
             became,
             scope: told_in(chain, &question.asked),
             marks: shown::marks(datum),
@@ -1135,14 +1143,10 @@ struct Account<'o> {
 impl Row {
     /// The row as JSON has it.
     fn detail(&self, with_field: bool) -> Value {
-        let removed_by = match &self.became {
-            Became::Removed(by) => Value::from(by.as_str()),
-            _ => Value::Null,
-        };
         let (value, links_to) = links::columns(&self.value);
         let mut all = json!({
             "value": value, "links_to": links_to, "since": self.from, "until": self.until, "became": self.became.word(),
-            "into": self.became.replacements(), "by": self.by, "removed_by": removed_by, "fact": self.fact, "marks": self.marks,
+            "into": self.became.replacements(), "by": self.by, "removed_by": self.removed_by, "fact": self.fact, "marks": self.marks,
         });
         if !self.scope.is_null() {
             all["scope"] = self.scope.clone();
@@ -1160,10 +1164,7 @@ impl Row {
 /// The names of all that these rows name.
 fn named_in(cli: &Cli<'_>, names: &Names<'_>, rows: &[Row], with_field: bool) -> Result<Value, Stop> {
     let mut ids: Vec<Value> = rows.iter().map(|row| row.by.clone()).collect();
-    ids.extend(rows.iter().filter_map(|row| match &row.became {
-        Became::Removed(by) => Some(Value::from(by.as_str())),
-        _ => None,
-    }));
+    ids.extend(rows.iter().filter_map(|row| row.removed_by.clone().map(Value::from)));
     ids.extend(rows.iter().map(|row| links::columns(&row.value).1));
     if with_field {
         ids.extend(rows.iter().map(|row| Value::from(row.field.as_str())));
@@ -1201,7 +1202,7 @@ fn items(cli: &Cli<'_>, people: &Value, rows: &[Row], with_field: bool, history:
                 put("into", row.became.replacements().join(" ").into());
             }
             put("by", shown::who(people, &row.by));
-            if let Became::Removed(by) = &row.became {
+            if let Some(by) = &row.removed_by {
                 put("removed_by", shown::who(people, &Value::from(by.as_str())));
             } else if history {
                 put("removed_by", "".into());
@@ -1302,6 +1303,8 @@ struct Past {
     in_doubt: bool,
     is_unplaced: bool,
     holds: bool,
+    /// Who removed it, when something else came first and says what became of it (R1026).
+    also_removed_by: Option<String>,
 }
 
 fn strings(all: &Value) -> Vec<String> {
@@ -1386,6 +1389,69 @@ impl<'n, 'a> Gathered<'n, 'a> {
         let all: Vec<Value> = self.facts.values().map(|(_, past)| past.fact.clone()).collect();
         let others: Vec<Value> = self.others.values().cloned().collect();
         self.ahead(all.iter().chain(&others))
+    }
+
+    /// Finds who removed the facts of which DNA tells something else, because that came first.
+    fn who_removed(&mut self, asked: &Value) -> Result<(), Stop> {
+        let ended = self
+            .facts
+            .values()
+            .filter(|(_, past)| !past.holds && past.removed_by.is_empty());
+        let mut open: BTreeSet<String> = ended.map(|(id, _)| id.clone()).collect();
+        // What each one replaced, and whether something removes it. Each datum is read once, also in a long chain.
+        let mut read: BTreeMap<u64, (String, Vec<String>, bool)> = BTreeMap::new();
+        while !open.is_empty() {
+            let ids: Vec<String> = std::mem::take(&mut open).into_iter().collect();
+            for part in ids.chunks(AT_ONCE) {
+                let got = self.names.ask(&json!({ "do": "get", "ids": part }))?;
+                for (id, one) in part.iter().zip(got["datums"].as_array().into_iter().flatten()) {
+                    let is_removed = strings(&one["connected_as"]).iter().any(|role| role == "removes");
+                    read.insert(
+                        number(id),
+                        (id.clone(), strings(&one["connects"]["replaces"]), is_removed),
+                    );
+                }
+            }
+            let before = read.values().flat_map(|(_, before, _)| before);
+            open = before.filter(|id| !read.contains_key(&number(id))).cloned().collect();
+        }
+        // What was removed takes along what replaced it, which was recorded after it.
+        let mut named: BTreeMap<u64, BTreeSet<String>> = BTreeMap::new();
+        for (at, (id, before, is_removed)) in &read {
+            let mut all: BTreeSet<String> = before
+                .iter()
+                .filter_map(|id| named.get(&number(id)))
+                .flatten()
+                .cloned()
+                .collect();
+            if *is_removed {
+                all.insert(id.clone());
+            }
+            if !all.is_empty() {
+                named.insert(*at, all);
+            }
+        }
+        for (at, (_, past)) in &mut self.facts {
+            if past.holds || !past.removed_by.is_empty() {
+                continue;
+            }
+            for datum in named.get(at).into_iter().flatten() {
+                let mut asked = asked.clone();
+                asked["scopes"] = json!([past.scope]);
+                // What names a removed datum is left out, but for a question for what was corrected too.
+                let told = self.names.ask(&json!({
+                    "do": "connecting", "connects": [{ "role": "removes", "to": datum }], "corrected_too": true,
+                    "asked": asked,
+                }))?;
+                let mut removals = told["answers"][0]["datums"].as_array().into_iter().flatten();
+                let counted = removals.find(|one| one["corrected"] != true && strings(&one["removed_by"]).is_empty());
+                past.also_removed_by = counted.and_then(|one| one["recording"]["by"].as_str().map(Into::into));
+                if past.also_removed_by.is_some() {
+                    break;
+                }
+            }
+        }
+        Ok(())
     }
 
     /// A datum as it was captured, which can be one that the view does not count.

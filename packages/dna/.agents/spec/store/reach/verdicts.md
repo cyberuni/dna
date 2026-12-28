@@ -7,4 +7,4 @@
 
 | Spec | Sections | Judge | Date | Commit | Inputs |
 | --- | --- | --- | --- | --- | --- |
-| README.md | all | claude-sonnet-5-6; a judge that had not seen the work, third round, on R880, R988 and R1240 to R1246 and what they cite, not on all of the spec. The owner has not seen what R1241 says of a name that no longer leads to a thing (Q149) | 2026-12-27 | 6cc94449 | README.md@fe894758c376 |
+| README.md | all | claude-sonnet-5-6; findings left: Q201, Q202, Q203; accepted by the Council: https://github.com/cyberuni/dna/pull/179#issuecomment-8140973613 | 2026-12-27 | 2b317d0d | README.md@d80f3424e9ba |

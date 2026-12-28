@@ -29,6 +29,8 @@ vocabulary! {
     BY = 11, "by";
     FROM = 12, "from";
     WHY = 13, "why";
+    // The view in which something was recorded. `view` gathers the parts of a view, and this one does not (D180).
+    RECORDED_IN = 14, "recorded in view";
 
     STARTS_AT = 20, "starts at";
     ENDS_AT = 21, "ends at";

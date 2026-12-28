@@ -13,6 +13,7 @@ mod lines;
 mod links;
 mod names;
 mod nothing_lost;
+mod recorded;
 mod removed;
 mod renamed;
 mod reviewed;

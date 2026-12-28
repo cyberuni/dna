@@ -309,6 +309,7 @@ function compose(screen, scopes, posted) {
 						claimed_in: scope,
 						answers,
 						awaits: scope ? [] : awaits(),
+						view: screen.settings.view,
 					})
 					known(me, told.by)
 					area.value = ''

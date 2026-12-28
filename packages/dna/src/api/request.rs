@@ -15,6 +15,9 @@ pub enum Request {
     /// All about one view: whom it includes and since when, whom it included, and how it reads.
     View {
         view: String,
+        /// Gives only the identity, for which nothing that the view says is read.
+        #[serde(default)]
+        only_identity: bool,
     },
     NewView(AskedView),
     /// Includes and excludes, in one capture or not at all.
@@ -260,7 +263,8 @@ impl Request {
         use Request::{Capture, ChangeView, Copy, Drop, Edit, Erase, NewView, Post, Remove};
         match self {
             Erase(asked) => !asked.only_tell,
-            NewView(_) | ChangeView(_) | Capture(_) | Post(_) | Edit(_) | Drop(_) | Copy(_) | Remove(_) => true,
+            Remove(asked) => !asked.only_tell,
+            NewView(_) | ChangeView(_) | Capture(_) | Post(_) | Edit(_) | Drop(_) | Copy(_) => true,
             _ => false,
         }
     }
@@ -369,6 +373,8 @@ pub struct AskedView {
     pub may_drop: Vec<String>,
     #[serde(default)]
     pub may_erase: Vec<String>,
+    /// The view in use, which has to be there. It changes nothing: a new view is recorded in itself.
+    pub view: Option<String>,
     /// A name that nobody has exactly is looked for again without regard to letter case.
     #[serde(default)]
     pub any_case: bool,
@@ -426,6 +432,10 @@ pub struct NewCapture {
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,
+    /// The view in which it is recorded. Without one, R1200 of the store says which one it is.
+    pub view: Option<String>,
+    /// The view that is only fixed for the way into DNA (R24, R1200). It gives way to a view that the capture sets up.
+    pub fixed_view: Option<String>,
     #[serde(default)]
     pub unless: Vec<AskedUnless>,
 }
@@ -485,6 +495,8 @@ pub struct NewPost {
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,
+    /// The view in which it is recorded. Without one it is the only one that is there, if any.
+    pub view: Option<String>,
     #[serde(default)]
     pub unless: Vec<AskedUnless>,
 }
@@ -595,6 +607,9 @@ impl TryFrom<WrittenWay> for AskedWay {
 #[serde(deny_unknown_fields)]
 pub struct AskedRemove {
     pub datum: String,
+    /// Removes nothing, and answers what the removal would name, or why it would be refused.
+    #[serde(default)]
+    pub only_tell: bool,
     pub by: Option<String>,
     pub why: Option<String>,
     pub view: Option<String>,
@@ -615,6 +630,9 @@ pub struct AskedErase {
     pub by: Option<String>,
     pub why: Option<String>,
     pub view: Option<String>,
+    /// The view that is only fixed for the way into DNA (R24, R1200). It allows what it allows, and the
+    /// erasure is not recorded in it.
+    pub fixed_view: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]

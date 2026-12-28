@@ -1643,3 +1643,39 @@ The rethink after round 5 of 6 and the review of it, 2026-12-27 (J1 to J3, F352 
 ## R1214
 
 The owner, 2026-12-27 (decisions#D176, https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804): "For `main`, Don't use it as a default view. Meaning if user make the command without the view option or `ENV_VIEW`, the command should fail and let user knows."
+
+## R1255
+
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorded in`, so the role is `recorded in view`. Updated: text.
+
+Cold judge, 2026-12-27, after the review of the rows: which alias a field has. Updated: text.
+
+Cold judge, 2026-12-27, first round after the merge of the final definition: J1 and J3. The word comes before a name and before an alias in other letters, as reach#R880 has it. Updated: text.
+
+Cold judge, 2026-12-27, second round after the merge of the final definition: J1 and J2. Updated: text.
+
+The rethink after round 2 of the judge, 2026-12-27: the word is read as every other word, so this links to where that is said. Updated: text.
+
+Cold judge, 2026-12-27, third round: passed, with wording left (J1). Updated: text.
+
+Cold judge, 2026-12-27, fourth round: J1. Updated: text.
+
+## R1256
+
+Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
+
+Cold judge, 2026-12-27, second round: J13. Updated: text.
+
+Cold judge, 2026-12-27, third round: J16. Updated: text.
+
+The ordered list of R1200, 2026-12-27: after the switch an older program that names no view is refused where there are several. Decided by the coordinating agent. Updated: text.
+
+The owner, 2026-12-27 (decisions#D176): a view is not used by default, also when there is only one. So an older program is refused there too. Updated: text.
+
+Cold judge, 2026-12-27, first round after the merge of the final definition: J2. The service is not told of a view that is fixed for an older program. Updated: text.
+
+Cold judge, 2026-12-27, second round after the merge of the final definition: J3 and J4. Updated: text.
+
+The rethink after round 2 of the judge, 2026-12-27: said in fewer words. Updated: text.

@@ -407,7 +407,8 @@ impl Add {
             let mut unless = new.guards(&names)?;
             let of_aliases = unless.len() as u64;
             unless.extend(built.unless.iter().cloned());
-            let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
+            let capture =
+                json!({ "do": "capture", "by": by, "datums": datums, "unless": unless, "view": names.view_if_any() });
             match names.ask(&capture) {
                 Ok(answer) => break (built, answer),
                 Err(Stop::Refused(refused))

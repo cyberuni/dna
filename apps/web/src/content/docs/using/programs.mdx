@@ -28,6 +28,8 @@ console.log(state[0].facts?.[0].content) // Mara
 
 `dna()` uses your own store. Name another with `dna({ store: '/path/to/a.dna' })`. The client starts the service when none runs.
 
+Each request that records takes a `view`, by name or identity: the one in which it is recorded. A recording tells it as `view`. While the store has only one view, you can leave it out. With several and none named, the recording has no view.
+
 Every request that the [command line](/dna/using/command-line/) has is here too. Your editor lists them, with the parts of each and of its answer.
 
 ## Several values, and values that end

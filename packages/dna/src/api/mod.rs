@@ -20,8 +20,8 @@ use crate::{
         MOST_SCOPES, TAKEN_OVER,
     },
     capture::{
-        views, views_there, Capture, Edit, Edited, Meaning, NewDatum, Question, Ref, RemoveRefusal, Removing, Start,
-        Unless, Written,
+        is_removed_view, views, views_there, Capture, Edit, Edited, Meaning, NewDatum, Question, Ref, RemoveRefusal,
+        Removing, Start, Unless, Written,
     },
     copy::{self, elsewhere},
     datum::{vocabulary as v, Content, Id, Link, Recording},
@@ -170,7 +170,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             }
             Ok(told)
         }
-        Request::Remove(asked) => remove(store, asked, now),
+        Request::Remove(asked) if !asked.only_tell => remove(store, asked, now),
         Request::NewView(asked) => {
             let capture = people::to_new_view(store, asked, now)?;
             let capture = capture
@@ -209,8 +209,17 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
 /// How many facts are looked at that link to what is removed.
 const MOST_LINKS: usize = 100_000;
 
-/// Takes a datum away or brings it back, and tells what is there afterwards (R1138).
-fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answer {
+fn removed_by_capture(names: &Names<'_>, capture: &Capture) -> Vec<String> {
+    let links = capture.datums.iter().flat_map(|datum| &datum.links);
+    let removes = links.filter(|link| link.role == Ref::Held(v::REMOVES));
+    removes
+        .filter_map(|link| link.to.held())
+        .map(|id| names.text(id))
+        .collect()
+}
+
+/// What a removal is going to capture, or why it is refused. The store has to be in one state meanwhile.
+fn to_remove(store: &dyn Store, asked: &request::AskedRemove, now: i64) -> Result<(Removing, Settings), Failure> {
     let (id, by, why, settings) = {
         let names = Names::of(store)?;
         let by = person(names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?)?;
@@ -226,10 +235,7 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
             },
         )
     };
-    let mut removing = None;
-    store.at_one_state(&mut || removing = Some(Removing::of(&*store, &settings, id, by, why)))?;
-    let removing = removing.ok_or_else(|| Refusal::Trouble("the datum was not looked at".into()))?;
-    let removing = match removing {
+    let removing = match Removing::of(store, &settings, id, by, why) {
         Err(RemoveRefusal::Already(id, by)) => {
             let names = Names::of(store)?;
             let mut each = vec![];
@@ -249,13 +255,27 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
         }
         removing => removing?,
     };
+    Ok((removing, settings))
+}
+
+/// Takes a datum away or brings it back, and tells what is there afterwards (R1138).
+fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answer {
+    let mut planned = None;
+    store.at_one_state(&mut || planned = Some(to_remove(&*store, asked, now)))?;
+    let planned = planned.ok_or_else(|| Refusal::Trouble("the datum was not looked at".into()))?;
+    let (removing, settings) = planned?;
     let written = store.capture(&removing.capture, now)?;
     let names = Names::of(store)?;
     let reader = Reader::new(&*store, &settings)?;
     let removal = written.ids()[0];
     let (mut gone, mut back, mut still, mut leads) = (vec![], vec![], Map::new(), vec![]);
+    let all = views(&*store)?;
     for one in &removing.about {
-        let is_gone = reader.is_taken_away(*one)?;
+        // A view says itself whether it is there, also one whose author the view in use does not include.
+        let is_gone = match all.contains(one) {
+            true => is_removed_view(&*store, *one)?,
+            false => reader.is_taken_away(*one)?,
+        };
         if is_gone {
             gone.push(*one);
             let mut by = reader.removals(*one)?;
@@ -284,13 +304,11 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
         is_all &= all;
     }
     // Whether it holds, not whether it is shown. Whom a view includes decides about the view, whatever view is in use.
-    let all = views(&*store)?;
     let is_of_views = !removing.about.is_empty() && removing.about.iter().all(|one| all.contains(one));
     let counts = is_of_views || reader.stands(removal)?;
     let told = json!({
         "removal": names.text(removal),
-        "removes": removing.capture.datums[0].links.iter().filter(|link| link.role == Ref::Held(v::REMOVES))
-            .filter_map(|link| link.to.held()).map(|id| names.text(id)).collect::<Vec<_>>(),
+        "removes": removed_by_capture(&names, &removing.capture),
         "taken_away": names.texts(&gone),
         "brought_back": names.texts(if removing.is_undo && counts { &back } else { &[] }),
         "still_removed_by": still,
@@ -321,15 +339,16 @@ pub fn to_copy(store: &dyn Store, asked: &AskedCopy) -> Result<copy::Request, Fa
 
 /// What an erasure is asked to take.
 fn to_erasure(names: &Names<'_>, asked: &AskedErase) -> Result<forget::Request, Failure> {
+    // What is fixed is looked up also when the request names another view, as for a capture (capture#R1252).
+    let named = names.view(asked.view.as_deref())?;
+    let fixed = names.view(asked.fixed_view.as_deref())?;
     Ok(forget::Request {
         datums: asked.datums.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
         fields: asked.fields.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
         by: names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?,
         why: asked.why.as_deref().map(|why| names.id(why)).transpose()?,
-        view: match &asked.view {
-            Some(view) => names.view(Some(view))?,
-            None => None,
-        },
+        view: named.or(fixed),
+        recorded_in: named,
         what: match asked.what {
             None => What::Content,
             Some(AskedWhat::OnlyFields) => What::OnlyFields,
@@ -455,7 +474,14 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         }
         Request::Views(asked) => people::all_views(store, &names, asked, now)?,
         // It names them as the view does.
-        Request::View { view } => return people::one_view(store, &names, view, now),
+        Request::View {
+            view,
+            only_identity: true,
+        } => {
+            let id = names.view(Some(view))?.ok_or(Refusal::NoView)?;
+            return Ok(json!({ "view": names.text(id) }));
+        }
+        Request::View { view, .. } => return people::one_view(store, &names, view, now),
         Request::Get {
             ids,
             only_names,
@@ -1281,6 +1307,10 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 "answers": shown, "more": next.is_some(), "next": next, "history_dropped": derived.history_dropped,
             })
         }
+        Request::Remove(asked) if asked.only_tell => {
+            let (removing, _) = to_remove(store, asked, now)?;
+            json!({ "only_told": true, "removes": removed_by_capture(&names, &removing.capture) })
+        }
         Request::Erase(asked) if asked.only_tell => {
             let (mut told, _) = forget::plan_erasure(store, Id::BEFORE_MINTED, now, &to_erasure(&names, asked)?)?;
             told.record = None;
@@ -1393,6 +1423,8 @@ fn to_post(store: &dyn Store, asked: &request::NewPost, now: i64) -> Result<Capt
         by: Some(by),
         from: held(&asked.from)?,
         why: held(&asked.why)?,
+        view: names.view_to_record_in(asked.view.as_deref())?,
+        fixed_view: None,
         unless: to_unless(&names, &asked.unless, now)?,
     })
 }
@@ -1445,6 +1477,8 @@ pub fn to_capture(store: &dyn Store, asked: &request::NewCapture, now: i64) -> R
         by: named(&asked.by)?,
         from: named(&asked.from)?,
         why: named(&asked.why)?,
+        view: names.view_to_record_in(asked.view.as_deref())?,
+        fixed_view: names.view_to_record_in(asked.fixed_view.as_deref())?,
         unless: to_unless(&names, &asked.unless, now)?,
     })
 }

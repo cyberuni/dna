@@ -9,8 +9,8 @@ pub use edit::{Edit, Edited, Meaning, Start};
 pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
 pub use view::{
-    is_removed_view, lasting_among, runner, views, views_there, would_be_removed, ChangeRefusal, ChangeView, NewView,
-    Who,
+    as_it_reads, is_removed_view, is_view, lasting_among, runner, view_replaced_by, view_to_record_in, views,
+    views_there, would_be_removed, ChangeRefusal, ChangeView, NewView, Who,
 };
 
 use crate::{
@@ -89,6 +89,10 @@ pub struct Capture {
     pub by: Option<Ref>,
     pub from: Option<Ref>,
     pub why: Option<Ref>,
+    /// The view that the request names for it. Without one, R1200 of the store says where it is recorded.
+    pub view: Option<Id>,
+    /// The view that is only fixed for the way into DNA.
+    pub fixed_view: Option<Id>,
     /// Nothing is captured when one of these finds something.
     pub unless: Vec<Unless>,
 }
@@ -236,6 +240,11 @@ pub fn prepare<N: Network + ?Sized>(
         by: named(v::BY, by)?,
         from: capture.from.map(|from| named(v::FROM, from)).transpose()?,
         why: capture.why.map(|why| named(v::WHY, why)).transpose()?,
+        view: match first_view_of(&datums).filter(|_| capture.view.is_none()) {
+            // A new view is recorded in itself (store#R1200).
+            Some(new) => Some(new),
+            None => view_to_record_in(network, capture.view.or(capture.fixed_view))?,
+        },
     };
     if left_empty(network, (recording.by, recording.id, &datums))?.is_some() {
         return Err(CaptureRefusal::NobodyLeft);
@@ -243,6 +252,12 @@ pub fn prepare<N: Network + ?Sized>(
     unless::check(network, &capture.unless, now)?;
     datums.push(as_datum(&recording, datums.iter().map(|datum| datum.id)));
     Ok(Written { datums, recording })
+}
+
+/// The first view that these datums set up.
+fn first_view_of(datums: &[Datum]) -> Option<Id> {
+    let typing = datums.iter().find(|datum| datum.one(v::TYPE) == Some(v::VIEW));
+    typing.and_then(|datum| datum.one(v::TYPED))
 }
 
 /// The view that always stays, when these new datums would take it away: by what they remove, or by a removal that they
@@ -297,6 +312,10 @@ pub fn as_datum(recording: &Recording, recorded: impl Iterator<Item = Id>) -> Da
     }];
     links.extend(recording.from.map(|to| Link { role: v::FROM, to }));
     links.extend(recording.why.map(|to| Link { role: v::WHY, to }));
+    links.extend(recording.view.map(|to| Link {
+        role: v::RECORDED_IN,
+        to,
+    }));
     links.extend(recorded.map(|to| Link { role: v::RECORDED, to }));
     Datum {
         id: recording.id,

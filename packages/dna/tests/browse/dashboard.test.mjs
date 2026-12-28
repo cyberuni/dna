@@ -674,6 +674,9 @@ test('a person says who they are and posts at the end of a thread (R647 to R653,
 		['my words', told.ann, 'direction'],
 	])
 	assert.equal(said.length, 5)
+	// It is recorded in the view that the page shows, and the other words were in the only one.
+	const [chat] = dna.ask({ do: 'views' }).views
+	assert.deepEqual(new Set(sets[0].members.map((one) => one.recording.view)), new Set([chat.id]))
 	await page.run('location.reload()')
 	await page.sees('You are ann')
 })
@@ -936,6 +939,49 @@ test('the inbox shows what waits for a person first, and what they answer or dea
 	await page.until(`!${has('Said in no thread')}`)
 	const { answers } = dna.ask({ do: 'connecting', connects: [{ role: 'answers', to: none }], asked: chat })
 	assert.equal(answers[0].datums.length, 1)
+	assert.deepEqual(page.errors, [])
+})
+
+test('what a person does on a page is recorded in the view that it shows (R1257)', async () => {
+	const { dna, told, page, visit } = await opened(
+		() => '/inbox?view=chat',
+		(own) => {
+			const made = story(own)
+			own.ask({ do: 'new-view', name: 'other', by: made.ann, include: [made.ann], view: 'chat' })
+			return made
+		},
+	)
+	const { ann, bot, thread } = told
+	const post = (text, more) => dna.ask({ do: 'post', thread, text, by: bot, view: 'other', ...more }).message
+	const first = post('Which port?', { awaits: [ann] })
+	post('May I?', { awaits: [ann] })
+	const { views } = dna.ask({ do: 'views' })
+	const { id } = views.find((one) => one.name === 'chat')
+	let { point } = dna.ask({ do: 'changes', after: 'now' })
+	/** Where everything since the last look was recorded. */
+	const since = () => {
+		const told = dna.ask({ do: 'changes', after: point })
+		point = told.point
+		return told.changes.map((one) => one.recording.view)
+	}
+	await isAnn(page, told)
+	await page.until(has('Which port?'))
+	await page.type(`[id="answer-${first}"]`, '5432')
+	await press(page, 'Which port?', 'Answer')
+	await page.until(`!${has('Which port?')}`)
+	assert.deepEqual(since(), [id], 'an answer')
+	await press(page, 'May I?', DEALT)
+	await page.until(`!${has('May I?')}`)
+	assert.deepEqual(since(), [id], 'dealt with')
+	await page.click('Mark as read')
+	await page.until(has('you have read everything here'))
+	assert.deepEqual(since(), [id], 'read to here')
+	await visit(`/thread/${thread}?view=chat`)
+	await page.until('document.getElementById("say")')
+	await page.type('#say', 'my words')
+	await page.run('document.querySelector(".compose button.main").click()')
+	await page.until(`${has('my words')} && document.getElementById('say').value === ''`)
+	assert.deepEqual(since(), [id], 'a post')
 	assert.deepEqual(page.errors, [])
 })
 

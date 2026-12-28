@@ -21,10 +21,13 @@ pub fn word(old: &str) -> Option<&'static str> {
     }
 }
 
-/// Whether a word of the starting vocabulary has this name since a rename. A store from before it may hold an alias that a
-/// person gave with that text.
+/// Whether a word of the starting vocabulary has this name only since a later DNA. A store from before may hold an alias that
+/// a person gave with that text.
 pub fn is_new_word(text: &str) -> bool {
-    matches!(text, "view" | "includes" | "added beside" | "removes")
+    matches!(
+        text,
+        "view" | "includes" | "added beside" | "removes" | "recorded in view"
+    )
 }
 
 /// What a command or an option is called now. `words` is all that was typed, because `--voice` has one name on a new view

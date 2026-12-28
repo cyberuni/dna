@@ -1,0 +1,1667 @@
+[
+	{
+		"asked": { "do": "views" },
+		"answer": {
+			"views": [
+				{ "id": "d3zgweqt/1", "name": "main", "includes": ["d3zgweqt/3"], "names": { "d3zgweqt/3": "Ada" } },
+				{
+					"id": "d3zgweqt/6",
+					"name": "mission",
+					"includes": ["d3zgweqt/3", "d3zgweqt/9"],
+					"names": { "d3zgweqt/3": "Ada", "d3zgweqt/9": "Bot" }
+				}
+			],
+			"names": { "d3zgweqt/1": "main", "d3zgweqt/3": "Ada", "d3zgweqt/6": "mission", "d3zgweqt/9": "Bot" }
+		}
+	},
+	{
+		"asked": { "do": "recent", "view": "main" },
+		"answer": {
+			"changes": [
+				{
+					"kind": "erased",
+					"point": "d3zgweqt/41",
+					"recording": {
+						"id": "d3zgweqt/41",
+						"at": "2026-12-27T11:45:29.427264Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": ["d3zgweqt/38"],
+					"count": 1,
+					"datums": [{ "id": "d3zgweqt/40", "content": null, "connects": { "erased": ["d3zgweqt/38"] } }]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/39",
+					"recording": {
+						"id": "d3zgweqt/39",
+						"at": "2026-12-27T11:45:29.420387Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [{ "id": "d3zgweqt/38", "content": null, "connects": {}, "gone": "erased" }]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/37",
+					"recording": {
+						"id": "d3zgweqt/37",
+						"at": "2026-12-27T11:45:29.412846Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "d3zgweqt/36",
+							"content": null,
+							"connects": { "removes": ["d3zgweqt/34"], "starts at": ["d3zgweqt/37"] }
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/35",
+					"recording": {
+						"id": "d3zgweqt/35",
+						"at": "2026-12-27T11:45:29.405325Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "d3zgweqt/34",
+							"content": null,
+							"connects": { "removes": ["d3zgweqt/15"], "starts at": ["d3zgweqt/35"] }
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/33",
+					"recording": {
+						"id": "d3zgweqt/33",
+						"at": "2026-12-27T11:45:29.398207Z",
+						"by": "d3zgweqt/9",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 4,
+					"datums": [
+						{ "id": "d3zgweqt/29", "content": null, "connects": {} },
+						{ "id": "d3zgweqt/30", "content": "hello", "connects": { "subject": ["d3zgweqt/29"], "field": ["text"] } },
+						{ "id": "d3zgweqt/31", "content": 1, "connects": { "member": ["d3zgweqt/29"], "set": ["d3zgweqt/15"] } },
+						{
+							"id": "d3zgweqt/32",
+							"content": null,
+							"connects": { "subject": ["d3zgweqt/29"], "field": ["awaits"], "value": ["d3zgweqt/3"] }
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/28",
+					"recording": {
+						"id": "d3zgweqt/28",
+						"at": "2026-12-27T11:45:29.391257Z",
+						"by": "d3zgweqt/9",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "d3zgweqt/27",
+							"content": 2,
+							"connects": { "member": ["d3zgweqt/13"], "set": ["d3zgweqt/14"], "replaces": ["d3zgweqt/19"] }
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/26",
+					"recording": {
+						"id": "d3zgweqt/26",
+						"at": "2026-12-27T11:45:29.384153Z",
+						"by": "d3zgweqt/9",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "d3zgweqt/25",
+							"content": "doctor",
+							"connects": {
+								"subject": ["d3zgweqt/12"],
+								"field": ["d3zgweqt/16"],
+								"starts at": ["d3zgweqt/26"],
+								"follows": ["d3zgweqt/23"]
+							}
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/24",
+					"recording": {
+						"id": "d3zgweqt/24",
+						"at": "2026-12-27T11:45:29.376868Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "d3zgweqt/23",
+							"content": "nurse",
+							"connects": { "subject": ["d3zgweqt/12"], "field": ["d3zgweqt/16"], "replaces": ["d3zgweqt/17"] }
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/22",
+					"recording": {
+						"id": "d3zgweqt/22",
+						"at": "2026-12-27T11:45:29.369640Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 10,
+					"datums": [
+						{ "id": "d3zgweqt/12", "content": "Tom", "connects": {} },
+						{ "id": "d3zgweqt/13", "content": "Ben", "connects": {} },
+						{ "id": "d3zgweqt/14", "content": "crew", "connects": {} },
+						{ "id": "d3zgweqt/15", "content": null, "connects": {} },
+						{ "id": "d3zgweqt/16", "content": "job", "connects": {} },
+						{
+							"id": "d3zgweqt/17",
+							"content": "cook",
+							"connects": { "subject": ["d3zgweqt/12"], "field": ["d3zgweqt/16"] }
+						},
+						{ "id": "d3zgweqt/18", "content": "Tom", "connects": { "subject": ["d3zgweqt/12"], "field": ["name"] } },
+						{ "id": "d3zgweqt/19", "content": 1, "connects": { "member": ["d3zgweqt/12"], "set": ["d3zgweqt/14"] } },
+						{ "id": "d3zgweqt/20", "content": "tommy", "connects": {} },
+						{ "id": "d3zgweqt/21", "content": null, "connects": { "alias": ["d3zgweqt/20"], "of": ["d3zgweqt/12"] } }
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/11",
+					"recording": {
+						"id": "d3zgweqt/11",
+						"at": "2026-12-27T11:45:29.362276Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 5,
+					"datums": [
+						{ "id": "d3zgweqt/6", "content": "mission", "connects": {} },
+						{ "id": "d3zgweqt/7", "content": null, "connects": { "typed": ["d3zgweqt/6"], "type": ["view"] } },
+						{ "id": "d3zgweqt/8", "content": null, "connects": { "view": ["d3zgweqt/6"], "includes": ["d3zgweqt/3"] } },
+						{ "id": "d3zgweqt/9", "content": "Bot", "connects": {} },
+						{ "id": "d3zgweqt/10", "content": null, "connects": { "view": ["d3zgweqt/6"], "includes": ["d3zgweqt/9"] } }
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/5",
+					"recording": {
+						"id": "d3zgweqt/5",
+						"at": "2026-12-27T11:45:29.343531Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 4,
+					"datums": [
+						{ "id": "d3zgweqt/1", "content": "main", "connects": {} },
+						{ "id": "d3zgweqt/2", "content": null, "connects": { "typed": ["d3zgweqt/1"], "type": ["view"] } },
+						{ "id": "d3zgweqt/3", "content": "Ada", "connects": {} },
+						{ "id": "d3zgweqt/4", "content": null, "connects": { "view": ["d3zgweqt/1"], "includes": ["d3zgweqt/3"] } }
+					]
+				}
+			],
+			"point": "d3zgweqt/5",
+			"more": false,
+			"names": {
+				"d3zgweqt/1": "main",
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/5": "2026-12-27T11:45:29.343531Z",
+				"d3zgweqt/6": "mission",
+				"d3zgweqt/9": "Bot",
+				"d3zgweqt/11": "2026-12-27T11:45:29.362276Z",
+				"d3zgweqt/12": "Tom",
+				"d3zgweqt/13": "Ben",
+				"d3zgweqt/14": "crew",
+				"d3zgweqt/16": "job",
+				"d3zgweqt/17": "cook",
+				"d3zgweqt/18": "Tom",
+				"d3zgweqt/19": "1",
+				"d3zgweqt/20": "tommy",
+				"d3zgweqt/22": "2026-12-27T11:45:29.369640Z",
+				"d3zgweqt/23": "nurse",
+				"d3zgweqt/24": "2026-12-27T11:45:29.376868Z",
+				"d3zgweqt/25": "doctor",
+				"d3zgweqt/26": "2026-12-27T11:45:29.384153Z",
+				"d3zgweqt/27": "2",
+				"d3zgweqt/28": "2026-12-27T11:45:29.391257Z",
+				"d3zgweqt/30": "hello",
+				"d3zgweqt/31": "1",
+				"d3zgweqt/33": "2026-12-27T11:45:29.398207Z",
+				"d3zgweqt/35": "2026-12-27T11:45:29.405325Z",
+				"d3zgweqt/37": "2026-12-27T11:45:29.412846Z",
+				"d3zgweqt/39": "2026-12-27T11:45:29.420387Z",
+				"d3zgweqt/41": "2026-12-27T11:45:29.427264Z"
+			}
+		}
+	},
+	{
+		"asked": { "do": "changes", "view": "mission" },
+		"answer": {
+			"changes": [
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/5",
+					"recording": {
+						"id": "d3zgweqt/5",
+						"at": "2026-12-27T11:45:29.343531Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 4,
+					"datums": [
+						{ "id": "d3zgweqt/1", "content": "main", "connects": {} },
+						{ "id": "d3zgweqt/2", "content": null, "connects": { "typed": ["d3zgweqt/1"], "type": ["view"] } },
+						{ "id": "d3zgweqt/3", "content": "Ada", "connects": {} },
+						{ "id": "d3zgweqt/4", "content": null, "connects": { "view": ["d3zgweqt/1"], "includes": ["d3zgweqt/3"] } }
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/11",
+					"recording": {
+						"id": "d3zgweqt/11",
+						"at": "2026-12-27T11:45:29.362276Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 5,
+					"datums": [
+						{ "id": "d3zgweqt/6", "content": "mission", "connects": {} },
+						{ "id": "d3zgweqt/7", "content": null, "connects": { "typed": ["d3zgweqt/6"], "type": ["view"] } },
+						{ "id": "d3zgweqt/8", "content": null, "connects": { "view": ["d3zgweqt/6"], "includes": ["d3zgweqt/3"] } },
+						{ "id": "d3zgweqt/9", "content": "Bot", "connects": {} },
+						{ "id": "d3zgweqt/10", "content": null, "connects": { "view": ["d3zgweqt/6"], "includes": ["d3zgweqt/9"] } }
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/22",
+					"recording": {
+						"id": "d3zgweqt/22",
+						"at": "2026-12-27T11:45:29.369640Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 10,
+					"datums": [
+						{ "id": "d3zgweqt/12", "content": "Tom", "connects": {} },
+						{ "id": "d3zgweqt/13", "content": "Ben", "connects": {} },
+						{ "id": "d3zgweqt/14", "content": "crew", "connects": {} },
+						{ "id": "d3zgweqt/15", "content": null, "connects": {} },
+						{ "id": "d3zgweqt/16", "content": "job", "connects": {} },
+						{
+							"id": "d3zgweqt/17",
+							"content": "cook",
+							"connects": { "subject": ["d3zgweqt/12"], "field": ["d3zgweqt/16"] }
+						},
+						{ "id": "d3zgweqt/18", "content": "Tom", "connects": { "subject": ["d3zgweqt/12"], "field": ["name"] } },
+						{ "id": "d3zgweqt/19", "content": 1, "connects": { "member": ["d3zgweqt/12"], "set": ["d3zgweqt/14"] } },
+						{ "id": "d3zgweqt/20", "content": "tommy", "connects": {} },
+						{ "id": "d3zgweqt/21", "content": null, "connects": { "alias": ["d3zgweqt/20"], "of": ["d3zgweqt/12"] } }
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/24",
+					"recording": {
+						"id": "d3zgweqt/24",
+						"at": "2026-12-27T11:45:29.376868Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "d3zgweqt/23",
+							"content": "nurse",
+							"connects": { "subject": ["d3zgweqt/12"], "field": ["d3zgweqt/16"], "replaces": ["d3zgweqt/17"] }
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/26",
+					"recording": {
+						"id": "d3zgweqt/26",
+						"at": "2026-12-27T11:45:29.384153Z",
+						"by": "d3zgweqt/9",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "d3zgweqt/25",
+							"content": "doctor",
+							"connects": {
+								"subject": ["d3zgweqt/12"],
+								"field": ["d3zgweqt/16"],
+								"starts at": ["d3zgweqt/26"],
+								"follows": ["d3zgweqt/23"]
+							}
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/28",
+					"recording": {
+						"id": "d3zgweqt/28",
+						"at": "2026-12-27T11:45:29.391257Z",
+						"by": "d3zgweqt/9",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "d3zgweqt/27",
+							"content": 2,
+							"connects": { "member": ["d3zgweqt/13"], "set": ["d3zgweqt/14"], "replaces": ["d3zgweqt/19"] }
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/33",
+					"recording": {
+						"id": "d3zgweqt/33",
+						"at": "2026-12-27T11:45:29.398207Z",
+						"by": "d3zgweqt/9",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 4,
+					"datums": [
+						{ "id": "d3zgweqt/29", "content": null, "connects": {} },
+						{ "id": "d3zgweqt/30", "content": "hello", "connects": { "subject": ["d3zgweqt/29"], "field": ["text"] } },
+						{ "id": "d3zgweqt/31", "content": 1, "connects": { "member": ["d3zgweqt/29"], "set": ["d3zgweqt/15"] } },
+						{
+							"id": "d3zgweqt/32",
+							"content": null,
+							"connects": { "subject": ["d3zgweqt/29"], "field": ["awaits"], "value": ["d3zgweqt/3"] }
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/35",
+					"recording": {
+						"id": "d3zgweqt/35",
+						"at": "2026-12-27T11:45:29.405325Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "d3zgweqt/34",
+							"content": null,
+							"connects": { "removes": ["d3zgweqt/15"], "starts at": ["d3zgweqt/35"] }
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/37",
+					"recording": {
+						"id": "d3zgweqt/37",
+						"at": "2026-12-27T11:45:29.412846Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [
+						{
+							"id": "d3zgweqt/36",
+							"content": null,
+							"connects": { "removes": ["d3zgweqt/34"], "starts at": ["d3zgweqt/37"] }
+						}
+					]
+				},
+				{
+					"kind": "captured",
+					"point": "d3zgweqt/39",
+					"recording": {
+						"id": "d3zgweqt/39",
+						"at": "2026-12-27T11:45:29.420387Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": [],
+					"count": 1,
+					"datums": [{ "id": "d3zgweqt/38", "content": null, "connects": {}, "gone": "erased" }]
+				},
+				{
+					"kind": "erased",
+					"point": "d3zgweqt/41",
+					"recording": {
+						"id": "d3zgweqt/41",
+						"at": "2026-12-27T11:45:29.427264Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"gone": ["d3zgweqt/38"],
+					"count": 1,
+					"datums": [{ "id": "d3zgweqt/40", "content": null, "connects": { "erased": ["d3zgweqt/38"] } }]
+				}
+			],
+			"point": "d3zgweqt/41",
+			"names": {
+				"d3zgweqt/1": "main",
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/5": "2026-12-27T11:45:29.343531Z",
+				"d3zgweqt/6": "mission",
+				"d3zgweqt/9": "Bot",
+				"d3zgweqt/11": "2026-12-27T11:45:29.362276Z",
+				"d3zgweqt/12": "Tom",
+				"d3zgweqt/13": "Ben",
+				"d3zgweqt/14": "crew",
+				"d3zgweqt/16": "job",
+				"d3zgweqt/17": "cook",
+				"d3zgweqt/18": "Tom",
+				"d3zgweqt/19": "1",
+				"d3zgweqt/20": "tommy",
+				"d3zgweqt/22": "2026-12-27T11:45:29.369640Z",
+				"d3zgweqt/23": "nurse",
+				"d3zgweqt/24": "2026-12-27T11:45:29.376868Z",
+				"d3zgweqt/25": "doctor",
+				"d3zgweqt/26": "2026-12-27T11:45:29.384153Z",
+				"d3zgweqt/27": "2",
+				"d3zgweqt/28": "2026-12-27T11:45:29.391257Z",
+				"d3zgweqt/30": "hello",
+				"d3zgweqt/31": "1",
+				"d3zgweqt/33": "2026-12-27T11:45:29.398207Z",
+				"d3zgweqt/35": "2026-12-27T11:45:29.405325Z",
+				"d3zgweqt/37": "2026-12-27T11:45:29.412846Z",
+				"d3zgweqt/39": "2026-12-27T11:45:29.420387Z",
+				"d3zgweqt/41": "2026-12-27T11:45:29.427264Z"
+			}
+		}
+	},
+	{
+		"asked": { "do": "view", "view": "mission" },
+		"answer": {
+			"view": "d3zgweqt/6",
+			"name": "mission",
+			"recording": {
+				"id": "d3zgweqt/11",
+				"at": "2026-12-27T11:45:29.362276Z",
+				"by": "d3zgweqt/3",
+				"from": null,
+				"why": null
+			},
+			"includes": [
+				{ "datum": "d3zgweqt/3", "since": "2026-12-27T11:45:29.362276Z", "by": "d3zgweqt/3" },
+				{ "datum": "d3zgweqt/9", "since": "2026-12-27T11:45:29.362276Z", "by": "d3zgweqt/3" }
+			],
+			"excluded": [],
+			"reads": {},
+			"edits": {},
+			"may_drop": [],
+			"may_erase": [],
+			"removed_by": [],
+			"names": {
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/6": "mission",
+				"d3zgweqt/9": "Bot",
+				"d3zgweqt/11": "2026-12-27T11:45:29.362276Z"
+			}
+		}
+	},
+	{
+		"asked": { "do": "state", "thing": "d3zgweqt/12", "others_too": true, "asked": { "view": "main" } },
+		"answer": {
+			"state": [
+				{
+					"field": "name",
+					"scope": null,
+					"rule": "current",
+					"disagree": false,
+					"rule_set": false,
+					"facts": [
+						{
+							"id": "d3zgweqt/18",
+							"content": "Tom",
+							"connects": { "subject": ["d3zgweqt/12"], "field": ["name"] },
+							"recording": {
+								"id": "d3zgweqt/22",
+								"at": "2026-12-27T11:45:29.369640Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							},
+							"source": "d3zgweqt/3",
+							"in_doubt": false
+						}
+					],
+					"rule_unusable": false,
+					"unplaced": [],
+					"history_dropped": false,
+					"others": [],
+					"others_dropped": false
+				},
+				{
+					"field": "d3zgweqt/16",
+					"scope": null,
+					"rule": "current",
+					"disagree": false,
+					"rule_set": false,
+					"facts": [
+						{
+							"id": "d3zgweqt/23",
+							"content": "nurse",
+							"connects": { "subject": ["d3zgweqt/12"], "field": ["d3zgweqt/16"], "replaces": ["d3zgweqt/17"] },
+							"recording": {
+								"id": "d3zgweqt/24",
+								"at": "2026-12-27T11:45:29.376868Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							},
+							"source": "d3zgweqt/3",
+							"in_doubt": false
+						}
+					],
+					"rule_unusable": false,
+					"unplaced": [],
+					"history_dropped": false,
+					"others": [
+						{
+							"id": "d3zgweqt/17",
+							"content": "cook",
+							"connects": { "subject": ["d3zgweqt/12"], "field": ["d3zgweqt/16"] },
+							"recording": {
+								"id": "d3zgweqt/22",
+								"at": "2026-12-27T11:45:29.369640Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							},
+							"source": "d3zgweqt/3",
+							"in_doubt": false,
+							"corrected_by": ["d3zgweqt/23"],
+							"removed_by": [],
+							"ended_by": [],
+							"starts_later": false
+						}
+					],
+					"others_dropped": false
+				}
+			],
+			"names": {
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/12": "Tom",
+				"d3zgweqt/16": "job",
+				"d3zgweqt/17": "cook",
+				"d3zgweqt/18": "Tom",
+				"d3zgweqt/22": "2026-12-27T11:45:29.369640Z",
+				"d3zgweqt/23": "nurse",
+				"d3zgweqt/24": "2026-12-27T11:45:29.376868Z"
+			}
+		}
+	},
+	{
+		"asked": { "do": "members", "set": "d3zgweqt/14", "fields": ["name"], "asked": { "view": "main" } },
+		"answer": {
+			"sets": [
+				{
+					"scope": null,
+					"members": [
+						{
+							"id": "d3zgweqt/12",
+							"content": "Tom",
+							"connects": {},
+							"membership": "d3zgweqt/19",
+							"recording": {
+								"id": "d3zgweqt/22",
+								"at": "2026-12-27T11:45:29.369640Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							},
+							"types": [],
+							"state": [
+								{
+									"field": "name",
+									"scope": null,
+									"rule": "current",
+									"disagree": false,
+									"rule_set": false,
+									"facts": [
+										{
+											"id": "d3zgweqt/18",
+											"content": "Tom",
+											"connects": { "subject": ["d3zgweqt/12"], "field": ["name"] },
+											"recording": {
+												"id": "d3zgweqt/22",
+												"at": "2026-12-27T11:45:29.369640Z",
+												"by": "d3zgweqt/3",
+												"from": null,
+												"why": null
+											},
+											"source": "d3zgweqt/3",
+											"in_doubt": false
+										}
+									],
+									"rule_unusable": false,
+									"unplaced": [],
+									"history_dropped": false
+								}
+							]
+						}
+					]
+				}
+			],
+			"names": {
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/12": "Tom",
+				"d3zgweqt/18": "Tom",
+				"d3zgweqt/19": "1",
+				"d3zgweqt/22": "2026-12-27T11:45:29.369640Z"
+			}
+		}
+	},
+	{
+		"asked": { "do": "threads", "asked": { "view": "main" } },
+		"answer": { "answers": [{ "scope": null, "threads": [], "more": false }], "names": {} }
+	},
+	{
+		"asked": { "do": "newest", "asked": { "view": "main" } },
+		"answer": {
+			"datums": [
+				{
+					"id": "d3zgweqt/15",
+					"content": null,
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/22",
+						"at": "2026-12-27T11:45:29.369640Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				},
+				{
+					"id": "d3zgweqt/14",
+					"content": "crew",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/22",
+						"at": "2026-12-27T11:45:29.369640Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				},
+				{
+					"id": "d3zgweqt/13",
+					"content": "Ben",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/22",
+						"at": "2026-12-27T11:45:29.369640Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				},
+				{
+					"id": "d3zgweqt/12",
+					"content": "Tom",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/22",
+						"at": "2026-12-27T11:45:29.369640Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				},
+				{
+					"id": "d3zgweqt/9",
+					"content": "Bot",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/11",
+						"at": "2026-12-27T11:45:29.362276Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				},
+				{
+					"id": "d3zgweqt/3",
+					"content": "Ada",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/5",
+						"at": "2026-12-27T11:45:29.343531Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				}
+			],
+			"more": false,
+			"next": null,
+			"names": {
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/5": "2026-12-27T11:45:29.343531Z",
+				"d3zgweqt/9": "Bot",
+				"d3zgweqt/11": "2026-12-27T11:45:29.362276Z",
+				"d3zgweqt/12": "Tom",
+				"d3zgweqt/13": "Ben",
+				"d3zgweqt/14": "crew",
+				"d3zgweqt/22": "2026-12-27T11:45:29.369640Z"
+			}
+		}
+	},
+	{
+		"asked": { "do": "search", "words": "tom", "asked": { "view": "main" } },
+		"answer": {
+			"answers": [
+				{
+					"count": 1,
+					"counted_all": true,
+					"datums": [
+						{
+							"id": "d3zgweqt/12",
+							"content": "Tom",
+							"connects": {},
+							"recording": {
+								"id": "d3zgweqt/22",
+								"at": "2026-12-27T11:45:29.369640Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							},
+							"by_name": true,
+							"fits": [
+								{
+									"id": "d3zgweqt/20",
+									"content": "tommy",
+									"connects": {},
+									"recording": {
+										"id": "d3zgweqt/22",
+										"at": "2026-12-27T11:45:29.369640Z",
+										"by": "d3zgweqt/3",
+										"from": null,
+										"why": null
+									},
+									"holds": true,
+									"alias": "d3zgweqt/21"
+								}
+							],
+							"more_fits": 0
+						}
+					],
+					"scope": null,
+					"also_in": [],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/12": "Tom",
+				"d3zgweqt/20": "tommy",
+				"d3zgweqt/22": "2026-12-27T11:45:29.369640Z"
+			}
+		}
+	},
+	{
+		"asked": { "do": "state", "thing": "d3zgweqt/12", "others_too": true, "asked": { "view": "mission" } },
+		"answer": {
+			"state": [
+				{
+					"field": "name",
+					"scope": null,
+					"rule": "current",
+					"disagree": false,
+					"rule_set": false,
+					"facts": [
+						{
+							"id": "d3zgweqt/18",
+							"content": "Tom",
+							"connects": { "subject": ["d3zgweqt/12"], "field": ["name"] },
+							"recording": {
+								"id": "d3zgweqt/22",
+								"at": "2026-12-27T11:45:29.369640Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							},
+							"source": "d3zgweqt/3",
+							"in_doubt": false
+						}
+					],
+					"rule_unusable": false,
+					"unplaced": [],
+					"history_dropped": false,
+					"others": [],
+					"others_dropped": false
+				},
+				{
+					"field": "d3zgweqt/16",
+					"scope": null,
+					"rule": "current",
+					"disagree": false,
+					"rule_set": false,
+					"facts": [
+						{
+							"id": "d3zgweqt/25",
+							"content": "doctor",
+							"connects": {
+								"subject": ["d3zgweqt/12"],
+								"field": ["d3zgweqt/16"],
+								"starts at": ["d3zgweqt/26"],
+								"follows": ["d3zgweqt/23"]
+							},
+							"recording": {
+								"id": "d3zgweqt/26",
+								"at": "2026-12-27T11:45:29.384153Z",
+								"by": "d3zgweqt/9",
+								"from": null,
+								"why": null
+							},
+							"source": "d3zgweqt/9",
+							"in_doubt": false
+						}
+					],
+					"rule_unusable": false,
+					"unplaced": [],
+					"history_dropped": false,
+					"others": [
+						{
+							"id": "d3zgweqt/17",
+							"content": "cook",
+							"connects": { "subject": ["d3zgweqt/12"], "field": ["d3zgweqt/16"] },
+							"recording": {
+								"id": "d3zgweqt/22",
+								"at": "2026-12-27T11:45:29.369640Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							},
+							"source": "d3zgweqt/3",
+							"in_doubt": false,
+							"corrected_by": ["d3zgweqt/23"],
+							"removed_by": [],
+							"ended_by": [],
+							"starts_later": false
+						},
+						{
+							"id": "d3zgweqt/23",
+							"content": "nurse",
+							"connects": { "subject": ["d3zgweqt/12"], "field": ["d3zgweqt/16"], "replaces": ["d3zgweqt/17"] },
+							"recording": {
+								"id": "d3zgweqt/24",
+								"at": "2026-12-27T11:45:29.376868Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							},
+							"source": "d3zgweqt/3",
+							"in_doubt": false,
+							"corrected_by": [],
+							"removed_by": [],
+							"ended_by": ["d3zgweqt/25"],
+							"starts_later": false
+						}
+					],
+					"others_dropped": false
+				}
+			],
+			"names": {
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/9": "Bot",
+				"d3zgweqt/12": "Tom",
+				"d3zgweqt/16": "job",
+				"d3zgweqt/17": "cook",
+				"d3zgweqt/18": "Tom",
+				"d3zgweqt/22": "2026-12-27T11:45:29.369640Z",
+				"d3zgweqt/23": "nurse",
+				"d3zgweqt/24": "2026-12-27T11:45:29.376868Z",
+				"d3zgweqt/25": "doctor",
+				"d3zgweqt/26": "2026-12-27T11:45:29.384153Z"
+			}
+		}
+	},
+	{
+		"asked": { "do": "members", "set": "d3zgweqt/14", "fields": ["name"], "asked": { "view": "mission" } },
+		"answer": {
+			"sets": [
+				{
+					"scope": null,
+					"members": [
+						{
+							"id": "d3zgweqt/13",
+							"content": "Ben",
+							"connects": {},
+							"membership": "d3zgweqt/27",
+							"recording": {
+								"id": "d3zgweqt/22",
+								"at": "2026-12-27T11:45:29.369640Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							},
+							"types": [],
+							"state": [
+								{
+									"field": "name",
+									"scope": null,
+									"rule": "current",
+									"disagree": false,
+									"rule_set": false,
+									"facts": [],
+									"rule_unusable": false,
+									"unplaced": [],
+									"history_dropped": false
+								}
+							]
+						}
+					]
+				}
+			],
+			"names": {
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/13": "Ben",
+				"d3zgweqt/22": "2026-12-27T11:45:29.369640Z",
+				"d3zgweqt/27": "2"
+			}
+		}
+	},
+	{
+		"asked": { "do": "threads", "asked": { "view": "mission" } },
+		"answer": {
+			"answers": [
+				{
+					"scope": null,
+					"threads": [
+						{
+							"id": "d3zgweqt/15",
+							"membership": "d3zgweqt/31",
+							"recording": {
+								"id": "d3zgweqt/33",
+								"at": "2026-12-27T11:45:29.398207Z",
+								"by": "d3zgweqt/9",
+								"from": null,
+								"why": null
+							}
+						}
+					],
+					"more": false
+				}
+			],
+			"names": { "d3zgweqt/9": "Bot", "d3zgweqt/31": "1", "d3zgweqt/33": "2026-12-27T11:45:29.398207Z" }
+		}
+	},
+	{
+		"asked": { "do": "newest", "asked": { "view": "mission" } },
+		"answer": {
+			"datums": [
+				{
+					"id": "d3zgweqt/29",
+					"content": null,
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/33",
+						"at": "2026-12-27T11:45:29.398207Z",
+						"by": "d3zgweqt/9",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				},
+				{
+					"id": "d3zgweqt/15",
+					"content": null,
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/22",
+						"at": "2026-12-27T11:45:29.369640Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				},
+				{
+					"id": "d3zgweqt/14",
+					"content": "crew",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/22",
+						"at": "2026-12-27T11:45:29.369640Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				},
+				{
+					"id": "d3zgweqt/13",
+					"content": "Ben",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/22",
+						"at": "2026-12-27T11:45:29.369640Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				},
+				{
+					"id": "d3zgweqt/12",
+					"content": "Tom",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/22",
+						"at": "2026-12-27T11:45:29.369640Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				},
+				{
+					"id": "d3zgweqt/9",
+					"content": "Bot",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/11",
+						"at": "2026-12-27T11:45:29.362276Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				},
+				{
+					"id": "d3zgweqt/3",
+					"content": "Ada",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/5",
+						"at": "2026-12-27T11:45:29.343531Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"state": []
+				}
+			],
+			"more": false,
+			"next": null,
+			"names": {
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/5": "2026-12-27T11:45:29.343531Z",
+				"d3zgweqt/9": "Bot",
+				"d3zgweqt/11": "2026-12-27T11:45:29.362276Z",
+				"d3zgweqt/12": "Tom",
+				"d3zgweqt/13": "Ben",
+				"d3zgweqt/14": "crew",
+				"d3zgweqt/22": "2026-12-27T11:45:29.369640Z",
+				"d3zgweqt/33": "2026-12-27T11:45:29.398207Z"
+			}
+		}
+	},
+	{
+		"asked": { "do": "search", "words": "tom", "asked": { "view": "mission" } },
+		"answer": {
+			"answers": [
+				{
+					"count": 1,
+					"counted_all": true,
+					"datums": [
+						{
+							"id": "d3zgweqt/12",
+							"content": "Tom",
+							"connects": {},
+							"recording": {
+								"id": "d3zgweqt/22",
+								"at": "2026-12-27T11:45:29.369640Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							},
+							"by_name": true,
+							"fits": [
+								{
+									"id": "d3zgweqt/20",
+									"content": "tommy",
+									"connects": {},
+									"recording": {
+										"id": "d3zgweqt/22",
+										"at": "2026-12-27T11:45:29.369640Z",
+										"by": "d3zgweqt/3",
+										"from": null,
+										"why": null
+									},
+									"holds": true,
+									"alias": "d3zgweqt/21"
+								}
+							],
+							"more_fits": 0
+						}
+					],
+					"scope": null,
+					"also_in": [],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/12": "Tom",
+				"d3zgweqt/20": "tommy",
+				"d3zgweqt/22": "2026-12-27T11:45:29.369640Z"
+			}
+		}
+	},
+	{
+		"asked": { "do": "alias", "alias": "tommy", "asked": { "view": "main" } },
+		"answer": { "datums": ["d3zgweqt/12"], "names": { "d3zgweqt/12": "Tom" } }
+	},
+	{
+		"asked": { "do": "connecting", "connects": [{ "to": "d3zgweqt/3" }], "asked": { "view": "main" } },
+		"answer": {
+			"answers": [
+				{
+					"scope": null,
+					"datums": [
+						{
+							"id": "d3zgweqt/4",
+							"content": null,
+							"connects": { "view": ["d3zgweqt/1"], "includes": ["d3zgweqt/3"] },
+							"roles": ["includes"],
+							"all_roles": [["includes"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/5",
+								"at": "2026-12-27T11:45:29.343531Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "d3zgweqt/5",
+							"content": "2026-12-27T11:45:29.343531Z",
+							"connects": {
+								"by": ["d3zgweqt/3"],
+								"recorded": ["d3zgweqt/1", "d3zgweqt/2", "d3zgweqt/3", "d3zgweqt/4"]
+							},
+							"roles": ["by"],
+							"all_roles": [["by", "recorded"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/5",
+								"at": "2026-12-27T11:45:29.343531Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "d3zgweqt/8",
+							"content": null,
+							"connects": { "view": ["d3zgweqt/6"], "includes": ["d3zgweqt/3"] },
+							"roles": ["includes"],
+							"all_roles": [["includes"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/11",
+								"at": "2026-12-27T11:45:29.362276Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "d3zgweqt/11",
+							"content": "2026-12-27T11:45:29.362276Z",
+							"connects": {
+								"by": ["d3zgweqt/3"],
+								"recorded": ["d3zgweqt/6", "d3zgweqt/7", "d3zgweqt/8", "d3zgweqt/9", "d3zgweqt/10"]
+							},
+							"roles": ["by"],
+							"all_roles": [["by"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/11",
+								"at": "2026-12-27T11:45:29.362276Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "d3zgweqt/22",
+							"content": "2026-12-27T11:45:29.369640Z",
+							"connects": {
+								"by": ["d3zgweqt/3"],
+								"recorded": [
+									"d3zgweqt/12",
+									"d3zgweqt/13",
+									"d3zgweqt/14",
+									"d3zgweqt/15",
+									"d3zgweqt/16",
+									"d3zgweqt/17",
+									"d3zgweqt/18",
+									"d3zgweqt/19",
+									"d3zgweqt/20",
+									"d3zgweqt/21"
+								]
+							},
+							"roles": ["by"],
+							"all_roles": [["by"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/22",
+								"at": "2026-12-27T11:45:29.369640Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "d3zgweqt/24",
+							"content": "2026-12-27T11:45:29.376868Z",
+							"connects": { "by": ["d3zgweqt/3"], "recorded": ["d3zgweqt/23"] },
+							"roles": ["by"],
+							"all_roles": [["by"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/24",
+								"at": "2026-12-27T11:45:29.376868Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "d3zgweqt/35",
+							"content": "2026-12-27T11:45:29.405325Z",
+							"connects": { "by": ["d3zgweqt/3"], "recorded": ["d3zgweqt/34"] },
+							"roles": ["by"],
+							"all_roles": [["by"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/35",
+								"at": "2026-12-27T11:45:29.405325Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "d3zgweqt/37",
+							"content": "2026-12-27T11:45:29.412846Z",
+							"connects": { "by": ["d3zgweqt/3"], "recorded": ["d3zgweqt/36"] },
+							"roles": ["by"],
+							"all_roles": [["by"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/37",
+								"at": "2026-12-27T11:45:29.412846Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "d3zgweqt/39",
+							"content": "2026-12-27T11:45:29.420387Z",
+							"connects": { "by": ["d3zgweqt/3"], "recorded": ["d3zgweqt/38"] },
+							"roles": ["by"],
+							"all_roles": [["by"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/39",
+								"at": "2026-12-27T11:45:29.420387Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "d3zgweqt/41",
+							"content": "2026-12-27T11:45:29.427264Z",
+							"connects": { "by": ["d3zgweqt/3"], "recorded": ["d3zgweqt/40"] },
+							"roles": ["by"],
+							"all_roles": [["by"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/41",
+								"at": "2026-12-27T11:45:29.427264Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						}
+					],
+					"history_dropped": false
+				}
+			],
+			"names": {
+				"d3zgweqt/1": "main",
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/5": "2026-12-27T11:45:29.343531Z",
+				"d3zgweqt/6": "mission",
+				"d3zgweqt/9": "Bot",
+				"d3zgweqt/11": "2026-12-27T11:45:29.362276Z",
+				"d3zgweqt/12": "Tom",
+				"d3zgweqt/13": "Ben",
+				"d3zgweqt/14": "crew",
+				"d3zgweqt/16": "job",
+				"d3zgweqt/17": "cook",
+				"d3zgweqt/18": "Tom",
+				"d3zgweqt/19": "1",
+				"d3zgweqt/20": "tommy",
+				"d3zgweqt/22": "2026-12-27T11:45:29.369640Z",
+				"d3zgweqt/23": "nurse",
+				"d3zgweqt/24": "2026-12-27T11:45:29.376868Z",
+				"d3zgweqt/35": "2026-12-27T11:45:29.405325Z",
+				"d3zgweqt/37": "2026-12-27T11:45:29.412846Z",
+				"d3zgweqt/39": "2026-12-27T11:45:29.420387Z",
+				"d3zgweqt/41": "2026-12-27T11:45:29.427264Z"
+			}
+		}
+	},
+	{
+		"asked": { "do": "connecting", "connects": [{ "to": "d3zgweqt/1" }], "asked": { "view": "main" } },
+		"answer": {
+			"answers": [
+				{
+					"scope": null,
+					"datums": [
+						{
+							"id": "d3zgweqt/2",
+							"content": null,
+							"connects": { "typed": ["d3zgweqt/1"], "type": ["view"] },
+							"roles": ["typed"],
+							"all_roles": [["typed"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/5",
+								"at": "2026-12-27T11:45:29.343531Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "d3zgweqt/4",
+							"content": null,
+							"connects": { "view": ["d3zgweqt/1"], "includes": ["d3zgweqt/3"] },
+							"roles": ["view"],
+							"all_roles": [["view"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/5",
+								"at": "2026-12-27T11:45:29.343531Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						},
+						{
+							"id": "d3zgweqt/5",
+							"content": "2026-12-27T11:45:29.343531Z",
+							"connects": {
+								"by": ["d3zgweqt/3"],
+								"recorded": ["d3zgweqt/1", "d3zgweqt/2", "d3zgweqt/3", "d3zgweqt/4"]
+							},
+							"roles": ["recorded"],
+							"all_roles": [["recorded"]],
+							"corrected": false,
+							"corrected_by": [],
+							"recording": {
+								"id": "d3zgweqt/5",
+								"at": "2026-12-27T11:45:29.343531Z",
+								"by": "d3zgweqt/3",
+								"from": null,
+								"why": null
+							}
+						}
+					],
+					"history_dropped": false
+				}
+			],
+			"names": { "d3zgweqt/1": "main", "d3zgweqt/3": "Ada", "d3zgweqt/5": "2026-12-27T11:45:29.343531Z" }
+		}
+	},
+	{
+		"asked": {
+			"do": "get",
+			"ids": ["d3zgweqt/3", "d3zgweqt/1", "d3zgweqt/6", "d3zgweqt/38", "d3zgweqt/12", "d3zgweqt/23", "d3zgweqt/33"],
+			"view": "main"
+		},
+		"answer": {
+			"datums": [
+				{
+					"id": "d3zgweqt/3",
+					"content": "Ada",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/5",
+						"at": "2026-12-27T11:45:29.343531Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"connected_as": ["value", "by", "includes"],
+					"erasure": null
+				},
+				{
+					"id": "d3zgweqt/1",
+					"content": "main",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/5",
+						"at": "2026-12-27T11:45:29.343531Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"connected_as": ["view", "typed"],
+					"erasure": null
+				},
+				{
+					"id": "d3zgweqt/6",
+					"content": "mission",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/11",
+						"at": "2026-12-27T11:45:29.362276Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"connected_as": ["view", "typed"],
+					"erasure": null
+				},
+				{
+					"id": "d3zgweqt/38",
+					"content": null,
+					"connects": {},
+					"gone": "erased",
+					"recording": {
+						"id": "d3zgweqt/39",
+						"at": "2026-12-27T11:45:29.420387Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"connected_as": ["erased"],
+					"erasure": "finished"
+				},
+				{
+					"id": "d3zgweqt/12",
+					"content": "Tom",
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/22",
+						"at": "2026-12-27T11:45:29.369640Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"connected_as": ["subject", "member", "of"],
+					"erasure": null
+				},
+				{
+					"id": "d3zgweqt/23",
+					"content": "nurse",
+					"connects": { "subject": ["d3zgweqt/12"], "field": ["d3zgweqt/16"], "replaces": ["d3zgweqt/17"] },
+					"recording": {
+						"id": "d3zgweqt/24",
+						"at": "2026-12-27T11:45:29.376868Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"connected_as": ["follows"],
+					"erasure": null
+				},
+				{
+					"id": "d3zgweqt/33",
+					"content": "2026-12-27T11:45:29.398207Z",
+					"connects": {
+						"by": ["d3zgweqt/9"],
+						"recorded": ["d3zgweqt/29", "d3zgweqt/30", "d3zgweqt/31", "d3zgweqt/32"]
+					},
+					"recording": {
+						"id": "d3zgweqt/33",
+						"at": "2026-12-27T11:45:29.398207Z",
+						"by": "d3zgweqt/9",
+						"from": null,
+						"why": null
+					},
+					"connected_as": [],
+					"erasure": null
+				}
+			],
+			"names": {
+				"d3zgweqt/1": "main",
+				"d3zgweqt/3": "Ada",
+				"d3zgweqt/5": "2026-12-27T11:45:29.343531Z",
+				"d3zgweqt/6": "mission",
+				"d3zgweqt/9": "Bot",
+				"d3zgweqt/11": "2026-12-27T11:45:29.362276Z",
+				"d3zgweqt/12": "Tom",
+				"d3zgweqt/16": "job",
+				"d3zgweqt/17": "cook",
+				"d3zgweqt/22": "2026-12-27T11:45:29.369640Z",
+				"d3zgweqt/23": "nurse",
+				"d3zgweqt/24": "2026-12-27T11:45:29.376868Z",
+				"d3zgweqt/30": "hello",
+				"d3zgweqt/31": "1",
+				"d3zgweqt/33": "2026-12-27T11:45:29.398207Z",
+				"d3zgweqt/39": "2026-12-27T11:45:29.420387Z"
+			}
+		}
+	},
+	{
+		"asked": { "do": "get", "ids": ["d3zgweqt/15"], "view": "mission" },
+		"answer": {
+			"datums": [
+				{
+					"id": "d3zgweqt/15",
+					"content": null,
+					"connects": {},
+					"recording": {
+						"id": "d3zgweqt/22",
+						"at": "2026-12-27T11:45:29.369640Z",
+						"by": "d3zgweqt/3",
+						"from": null,
+						"why": null
+					},
+					"connected_as": ["removes", "set"],
+					"erasure": null
+				}
+			],
+			"names": { "d3zgweqt/3": "Ada", "d3zgweqt/22": "2026-12-27T11:45:29.369640Z" }
+		}
+	}
+]

@@ -31,7 +31,7 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 11;
+const SPEAKS: u32 = 12;
 
 struct Place {
     folder: tempfile::TempDir,
@@ -102,7 +102,12 @@ impl Place {
     fn tell(&self, part: &str, told: &Value) {
         let mut door = self.door();
         door[part] = told.clone();
-        fs::write(self.folder.path().join("a.dna.door"), door.to_string()).unwrap();
+        // In one go, and as long as before. A service that finds its door empty takes it for lost, and ends.
+        let place = self.folder.path().join("a.dna.door");
+        let before = fs::metadata(&place).unwrap().len() as usize;
+        let mut file = fs::OpenOptions::new().write(true).open(&place).unwrap();
+        file.write_all(format!("{:before$}", door.to_string()).as_bytes())
+            .unwrap();
     }
 
     /// Stops the service this test started, as abruptly as a crash.
@@ -1933,6 +1938,12 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     let mut agent = Agent::new(&place, &["--by", keeper, "--view", "kept"]);
     let erased = agent.call("dna_erase", &json!({ "datums": [secret] }));
     assert_eq!(erased["structuredContent"]["erased"], json!([secret]), "R24: {erased}");
+    // A removal that only tells removes nothing.
+    let note = place.note("a note", keeper).unwrap()["ids"][0].clone();
+    let would = agent.call("dna_remove", &json!({ "datum": note, "only_tell": true }));
+    assert_eq!(would["structuredContent"]["removes"], json!([note]), "{would}");
+    let removed = agent.call("dna_removed", &json!({}));
+    assert_eq!(removed["structuredContent"]["removals"], json!([]), "{removed}");
     // A message goes with its words (forget#R431), and what is left is told (forget#R432).
     let thread = place.note("a thread", keeper).unwrap()["ids"][0].clone();
     let post = json!({ "thread": thread, "text": "a secret" });
@@ -2950,6 +2961,251 @@ fn dna_mcp_is_refused_when_its_author_leads_nobody_and_speaks_no_protocol() {
     // With no author named, it starts.
     let agent = agent_of(empty.command(&["mcp"]));
     agent.end();
+}
+
+/// The view of what was recorded last.
+fn recorded_in(place: &Place) -> Value {
+    let recent = place.dna(&["do", r#"{"do":"recent","most":1}"#]).unwrap();
+    recent["changes"][0]["recording"]["view"].clone()
+}
+
+#[test]
+fn an_agent_records_in_the_view_that_it_was_started_with() {
+    let place = Place::new();
+    let me = place.me();
+    let chat = recorded_in(&place);
+    place
+        .dna(&["view", "add", "mission", "--by", &me, "--view", "chat"])
+        .unwrap();
+    let mission = place.dna(&["view", "list"]).unwrap()["views"][1]["id"].clone();
+    let mut agent = Agent::new(&place, &["--by", &me, "--view", "mission"]);
+    let made = agent.call("dna_capture", &json!({ "datums": [{ "key": "t", "content": "talk" }] }));
+    assert_eq!(recorded_in(&place), mission, "R1257: {made}");
+    let thread = made["structuredContent"]["keys"]["t"].clone();
+    let post = json!({ "thread": thread, "text": "hi", "view": "chat" });
+    assert_eq!(agent.call("dna_post", &post)["isError"], false);
+    assert_eq!(recorded_in(&place), chat, "R1257: the one that the call names");
+    let third = json!({ "name": "third", "include": [me] });
+    // What the agent does without naming a view (store#R1200): a note, an erasure, and a view that a capture sets up.
+    let note = agent.call("dna_capture", &json!({ "datums": [{ "content": "a note" }] }));
+    assert_eq!(recorded_in(&place), mission, "{note}");
+    let note = note["structuredContent"]["ids"][0].clone();
+    let erased = agent.call("dna_erase", &json!({ "datums": [note] }));
+    assert_eq!(erased["structuredContent"]["erased"], json!([note]), "{erased}");
+    assert_eq!(recorded_in(&place), Value::Null, "an erasure that names no view");
+    let made = agent.call("dna_capture", &json!({ "datums": [{ "content": "another" }] }));
+    let another = made["structuredContent"]["ids"][0].clone();
+    agent.call("dna_erase", &json!({ "datums": [another], "view": "chat" }));
+    assert_eq!(recorded_in(&place), chat, "an erasure that names one");
+    let sets_up = json!([{ "key": "s", "content": "side" }, { "connects": { "typed": "#s", "type": "view" } }]);
+    let made = agent.call("dna_capture", &json!({ "datums": sets_up }));
+    assert_eq!(recorded_in(&place), made["structuredContent"]["keys"]["s"], "{made}");
+    let third = agent.call("dna_new_view", &third);
+    assert_eq!(
+        recorded_in(&place),
+        third["structuredContent"]["view"],
+        "R1257: {third}"
+    );
+    agent.end();
+}
+
+/// Somebody can name the view when they start the agent, and the agent then sets it up.
+#[test]
+fn an_agent_sets_up_the_view_that_it_was_started_with() {
+    let place = Place::new();
+    let mut agent = Agent::new(&place, &["--view", "chat"]);
+    let named = json!({ "by": "#me", "datums": [{ "key": "me", "content": "me" }] });
+    let made = agent.call("dna_capture", &named);
+    assert_eq!(made["isError"], false, "R1257: there is no view yet: {made}");
+    assert_eq!(recorded_in(&place), Value::Null);
+    let me = made["structuredContent"]["keys"]["me"].clone();
+    let chat = agent.call("dna_new_view", &json!({ "name": "chat", "by": me, "include": [me] }));
+    assert_eq!(chat["isError"], false, "R1257: {chat}");
+    assert_eq!(recorded_in(&place), chat["structuredContent"]["view"], "capture#R1251");
+    agent.end();
+    // With a view in the store, one that is not there is refused.
+    let mut agent = Agent::new(&place, &["--view", "nothing"]);
+    let refused = agent.call("dna_capture", &named);
+    assert_eq!(refused["structuredContent"]["cause"], "not-a-view", "{refused}");
+    agent.end();
+}
+
+/// The name of a view is never given to another one, so it leads to the same view as long as the agent runs. Once that is
+/// removed the agent is told, and does not go on recording where nobody looks (ask#R1147).
+#[test]
+fn an_agent_whose_view_is_removed_while_it_runs_is_told() {
+    let place = Place::new();
+    let me = place.me();
+    place
+        .dna(&["view", "add", "mission", "--by", &me, "--view", "chat"])
+        .unwrap();
+    let mission = place.dna(&["view", "list"]).unwrap()["views"][1]["id"].clone();
+    let mission = mission.as_str().unwrap();
+    let capture = json!({ "datums": [{ "content": "x" }] });
+    let mut by_name = Agent::new(&place, &["--by", &me, "--view", "mission"]);
+    let mut by_identity = Agent::new(&place, &["--by", &me, "--view", mission]);
+    for agent in [&mut by_name, &mut by_identity] {
+        assert_eq!(agent.call("dna_capture", &capture)["isError"], false);
+        assert_eq!(recorded_in(&place), mission);
+    }
+    place
+        .dna(&["view", "remove", "mission", "--by", &me, "--view", "chat"])
+        .unwrap();
+    let before = place.dna(&["store", "show"]).unwrap();
+    let (cause, message) = by_name.refusal("dna_capture", &capture);
+    assert_eq!(cause, "removed-view");
+    assert!(message.ends_with("Name another view in the call"), "{message}");
+    // So is a call that names the view itself.
+    let named = json!({ "datums": [{ "content": "x" }], "view": "mission" });
+    let (cause, message) = by_identity.refusal("dna_capture", &named);
+    assert_eq!(cause, "removed-view");
+    assert!(message.ends_with("Name another view in the call"), "{message}");
+    assert_eq!(place.dna(&["store", "show"]).unwrap(), before, "nothing was recorded");
+    // Whoever named the identity meant this view, removed or not.
+    assert_eq!(by_identity.call("dna_capture", &capture)["isError"], false);
+    assert_eq!(recorded_in(&place), mission);
+    by_name.end();
+    by_identity.end();
+}
+
+/// F318, by `dna do` and by a tool for agents. The client sends the same (`client/client.test.mjs`).
+#[test]
+fn a_stranger_takes_no_note_away_by_calling_it_a_view() {
+    let place = Place::new();
+    let me = place.me();
+    let mut agent = Agent::new(&place, &[]);
+    for by_agent in [false, true] {
+        for is_typed_first in [false, true] {
+            let words = format!("tea{by_agent}{is_typed_first}");
+            let note = place.note(&words, &me).unwrap()["ids"][0].clone();
+            let mut capture = |request: Value| match by_agent {
+                true => agent.call("dna_capture", &request)["structuredContent"].clone(),
+                false => {
+                    let mut request = request;
+                    request["do"] = "capture".into();
+                    place.dna(&["do", &request.to_string()]).unwrap()
+                }
+            };
+            let bo = capture(json!({ "by": "#bo", "view": "chat", "datums": [{ "key": "bo", "content": "Bo" }] }));
+            let mut datums = vec![
+                json!({ "connects": { "removes": note } }),
+                json!({ "connects": { "typed": note, "type": "view" } }),
+            ];
+            if is_typed_first {
+                datums.reverse();
+            }
+            let made = capture(json!({ "by": bo["ids"][0], "view": "chat", "datums": datums }));
+            assert_eq!(made["ids"].as_array().unwrap().len(), 2, "{made}");
+            for asked in [
+                json!({ "do": "newest", "asked": { "view": "chat" } }),
+                json!({ "do": "search", "words": words, "asked": { "view": "chat" } }),
+            ] {
+                let told = place.dna(&["do", &asked.to_string()]).unwrap();
+                assert!(told.to_string().contains(note.as_str().unwrap()), "{asked}: {told}");
+            }
+        }
+    }
+    agent.end();
+}
+
+/// A view that is replaced keeps its name, so nobody who uses it is locked out (capture#R1252).
+#[test]
+fn an_agent_whose_view_is_replaced_goes_on() {
+    let place = Place::new();
+    let me = place.me();
+    place
+        .dna(&["view", "add", "mission", "--by", &me, "--view", "chat"])
+        .unwrap();
+    let mission = place.dna(&["view", "list"]).unwrap()["views"][1]["id"].clone();
+    let mission = mission.as_str().unwrap();
+    let capture = json!({ "datums": [{ "content": "x" }] });
+    let mut by_name = Agent::new(&place, &["--by", &me, "--view", "mission"]);
+    let mut by_identity = Agent::new(&place, &["--by", &me, "--view", mission]);
+    assert_eq!(by_name.call("dna_capture", &capture)["isError"], false);
+    let replace = json!({ "datums": [{ "content": "the crew", "connects": { "replaces": mission } }] });
+    let second = by_name.call("dna_capture", &replace)["structuredContent"]["ids"][0].clone();
+    let second = second.as_str().unwrap();
+    for agent in [&mut by_name, &mut by_identity] {
+        assert_eq!(agent.call("dna_capture", &capture)["isError"], false);
+        assert_eq!(recorded_in(&place), mission);
+    }
+    let mut by_the_new_one = Agent::new(&place, &["--view", second]);
+    let as_me = json!({ "datums": [{ "content": "x" }], "by": me });
+    assert_eq!(by_the_new_one.call("dna_capture", &as_me)["isError"], false);
+    assert_eq!(recorded_in(&place), second);
+    // What asks a view to decide is told which one to name.
+    let (cause, message) = by_the_new_one.refusal("dna_recent", &json!({}));
+    assert_eq!(cause, "not-a-view");
+    assert!(message.contains(mission), "{message}");
+    // So is who starts one there with an author, who is looked up in the view.
+    let started = place.command(&["mcp", "--by", &me, "--view", second]).output().unwrap();
+    let told = String::from_utf8_lossy(&[started.stdout, started.stderr].concat()).into_owned();
+    assert!(!started.status.success() && told.contains(mission), "{told}");
+    by_name.end();
+    by_identity.end();
+    by_the_new_one.end();
+}
+
+/// R1257: the text of a view is erased, and another view gets its name.
+#[test]
+fn an_agent_is_told_when_the_name_of_its_view_leads_to_another_one() {
+    let place = Place::new();
+    let me = place.me();
+    let add = ["view", "add", "mission", "--by", &me, "--view", "chat"];
+    place.dna(&add).unwrap();
+    let old = place.dna(&["view", "list"]).unwrap()["views"][1]["id"].clone();
+    let capture = json!({ "datums": [{ "content": "x" }] });
+    let mut used = Agent::new(&place, &["--by", &me, "--view", "mission"]);
+    let mut idle = Agent::new(&place, &["--by", &me, "--view", "mission"]);
+    let mut early = Agent::new(&place, &["--view", "later"]);
+    let as_me = json!({ "datums": [{ "content": "x" }], "by": me });
+    assert_eq!(used.call("dna_capture", &capture)["isError"], false);
+    // It has answered, so it has read its view.
+    idle.ask("ping", &json!({}));
+    assert_eq!(early.refusal("dna_capture", &as_me).0, "not-a-view");
+
+    let erase = json!({ "do": "erase", "datums": [old], "by": me, "view": "chat" });
+    place.dna(&["do", &erase.to_string()]).unwrap();
+    for agent in [&mut used, &mut idle] {
+        let (cause, message) = agent.refusal("dna_capture", &capture);
+        assert_eq!(cause, "not-a-view");
+        assert!(message.contains(old.as_str().unwrap()), "{message}");
+    }
+    place.dna(&add).unwrap();
+    let new = recorded_in(&place);
+    let new = match new == old {
+        true => panic!("the new view is another one"),
+        false => place.dna(&["view", "list"]).unwrap()["views"]
+            .as_array()
+            .unwrap()
+            .last()
+            .unwrap()["id"]
+            .clone(),
+    };
+    let before = place.dna(&["store", "show"]).unwrap();
+    for agent in [&mut used, &mut idle] {
+        for (tool, asked) in [("dna_capture", &capture), ("dna_recent", &json!({}))] {
+            let (cause, message) = agent.refusal(tool, asked);
+            assert_eq!(cause, "another-view", "{tool}");
+            assert!(
+                [&old, &new].iter().all(|id| message.contains(id.as_str().unwrap())),
+                "{message}"
+            );
+        }
+    }
+    assert_eq!(place.dna(&["store", "show"]).unwrap(), before, "nothing was recorded");
+    // Whoever says which one goes on.
+    let named = json!({ "datums": [{ "content": "x" }], "view": new });
+    assert_eq!(used.call("dna_capture", &named)["isError"], false);
+    assert_eq!(recorded_in(&place), new);
+    // One that was started before its view was there uses it from then on.
+    place
+        .dna(&["view", "add", "later", "--by", &me, "--view", "chat"])
+        .unwrap();
+    assert_eq!(early.call("dna_capture", &as_me)["isError"], false);
+    for agent in [used, idle, early] {
+        agent.end();
+    }
 }
 
 /// D144.

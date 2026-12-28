@@ -58,9 +58,26 @@ pub fn place_of_view(action: &str) -> Place {
     match action {
         "state" | "members" | "threads" | "alias" | "named" | "aliases" | "words" | "search" | "connecting"
         | "steps" | "fresh" | "derived" | "newest" | "removed" => Place::Settings,
-        "edit" | "remove" | "erase" | "drop" | "get" | "changes" | "recent" => Place::Request,
+        "capture" | "post" | "new-view" | "edit" | "remove" | "erase" | "drop" | "get" | "changes" | "recent" => {
+            Place::Request
+        }
         _ => Place::None,
     }
+}
+
+/// Whether the request says apart which view is only fixed for the agent.
+pub fn tells_what_is_fixed(action: &str) -> bool {
+    ["capture", "erase"].contains(&action)
+}
+
+/// Whether the request is done in a store that has no view.
+pub fn needs_no_view(action: &str) -> bool {
+    ["capture", "post", "new-view"].contains(&action)
+}
+
+/// The view of a request that only records.
+fn recorded_in() -> Value {
+    text("The view in use, by name or identity, in which this is recorded")
 }
 
 fn any_case() -> Value {
@@ -219,7 +236,8 @@ pub fn all() -> Vec<Value> {
                 "reads": { "type": "object", "description": "Field to reading rule: current, every, or sum" },
                 "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded wrongly" },
                 "may_drop": texts("Fields whose replaced facts may be dropped"),
-                "any_case": any_case()
+                "any_case": any_case(),
+                "view": text("The view in use, by name or identity. It changes nothing: the new view is recorded in itself")
             }),
             adds(),
         ),
@@ -274,7 +292,8 @@ pub fn all() -> Vec<Value> {
                 "by": by(),
                 "from": text("Where it comes from: an identity"),
                 "why": text("Why it is captured: the identity of what led to it"),
-                "unless": unless()
+                "unless": unless(),
+                "view": recorded_in()
             }),
             adds(),
         ),
@@ -293,7 +312,8 @@ pub fn all() -> Vec<Value> {
                 "by": by(),
                 "from": text("Where it comes from: an identity"),
                 "why": text("Why it is posted: the identity of what led to it"),
-                "unless": unless()
+                "unless": unless(),
+                "view": recorded_in()
             }),
             adds(),
         ),
@@ -555,6 +575,7 @@ pub fn all() -> Vec<Value> {
             &["datum"],
             json!({
                 "datum": text("The identity of what to remove, or of the removal to take back"),
+                "only_tell": { "type": "boolean", "description": "Remove nothing, and answer what would be removed" },
                 "by": by(),
                 "why": text("Why: an identity"),
                 "view": text("The view in use")

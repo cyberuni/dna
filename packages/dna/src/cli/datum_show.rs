@@ -23,7 +23,7 @@ const COUNTED: usize = 100_000;
 
 /// The roles in which DNA connects what it holds itself: an alias, a merge, a view, a removal, the start of one, and who
 /// recorded it. That it recorded something because of a datum is no such role, and is shown. What it holds so is told in another way, or belongs to no answer about a datum.
-const HELD_BY: [&str; 24] = [
+const HELD_BY: [&str; 25] = [
     "alias",
     "by",
     "by rule",
@@ -41,6 +41,7 @@ const HELD_BY: [&str; 24] = [
     "of",
     "reads",
     "recorded",
+    "recorded in view",
     "removes",
     "starts at",
     "timeline",

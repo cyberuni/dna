@@ -210,6 +210,8 @@ pub struct Recording {
     pub by: Id,
     pub from: Option<Id>,
     pub why: Option<Id>,
+    /// The view in which it was recorded (D180). What an older DNA recorded names none.
+    pub view: Option<Id>,
 }
 
 #[cfg(test)]

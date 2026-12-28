@@ -6,7 +6,7 @@ use super::{
     new_datum::taken_already,
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
-    steps::{Steps, ALIAS, IDENTITY},
+    steps::{written, Steps, ALIAS, IDENTITY},
 };
 use crate::service::caseless;
 use clap::Subcommand;
@@ -274,7 +274,7 @@ fn also_name_of(names: &Names<'_>, alias: &str, datum: &str) -> Result<Vec<Value
 
 /// The next step after an alias was given.
 fn find_it(steps: &mut Steps<'_>, alias: &str, view: &str) {
-    steps.offer(&["datum", "show", alias], Some(view));
+    steps.offer(&["datum", "show", &written(alias)], Some(view));
 }
 
 fn told(
@@ -376,7 +376,7 @@ fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
     let datum = names.datum(datum)?;
     names.can_be_an_alias(alias, Some(&datum))?;
     let unless = json!([{ "do": "alias", "alias": alias, "any_case": true, "asked": names.now()? }]);
-    let capture = json!({ "do": "capture", "by": by, "datums": given(alias, &datum), "unless": unless });
+    let capture = json!({ "do": "capture", "by": by, "datums": given(alias, &datum), "unless": unless, "view": names.view_if_any() });
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(|refused| match refused["cause"] == "already-there" {
             true => taken(cli, &names, (alias, &datum), &who.by, &refused, None),
@@ -407,7 +407,7 @@ fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) ->
     }
     unless.insert(0, free);
     let changed = (caseless(new) == caseless(alias)).then_some((alias, datum.as_str()));
-    let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
+    let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless, "view": names.view_if_any() });
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(
             |refused| match (refused["cause"] == "already-there", refused["question"].as_u64()) {
@@ -443,7 +443,7 @@ fn remove(cli: &Cli<'_>, alias: &str, of: Option<&str>, who: &Who) -> Result<(),
     } = leading(&names, alias, of, offer)?;
     let alias = alias.as_str();
     let (datums, unless) = taken_from(&names, alias, &datum, &found)?;
-    let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless });
+    let capture = json!({ "do": "capture", "by": by, "datums": datums, "unless": unless, "view": names.view_if_any() });
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(|refused| match refused["cause"] == "already-there" {
             true => gone(alias, &view),

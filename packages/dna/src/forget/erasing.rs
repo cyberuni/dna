@@ -22,6 +22,8 @@ pub struct Request {
     pub why: Option<Id>,
     /// The view that allows it, when that is what does.
     pub view: Option<Id>,
+    /// The view that the request names, in which the erasure is recorded (store#R1200).
+    pub recorded_in: Option<Id>,
     pub what: What,
 }
 
@@ -283,6 +285,7 @@ pub fn plan_erasure<N: Network + ?Sized>(
         by: request.by,
         from: None,
         why: request.why,
+        view: request.recorded_in,
     };
     // One that was erased before and has nothing else is named again, so that the record says what it is.
     let named = match planned.erased.is_empty() {
@@ -626,7 +629,7 @@ fn find_left<N: Network + ?Sized>(network: &N, planned: &mut Erased) -> Result<(
     named.sort_unstable();
     let mut left: Vec<Left> = vec![];
     let mut looked_at = 0;
-    let by_dna = [v::RECORDED, v::ERASED, v::DROPPED, v::COPIED];
+    let by_dna = [v::RECORDED, v::RECORDED_IN, v::ERASED, v::DROPPED, v::COPIED];
     'named: for to in &named {
         for role in network.roles(*to)? {
             if by_dna.contains(&role) {

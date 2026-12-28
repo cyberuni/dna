@@ -152,8 +152,8 @@ export async function open(screen) {
 			area,
 			where && el('p', {}, el('label', { for: where.id }, 'Answer in '), where),
 		)
-		const post = doing(key, card, 'Answered', async (me) =>
-			answer(key, where ? where.value : threads[0], area.value, me),
+		const post = doing(key, card, 'Answered', async (me, asked) =>
+			answer(key, where ? where.value : threads[0], area.value, me, asked),
 		)
 		card.append(
 			el(

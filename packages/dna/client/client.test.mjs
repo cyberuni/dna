@@ -99,6 +99,10 @@ async function everything({ ask }) {
 	await keep({ do: 'newest', most: 1, fields: ['name'], asked: { view: 'x' } })
 	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
 	await keep({ do: 'copy', place: join(folder, `copy-${count++}.dna`), by })
+	const would = await ask({ do: 'remove', datum: keys.ann, only_tell: true, by, view: 'x' })
+	assert.deepEqual([would.only_told, would.removes], [true, [keys.ann]])
+	const { removals } = await ask({ do: 'removed', asked })
+	assert.ok(!removals.some((one) => one.removes.includes(keys.ann)), 'nothing is removed')
 	const { removal } = await keep({ do: 'remove', datum: keys.ann, by, view: 'x' })
 	const removed = await keep({ do: 'removed', most: 1, asked })
 	assert.deepEqual([removed.removals[0].removal, removed.removed[keys.ann]], [removal, [removal]], 'R1145, R1150')
@@ -223,6 +227,21 @@ test('a wait can be given up', async () => {
 	assert.ok(Date.now() - since < 2000)
 })
 
+test('a program says in which view it records, and is told it (capture#R1250)', async () => {
+	const { ask, stop } = opened()
+	const { by, view } = await ask({ do: 'new-view', name: 'main', by: 'Ada', include: ['Ada'] })
+	const other = await ask({ do: 'new-view', name: 'mission', by, include: [by], view: 'main' })
+	const { keys } = await ask({ do: 'capture', by, datums: [{ key: 'talk' }], view: 'mission' })
+	const last = async () => (await ask({ do: 'recent', most: 1 })).changes[0].recording.view
+	assert.equal(await last(), other.view)
+	await ask({ do: 'post', thread: keys.talk, text: 'hi', by, view })
+	assert.equal(await last(), view)
+	await ask({ do: 'post', thread: keys.talk, text: 'hi', by })
+	assert.equal(await last(), null, 'there are two')
+	await assert.rejects(ask({ do: 'capture', by, datums: [{}], view: 'nothing' }), { cause: 'not-a-view' })
+	await stop?.()
+})
+
 test('it installs nothing else (R541)', () => {
 	const about = JSON.parse(readFileSync(join(here, '../package.json'), 'utf8'))
 	assert.deepEqual(
@@ -248,7 +267,7 @@ test('a change whose answer is lost is not known, and is not sent again (R508, R
 	// No process can have this number, and it can work with every program, so nothing takes its place.
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 11 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 12 }),
 	)
 	const { ask } = dna({ store, program })
 	try {
@@ -283,7 +302,7 @@ test('an application is told in time when the service stops taking requests (R54
 	const store = join(folder, 'silent.dna')
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 11 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 12 }),
 	)
 	const since = Date.now()
 	try {
@@ -451,7 +470,7 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 	await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
 	const store = join(folder, 'lacking.dna')
 	const refusal = async (version) => {
-		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 11 }
+		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 12 }
 		writeFileSync(`${store}.door`, JSON.stringify(door))
 		const error = await dna({ store, program })
 			.ask({ do: 'threads' })
@@ -494,4 +513,18 @@ test('a service whose store is gone is not replaced', async () => {
 	// Also when it is too old for the program, which another client learns from its door.
 	writeFileSync(`${store}.door`, JSON.stringify({ ...door, speaks: 0 }))
 	await refused(dna({ store, program }), 'R506, R572')
+})
+
+test('a stranger takes no note away by calling it a view', async () => {
+	const { ask } = opened()
+	const { by } = await ask({ do: 'new-view', name: 'main', by: 'Ada', include: ['Ada'] })
+	const datums = [{ key: 'bo', content: 'Bo' }]
+	const [bo] = (await ask({ do: 'capture', by: '#bo', view: 'main', datums })).ids
+	for (const typedFirst of [false, true]) {
+		const [note] = (await ask({ do: 'capture', by, view: 'main', datums: [{ content: 'tea' }] })).ids
+		const said = [{ connects: { removes: note } }, { connects: { typed: note, type: 'view' } }]
+		await ask({ do: 'capture', by: bo, view: 'main', datums: typedFirst ? said.reverse() : said })
+		const newest = await ask({ do: 'newest', asked: { view: 'main' } })
+		assert.ok(JSON.stringify(newest).includes(note))
+	}
 })

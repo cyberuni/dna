@@ -260,21 +260,40 @@ fn an_erase_of_a_field_with_the_plain_name_of_a_word_never_says_that_the_word_is
         "none of two is erased"
     );
 
-    // What is in the field of the person goes, as from any other field, and the word of DNA stays.
+    // What is in the field of the person goes, and the answer says what stays.
     ada.done(&["fact", "add", &note, "text=also mine"]);
     for more in [&[][..], &["--yes"]] {
         let typed = [&["datum", "erase", "Note", "--field", "text"], more].concat();
         let told = ada.run(&typed);
         assert_eq!(told.status, 0, "{}", told.out);
-        assert!(!told.out.contains("dna:text"), "R1281: {}", told.out);
+        assert!(
+            told.out.contains("What is in \\\"dna:text\\\" stays"),
+            "R1175: {}",
+            told.out
+        );
+        let offer = told.help().into_iter().find(|one| one.contains("--field dna:text"));
+        assert!(!offer.expect("R1175: it offers the word").contains("--yes"));
     }
     assert!(there(&ada));
     assert!(!ada
         .run(&["fact", "show", "Note", "text", "--history"])
         .out
         .contains("also mine"));
-    ada.done(&["datum", "erase", "Note", "--field", "dna:text", "--yes"]);
+    // An old fact there still holds the secret. With both fields named, nothing stays.
+    ada.done(&["fact", "remove", &note, "dna:text"]);
+    ada.done(&["fact", "add", &note, "text=more"]);
+    let told = ada.done(&["datum", "erase", "Note", "--field", "text"]);
+    assert!(told.contains("What is in \\\"dna:text\\\" stays"), "R1175: {told}");
+    let both = [
+        "datum", "erase", "Note", "--field", "text", "--field", "dna:text", "--yes",
+    ];
+    let told = ada.done(&both);
+    assert!(!told.contains("stays"), "R1175: {told}");
     assert!(!there(&ada));
+    // Nothing is left there, so nothing is said of it.
+    ada.done(&["fact", "add", &note, "text=last"]);
+    let told = ada.done(&["datum", "erase", "Note", "--field", "text", "--yes"]);
+    assert!(!told.contains("dna:text"), "R1175: {told}");
 }
 
 /// F30 of the review of the switch: a fact that is about something else too is in the field, stays, and is named.

@@ -598,3 +598,68 @@ fn a_space_around_a_field_that_is_there_offers_that_field() {
     }
     old.by(&["fact", "change", "tom", "due date=monday"], 0);
 }
+
+/// reach#R1031, R1042: what is in no offer is said, and a link that is offered as a text.
+#[test]
+fn a_refusal_says_what_its_offers_leave_out() {
+    let ada = Ada::new();
+    ada.add(&["m1", "status=open", "due=1"]);
+    ada.done(&["fact", "add", "m1", "status=late"]);
+    let says = |typed: &[&str], cause: &str, offers: &[&str], said: &str| {
+        let refused = ada.refused(typed, cause);
+        assert_eq!(short(&refused), offers, "R1031: {typed:?}");
+        let message = refused["message"].as_str().unwrap();
+        assert!(message.ends_with(said), "R1031: {message}");
+    };
+    says(
+        &["fact", "add", "m1", "é=-3", "dna:type=x"],
+        "not-a-name",
+        &["fact add m1 type=x"],
+        ". \"é=-3\" is left out of what is offered",
+    );
+    let thing = ada.json(&["alias", "show", "m1"])["datum"].clone();
+    says(
+        &["fact", "correct", "m1", "status=5", "a/b=1", "due date=3"],
+        "not-a-name",
+        &[
+            "fact add m1 due_date=3",
+            &format!("fact show {} status", thing.as_str().unwrap()),
+        ],
+        ". \"a/b=1\" and \"status=5\" are left out of what is offered",
+    );
+    says(
+        &["fact", "add", "m1", "a b=@nobody"],
+        "not-a-name",
+        &["fact add m1 a_b=@@nobody"],
+        ". \"@nobody\" does not link, so it is offered as a text, \"@@nobody\"",
+    );
+    // Without an offer nothing is left out of one, and a link that is refused is told already.
+    for (typed, cause) in [("é=3", "not-a-name"), ("with=@nobody", "not-named")] {
+        let refused = ada.refused(&["fact", "add", "m1", typed], cause);
+        let message = refused["message"].as_str().unwrap();
+        assert!(!message.contains("offered"), "R1031: {message}");
+    }
+}
+
+/// reach#R890, R1281: only `fact add` takes a cause, and one command changes a field once.
+#[test]
+fn an_offered_change_has_no_cause_and_changes_a_field_once() {
+    let ada = Ada::new();
+    let ben = ada.add(&["Ben"]);
+    let m1 = ada.add(&["m1"]);
+    let typed = ["fact", "add", "m1", "name=A", "Name=B", "due date=3", "--because", &ben];
+    let refused = ada.refused(&typed, "not-a-name");
+    assert_eq!(
+        short(&refused),
+        [
+            format!("fact change {m1} dna:name=A"),
+            format!("fact change {m1} dna:name=B"),
+            format!("fact add m1 due_date=3 --because {ben}"),
+        ],
+        "R1281"
+    );
+    assert!(
+        refused["message"].as_str().unwrap().contains("takes no `--because`"),
+        "R1281: {refused}"
+    );
+}

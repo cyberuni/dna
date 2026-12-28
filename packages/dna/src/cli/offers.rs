@@ -215,19 +215,34 @@ fn of_type(names: &Names<'_>, words: &[Word]) -> Result<Option<Vec<Word>>, Stop>
     Ok(Some([&words[..2], &said, &words[4..]].concat()))
 }
 
+/// Commands as they are offered, and what of the first one is in none of them.
+#[derive(Default)]
+struct Mended {
+    commands: Vec<Vec<Word>>,
+    left_out: Vec<String>,
+    /// A command among them takes no cause, and one was typed.
+    lost_cause: bool,
+}
+
 /// A command as it is offered: itself, or in several where its fields need different ones.
-fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Vec<Vec<Word>>, Stop> {
+fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Mended, Stop> {
     let of_type = names.map(|names| of_type(names, words)).transpose()?.flatten();
     let words = of_type.as_deref().unwrap_or(words);
     let Some(Offer { head, pairs, rest }) = offer_of(words) else {
-        return Ok(vec![words.to_vec()]);
+        return Ok(Mended {
+            commands: vec![words.to_vec()],
+            ..Mended::default()
+        });
     };
-    let mut all = vec![];
+    let (mut all, mut left_out) = (vec![], vec![]);
     for word in &pairs {
-        all.extend(meant(names, word)?);
+        match meant(names, word)? {
+            Some(one) => all.push((one, word)),
+            None => left_out.push(word.clone()),
+        }
     }
     if all.is_empty() {
-        return Ok(vec![]);
+        return Ok(Mended::default());
     }
     let target = unwritten(&head[2]);
     let thing = match (names, target, head[0].as_ref()) {
@@ -235,13 +250,13 @@ fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Vec<Vec<Word>>, S
         _ => None,
     };
     let (Some(names), Some(thing)) = (names, thing) else {
-        let pairs = all.iter().flat_map(|one| written(&[&one.word]));
-        return Ok(vec![head
-            .iter()
-            .cloned()
-            .chain(pairs)
-            .chain(rest.iter().cloned())
-            .collect()]);
+        let pairs = all.iter().flat_map(|(one, _)| written(&[&one.word]));
+        let command = head.iter().cloned().chain(pairs).chain(rest.iter().cloned());
+        return Ok(Mended {
+            commands: vec![command.collect()],
+            left_out,
+            lost_cause: false,
+        });
     };
     let verb = match head[1].as_ref() {
         "change" => "change",
@@ -250,11 +265,12 @@ fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Vec<Vec<Word>>, S
     };
     let mut groups: Vec<(&str, Vec<Meant>)> = vec![];
     let mut shows = vec![];
-    for one in all {
+    for (one, typed) in all {
         let does = verb_for(names, &thing, (one.field.as_deref(), one.is_of_dna), verb)?;
         if does == "show" {
             let (field, _) = pair(&one.word).unwrap_or_default();
             shows.push([command(&["fact", "show"]), written(&[&thing, field])].concat());
+            left_out.push(typed.clone());
             continue;
         }
         // One command changes a field once.
@@ -266,7 +282,9 @@ fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Vec<Vec<Word>>, S
             None => groups.push((does, vec![one])),
         }
     }
-    let commands = groups.into_iter().map(|(verb, group)| {
+    let mut commands = vec![];
+    let mut lost_cause = false;
+    for (verb, group) in groups {
         let mut words = command(&["fact", verb]);
         // What was typed is kept, but for a word of DNA, where the identity shows which thing is meant.
         match group.iter().any(|one| one.is_of_dna) {
@@ -278,37 +296,98 @@ fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Vec<Vec<Word>>, S
         while let Some(word) = rest.next() {
             // Only `fact add` takes a cause.
             match word == "--because" && verb != "add" {
-                true => drop(rest.next()),
+                true => lost_cause |= rest.next().is_some(),
                 false => words.push(word.clone()),
             }
         }
-        words
-    });
-    Ok(commands.chain(shows).collect())
+        commands.push(words);
+    }
+    commands.extend(shows);
+    Ok(Mended {
+        commands,
+        left_out,
+        lost_cause,
+    })
+}
+
+/// The most letters of a value that is told.
+const MOST_TOLD: usize = 60;
+
+/// What the offers do not have of what was typed: values that are left out, and links that are offered as texts.
+fn not_offered(commands: &[Vec<Word>], left_out: &[String], typed: &[String], said: &str) -> Vec<String> {
+    let mut notes = vec![];
+    let told: Vec<String> = left_out
+        .iter()
+        .map(|one| match one.char_indices().nth(MOST_TOLD) {
+            Some((end, _)) => format!("{:?}…", &one[..end]),
+            None => format!("{one:?}"),
+        })
+        .collect();
+    if !told.is_empty() && !commands.is_empty() {
+        let are = if told.len() == 1 { "is" } else { "are" };
+        notes.push(format!("{} {are} left out of what is offered", told.join(" and ")));
+    }
+    let mut links: Vec<&str> = vec![];
+    for word in commands.iter().flatten().filter_map(|word| unwritten(word)) {
+        let text = pair(word).map_or(word, |(_, value)| value);
+        let Some(link) = text.strip_prefix('@').filter(|link| link.starts_with('@')) else {
+            continue;
+        };
+        let was_link = typed.iter().any(|word| word.contains(link)) && !typed.iter().any(|word| word.contains(text));
+        if was_link && !said.contains(text) && !links.contains(&link) {
+            links.push(link);
+            notes.push(format!("{link:?} does not link, so it is offered as a text, {text:?}"));
+        }
+    }
+    notes
 }
 
 /// A refusal with each command that it offers as it is to be typed in this store. Without a client nothing can be asked,
-/// and only the names are looked at. `named` is the view of the command, for an offer that names none.
-pub fn settled_in(client: Option<&Client>, named: Option<&str>, stop: Stop) -> Stop {
-    let mend = |next: Box<Told>| match *next {
+/// and only the names are looked at. `named` is the view of the command, for an offer that names none. What an offer
+/// does not have of the words that were `typed` is said.
+pub fn settled_in(client: Option<&Client>, named: Option<&str>, typed: &[String], stop: Stop) -> Stop {
+    let mend = |refused: &mut Value, next: Box<Told>| match *next {
         Told::Commands(commands, view) => {
             let names = client.map(|client| Names::new(client, view.as_deref().or(named)));
             let mut all: Vec<Vec<Word>> = vec![];
+            let mut left_out: Vec<String> = vec![];
+            let mut lost_cause = false;
             for words in commands {
                 let mended = mended(names.as_ref(), &words).or_else(|_| mended(None, &words));
-                for one in mended.unwrap_or_default() {
+                let mended = mended.unwrap_or_default();
+                lost_cause |= mended.lost_cause;
+                for one in mended.commands {
                     if !all.contains(&one) {
                         all.push(one);
                     }
                 }
+                for one in mended.left_out {
+                    if !left_out.contains(&one) {
+                        left_out.push(one);
+                    }
+                }
             }
+            let mut message = refused["message"].as_str().unwrap_or_default().to_owned();
+            for note in not_offered(&all, &left_out, typed, &message) {
+                message += &format!(". {note}");
+            }
+            if lost_cause {
+                message += ". `fact change` takes no `--because`, so the offered one leaves it out";
+            }
+            refused["message"] = message.into();
             Box::new(Told::Commands(all, view))
         }
         other => Box::new(other),
     };
     match stop {
-        Stop::Offered(refused, next) => Stop::Offered(refused, mend(next)),
-        Stop::Misread(refused, next) => Stop::Misread(refused, mend(next)),
+        Stop::Offered(mut refused, next) => {
+            let next = mend(&mut refused, next);
+            Stop::Offered(refused, next)
+        }
+        Stop::Misread(mut refused, next) => {
+            let next = mend(&mut refused, next);
+            Stop::Misread(refused, next)
+        }
         other => other,
     }
 }

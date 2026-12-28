@@ -220,14 +220,15 @@ fn links_are_joined_and_ways_are_not_followed() {
     sees_all(&world, mission, &[guests, tom], &[night, last]);
 }
 
-/// Fails when it does not end in time, and does not wait for it any longer.
+/// Fails when it does not end in time, and does not wait for it any longer. What walks each way by itself would not end in
+/// years, so the time is long enough for a machine that does much else.
 fn in_time(what: impl FnOnce() + Send + 'static) {
     let (tell, told) = mpsc::channel();
     thread::spawn(move || {
         what();
         tell.send(()).ok();
     });
-    told.recv_timeout(Duration::from_secs(30))
+    told.recv_timeout(Duration::from_secs(300))
         .expect("it ends, and in time");
 }
 

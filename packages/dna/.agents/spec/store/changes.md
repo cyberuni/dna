@@ -1992,6 +1992,8 @@ The names of fields, 2026-12-28 (decisions#D250, decisions#D252): The owner: "It
 
 Round 1 of the judge on the names of fields, 2026-12-28: J132: a removal of an old alias could not be taken back. Updated: text.
 
+The rethink after round 2 of the judge on the names of fields, 2026-12-28: J132, J134: a list of the ways by which an old name comes back was never whole. What is new is said instead. Updated: text.
+
 ## R1294
 
 The names of fields, 2026-12-28 (decisions#D254): The first of the [three refusals](https://github.com/cyberuni/dna/issues/161#issuecomment-8145884102) for the types of fields. Added.

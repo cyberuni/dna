@@ -1134,6 +1134,18 @@ The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): the short
 
 The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
 
+The review of the short form of the views, 2026-12-27 (F348): a view can be the list. Updated through the command: text.
+
+A second reader who saw only K24 and K60 to K73 answered the same 16 cases, 2026-12-27: the words were read as the date of the chapter. Updated through the command: text.
+
+The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decisions#D174): R1212 says what history shows of a removed view. Updated through the command: text.
+
+A new judge, 2026-12-27, round 3 of 6 (Q180) (J1): the function and the model have it so. Updated through the command: text.
+
+The owner, 2026-12-27 (Q181, decisions#D175): a new view is recorded in itself (R1213). Updated through the command: text.
+
+The owner, 2026-12-27 (https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804, decisions#D176): the only view is not taken by itself any more. R1214 is new. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1181,6 +1193,8 @@ Cold judge after the rethink, 2026-12-27, first round: the first of two correcti
 The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its own links lead to, and says that and what it takes over from the one that it corrects (K64). Each verb is used only so. Updated through the command: text.
 
 A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
+
+A reader who saw only K24 and K60 to K73 answered 16 cases, 2026-12-27: the sentence was read as one about lists too. Updated through the command: text.
 
 ## K65
 
@@ -1236,6 +1250,8 @@ The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its 
 
 A second reader who saw only K24 and K61 to K72 answered the same 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
 
+The judge after R1212, 2026-12-27, (J1): a removed person of whom something was recorded in the view is in it. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
+
 ## K67
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
@@ -1280,6 +1296,16 @@ A reader who saw only K24 and K61 to K72 answered 28 cases, 2026-12-27. The sent
 
 Cold judge after the rethink on two words, 2026-12-27, first round: what is one through another, and two wordings. Updated through the command: text.
 
+The review of the short form of the views, 2026-12-27 (F348): so is it for what is on the view as a list. Updated through the command: text.
+
+A reader who saw only K24 and K60 to K73 answered 16 cases, 2026-12-27: "those that are one" was read as merged datums only. Updated through the command: text.
+
+A second reader who saw only K24 and K60 to K73 answered the same 16 cases, 2026-12-27: a removed view was read as empty. Updated through the command: text.
+
+The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decisions#D174): R1212 says what history shows of a removed view. Updated through the command: text.
+
+The judge after R1212, 2026-12-27, (J1): a removed person of whom something was recorded in the view is in it. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
+
 ## K70
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
@@ -1291,6 +1317,8 @@ A third reader who saw only K24 and K60 to K72 answered 32 cases, 2026-12-27. R1
 The review of the laws of the views, 2026-12-27 (F345, decisions#D168): a view that something it includes leads back to. Updated through the command: text.
 
 The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): a view has that itself now. Updated through the command: text.
+
+A new judge, 2026-12-27, round 3 of 6 (Q180) (J4). Updated through the command: text.
 
 ## K71
 
@@ -1318,6 +1346,8 @@ A third reader who saw only K24 and K60 to K72 answered 32 cases, 2026-12-27. "P
 
 A new judge after the rethink of the place, 2026-12-27, first round (J1, J2). Updated through the command: text.
 
+The judge after R1212, 2026-12-27, (J2): one that says both at two places is decided by the last place. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
+
 ## K73
 
 The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): the new views in five plain sentences, in front of what spells them out, and that a view takes out things by name only.
@@ -1325,6 +1355,12 @@ The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): the new v
 The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
 
 The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
+
+The review of the short form of the views, 2026-12-27 (F346, F347): a view that is only on the list gives only itself. Updated through the command: text.
+
+A new judge on the whole spec, 2026-12-27, first round (J2): a view that is only on a list gives itself. Updated through the command: text.
+
+The judge after R1212, 2026-12-27, (J3): the word can be removed, or end. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
 
 ## R1192
 
@@ -1377,6 +1413,8 @@ The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): wh
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements. Updated through the command: text.
 
 The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how they work together is said once, in K24, for every datum and as it is today. The statements on views lean on it. Updated through the command: text.
+
+A new judge, 2026-12-27, round 1 of 6 (Q180) (J2): the other one has to be there for that as well. Updated through the command: text.
 
 ## R1197
 
@@ -1434,6 +1472,20 @@ Cold judge, 2026-12-27, first round: J9. Updated through the command: text.
 
 Independent review, 2026-12-27, F275. Updated through the command: text.
 
+A new judge, 2026-12-27, round 1 of 6 (Q180) (J1): the function refuses it, and the words say so when each view is taken as one datum. Updated through the command: text.
+
+The rethink after round 2 of 6, 2026-12-27 (J3, Q180): one rule for a capture that sets up a view, and which view a command names is left to reach. Updated through the command: text.
+
+The owner, 2026-12-27 (Q181, decisions#D175): a new view is recorded in itself (R1213). Updated through the command: text.
+
+The rethink after round 5 of 6 and the review of it, 2026-12-27 (J1 to J3, F352 to F355, decisions#D175): one ordered list in place of rules with exceptions. Updated through the command: text.
+
+The owner, 2026-12-27 (Q182, https://github.com/cyberuni/dna/issues/161): a new view that is made with a view named is an empty part of that one, and nothing is copied. The words of line 2 are of the coordinating agent, assumed. Updated through the command: text.
+
+The owner, 2026-12-27 (https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804, decisions#D176): the only view is not taken by itself any more. The refusal is of the owner. What a capture does in a store with no view stays assumed. Updated through the command: text.
+
+The coordinating agent, 2026-12-27, assumed (decisions#D175): a new view that is a part of another one takes two recordings, so that it is empty, as the owner expects. Updated through the command: text.
+
 ## R1201
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G9 of the plan.
@@ -1459,6 +1511,16 @@ The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its 
 The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): a view gives only itself and its links. Updated through the command: text.
 
 The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
+
+A new judge on the whole spec, 2026-12-27, first round (J1): the view can be the list. Updated through the command: text.
+
+A new judge on the whole spec, 2026-12-27, first round (J1): the view can be the list. Updated through the command: text.
+
+The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decisions#D174): R1212 says what history shows of a removed view. Updated through the command: text.
+
+The review of 22525000, 2026-12-27 (F350): "seen" is what K66 says, and an answer gives something. Updated through the command: text.
+
+A new judge, 2026-12-27, round 3 of 6 (Q180) (J2): it is so for an included view as well. Updated through the command: text.
 
 ## R1203
 
@@ -1546,6 +1608,10 @@ The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): wh
 
 The owner on the short form of the views, 2026-12-27: "should this be "A list holds whatever was put on it"?" So a list holds anything, not only people. Updated through the command: text.
 
+A new judge on the whole spec, 2026-12-27, first round (J3). Updated through the command: text.
+
+A new judge, 2026-12-27, round 3 of 6 (Q180) (J3). Updated through the command: text.
+
 ## R1211
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
@@ -1561,6 +1627,26 @@ The review of the code, 2026-12-27 (F340): as DNA does it with facts today. Upda
 The review of the laws of the views, 2026-12-27 (F343): what K69 gives already is taken out. Updated through the command: text.
 
 A new judge after the rethink of the place, 2026-12-27, first round (J1, J2). Updated through the command: text.
+
+The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decisions#D174): R1212 says what history shows of a removed view. Updated through the command: text.
+
+The judge after R1212, 2026-12-27, (J1): a removed person of whom something was recorded in the view is in it. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
+
+The judge after R1212, 2026-12-27, (J1): a removed person of whom something was recorded in the view is in it. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
+
+## R1212
+
+The owner, 2026-12-27 (Q179, decisions#D174, https://github.com/cyberuni/dna/issues/161#issuecomment-8135390357). Proposed by the agent as O22. The owner: "Agree with o22."
+
+## R1213
+
+The owner, 2026-12-27 (Q181, decisions#D175, https://github.com/cyberuni/dna/issues/161#issuecomment-8136504773). Proposed by the agent as O24. The owner: "yes, always record a new view in itself". The exception is of the coordinating agent, assumed (R1200).
+
+The rethink after round 5 of 6 and the review of it, 2026-12-27 (J1 to J3, F352 to F355, decisions#D175): what is not of the owner stands in R1200. Updated through the command: text.
+
+## R1214
+
+The owner, 2026-12-27 (decisions#D176, https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804): "For `main`, Don't use it as a default view. Meaning if user make the command without the view option or `ENV_VIEW`, the command should fail and let user knows."
 
 ## R1270
 

@@ -1,0 +1,6 @@
+# The Rust version that GitHub's machines build and test with, also for a release. It changes only here (D220).
+# On your own machine `rustup` follows this file. A Rust from elsewhere, such as Homebrew, does not.
+[toolchain]
+channel = "1.101.0"
+components = ["clippy", "rustfmt"]
+profile = "minimal"

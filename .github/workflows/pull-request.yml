@@ -1,6 +1,7 @@
 name: pull-request
 # Runs `pnpm verify`, the same as on your own machine. The branch rules ask for its result, `code / all-checks`.
-# The runner already has the Rust toolchain, with clippy and rustfmt, and Chrome for the dashboard tests.
+# `rust-toolchain.toml` names the version of Rust, and the runner loads it when it has another one. It has Chrome for the
+# dashboard tests.
 on:
   pull_request:
   # A merge queue tests each change on a branch that starts neither `pull_request` nor `push`.

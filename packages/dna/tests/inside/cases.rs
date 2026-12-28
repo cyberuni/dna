@@ -1,22 +1,21 @@
 //! The definition by hand: each row of the table of kinds, and each case that had to be decided.
 
 use crate::{
-    model::Moment,
+    model::{Moment, Next},
     world::{entry, Entry, To, World},
 };
 use dna::{
     ask::{
-        inside::{about, can_take_out, is_in, members_seen, view_of_capture, Keys},
+        inside::{about, can_take_out, is_in, members_seen, view_of_capture, Keys, Recorded},
         Refusal,
     },
     datum::{vocabulary as v, Id},
-    memory::Memory,
 };
 use std::collections::BTreeSet;
 
 /// A store with the view `main`, and one more view that is recorded there.
 fn two_views() -> (World, usize, usize) {
-    let mut world = World::new(Box::new(Memory::default()));
+    let mut world = World::in_both();
     let main = world.view(None);
     let mission = world.view(Some(main));
     (world, main, mission)
@@ -407,22 +406,128 @@ fn a_saying_goes_with_what_it_is_about() {
     assert_eq!(refused, Err(Refusal::NotHeld(world.ids[fact])));
 }
 
-/// R1200 (G8): the view of a capture that names none.
+/// Where the next capture is recorded, as the function and the model both say.
+fn recorded_in(world: &World, has_view: bool, next: &Next) -> Result<Option<usize>, ()> {
+    let ids = |those: &[usize]| -> Vec<Id> { those.iter().map(|at| world.ids[*at]).collect() };
+    let id = |at: Option<usize>| at.map(|at| world.ids[at]);
+    let told = view_of_capture(Recorded {
+        is_copy: next.is_copy,
+        named: id(next.named),
+        sets_up: &ids(&next.sets_up),
+        changes: id(next.changes),
+        erases: next.erases,
+        fixed: id(next.fixed),
+        has_view,
+    });
+    let answer = world.model.at(world.now()).view_of_next(next);
+    assert_eq!(told.clone().ok(), answer.ok().map(id));
+    assert!(told.is_ok() || told == Err(Refusal::NoView));
+    answer
+}
+
+/// R1200, R1213: a capture that the first six lines all fit. Line by line, what fits is taken from it, and the next line decides.
+/// It is so in a store with no view, with one, and with several.
 #[test]
-fn a_capture_that_names_no_view_goes_to_the_only_one() {
-    let (mut world, main, mission) = two_views();
-    let (main, mission) = (world.ids[main], world.ids[mission]);
-    assert_eq!(view_of_capture(None, &[]), Ok(None));
-    assert_eq!(view_of_capture(None, &[main]), Ok(Some(main)));
-    assert_eq!(view_of_capture(None, &[main, mission]), Err(Refusal::NoView));
-    assert_eq!(view_of_capture(Some(mission), &[main, mission]), Ok(Some(mission)));
-    // `there` has no view that is removed. One that is named is taken all the same.
-    assert_eq!(view_of_capture(Some(mission), &[main]), Ok(Some(mission)));
+fn the_first_line_that_fits_says_where_a_capture_is_recorded() {
+    let mut world = World::in_both();
+    // Any datum can stand for these views.
+    let [named, new, second, changed, fixed] = [(); 5].map(|()| world.thing(None));
+    for has_view in [false, true, true] {
+        let mut next = Next {
+            is_copy: true,
+            named: Some(named),
+            sets_up: vec![new, second],
+            changes: Some(changed),
+            erases: true,
+            fixed: Some(fixed),
+        };
+        assert_eq!(recorded_in(&world, has_view, &next), Ok(None), "a copy");
+        next.is_copy = false;
+        assert_eq!(recorded_in(&world, has_view, &next), Ok(Some(named)));
+        next.named = None;
+        assert_eq!(recorded_in(&world, has_view, &next), Ok(Some(new)));
+        next.sets_up.clear();
+        assert_eq!(recorded_in(&world, has_view, &next), Ok(Some(changed)));
+        next.changes = None;
+        assert_eq!(recorded_in(&world, has_view, &next), Ok(None), "an erasure");
+        next.erases = false;
+        assert_eq!(recorded_in(&world, has_view, &next), Ok(Some(fixed)));
+        world.view(None);
+    }
+}
+
+/// R1200 (F352, F354): a copy and an erasure that name no view are in none, and are not refused, however many views are there.
+#[test]
+fn a_copy_and_an_erasure_are_in_no_view() {
+    let mut world = World::in_both();
+    for has_view in [false, true, true] {
+        for (is_copy, erases) in [(true, false), (false, true)] {
+            let next = Next {
+                is_copy,
+                erases,
+                ..Next::default()
+            };
+            assert_eq!(recorded_in(&world, has_view, &next), Ok(None));
+        }
+        world.view(None);
+    }
+}
+
+/// R1200, R1214 (G8): the last lines. No view is taken by itself, also not the only one.
+#[test]
+fn a_capture_that_names_no_view_is_refused_when_there_is_one() {
+    let mut world = World::after_switch();
+    let plain = Next::default();
+    assert_eq!(recorded_in(&world, false, &plain), Ok(None));
+    let main = world.view(None);
+    assert_eq!(recorded_in(&world, true, &plain), Err(()));
+    let mission = world.view(Some(main));
+    assert_eq!(recorded_in(&world, true, &plain), Err(()));
+    // One that is removed is not taken by itself either. When it is named, it is taken.
+    world.say(None, &[(v::REMOVES, mission)]);
+    assert_eq!(recorded_in(&world, true, &plain), Err(()));
+    let named = Next {
+        named: Some(mission),
+        ..plain
+    };
+    assert_eq!(recorded_in(&world, true, &named), Ok(Some(mission)));
     // What was recorded in no view is in none, until somebody includes it or says something of it there.
     let loose = world.thing(None);
     for view in (0..world.ids.len()).filter(|view| *view != loose) {
         assert!(!world.sees(view, loose));
     }
+}
+
+/// R1200, R1213: a new view that becomes a part of the mission. It is recorded in itself, and the mission says apart from that
+/// that it includes the view.
+#[test]
+fn a_new_view_that_is_a_part_of_another_one_is_empty() {
+    let mut world = World::after_switch();
+    let main = world.view(None);
+    let mission = world.view(Some(main));
+    let ben = world.thing(Some(mission));
+    world.include(mission, ben);
+    let scratch = world.ids.len();
+    let typing = Entry {
+        date: None,
+        links: vec![(v::TYPED, To::New(0)), (v::TYPE, To::There(world.word(v::VIEW)))],
+    };
+    let made = world.capture(Some(scratch), &[Entry::default(), typing]);
+    assert_eq!(made[0], scratch);
+    let inclusion = world.include(mission, scratch);
+
+    // Beside the words of DNA, which are in every view, it has itself, its type, and its recording.
+    let words = 0..world.ada;
+    for at in (0..world.ids.len()).filter(|at| !words.contains(at)) {
+        assert_eq!(world.sees(scratch, at), made.contains(&at), "{at}");
+    }
+    assert!(world.sees(mission, scratch) && world.sees(mission, inclusion));
+
+    let note = world.thing(Some(scratch));
+    assert!(world.sees(scratch, note) && world.sees(mission, note));
+    let other = world.thing(Some(mission));
+    assert!(world.sees(mission, other) && !world.sees(scratch, other));
+    world.check(world.now(), &[main, mission, scratch], "a part of another one");
 }
 
 /// R1201 (G9): two sayings of one capture that are about each other.
@@ -646,6 +751,40 @@ fn dates_are_read_at_the_present_when_a_chapter_is_asked_about() {
         for moment in [today, in_story, in_chapter] {
             let seen = [tom, ann, eve, mara, ben].map(|at| world.sees_at(moment, mission, at));
             assert_eq!(seen, expected, "{moment:?}");
+        }
+    }
+}
+
+/// K61 (ask#R223): a word of a view and two removals of the story start or end at a chapter. A chapter is no date, so none of
+/// them ever holds, whatever is asked: Tom is not in, and Ann and Ben are.
+#[test]
+fn what_starts_or_ends_at_a_chapter_does_not_hold_on_dates() {
+    let (mut world, main, mission) = two_views();
+    let [tom, eve, ann, ben] = [(); 4].map(|()| world.thing(Some(main)));
+    let (story, chapters, _) = world.story(Some(main), 3);
+    for (who, role) in [(tom, v::STARTS_AT), (eve, v::ENDS_AT)] {
+        let word = [(v::VIEW, mission), (v::INCLUDES, who)];
+        world.say(
+            None,
+            &[&word[..], &[(v::CLAIMED_IN, story), (role, chapters[1])]].concat(),
+        );
+    }
+    for (who, role) in [(ann, v::STARTS_AT), (ben, v::ENDS_AT)] {
+        world.include(mission, who);
+        world.say(None, &[(v::REMOVES, who), (v::CLAIMED_IN, story), (role, chapters[1])]);
+    }
+    for chapter in [None, Some(chapters[0]), Some(chapters[1]), Some(chapters[2])] {
+        for scope in [None, Some(story)] {
+            if chapter.is_some() && scope.is_none() {
+                continue;
+            }
+            let moment = Moment {
+                scopes: [scope, None],
+                chapter,
+                ..world.now()
+            };
+            let seen = [tom, eve, ann, ben].map(|at| world.sees_at(moment, mission, at));
+            assert_eq!(seen, [false, false, true, true], "{moment:?}");
         }
     }
 }

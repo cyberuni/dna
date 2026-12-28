@@ -918,13 +918,37 @@ pub fn can_take_out(whole: &impl Whole, view: Id, id: Id) -> Result<bool, Refusa
     Ok(said.iter().any(|(parts, includes)| *includes && parts.contains(&id)))
 }
 
-/// The view that a capture is recorded in (R1200): the one that it names, also a removed one, or else the only one that is
-/// there. `None` in a store that has none. `there` has the views that are not removed.
-pub fn view_of_capture(named: Option<Id>, there: &[Id]) -> Result<Option<Id>, Refusal> {
-    match (named, there) {
-        (Some(_), _) => Ok(named),
-        (None, []) => Ok(None),
-        (None, [only]) => Ok(Some(*only)),
-        (None, _) => Err(Refusal::NoView),
+/// What decides in which view a capture is recorded.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Recorded<'c> {
+    /// It is the record of a copy.
+    pub is_copy: bool,
+    /// The view that the request itself names, also a removed one. Not the one that a new view becomes a part of.
+    pub named: Option<Id>,
+    /// The views that it sets up, in their order.
+    pub sets_up: &'c [Id],
+    /// The view that a request to change a view is about.
+    pub changes: Option<Id>,
+    pub erases: bool,
+    /// The view that is fixed for the way into DNA.
+    pub fixed: Option<Id>,
+    /// The store has a view that is not removed.
+    pub has_view: bool,
+}
+
+/// The view that a capture is recorded in, or `None` when it is recorded in none (R1200, R1213, R1214). The first line that fits
+/// decides. The withdrawal of the record of a copy goes where that record is, so whoever makes it does not ask here.
+pub fn view_of_capture(capture: Recorded) -> Result<Option<Id>, Refusal> {
+    if capture.is_copy {
+        return Ok(None);
+    }
+    let first = capture.sets_up.first().copied();
+    if let Some(view) = capture.named.or(first).or(capture.changes) {
+        return Ok(Some(view));
+    }
+    match capture.fixed {
+        _ if capture.erases => Ok(None),
+        None if capture.has_view => Err(Refusal::NoView),
+        fixed => Ok(fixed),
     }
 }

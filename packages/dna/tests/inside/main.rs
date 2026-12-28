@@ -1,4 +1,4 @@
-//! What is in a view and what is seen in it, as the new views will have it (store#K61 to K73, R1192 to R1211). Each case is
+//! What is in a view and what is seen in it, as the new views will have it (store#K61 to K73, R1192 to R1214). Each case is
 //! asked of the functions in `ask::inside`, of those in `ask::within` that find the same fast, and of the model beside this file,
 //! which shares nothing with them.
 //!

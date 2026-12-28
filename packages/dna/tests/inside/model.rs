@@ -81,6 +81,18 @@ pub struct World {
     pub all: Vec<Datum>,
 }
 
+/// The next capture, by what R1200 asks of it.
+#[derive(Clone, Default)]
+pub struct Next {
+    /// The record of a copy.
+    pub is_copy: bool,
+    pub named: Option<At>,
+    pub sets_up: Vec<At>,
+    pub changes: Option<At>,
+    pub erases: bool,
+    pub fixed: Option<At>,
+}
+
 /// A place on the timeline of a scope.
 type Placed = (Option<At>, i64);
 
@@ -723,6 +735,44 @@ impl Answers<'_> {
             self.world.named(entry, Role::Typed).contains(&at)
                 && types.iter().any(|to| self.world.all[*to].kind == Kind::WordView)
         })
+    }
+
+    /// R1200, R1213, R1214. In which view the next capture is recorded. `Err` when it is refused. A view that was corrected or merged is
+    /// one still, and only its own removal takes it away.
+    pub fn view_of_next(&self, next: &Next) -> Result<Option<At>, ()> {
+        // Lines 1 to 6.
+        if next.is_copy {
+            return Ok(None);
+        }
+        if let Some(view) = next.named {
+            return Ok(Some(view));
+        }
+        if !next.sets_up.is_empty() {
+            return Ok(Some(next.sets_up[0]));
+        }
+        if let Some(view) = next.changes {
+            return Ok(Some(view));
+        }
+        if next.erases {
+            return Ok(None);
+        }
+        if let Some(view) = next.fixed {
+            return Ok(Some(view));
+        }
+        let is_made_a_view = |view: At| {
+            self.recorded().any(|entry| {
+                let types = self.world.named(entry, Role::Type);
+                let is_typing = types.iter().any(|to| self.world.all[*to].kind == Kind::WordView);
+                is_typing && self.world.named(entry, Role::Typed).contains(&view)
+            })
+        };
+        // Lines 7 and 8.
+        let has_view = self.recorded().any(|at| is_made_a_view(at) && !self.removed[at]);
+        if has_view {
+            Err(())
+        } else {
+            Ok(None)
+        }
     }
 
     /// K65 to K71. All views at once, because they can include each other, and for each thing apart. Most things are taken out

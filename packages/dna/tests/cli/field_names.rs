@@ -241,3 +241,295 @@ fn a_name_from_before_works_as_before() {
     let told = run(&["alias", "add", "field:recorded in", &alias]);
     assert_eq!(told.status, 1, "R1293: {}", told.out);
 }
+
+/// `typed-0.1.0.dna` was written by the program of the release 0.1.0, for which `type` and `read to` were its own words.
+/// Tom is a person, has read to Ben, and has a value in the fields `due date` and `prio<`. Ben is a dog.
+struct Typed {
+    place: Place,
+    me: String,
+}
+
+impl Typed {
+    fn new() -> Self {
+        let place = Place::new();
+        let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/typed-0.1.0.dna");
+        std::fs::copy(fixture, place.store()).unwrap();
+        let me = place.json(&["view", "list"])["views"][0]["includes"][0].clone();
+        let me = me.as_str().unwrap().to_owned();
+        Typed { place, me }
+    }
+
+    fn run(&self, typed: &[&str]) -> Told {
+        self.place.run_in("chat", typed)
+    }
+
+    /// The offers of a command that is refused, or that is done.
+    fn offers(&self, typed: &[&str], status: i32) -> (String, Vec<String>) {
+        let told = self.run(typed);
+        assert_eq!(told.status, status, "{typed:?}: {}{}", told.out, told.err);
+        let offers = told.help().into_iter().map(|one| {
+            let one = one.split_once(".dna ").unwrap().1.to_owned();
+            one.replace(&format!(" --by {}", self.me), "")
+                .replace(" --view chat", "")
+        });
+        (told.out.clone(), offers.collect())
+    }
+
+    fn by(&self, typed: &[&str], status: i32) -> (String, Vec<String>) {
+        self.offers(&[typed, &["--by", &self.me]].concat(), status)
+    }
+}
+
+/// store#R1294, reach#R1281
+#[test]
+fn nobody_records_a_new_fact_in_the_type_of_dna() {
+    let ada = Ada::new();
+    ada.add(&["m1", "--alias", "m1"]);
+    let refused = ada.refused(&["fact", "add", "m1", "dna:type=person", "x=1"], "takes-no-fact");
+    assert_eq!(short(&refused), ["fact add m1 type=person x=1"], "R1281, R890");
+    let refused = ada.refused(&["fact", "change", "m1", "dna:type=person"], "takes-no-fact");
+    assert_eq!(short(&refused), ["fact add m1 type=person"], "R1281, R890");
+    let refused = ada.refused(&["datum", "add", "n", "dna:type=person"], "takes-no-fact");
+    assert_eq!(short(&refused), ["datum add n type=person"], "R1281");
+    // `type` is a field as any other, and nothing is said of the word.
+    for typed in [
+        &["fact", "add", "m1", "type=person"][..],
+        &["fact", "change", "m1", "type=dog"],
+        &["fact", "show", "m1", "type"],
+        &["datum", "search", "type=none"],
+    ] {
+        let told = ada.run(typed);
+        assert_eq!(told.status, 0, "{}", told.out);
+        assert!(!told.out.contains("dna:type"), "R1281: {typed:?}: {}", told.out);
+    }
+    let refused = ada.refused(&["fact", "change", "m1", "dna:type=person"], "takes-no-fact");
+    assert_eq!(short(&refused), ["fact change m1 type=person"], "R890");
+    let raw = |connects: Value| {
+        captured(&json!({ "by": ada.me, "datums": [{ "content": "x", "connects": connects }] }).to_string())
+    };
+    ada.refused(
+        &["do", &raw(json!({ "subject": ada.me, "field": "dna:type" }))],
+        "takes-no-fact",
+    );
+    // A typing is no fact.
+    ada.done(&["do", &raw(json!({ "typed": ada.me, "type": ada.me }))]);
+}
+
+/// store#R1294, reach#R1281
+#[test]
+fn an_old_fact_in_the_type_of_dna_is_shown_and_removed_and_not_changed() {
+    let old = Typed::new();
+    let (shown, _) = old.offers(&["fact", "show", "tom", "dna:type"], 0);
+    assert!(shown.contains("person"), "R1294: {shown}");
+    let (found, _) = old.offers(&["datum", "search", "dna:type=person"], 0);
+    assert!(found.contains("Tom"), "R1294: {found}");
+    let (_, offers) = old.offers(&["datum", "search", "type=person"], 0);
+    assert!(
+        offers.contains(&"datum search dna:type=person".into()),
+        "R1281: {offers:?}"
+    );
+    let (_, offers) = old.offers(&["datum", "search", "type=cat"], 0);
+    assert!(!offers.concat().contains("dna:type"), "R1281: {offers:?}");
+    let (_, offers) = old.offers(&["fact", "show", "tom", "type"], 1);
+    assert_eq!(offers[0].split(' ').next_back(), Some("dna:type"), "R1281: {offers:?}");
+
+    let facts = old.place.json_in("chat", &["fact", "show", "tom", "dna:type"]);
+    let fact = facts["state"][0]["facts"][0]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{facts}"))
+        .to_owned();
+    let tom = old.place.json_in("chat", &["alias", "show", "tom"])["datum"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (_, offers) = old.by(&["fact", "correct", &fact, "pirate"], 1);
+    assert_eq!(offers, [format!("fact add {tom} type=pirate")], "R1294, R1281");
+    let edit =
+        json!({ "do": "edit", "fact": fact, "content": "pirate", "meaning": "happened", "by": old.me, "view": "chat" });
+    let told = old.run(&["do", &edit.to_string()]);
+    assert!(
+        told.status == 1 && told.out.contains("takes-no-fact"),
+        "R1294: {}{}",
+        told.out,
+        told.err
+    );
+
+    let (said, offers) = old.by(&["fact", "add", "tom", "type=pilot"], 0);
+    assert!(said.contains("from an older DNA"), "R1281: {said}");
+    assert!(
+        offers.contains(&format!("fact show {tom} dna:type")),
+        "R1281: {offers:?}"
+    );
+    old.by(&["fact", "remove", "tom", "dna:type"], 0);
+    let (said, _) = old.by(&["fact", "change", "tom", "type=pirate"], 0);
+    assert!(!said.contains("dna:type"), "R1281: {said}");
+    old.by(&["datum", "erase", "ben", "--field", "dna:type", "--yes"], 0);
+}
+
+/// reach#R1011, R1031, R1281: what 0.1.0 wrote is used as it was, and what 0.1.0 called a word is told by its name of
+/// today.
+#[test]
+fn a_store_of_0_1_0_keeps_its_fields_and_tells_the_words_of_today() {
+    let old = Typed::new();
+    old.by(&["fact", "change", "tom", "due date=monday"], 0);
+    old.by(&["datum", "add", "Task", "Due Date=friday"], 0);
+    let (_, offers) = old.by(&["fact", "edit", "tom", "due date", "sunday"], 2);
+    assert_eq!(offers[0], "fact change tom 'due date=sunday'", "R890");
+    let (shown, _) = old.offers(&["fact", "show", "tom", "dna:read_to"], 0);
+    assert!(shown.contains("ben"), "K74: {shown}");
+    let tom = old.place.json_in("chat", &["alias", "show", "tom"])["datum"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (said, offers) = old.by(&["fact", "change", "tom", "read to=x", "due date=never"], 1);
+    assert!(said.contains("dna:read_to"), "R1281: {said}");
+    assert_eq!(
+        offers,
+        [format!("fact change {tom} dna:read_to=x 'due date=never'")],
+        "R1281, R890"
+    );
+    let (said, offers) = old.offers(&["fact", "show", "tom", "read to"], 1);
+    assert!(
+        said.contains("dna:read_to") && offers[0].ends_with("dna:read_to"),
+        "R1281: {said}"
+    );
+    let (said, offers) = old.by(&["fact", "remove", "tom", "read to"], 1);
+    assert!(said.contains("dna:read_to"), "R1281: {said}");
+    assert_eq!(offers, [format!("fact show {tom} dna:read_to")], "R1281");
+    let (_, offers) = old.offers(&["datum", "search", "read to=ben"], 0);
+    assert!(
+        offers.contains(&"datum search dna:read_to=ben".into()),
+        "R1281: {offers:?}"
+    );
+}
+
+/// reach#R1281: each `field=value` by its own rule.
+#[test]
+fn a_value_for_a_word_of_dna_is_offered_by_what_that_field_holds() {
+    let ada = Ada::new();
+    ada.add(&["Ben"]);
+    let m1 = ada.add(&["m1", "status=open"]);
+    let refused = ada.refused(&["fact", "change", "m1", "mentions=@Ben", "status=done"], "no-fact");
+    assert_eq!(
+        short(&refused),
+        [
+            format!("fact add {m1} dna:mentions=@Ben"),
+            "fact change m1 status=done".into()
+        ],
+        "R1281"
+    );
+    ada.follow_all(&ada.run(&["fact", "change", "m1", "mentions=@Ben", "status=done"]));
+    let refused = ada.refused(&["fact", "correct", "m1", "name=M"], "no-fact");
+    assert!(
+        refused["message"]
+            .as_str()
+            .unwrap()
+            .contains("this thing is called \"m1\""),
+        "R1281: {refused}"
+    );
+    assert_eq!(short(&refused), [format!("fact correct {m1} dna:name=M")], "R1281");
+    let refused = ada.refused(&["datum", "add", "m2", "name=Tom", "due date=friday"], "not-a-name");
+    assert_eq!(
+        short(&refused),
+        ["datum add m2 dna:name=Tom due_date=friday"],
+        "R1281, R1031"
+    );
+    // Also when something else was wrong with the command.
+    let refused = ada.refused(&["fact", "add", "m1", "name=M", "with=@nobody"], "not-named");
+    let last = short(&refused).pop().unwrap();
+    assert_eq!(last, "fact add m1 with=@@nobody", "R1281, R1042: {refused}");
+    assert!(
+        short(&refused).contains(&format!("fact change {m1} dna:name=M")),
+        "R1281: {refused}"
+    );
+}
+
+/// reach#R1042: a name that only DNA may have is not offered to be added.
+#[test]
+fn a_link_to_a_name_of_dna_offers_no_new_datum() {
+    let ada = Ada::new();
+    ada.add(&["m1"]);
+    let refused = ada.refused(&["fact", "add", "m1", "about=@dna:date"], "not-named");
+    assert_eq!(short(&refused), ["fact add m1 about=@@dna:date"], "R1042");
+    let refused = ada.refused(&["fact", "add", "m1", "about=@date"], "not-named");
+    assert_eq!(short(&refused), ["datum add date", "fact add m1 about=@@date"], "R1042");
+}
+
+/// reach#R1075
+#[test]
+fn a_search_keeps_comparisons_and_ranges_for_later() {
+    let ada = Ada::new();
+    ada.add(&["m1", "due=..2026", "note=<todo>", "path=../src", "--alias", "a..b"]);
+    let kept = |typed: &[&str], offers: &[&str]| {
+        let all = [&["datum", "search"][..], typed].concat();
+        ada.not_understood(&all);
+        let told = ada.run(&all);
+        let found: Vec<String> = told
+            .help()
+            .iter()
+            .map(|one| one.split_once(".dna ").unwrap().1.replace(" --view chat", ""))
+            .collect();
+        assert_eq!(found, offers, "R1075: {typed:?}: {}", told.out);
+        ada.follow_all(&told);
+    };
+    kept(&["1 < prio < 3"], &["datum search -- '1 < prio < 3'"]);
+    kept(&["prio<=3"], &["datum search -- 'prio<=3'"]);
+    kept(&["m1", "prio>3"], &["datum search m1 -- 'prio>3'"]);
+    kept(
+        &["due=..2026"],
+        &["datum search -- due=..2026", "datum search 'due=\"..2026\"'"],
+    );
+    kept(
+        &["due=2026..2027", "m1"],
+        &[
+            "datum search m1 -- due=2026..2027",
+            "datum search 'due=\"2026..2027\"' m1",
+        ],
+    );
+    kept(
+        &["due=2026.."],
+        &["datum search -- due=2026..", "datum search 'due=\"2026..\"'"],
+    );
+    kept(
+        &["a<b", "path=../src"],
+        &[
+            "datum search -- 'a<b' path=../src",
+            "datum search 'path=\"../src\"' -- 'a<b'",
+        ],
+    );
+    for (typed, finds) in [
+        (&["due=\"..2026\""][..], true),
+        (&["path=\"../src\""], true),
+        (&["note=<todo>"], true),
+        (&["dna:alias=a..b"], true),
+        (&["note=Wait..."], false),
+        (&["--", "prio<=3"], false),
+    ] {
+        let told = ada.done(&[&["datum", "search"][..], typed].concat());
+        assert_eq!(told.contains("m1"), finds, "R1075: {typed:?}: {told}");
+    }
+    // What names nothing is offered as words after `--`.
+    let told = ada.run(&["datum", "show", "a < b"]);
+    assert!(
+        told.out.contains("datum search --view chat -- 'a < b'"),
+        "R1075: {}",
+        told.out
+    );
+
+    let old = Typed::new();
+    let field = old.place.json_in("chat", &["alias", "show", "field:prio<"])["datum"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let (_, offers) = old.offers(&["datum", "search", "prio<=3"], 2);
+    assert_eq!(
+        offers,
+        [
+            "datum search -- 'prio<=3'".to_owned(),
+            format!("datum search {field}=3")
+        ],
+        "R1075"
+    );
+    let (found, _) = old.offers(&["datum", "search", &format!("{field}=3")], 0);
+    assert!(found.contains("Tom"), "R1075: {found}");
+}

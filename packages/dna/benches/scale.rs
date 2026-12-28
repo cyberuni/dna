@@ -8,6 +8,7 @@
 //! cargo bench --bench scale -- check <folder>
 //! cargo bench --bench scale -- linked <folder> [datums]
 //! cargo bench --bench scale -- search <folder> [datums] [dna]   # with a program: also as commands, through its service
+//! cargo bench --bench scale -- fields <folder> [fields] [facts in each]
 //! cargo bench --bench scale -- remove <folder> <spread|newest> [things]     # in the store of `search`
 //! cargo bench --bench scale -- compare <folder> <dna> <other dna>           # the same commands, by turns
 //! ```
@@ -57,6 +58,7 @@ fn main() {
     let number = |at: usize, or: usize| args.get(at).map_or(or, |arg| arg.parse().expect("a number"));
     match args[..] {
         ["load", folder, ..] => load(Path::new(folder), number(2, 10_000_000)),
+        ["fields", folder, ..] => fields(Path::new(folder), number(2, 1000), number(3, 1000)),
         ["ask", folder] => ask(Path::new(folder)),
         ["capture", folder, ..] => capture(Path::new(folder), number(2, 1), number(3, 60)),
         ["burst", folder, ..] => burst(Path::new(folder), number(2, 60)),
@@ -1125,6 +1127,101 @@ fn search(folder: &Path, count: usize, program: Option<&str>) {
     }
     let mut stop = Command::new(program);
     drop(stop.args(["service", "stop"]).env("DNA_STORE", file(folder)).output());
+}
+
+/// Lists the fields of a store with many, each with many facts (ask#R1331), and asks who recorded something (ask#R1330).
+fn fields(folder: &Path, count: usize, facts: usize) {
+    fs::create_dir_all(folder).unwrap();
+    if !file(folder).exists() {
+        let (mut loader, view) = started(folder);
+        let all: Vec<Id> = (0..count)
+            .map(|at| {
+                let text = NewDatum::saying(format!("field:f{at}").as_str());
+                let alias = NewDatum::new().link(v::ALIAS, Ref::New(1)).link(v::OF, Ref::New(0));
+                let what = NewDatum::fact(Ref::New(0), v::DESCRIPTION).with("What it is for, in one sentence");
+                loader.put(vec![NewDatum::saying(format!("f{at}").as_str()), text, alias, what])
+            })
+            .collect();
+        for at in 0..facts {
+            for part in all.chunks(20) {
+                let mut thing = vec![
+                    NewDatum::new(),
+                    NewDatum::fact(Ref::New(0), v::NAME).with(format!("Thing {at}").as_str()),
+                ];
+                thing.extend(
+                    part.iter()
+                        .map(|field| NewDatum::fact(Ref::New(0), *field).with(at as i64)),
+                );
+                loader.put(thing);
+            }
+        }
+        loader.flush();
+        keep(folder, &HashMap::from([("fields".into(), vec![view, all[0]])]));
+    }
+    let store = Sqlite::open(&file(folder)).unwrap();
+    println!("{} datums", minted(store.last().unwrap().unwrap().id));
+    let mark = store.marks().unwrap()[0].1.clone();
+    let whole: Vec<String> = kept(folder)["fields"].iter().map(|id| format!("{mark}/{id}")).collect();
+    let [view, field] = &whole[..] else {
+        panic!("the names are not whole")
+    };
+    let by = store.last().unwrap().unwrap().by;
+    let by = format!("{mark}/{}", minted(by));
+    let questions = [
+        (
+            "30 of the view",
+            format!(r#""do": "fields", "most": 30, "asked": {{"view": "{view}"}}"#),
+            20,
+        ),
+        (
+            "100 of the view",
+            format!(r#""do": "fields", "asked": {{"view": "{view}"}}"#),
+            20,
+        ),
+        (
+            "30 of the store",
+            r#""do": "fields", "most": 30, "asked": {"all": true}"#.into(),
+            20,
+        ),
+        (
+            "1,000 of the view",
+            format!(r#""do": "fields", "most": 1000, "asked": {{"view": "{view}"}}"#),
+            3,
+        ),
+        (
+            "one field",
+            format!(r#""do": "fields", "field": "{field}", "asked": {{"view": "{view}"}}"#),
+            20,
+        ),
+        (
+            "what somebody recorded",
+            format!(
+                r#""do": "search", "facts": [{{"field": "dna:by", "value": "{by}"}}], "asked": {{"view": "{view}"}}"#
+            ),
+            20,
+        ),
+    ];
+    for (label, asked, times) in questions.iter().rev() {
+        let request: api::Request = serde_json::from_str(&format!("{{{asked}}}")).unwrap();
+        let mut found = String::new();
+        let took = (0..*times).map(|_| {
+            let begun = Instant::now();
+            let answer = store.at_one_moment(|store| api::read(store, &request, START)).unwrap();
+            let answer = serde_json::to_value(answer.unwrap()).unwrap();
+            let took = begun.elapsed();
+            found = match answer["answers"][0].is_null() {
+                true => format!("count: {}", answer["count"]),
+                false => format!(
+                    "{}, all: {}",
+                    answer["answers"][0]["count"], answer["answers"][0]["counted_all"]
+                ),
+            };
+            took
+        });
+        let took: Vec<Duration> = took.collect();
+        println!("first {:?}", took[0]);
+        told(label, took, &found);
+    }
 }
 
 /// Removes many things of the store that `search` made: the newest, or as many evenly spread.

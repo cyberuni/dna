@@ -1,7 +1,7 @@
 //! What is kept to find datums by their words: an index in SQLite that keeps no text, fed with the words as DNA splits
 //! them. It only proposes. A store whose datums were captured before it had one is prepared in steps.
 
-use super::{number, number_if_any, stored::stored, Sqlite, DROPPED, TEXT};
+use super::{number, stored::stored, Sqlite, DROPPED, TEXT};
 use crate::{
     ask::{
         words::{self, form, split},
@@ -341,17 +341,12 @@ impl Sqlite {
         if missing == 0 {
             return Ok(());
         }
-        // Who recorded each comes with it, which costs far less than to ask for it one datum at a time.
-        let sql = format!(
-            "select rowid, (select \"by\" from recording where recording.id >= words.rowid order by recording.id limit 1)
-             from words where words match ?1 and {range} limit ?4"
-        );
+        let sql = format!("select rowid from words where words match ?1 and {range} limit ?4");
         let mut find = self.file.prepare_cached(&sql)?;
         let certain = is_exact(words);
         let proposed = find.query_map(params![expression(words), from, to, missing], |row| {
             Ok(Proposed {
                 datum: number(row, 0)?,
-                by: number_if_any(row, 1)?,
                 certain,
             })
         })?;
@@ -381,7 +376,6 @@ impl Sqlite {
             if words.held_by(&row.get::<_, String>(1)?) {
                 found.push(Proposed {
                     datum: number(row, 0)?,
-                    by: None,
                     certain: true,
                 });
             }

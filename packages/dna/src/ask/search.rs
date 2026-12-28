@@ -484,9 +484,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         // An alias leads by what connects it, so there is no short way. A fact with the same text is none (R1064).
         let may_be_plain = !matches!(part, Part::Alias(_));
         for (one, told) in proposed.iter().zip(self.network.telling(proposed)?) {
-            let by = told.by.or(one.by);
             // When nothing bears on it, it holds, so only this is asked.
-            if !self.is_given_by(one.datum, by)? {
+            if !self.is_given(one.datum)? {
                 continue;
             }
             if let Some((thing, is_name)) = told
@@ -881,7 +880,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 }
                 Part::Kept(_) => datum.one(v::DERIVED_FROM).is_some(),
             });
-            Ok(may_fit && self.says(id, None, history, scope)?.is_some())
+            Ok(may_fit && self.says(id, history, scope)?.is_some())
         })
     }
 }
@@ -1003,11 +1002,7 @@ pub fn is_equal(one: &Content, other: &Content) -> bool {
 }
 
 fn unsure(datum: Id) -> Proposed {
-    Proposed {
-        datum,
-        by: None,
-        certain: false,
-    }
+    Proposed { datum, certain: false }
 }
 
 /// The number that a text is, when it is written as DNA writes that number.

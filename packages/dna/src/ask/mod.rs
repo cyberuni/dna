@@ -125,8 +125,6 @@ pub struct Linking {
 /// What a store can tell at once of a datum and of what it tells of.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Telling {
-    /// Who recorded it, when that is at hand.
-    pub by: Option<Id>,
     /// The one thing that the datum tells of, and whether it says what that is called. It is given only when nothing in the
     /// store bears on whether either of them holds, but who recorded the datum and when. Either the datum is a plain fact
     /// (`Linking::is_plain`) about a datum that connects nothing, or it connects nothing itself, and nothing connects it as
@@ -295,11 +293,7 @@ pub trait Network {
                 Is::Datum(to) => one.connects(Some(v::VALUE), *to),
             });
             if fits {
-                found.push(Proposed {
-                    datum,
-                    by: None,
-                    certain: false,
-                });
+                found.push(Proposed { datum, certain: false });
             }
         }
         Ok(found)

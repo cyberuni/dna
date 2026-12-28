@@ -9,16 +9,13 @@ use std::{
 
 /// The most datums that hold every word and are no match, after which one part of one scope ends.
 const LOOKED_AT: usize = 10_000;
-/// The most datums that are first taken from the store. A store may gather all that hold the words each time it is asked,
-/// so a part that needs more takes all it may look at, at once.
+/// Dropped facts that are read together.
 const AT_ONCE: usize = 1000;
 
 /// A datum that a store proposes for some words.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Proposed {
     pub datum: Id,
-    /// Who recorded it, where the store has that at hand.
-    pub by: Option<Id>,
     /// The store knows that its text holds the words, so nobody has to look.
     pub certain: bool,
 }
@@ -117,14 +114,15 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             false => after,
         };
         let (mut taken, mut others) = (last, 0);
-        // Room for some that are no match, so that most parts need one asking.
-        let mut at_once = most.saturating_mul(2).saturating_add(1).clamp(16, AT_ONCE);
+        // A store may gather all that hold the words each time it is asked, which costs more than to give them. So all that a
+        // part may look at are taken at once, and one more, which shows that some are left.
+        let at_once = most.saturating_add(LOOKED_AT + 1);
         loop {
             let proposed = self.network.holding(words, taken, way, at_once)?;
             let is_end = proposed.len() < at_once;
             taken = proposed.last().map(|one| one.datum).or(taken);
             let mut proposed = proposed.into_iter().peekable();
-            while let Some(Proposed { datum: id, by, certain }) = proposed.next() {
+            while let Some(Proposed { datum: id, certain }) = proposed.next() {
                 if id > self.cut {
                     return Ok(part);
                 }
@@ -137,7 +135,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                 if holds {
                     // Whatever follows a part that is full only shows that there is more.
                     let is_full = part.matches.len() == most;
-                    let said = self.says(id, by, corrected_too, scope)?;
+                    let said = self.says(id, corrected_too, scope)?;
                     match said.map(|said| wanted(said).map(|is| is.then_some(said))).transpose()? {
                         Some(Some(_)) if is_full => {
                             part.next = last;
@@ -161,8 +159,6 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             if is_end {
                 return Ok(part);
             }
-            // A part that the first datums did not fill may have to pass over many.
-            at_once = LOOKED_AT + 1;
         }
     }
 
@@ -266,7 +262,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
     ) -> Result<Found, Refusal> {
         let holds = |id: Id| -> Result<bool, Refusal> {
             let says = |content: Option<&Content>| matches!(content, Some(Content::Text(text)) if words.held_by(text));
-            Ok(says(self.held(id)?.content()) && self.says(id, None, false, scope)?.is_some())
+            Ok(says(self.held(id)?.content()) && self.says(id, false, scope)?.is_some())
         };
         let group = self.group(words, datum, scope, groups)?;
         // Those that are listed as this one. A datum that was merged into two is listed as one of them only.
@@ -335,17 +331,11 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
     }
 
     /// Whether a datum is a match, as far as its words go, and then whether it is corrected or removed.
-    pub(super) fn says(
-        &self,
-        id: Id,
-        by: Option<Id>,
-        corrected_too: bool,
-        scope: Option<Id>,
-    ) -> Result<Option<Said>, Refusal> {
+    pub(super) fn says(&self, id: Id, corrected_too: bool, scope: Option<Id>) -> Result<Option<Said>, Refusal> {
         if corrected_too {
             self.for_history();
         }
-        if !self.is_given_by(id, by)? {
+        if !self.is_given(id)? {
             return Ok(None);
         }
         let corrected = self.is_corrected(id)?;
@@ -366,7 +356,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
 
     /// Whether some dropped fact would be a match if it held the words. DNA no longer has its words.
     fn would_have_held(&self, corrected_too: bool, scope: Option<Id>) -> Result<bool, Refusal> {
-        self.dropped_that(|id| Ok(self.says(id, None, corrected_too, scope)?.is_some()))
+        self.dropped_that(|id| Ok(self.says(id, corrected_too, scope)?.is_some()))
     }
 
     /// Whether some dropped fact that was recorded by the chosen point is as asked.

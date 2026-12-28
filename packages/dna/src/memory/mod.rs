@@ -315,11 +315,7 @@ impl Network for Memory {
                 && matches!(datum.content(), Some(Content::Text(said)) if words.held_by(said))
         };
         let found = self.datums.values().filter(says).map(|datum| datum.id).collect();
-        let proposed = |datum| Proposed {
-            datum,
-            by: None,
-            certain: false,
-        };
+        let proposed = |datum| Proposed { datum, certain: false };
         Ok(way
             .part(found, after, most, Id::cmp)?
             .into_iter()

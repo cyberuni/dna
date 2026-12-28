@@ -46,7 +46,6 @@ enum Became {
     Gone,
     /// It starts later.
     NotYet,
-    NotCounted,
     Unplaced,
 }
 
@@ -61,7 +60,6 @@ impl Became {
             Became::Ended => "ended",
             Became::Gone => "gone",
             Became::NotYet => "not-yet",
-            Became::NotCounted => "not-counted",
             Became::Unplaced => "unplaced",
         }
     }
@@ -91,28 +89,6 @@ struct Row {
     stale: Option<stale::Told>,
 }
 
-/// What a row is read with.
-struct Question {
-    asked: Value,
-    /// Those whose datums count, or none for everyone.
-    counted: Option<HashSet<String>>,
-}
-
-impl Question {
-    /// Who counts in the question, and the scopes that it is about.
-    fn of(names: &Names<'_>, asked: &Value) -> Result<Self, Stop> {
-        let counted = match &asked["only"] {
-            Value::String(_) => None,
-            Value::Array(only) => Some(only.iter().filter_map(|one| one.as_str().map(Into::into)).collect()),
-            _ => Some(names.counted()?.into_iter().collect()),
-        };
-        Ok(Question {
-            asked: asked.clone(),
-            counted,
-        })
-    }
-}
-
 /// The past of a thing, or of one field of it.
 struct Recalled {
     rows: Vec<Row>,
@@ -127,12 +103,12 @@ struct Recalled {
 fn recalled(
     cli: &Cli<'_>,
     names: &Names<'_>,
-    question: &Question,
+    asked: &Value,
     thing: &str,
     field: Option<&str>,
     words: &[String],
 ) -> Result<Recalled, Stop> {
-    let mut history = History::read(names, thing, field, None, question)?;
+    let mut history = History::read(names, thing, field, None, asked)?;
     let mut fields = history.fields();
     if let Some(field) = field {
         let listed = fields.pop().map(|(_, listed)| listed).unwrap_or_default();
@@ -150,7 +126,7 @@ fn recalled(
         }
         rows.extend(of_field);
     }
-    tell_stale(names, &question.asked, &mut rows)?;
+    tell_stale(names, asked, &mut rows)?;
     let empty = (!nothing.is_empty()).then(|| format!("0 facts hold in {} for {:?}", nothing.join(", "), words[0]));
     Ok(Recalled {
         rows,
@@ -242,8 +218,7 @@ pub fn table(
 ) -> Result<Table, Stop> {
     let most = |count: usize| if cli.out.full { count } else { count.min(SHOWN) };
     if history {
-        let question = Question::of(names, asked)?;
-        let told = recalled(cli, names, &question, thing, None, &[typed.to_owned()])?;
+        let told = recalled(cli, names, asked, thing, None, &[typed.to_owned()])?;
         let first = &told.rows[..most(told.rows.len())];
         let shown = match cli.out.is_json() {
             true => vec![],
@@ -316,27 +291,29 @@ fn told_in(chain: &[Value], asked: &Value) -> Value {
 
 /// One fact and what became of it, as JSON has it.
 pub fn row_of(names: &Names<'_>, asked: &Value, datum: &Value) -> Result<Value, Stop> {
-    let mut question = Question::of(names, asked)?;
-    Ok(Row::of(names, &mut question, datum, false)?.rows[0].detail(true))
+    Ok(Row::of(names, asked, datum, false)?.rows[0].detail(true))
 }
 
 impl Row {
     /// The row of one fact, in its own scope, and with `past` those of the facts that gave way to it.
-    fn of(names: &Names<'_>, question: &mut Question, datum: &Value, past: bool) -> Result<Recalled, Stop> {
+    fn of(names: &Names<'_>, asked: &Value, datum: &Value, past: bool) -> Result<Recalled, Stop> {
         let id = datum["id"].as_str().unwrap_or_default().to_owned();
         let chain = replaced_by(names, datum)?;
-        let scope = told_in(&chain, &question.asked);
+        let scope = told_in(&chain, asked);
         let thing = first(datum, "subject").unwrap_or_default();
         let field = first(datum, "field").unwrap_or_default();
+        let mut its_own = asked.clone();
         if !scope.is_null() {
-            question.asked["scopes"] = json!([scope]);
-        } else if !question.asked["scopes"].is_null() {
+            its_own["scopes"] = json!([scope]);
+        } else if !asked["scopes"].is_null() {
             // A fact of no scope is told as it is there, whatever scope was named.
-            question.asked["scopes"] = json!([null]);
+            its_own["scopes"] = json!([null]);
         }
+        // Whom `--only` names filters the facts that gave way to this one, and never the fact itself (ask#R239).
+        let people = its_own.as_object_mut().and_then(|asked| asked.shift_remove("only"));
         // The past of one fact can lie anywhere in the field. Without it, that fact is enough.
         let only = [id.as_str()];
-        let mut history = History::read(names, thing, Some(field), (!past).then_some(&only[..]), question)?;
+        let mut history = History::read(names, thing, Some(field), (!past).then_some(&only[..]), &its_own)?;
         // Only that field was asked for.
         let listed = history.fields().pop().map(|(_, listed)| listed).unwrap_or_default();
         let is_listed: HashSet<&String> = listed.iter().collect();
@@ -354,10 +331,12 @@ impl Row {
                     }
                 }
                 let mut rows = history.rows(&listed)?;
-                rows.retain(|row| wanted.contains(&row.fact));
+                let people = people.as_ref().and_then(Value::as_array);
+                let is_theirs = |row: &Row| row.fact == id || people.is_none_or(|people| people.contains(&row.by));
+                rows.retain(|row| wanted.contains(&row.fact) && is_theirs(row));
                 rows
             }
-            false => vec![history.unlisted(datum, &chain, question)?],
+            false => vec![history.unlisted(datum, &chain, &its_own)?],
         };
         Ok(Recalled {
             rows,
@@ -510,6 +489,9 @@ impl Show {
         if held == 0 && count > 0 && counted_all {
             listing.put("holding", none);
         }
+        if !strings(&answer["not_in_view"]).is_empty() {
+            cli.tell_outside_of_view(names, thing, &mut listing)?;
+        }
         if dropped {
             listing.put("history_dropped", true);
         }
@@ -538,13 +520,12 @@ impl Show {
         thing: &str,
         field: Option<&str>,
     ) -> Result<(), Stop> {
-        let question = Question::of(names, asked)?;
         let Recalled {
             rows,
             dropped,
             empty,
             also_in,
-        } = recalled(cli, names, &question, thing, field, &self.words)?;
+        } = recalled(cli, names, asked, thing, field, &self.words)?;
         let none = match self.words.get(1) {
             Some(field) => format!("0 facts of {field:?} about {:?}", self.words[0]),
             None => format!("0 facts about {:?}", self.words[0]),
@@ -578,13 +559,12 @@ impl Show {
         let scope = told_in(&chain, asked);
         let thing = first(&datum, "subject").unwrap_or_default().to_owned();
         let field = first(&datum, "field").unwrap_or_default().to_owned();
-        let mut question = Question::of(names, asked)?;
         // A fact is shown in its own scope, whichever was typed.
         let scopes = match scope.as_str() {
             Some(scope) => vec![scope.to_owned()],
             None => self.asked.scopes.clone(),
         };
-        let Recalled { mut rows, dropped, .. } = Row::of(names, &mut question, &datum, self.history)?;
+        let Recalled { mut rows, dropped, .. } = Row::of(names, asked, &datum, self.history)?;
         tell_stale(names, asked, &mut rows)?;
         let into: Vec<String> = rows.iter().flat_map(|row| row.became.replacements().to_vec()).collect();
         let mut next = vec![match self.history {
@@ -895,13 +875,13 @@ impl<'n, 'a> History<'n, 'a> {
         thing: &str,
         field: Option<&str>,
         only: Option<&[&str]>,
-        question: &Question,
+        asked: &Value,
     ) -> Result<Self, Stop> {
         let mut history = History {
             gathered: Gathered::of(names),
             dropped: false,
             also_in: vec![],
-            asked: question.asked.clone(),
+            asked: asked.clone(),
         };
         let mut roles = vec!["starts at", "ends at"];
         // Only the past of one fact is told by what it followed.
@@ -910,7 +890,7 @@ impl<'n, 'a> History<'n, 'a> {
         }
         let answer = names.ask(&json!({
             "do": "state", "thing": thing, "field": field, "others_too": true, "scopes_too": only.is_none(),
-            "only": only, "takes_over": roles, "asked": question.asked,
+            "only": only, "takes_over": roles, "asked": asked,
         }))?;
         history.also_in = scopes_of(&answer);
         for state in answer["state"].as_array().into_iter().flatten() {
@@ -923,7 +903,7 @@ impl<'n, 'a> History<'n, 'a> {
                     { "role": "subject", "to": thing },
                     { "role": "field", "to": state["field"] },
                 ]);
-                let mut asked = question.asked.clone();
+                let mut asked = asked.clone();
                 asked["scopes"] = json!([state["scope"]]);
                 let answer = names.ask(&json!({ "do": "connecting", "connects": connects, "asked": asked }))?;
                 let doubted = strings(&state["total_in_doubt_because_of"]);
@@ -959,7 +939,7 @@ impl<'n, 'a> History<'n, 'a> {
             }
         }
         history.gathered.what_became()?;
-        history.gathered.who_removed(&question.asked)?;
+        history.gathered.who_removed(asked)?;
         Ok(history)
     }
 
@@ -1093,18 +1073,13 @@ impl<'n, 'a> History<'n, 'a> {
     }
 
     /// The row of one fact that no history lists, and why it does not.
-    fn unlisted(&mut self, datum: &Value, chain: &[Value], question: &Question) -> Result<Row, Stop> {
+    fn unlisted(&mut self, datum: &Value, chain: &[Value], asked: &Value) -> Result<Row, Stop> {
         let id = datum["id"].as_str().unwrap_or_default().to_owned();
         let by = datum["recording"]["by"].clone();
         let from = match chain.iter().find_map(|one| first(one, "starts at")) {
             Some(point) => self.gathered.date(point)?,
             None => None,
         };
-        let counted = question
-            .counted
-            .as_ref()
-            .is_none_or(|counted| by.as_str().is_some_and(|by| counted.contains(by)));
-        let became = if counted { Became::Gone } else { Became::NotCounted };
         Ok(Row {
             fact: id,
             field: first(datum, "field").unwrap_or_default().to_owned(),
@@ -1113,8 +1088,8 @@ impl<'n, 'a> History<'n, 'a> {
             from,
             until: None,
             removed_by: None,
-            became,
-            scope: told_in(chain, &question.asked),
+            became: Became::Gone,
+            scope: told_in(chain, asked),
             marks: shown::marks(datum),
             stale: None,
         })
@@ -1252,6 +1227,10 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: Option<&str>, account: Account<'
             answer["facts_about_it"] = about_it.into();
         }
         answer["also_holds_in"] = also_in.into();
+        let outside = names.not_in_view(&[of.0.to_owned()])?;
+        if !outside.is_empty() {
+            answer["not_in_view"] = outside.into();
+        }
         let ids = identities(&answer);
         cli.name_all(names, &mut answer, &ids)?;
         cli.out.json(&answer);
@@ -1282,6 +1261,7 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: Option<&str>, account: Account<'
         listing.put("more", true);
         listing.steps.again_full(view);
     }
+    cli.tell_outside_of_view(names, of.0, &mut listing)?;
     for words in next {
         listing.steps.command(&words, view);
     }

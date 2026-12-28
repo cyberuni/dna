@@ -223,7 +223,7 @@ pub struct Add {
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
-    /// The view in use, by name or identity. The only view of a store needs no name
+    /// The view in use, by name or identity
     #[arg(long, env = "DNA_VIEW")]
     pub view: Option<String>,
 }
@@ -466,17 +466,9 @@ impl Add {
             &mut answer,
         ));
         if !kept.is_empty() {
-            let counts = names.included().unwrap_or_default().contains(&by);
-            links::tell_could(
-                cli,
-                &names,
-                &kept,
-                (&self.by, counts),
-                &mut lead,
-                &mut answer,
-                &mut steps,
-            )?;
+            links::tell_could(cli, &names, &kept, &self.by, &mut lead, &mut answer, &mut steps)?;
         }
+        cli.tell_entered(&names, &mut lead, &mut answer);
         if !notes.is_empty() {
             let note = notes.join(". ");
             lead.push(("note", note.clone().into()));

@@ -684,8 +684,6 @@ export interface Answers {
 		/** How many facts link to it. */
 		linked_by_count: number
 		linked_by_counted_all: boolean
-		/** False when the view does not count who removed it, so that nothing changed there. */
-		counts_here: boolean
 		point: Id
 		at: string
 	} & Named

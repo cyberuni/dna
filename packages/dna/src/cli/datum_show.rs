@@ -8,7 +8,7 @@ use super::{
     },
     links::{self, MOST_OFFERED},
     names::{is_identity, no_view, Names},
-    run::{identities, Cli, Stop, Told, LISTED, SHOWN},
+    run::{hides_members, identities, tell_outside, Cli, Stop, Told, LISTED, SHOWN},
     shown::{self, Shown},
     stale,
     steps::{self, Word, FIELD, IDENTITY, VALUE},
@@ -499,6 +499,8 @@ impl Show {
                 .filter(|members| members.count > 0 || !members.counted_all),
             false => None,
         };
+        let of_it = json!({ "do": "members", "set": id, "part": { "most": 1 }, "asked": reading.asked });
+        let hides_members = hides_members(&names.ask(&of_it)?);
         let derived = match reading.asked["at"].is_null() {
             true => {
                 let all = reading.derived(false)?;
@@ -524,6 +526,7 @@ impl Show {
             facts: table,
             tables,
             members,
+            hides_members,
             is_fact,
             derived,
         };
@@ -680,6 +683,7 @@ impl Show {
                 },
             );
         }
+        cli.tell_outside_of_view(names, &reading.id, &mut told)?;
         let typed = names.said(&reading.id);
         let mut is_cut = false;
         if let Some(count) = merged_count {
@@ -746,6 +750,9 @@ impl Show {
         }
         if let Some(members) = &all.members {
             told.put("members", members.told());
+        }
+        if all.hides_members {
+            tell_outside(reading.names, cli.out.words(), &reading.id, &reading.asked, &mut told)?;
         }
         let mut searches = vec![];
         if let Some([derived, stale]) = &all.derived {
@@ -916,6 +923,8 @@ struct All {
     facts: facts::Table,
     tables: Vec<Table>,
     members: Option<Linking>,
+    /// Whether it has members that the view leaves out.
+    hides_members: bool,
     is_fact: bool,
     /// What was derived from it, and what of that is stale.
     derived: Option<[Linking; 2]>,
@@ -986,6 +995,13 @@ impl All {
         );
         for (name, rows) in rows {
             answer.insert(name.into(), rows.into());
+        }
+        let outside = reading.names.not_in_view(std::slice::from_ref(&reading.id))?;
+        if !outside.is_empty() {
+            answer.insert("not_in_view".into(), outside.into());
+        }
+        if self.hides_members {
+            answer.insert("members_outside".into(), true.into());
         }
         let mut answer = Value::from(answer);
         let ids = identities(&answer);

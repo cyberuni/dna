@@ -173,7 +173,7 @@ impl<'a> Looking<'a> {
 }
 
 /// The things that have no name, and whose own content is this text (store#R31).
-fn things_saying(
+pub(super) fn things_saying(
     store: &dyn Store,
     reader: &Whole<'_>,
     whole: &Whole<'_>,

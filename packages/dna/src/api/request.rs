@@ -124,6 +124,9 @@ pub enum Request {
         /// Letter case is not regarded.
         #[serde(default)]
         any_case: bool,
+        /// Gives a thing without a name too, when its own content is this text.
+        #[serde(default)]
+        or_content: bool,
         #[serde(default)]
         asked: Asked,
     },

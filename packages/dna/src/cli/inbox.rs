@@ -24,11 +24,7 @@ impl Inbox {
         let names = cli.names(self.view.as_deref());
         let view = names.view()?.to_owned();
         let person = names.person(&self.by)?;
-        let mut only = names.included()?;
-        if !only.contains(&person) {
-            only.push(person.clone());
-        }
-        let asked = json!({ "view": view, "only": only });
+        let asked = json!({ "view": view });
         // A wait ends when the one who is waited for answers, or it is dealt with. An answer by anyone else leaves it.
         let waits = names.ask(&json!({
             "do": "connecting",

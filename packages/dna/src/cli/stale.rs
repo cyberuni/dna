@@ -1162,7 +1162,6 @@ fn short(text: &str) -> String {
 /// Why DNA cannot tell, of a source by its name.
 fn why(why: &Value, name: &str) -> String {
     match why.as_str().unwrap_or_default() {
-        "not-counted" => format!("the view does not include who recorded {name}"),
         "nothing-known" => format!("nothing is recorded about {name}"),
         "unused-part" => format!("{name} names a field that nothing uses"),
         "another-store" => format!("{name} is about another store"),

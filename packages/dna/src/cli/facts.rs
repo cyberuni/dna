@@ -299,8 +299,7 @@ pub fn sources(
     {
         let now = one["now"].as_array().into_iter().flatten();
         let now: Vec<String> = now.filter_map(Value::as_str).map(str::to_owned).collect();
-        // Of one that the view does not count, DNA says that it cannot tell.
-        if now.contains(id) || one["why"] == "not-counted" {
+        if now.contains(id) {
             instead.push(typed.clone());
             continue;
         }
@@ -513,7 +512,7 @@ impl Add {
                 Err(Stop::Refused(refused)) if refused["cause"] == "already-there" && tries < 3 => continue,
                 Err(stop) => return Err(stop),
             };
-            return self.tell(cli, &names, &view, (&thing, &by), &mut answer, &facts, &built, notes);
+            return self.tell(cli, &names, &view, &thing, &mut answer, &facts, &built, notes);
         }
     }
 
@@ -524,7 +523,7 @@ impl Add {
         cli: &Cli<'_>,
         names: &Names<'_>,
         view: &str,
-        (thing, by): (&str, &str),
+        thing: &str,
         answer: &mut Value,
         facts: &Facts,
         built: &Built,
@@ -598,8 +597,8 @@ impl Add {
             cut(cli, &mut lead, ["holds", "holds_count"], &rows);
             answer["holds"] = rows.into();
         }
-        let counts = names.included().unwrap_or_default().iter().any(|one| one == by);
-        links::tell(cli, names, &kept, (&self.by, counts), &mut lead, answer, &mut steps)?;
+        links::tell(cli, names, &kept, &self.by, &mut lead, answer, &mut steps)?;
+        cli.tell_entered(names, &mut lead, answer);
         if !notes.is_empty() {
             let note = notes.join(". ");
             lead.push(("note", note.clone().into()));
@@ -723,7 +722,6 @@ impl Built {
         if let Some((_, _, key)) = self.new.iter().find(|(folded, ..)| *folded == caseless(text)) {
             return Ok(format!("#{key}"));
         }
-        names.not_an_old_field(text)?;
         let key = match self.new.len() {
             0 => "field".to_owned(),
             many => format!("field{}", many + 1),
@@ -843,8 +841,6 @@ fn still_holds(
     if held.iter().any(|one| one["fact"] == id) {
         return Ok(());
     }
-    let by = datum["recording"]["by"].as_str().unwrap_or_default();
-    let counted = names.counted()?.iter().any(|one| one == by);
     let mut at = state["others"][0].clone();
     if !at.is_null() {
         let is_none = |name: &str| at[name].as_array().is_none_or(Vec::is_empty);
@@ -865,13 +861,7 @@ fn still_holds(
     if !at.is_null() && at["id"] != id && at["removed_by"][0].is_null() {
         held.push(row_of(&at));
     }
-    let message = match counted {
-        true => format!("{id} holds no longer: it was changed, corrected, or removed, or it ended"),
-        false => format!(
-            "the view {} does not count who said {id}, so it holds nothing here",
-            names.view()?
-        ),
-    };
+    let message = format!("{id} holds no longer: it was changed, corrected, or removed, or it ended");
     let lines = held
         .iter()
         .filter_map(|one| one["fact"].as_str())
@@ -1109,7 +1099,7 @@ impl Change {
             }
             all if all.iter().all(|word| pair(word).is_some()) => self.fields(cli, verb, &names, &by, target, all),
             all => {
-                let id = names.datum(target)?;
+                let id = names.changed(target)?;
                 let offered = match fact(&names, &id)? {
                     Some(_) => self.typed(verb, &[target, &as_value(&all.join(" "))]),
                     None => {
@@ -1140,7 +1130,7 @@ impl Change {
         value: &str,
     ) -> Result<(), Stop> {
         let view = names.view()?.to_owned();
-        let id = names.datum(target)?;
+        let id = names.changed(target)?;
         let Some(datum) = fact(names, &id)? else {
             let value = &links::settled(names, &[value.to_owned()], Reads::Value(""))?[0];
             let offered = self.typed(verb, &[target, &format!("{FIELD}={value}")]);
@@ -1209,7 +1199,7 @@ impl Change {
         target: &str,
         pairs: &[String],
     ) -> Result<(), Stop> {
-        let held = names.datum(target)?;
+        let held = names.changed(target)?;
         // Facts can be said about a fact. A word with `=` after one fact can also be its new value.
         if let [word] = pairs {
             if let Some(datum) = fact(names, &held)? {
@@ -1436,17 +1426,9 @@ impl Change {
                 fact: made.as_str().unwrap_or_default().to_owned(),
             })
             .collect();
-        let counts = names.included().unwrap_or_default().iter().any(|one| one == by);
         let mut linked = vec![];
-        links::tell(
-            cli,
-            names,
-            &kept,
-            (&self.by, counts),
-            &mut linked,
-            &mut answer,
-            &mut steps,
-        )?;
+        links::tell(cli, names, &kept, &self.by, &mut linked, &mut answer, &mut steps)?;
+        cli.tell_entered(names, &mut linked, &mut answer);
         if cli.out.is_json() {
             cli.out.json(&answer);
             return Ok(());
@@ -1609,7 +1591,7 @@ impl Remove {
         // The fact, what it is about, and how the next command names those.
         let (id, datum, thing, field) = match self.words.get(1) {
             None => {
-                let id = names.datum(target)?;
+                let id = names.changed(target)?;
                 let Some(datum) = fact(&names, &id)? else {
                     let mut offered = command(&["fact", "remove"]);
                     offered.push(steps::written(target));
@@ -1623,7 +1605,7 @@ impl Remove {
                 (id, datum, thing, field)
             }
             Some(text) => {
-                let held = names.datum(target)?;
+                let held = names.changed(target)?;
                 // A value is not named: what holds is removed.
                 if let Some((before, _)) = pair(text) {
                     if names.field_if_any(text)?.is_none() {
@@ -1705,11 +1687,7 @@ impl Remove {
         // What stands beside the removed one stays.
         let (left, is_total, _) = held_in(&names, &thing_id, &field_id, &scope)?;
         if !left.is_empty() && !is_total {
-            let still = left.iter().any(|one| one["fact"] == id);
-            let note = match still {
-                true => "the view does not count who removed it, so it still holds here",
-                false => "the field still holds what else was said",
-            };
+            let note = "the field still holds what else was said";
             let left = said_by(cli, &names, left)?;
             cut(cli, &mut lead, ["holds", "holds_count"], &left);
             lead.push(("note", note.into()));

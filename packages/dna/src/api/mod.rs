@@ -319,19 +319,15 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
         links += count;
         is_all &= all;
     }
-    // Whether it holds, not whether it is shown. Whom a view includes decides about the view, whatever view is in use.
-    let is_of_views = !removing.about.is_empty() && removing.about.iter().all(|one| all.contains(one));
-    let counts = is_of_views || reader.stands(removal)?;
     let told = json!({
         "removal": names.text(removal),
         "removes": removed_by_capture(&names, &removing.capture),
         "taken_away": names.texts(&gone),
-        "brought_back": names.texts(if removing.is_undo && counts { &back } else { &[] }),
+        "brought_back": names.texts(if removing.is_undo { &back } else { &[] }),
         "still_removed_by": still,
         "also_leads_to": leads,
         "linked_by_count": links,
         "linked_by_counted_all": is_all,
-        "counts_here": counts,
         "point": names.text(written.recording.id),
         "at": moment::format(written.recording.at),
     });
@@ -937,9 +933,20 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             }
             told
         }
-        Request::Named { name, any_case, asked } => {
+        Request::Named {
+            name,
+            any_case,
+            or_content,
+            asked,
+        } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
-            let found = reader.by_name_as(name, *any_case)?;
+            let mut found = reader.by_name_as(name, *any_case)?;
+            if *or_content {
+                let whole = Reader::new(store, &Settings::of_all(now))?;
+                found.extend(people::things_saying(store, &reader, &whole, name, *any_case)?);
+                found.sort_unstable();
+                found.dedup();
+            }
             let told = json!({ "datums": names.texts(&found) });
             used = Some(reader);
             told

@@ -246,7 +246,25 @@ impl<'a> Steps<'a> {
 
     /// A command that was typed, in a view that nobody named.
     pub fn again_in(&mut self, words: Vec<String>, view: &str) {
+        self.again(unconfirmed(&words), Some(view));
+    }
+
+    /// The command that was typed, in another view than the one it named. What erases is offered without `--yes`.
+    pub fn again_within(&mut self, words: &[String], view: &str) {
+        let words = unconfirmed(&without_in_front(words, "--view"));
         self.again(words, Some(view));
+    }
+
+    /// The command that was typed, with an identity in place of a text.
+    pub fn again_as(&mut self, words: &[String], text: &str, id: &str) {
+        let words = unconfirmed(words).into_iter();
+        let words = words.map(|word| if word == text { id.to_owned() } else { word });
+        self.again(words.collect(), None);
+    }
+
+    /// The command that was typed, in the whole store.
+    pub fn again_of_all(&mut self, words: &[String]) {
+        self.again(with(words, "--all", &["--all"]), None);
     }
 
     /// The command that was typed, with everything of it shown.
@@ -310,6 +328,19 @@ fn with(words: &[String], flag: &str, set: &[&str]) -> Vec<String> {
     kept.extend(set.iter().map(|word| (*word).to_owned()));
     kept.extend_from_slice(&words[end..]);
     kept
+}
+
+/// The words without a flag and its value, but for what follows `--`.
+fn without_in_front(words: &[String], flag: &str) -> Vec<String> {
+    let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
+    [without(&words[..end], flag), words[end..].to_vec()].concat()
+}
+
+/// The words without `--yes`, so that a command that is offered never erases by itself.
+fn unconfirmed(words: &[String]) -> Vec<String> {
+    let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
+    let front = words[..end].iter().filter(|word| *word != "--yes");
+    front.chain(&words[end..]).cloned().collect()
 }
 
 /// Whether the words of a command name the view, before a `--`.

@@ -184,7 +184,7 @@ enum What {
     },
     /// Make yourself and the first view of a store, `main`. Start here
     Init(init::Init),
-    /// Views: whom each includes, and how it reads what they recorded
+    /// Views: what each has in it, and how it reads that
     View {
         #[command(subcommand)]
         what: Option<ViewDo>,
@@ -196,7 +196,7 @@ enum What {
     },
     /// Give an agent this store, over MCP on standard input and output
     Mcp {
-        /// Who the agent is: the name of one that the view includes, an alias, or an identity. All it captures is recorded as said by this one
+        /// Who the agent is: a name, an alias, or an identity. All it captures is recorded as said by this one
         #[arg(long, env = "DNA_BY")]
         by: Option<String>,
         /// The view it uses when it names none
@@ -281,13 +281,13 @@ enum StoreDo {
 enum ViewDo {
     /// List the views of the store
     List,
-    /// Make another view. It starts from the view in use: whom that one includes, and how it reads
+    /// Make another view. It has nothing in it but what it includes, and is a part of the view in use
     Add(views::Add),
-    /// Include somebody in a view, or exclude somebody from it
+    /// Put something in a view, or take it out
     Change(views::Change),
     /// Take a view away. Nothing that was recorded is deleted
     Remove(views::Remove),
-    /// Show whom a view includes, since when, and how it reads
+    /// Show what a view includes, since when, and how it reads
     Show(views::Show),
     /// What `add` was called before it was released
     #[command(hide = true)]
@@ -463,11 +463,11 @@ struct Asked {
     /// Ask in this scope, such as a story. `none` stands for facts in no scope
     #[arg(long = "scope")]
     scopes: Vec<String>,
-    /// Count only what these recorded, in place of what the view includes
+    /// Show only what these recorded
     #[arg(long)]
     only: Vec<String>,
-    /// Include what anyone recorded, whatever the view includes. It needs no view
-    #[arg(long, conflicts_with = "only")]
+    /// Show what is in the whole store, and not only what is in the view. It needs no view
+    #[arg(long)]
     all: bool,
 }
 
@@ -487,8 +487,9 @@ impl Asked {
             put("scopes", json!(scopes));
         }
         if self.all {
-            put("only", json!("every"));
-        } else if !self.only.is_empty() {
+            put("all", true.into());
+        }
+        if !self.only.is_empty() {
             put("only", json!(self.only));
         }
         asked.into()
@@ -500,7 +501,6 @@ impl Asked {
         if !self.only.is_empty() {
             asked["only"] = names.people(&self.only)?.into();
         }
-        names.also_by(&asked["only"]);
         if !self.scopes.is_empty() {
             let scope = |scope: &String| match scope == "none" {
                 true => Ok(Value::Null),

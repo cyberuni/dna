@@ -3,13 +3,18 @@
 use super::{
     facts::{self, command, with_by, written},
     links::MOST_OFFERED,
-    names::Names,
+    names::{is_identity, Names},
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
+    steps::Word,
+    views::{cause, not_in_use},
 };
 use crate::service::for_a_reader;
 use clap::Args;
 use serde_json::{json, Value};
+
+/// The view that every erasure is recorded in (store#R1277).
+const ERASURES: &str = "dna_log:erasures";
 
 #[derive(Args)]
 pub struct Remove {
@@ -50,28 +55,58 @@ fn is_none(all: &Value) -> bool {
     strings(all).next().is_none()
 }
 
-/// The datum that a text leads to. A removed view is taken by its name too, so that it can be brought back.
-fn datum_or_removed_view(names: &Names<'_>, typed: &str) -> Result<String, Stop> {
-    match names.datum(typed) {
-        Err(Stop::Refused(refused)) if refused["cause"] == "removed-view" => match refused["found"][0].as_str() {
-            Some(id) => Ok(id.to_owned()),
-            None => Err(Stop::Refused(refused)),
-        },
-        found => found,
+/// The view that a removal brings back or takes away, or the datum itself when it is a view.
+fn view_of(names: &Names<'_>, id: &str) -> Result<Option<String>, Stop> {
+    let mut id = id.to_owned();
+    loop {
+        match names.ask(&json!({ "do": "view", "view": id })) {
+            Ok(view) if view["view"] == id.as_str() => return Ok(Some(id)),
+            Ok(_) => return Ok(None),
+            Err(stop) if ["not-a-view", "removed-view"].contains(&cause(&stop)) => {}
+            Err(stop) => return Err(stop),
+        }
+        // A removal can itself be removed, any number of times.
+        let got = names.ask(&json!({ "do": "get", "ids": [id] }))?;
+        let removed = strings(&got["datums"][0]["connects"]["removes"])
+            .next()
+            .map(str::to_owned);
+        match removed {
+            Some(removed) => id = removed,
+            None => return Ok(None),
+        }
     }
 }
 
 impl Remove {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.names(self.view.as_deref());
+        // What is done to a view that is named by its identity is recorded in that view, so it needs no other
+        // (reach#R1181).
+        let of_view = match is_identity(&self.datum) && !cli.out.names_a_view() {
+            true => view_of(&cli.names(None), &self.datum)?,
+            false => None,
+        };
+        let names = match &of_view {
+            Some(view) => cli.names(Some(view)).also_removed(),
+            None => cli.names(self.view.as_deref()),
+        };
+        if let Some(view) = &of_view {
+            if *view == self.datum {
+                not_in_use(&names, view, self.typed(&self.datum))?;
+            }
+        }
         let by = names.person(&self.by)?;
-        let view = names.view()?.to_owned();
-        let id = datum_or_removed_view(&names, &self.datum)?;
+        let view = match of_view {
+            Some(_) => None,
+            None => Some(names.view()?.to_owned()),
+        };
+        let id = names.taken_away(&self.datum, false, &|id| self.typed(id))?;
         if facts::fact(&names, &id)?.is_some() {
-            return facts::Remove::one(&self.datum, &self.by, self.view.clone()).run(cli);
+            return facts::Remove::one(&id, &self.by, self.view.clone()).run(cli);
         }
         let request = json!({ "do": "remove", "datum": id, "by": by, "view": view });
-        let answer = names.ask(&request).map_err(|stop| self.refused(&names, stop, &view))?;
+        let answer = names
+            .ask(&request)
+            .map_err(|stop| self.refused(&names, stop, view.as_deref()))?;
         if cli.out.is_json() {
             cli.out.json(&answer);
             return Ok(());
@@ -90,18 +125,14 @@ impl Remove {
             .filter(|one| !(is_undo && still.contains_key(*one)))
             .map(Value::from)
             .collect();
-        let counts = answer["counts_here"] == true;
-        match (counts, gone.is_empty()) {
-            // It is recorded all the same, so it is said what it names.
-            (false, _) => told.put("removes", named(&answer["removes"])),
-            (true, false) => told.put("removed", named(&gone.into())),
-            (true, true) => {}
+        if !gone.is_empty() {
+            told.put("removed", named(&gone.into()));
         }
         if !is_none(&answer["brought_back"]) {
             told.put("brought_back", named(&answer["brought_back"]));
         }
         let mut steps = vec![];
-        if counts && !still.is_empty() {
+        if !still.is_empty() {
             let mut rows = vec![];
             for (datum, by) in &still {
                 for by in strings(by) {
@@ -137,33 +168,30 @@ impl Remove {
         }
         told.put("point", answer["point"].clone());
         told.put("recorded_at", answer["at"].clone());
-        if !counts {
-            told.put("note", "the view does not count who said this, so nothing changed here");
-        }
         steps.truncate(MOST_OFFERED);
-        if counts && !is_undo {
+        if !is_undo {
             steps.push(self.typed(removal));
         }
         for words in steps {
-            told.steps.command(&words, Some(&view));
+            told.steps.command(&words, view.as_deref());
         }
         let about = strings(&answer["brought_back"])
             .chain(strings(&answer["taken_away"]))
             .next();
         if let Some(one) = about.or_else(|| strings(&answer["removes"]).next()) {
-            told.steps.offer(&["datum", "show", one], Some(&view));
+            told.steps.offer(&["datum", "show", one], view.as_deref());
         }
         cli.out.shown(told);
         Ok(())
     }
 
     /// The command that takes away what a removal says, or brings it back.
-    fn typed(&self, id: &str) -> Vec<super::steps::Word> {
+    fn typed(&self, id: &str) -> Vec<Word> {
         with_by(command(&["datum", "remove", id]), &self.by)
     }
 
     /// A refusal with the command that helps: to bring back what is removed, or to show what is in its way.
-    fn refused(&self, names: &Names<'_>, stop: Stop, view: &str) -> Stop {
+    fn refused(&self, names: &Names<'_>, stop: Stop, view: Option<&str>) -> Stop {
         stop.map_refused(|refused| {
             let found = || strings(&refused["found"]).take(MOST_OFFERED);
             let offered = match refused["cause"].as_str() {
@@ -180,7 +208,7 @@ impl Remove {
                 }
                 _ => return refused.into(),
             };
-            Stop::offered(refused, Told::Commands(offered, Some(view.into())))
+            Stop::offered(refused, Told::Commands(offered, view.map(Into::into)))
         })
     }
 }
@@ -206,10 +234,30 @@ fn what_it_is(left: &Value) -> String {
 }
 
 impl Erase {
+    /// This command for these datums. Without `--yes` it only says what it would erase.
+    fn typed(&self, ids: &[String]) -> Vec<Word> {
+        let ids: Vec<&str> = ids.iter().map(String::as_str).collect();
+        let mut words = command(&["datum", "erase"]);
+        words.extend(written(&ids));
+        for field in &self.fields {
+            words.extend(command(&["--field"]));
+            words.extend(written(&[field]));
+        }
+        with_by(words, &self.by)
+    }
+
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.view.as_deref());
         let by = names.person(&self.by)?;
-        let ids = names.datums(&self.ids)?;
+        let taken = self.ids.iter().enumerate().map(|(at, text)| {
+            let instead = |id: &str| {
+                let mut ids = self.ids.clone();
+                ids[at] = id.into();
+                self.typed(&ids)
+            };
+            names.taken_away(text, true, &instead)
+        });
+        let ids: Vec<String> = taken.collect::<Result<_, _>>()?;
         let fields = names.fields(&self.fields)?;
         let what = if fields.is_empty() { "whole" } else { "only-fields" };
         // Afterwards nothing knows how they were called.
@@ -229,6 +277,9 @@ impl Erase {
         // Only a view that the command itself names takes the record of it (store#R1200).
         request[if cli.out.names_a_view() { "view" } else { "fixed_view" }] = self.view.clone().into();
         let mut answer = names.ask(&request)?;
+        if !answer["record"].is_null() {
+            answer["recorded_in"] = ERASURES.into();
+        }
         let left = answer["left"].as_array().cloned().unwrap_or_default();
         let linked = answer["linked"].as_array().cloned().unwrap_or_default();
         let parts = [
@@ -358,6 +409,7 @@ impl Erase {
         told.list("copies", copies, "0 copies are known");
         if self.yes {
             told.put("pending", answer["pending"].clone());
+            told.put("recorded_in", answer["recorded_in"].clone());
         }
         told.put("note", note);
         let view = names.view_if_any();
@@ -369,14 +421,9 @@ impl Erase {
                 told.steps.offer(&["datum", "show", &ids[0]], view);
             }
             false if !nothing => {
-                let mut words = command(&["datum", "erase"]);
-                words.extend(ids.iter().map(|id| id.clone().into()));
-                for field in &self.fields {
-                    words.extend(command(&["--field"]));
-                    words.extend(written(&[field]));
-                }
+                let mut words = self.typed(&ids);
                 words.extend(command(&["--yes"]));
-                told.steps.command(&with_by(words, &self.by), view);
+                told.steps.command(&words, view);
             }
             false => told.steps.offer(&["datum", "show", &ids[0]], view),
         }

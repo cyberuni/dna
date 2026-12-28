@@ -25,3 +25,5 @@ jobs:
       os: '["ubuntu-latest"]'
       node-version: '["24"]'
       skip-codecov: true
+      # No default-branch run saves a pnpm store cache for these jobs.
+      save-cache-on-every-branch: true

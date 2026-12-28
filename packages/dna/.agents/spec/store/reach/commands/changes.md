@@ -448,6 +448,8 @@ The switch, 2026-12-28 (decisions#D232): The offer took the view that was set up
 
 The commands on views, 2026-12-28 (decisions#D264): The words are those of R881. Updated: text.
 
+Round 1 of the judge on the commands on fields, 2026-12-28: J247: it was not clear whether `field change` finds a field only in the view in use. Said once, for each command of `field`. Updated: text.
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.

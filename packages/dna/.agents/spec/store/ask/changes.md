@@ -1406,6 +1406,8 @@ Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: The
 
 The commands on fields, 2026-12-28 (decisions#D277): the owner decided it (Q149 of [dna#161](https://github.com/cyberuni/dna/issues/161)). Added.
 
+Round 1 of the judge on the commands on fields, 2026-12-28: J251: the field holds links, so a text finds nothing in it but what an older store holds. Updated: text.
+
 ## UC53
 
 The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.

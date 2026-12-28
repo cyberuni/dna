@@ -384,6 +384,8 @@ The second review of the names of fields, 2026-12-28 (decisions#D253): F39: a pe
 
 The commands on fields, 2026-12-28 (decisions#D277): `dna:by` takes no new fact either, so the rule for `dna:type` is one for each such word. Updated: text.
 
+Round 1 of the judge on the commands on fields, 2026-12-28: J250, J251: one sentence for `type` and `by`, and an offer with `dna:by` links. Updated: text.
+
 ## R1291
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): `--only` gives nothing that was corrected, and a reader has to see how to get it. It takes the place of R1290, which marked what no longer holds. Added.

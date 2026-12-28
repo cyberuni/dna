@@ -174,7 +174,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.decided-by: decisions#{D227, D228, D251} -->
 - **K75** (assumed) Name of a field: what follows `field:` in an alias that begins so, in whatever letter case. DNA finds a field by it (commands#R880). It fits when it is one letter from A to Z, in upper or lower case, and after it any number of such letters, digits from 0 to 9, `_`, and `-`, such as `due_date`. An identity, by which a field can be typed too, is no name.
   <!-- ail sdd.decided-by: decisions#D250 -->
-- **K85** (assumed) Field: a word of DNA (K74), a datum with an alias that begins with `field:`, or a datum that some datum names as a field or reads by a rule, in any scope and by whoever recorded it. So one that nobody used yet is a field too.
+- **K85** (assumed) Field: a word of DNA (K74), a datum to which an alias that begins with `field:` is attached (K34), or a datum that some datum names as a field or reads by a rule, in any scope and by whoever recorded it. So one that nobody used yet is a field too.
   <!-- ail sdd.decided-by: decisions#{D123, D275} -->
 
 ## Goals

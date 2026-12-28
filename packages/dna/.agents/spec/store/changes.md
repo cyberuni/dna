@@ -2021,3 +2021,5 @@ The commands on fields, 2026-12-28 (decisions#D277): the owner decided that nobo
 ## K85
 
 The commands on fields, 2026-12-28 (decisions#D275): commands#R880 had these words. The questions of ask need them too. Added.
+
+Round 1 of the judge on the commands on fields, 2026-12-28: J145: an alias that was taken away counts no more. Updated: text.

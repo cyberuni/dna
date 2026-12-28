@@ -2682,6 +2682,8 @@ The rethink after round 2 of the judge on the names of fields, 2026-12-28: J227,
 
 Round 3 of the judge on the names of fields, 2026-12-28: J229: the pair for the word can need another command than the one that was typed. Updated: text.
 
+The rethink after round 3 of the judge on the names of fields, 2026-12-28: J229: which command puts a value right depends on the field and on what the thing holds there, so each pair follows its own rule. Updated: text.
+
 ## R1291
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): `--only` gives nothing that was corrected, and a reader has to see how to get it. It takes the place of R1290, which marked what no longer holds. Added.

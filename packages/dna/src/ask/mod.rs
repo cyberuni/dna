@@ -110,7 +110,7 @@ pub struct Linking {
     pub by: Option<Id>,
     /// Nothing in the store bears on whether it holds, but who recorded it and when. It says no scope, start or end. It
     /// replaces nothing, and nothing replaces, withdraws, removes or follows it. It was not dropped. When it is a fact, no
-    /// other datum says the same field of its thing, and its thing was merged with no other.
+    /// other datum of its thing and field can end it, and its thing was merged with no other.
     pub is_plain: bool,
 }
 

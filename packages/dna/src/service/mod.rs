@@ -14,6 +14,7 @@ mod visits;
 
 /// Whether there is a word in a text, as a question for words reads it.
 pub use crate::api::{for_a_reader, renamed, NO_VIEW_YET};
+pub use crate::ask::moment::parse as date_time;
 pub use crate::ask::words::{caseless, has_word};
 
 pub use client::{Client, Refused};

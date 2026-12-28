@@ -11,6 +11,7 @@ use crate::cli::{
     steps::Word,
     Asked,
 };
+use crate::service::date_time;
 use clap::Args;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
@@ -882,6 +883,8 @@ struct History<'n, 'a> {
     gathered: Gathered<'n, 'a>,
     dropped: bool,
     also_in: Vec<Value>,
+    /// What the question that reads them takes in.
+    asked: Value,
 }
 
 impl<'n, 'a> History<'n, 'a> {
@@ -897,6 +900,7 @@ impl<'n, 'a> History<'n, 'a> {
             gathered: Gathered::of(names),
             dropped: false,
             also_in: vec![],
+            asked: question.asked.clone(),
         };
         let mut roles = vec!["starts at", "ends at"];
         // Only the past of one fact is told by what it followed.
@@ -1030,15 +1034,7 @@ impl<'n, 'a> History<'n, 'a> {
             return Ok((Became::Removed(by), until.filter(|_| !past.starts_later)));
         }
         if !past.ended_by.is_empty() {
-            let mut until = None;
-            for one in &past.ended_by {
-                let since = self.gathered.since(one)?;
-                until = match (until, since) {
-                    (Some(known), Some(since)) => Some(std::cmp::min(known, since)),
-                    (known, since) => known.or(since),
-                };
-            }
-            return self.changed(id, past.ended_by.clone(), until);
+            return self.changed(id, &past.scope, past.ended_by.clone());
         }
         if past.is_unplaced {
             return Ok((Became::Unplaced, None));
@@ -1052,18 +1048,41 @@ impl<'n, 'a> History<'n, 'a> {
         Ok((Became::Gone, None))
     }
 
-    /// What became of a fact that others followed, the first of them from `until`.
-    fn changed(
-        &mut self,
-        id: &str,
-        into: Vec<String>,
-        until: Option<String>,
-    ) -> Result<(Became, Option<String>), Stop> {
-        let since = self.gathered.since(id)?;
-        if since.is_some_and(|since| until.as_ref().is_some_and(|until| *until <= since)) {
+    /// What became of a fact that others followed, and until when it held. What is before what on the timeline of its
+    /// scope says it, and never the names of the points (R234).
+    fn changed(&mut self, id: &str, scope: &Value, into: Vec<String>) -> Result<(Became, Option<String>), Stop> {
+        // Where each follower starts. One with no start does from the beginning of the timeline (R233).
+        let mut starts = vec![];
+        for one in &into {
+            starts.push(self.start(scope, one)?);
+        }
+        // Of several, which is first is known only when each has a place.
+        if starts.len() > 1 && starts.iter().any(|(place, _)| place.is_none()) {
+            return Ok((Became::Changed(into), None));
+        }
+        let Some((until, point)) = starts.into_iter().min_by_key(|(place, _)| *place) else {
+            return Ok((Became::Changed(into), None));
+        };
+        let (since, from) = self.start(scope, id)?;
+        // Where the order is not known, it is not said that it never held. Nor is it of a fact with no start that one
+        // with none follows: it held until that one was recorded.
+        if from.is_some() && since.zip(until).is_some_and(|(since, until)| until <= since) {
             return Ok((Became::NeverHeld(into), None));
         }
+        let until = match point {
+            Some(point) => self.gathered.date(&point)?,
+            None => None,
+        };
         Ok((Became::Changed(into), until))
+    }
+
+    /// Where a fact starts on the timeline of a scope, with the point that it says. No place means that the point has
+    /// none there, and no point that it starts at the beginning.
+    fn start(&mut self, scope: &Value, id: &str) -> Result<(Option<i64>, Option<String>), Stop> {
+        Ok(match self.gathered.taken(id, "starts at")? {
+            Some(point) => (self.gathered.place(&self.asked, scope, &point)?, Some(point)),
+            None => (Some(i64::MIN), None),
+        })
     }
 
     /// The row of one fact that no history lists, and why it does not.
@@ -1308,6 +1327,8 @@ pub(super) struct Gathered<'n, 'a> {
     /// What corrected or removed them.
     others: BTreeMap<String, Value>,
     dates: BTreeMap<String, Option<String>>,
+    /// The places of the points of each scope that was asked about, or none where it is on the timeline of dates.
+    timelines: BTreeMap<String, Option<HashMap<String, i64>>>,
 }
 
 /// How many facts are counted for a table that shows only the first. Beyond that it says "at least".
@@ -1323,6 +1344,7 @@ impl<'n, 'a> Gathered<'n, 'a> {
             facts: BTreeMap::new(),
             others: BTreeMap::new(),
             dates: BTreeMap::new(),
+            timelines: BTreeMap::new(),
         }
     }
 
@@ -1392,6 +1414,27 @@ impl<'n, 'a> Gathered<'n, 'a> {
         let date = got["datums"][0]["content"].as_str().map(str::to_owned);
         self.dates.insert(point.into(), date.clone());
         Ok(date)
+    }
+
+    /// Where a point stands on the timeline of a scope, as the question takes it, or none when it has no place there.
+    fn place(&mut self, asked: &Value, scope: &Value, point: &str) -> Result<Option<i64>, Stop> {
+        if let Some(scope) = scope.as_str() {
+            if !self.timelines.contains_key(scope) {
+                // The timeline that the question takes, as for what holds at a moment (R234).
+                let got = self
+                    .names
+                    .ask(&json!({ "do": "timeline", "scope": scope, "asked": asked }))?;
+                let places = got["points"].as_array().map(|points| {
+                    let points = points.iter().filter_map(|point| point.as_str().map(str::to_owned));
+                    points.zip(0..).collect()
+                });
+                self.timelines.insert(scope.to_owned(), places);
+            }
+            if let Some(Some(places)) = self.timelines.get(scope) {
+                return Ok(places.get(point).copied());
+            }
+        }
+        Ok(self.date(point)?.as_deref().and_then(date_time))
     }
 
     fn since(&mut self, id: &str) -> Result<Option<String>, Stop> {

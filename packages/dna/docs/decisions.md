@@ -1486,7 +1486,7 @@ A store that is there keeps the name of its first view, and that view is built i
 What would change it: nothing that is known.
 
 **D266. `set show` leaves out by a value, and shows what was taken off.** Agent, on 2026-12-28, assumed. The first was proposed on [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8140936822), and the second is [dna#207](https://github.com/cyberuni/dna/issues/207).
-`--without state=done` was refused, though it is what somebody would type. So `--without` takes a field, or a field and a value, as `fact add` writes them, and `--without-field` goes. The condition as JSON is for programs. One can now name a content too (ask#R294), or a command would have to filter by itself, and a part of a long list would have holes. It fits as in a search, so there is one rule for when two values are equal.
+`--without state=done` was refused, though it is what somebody would type. So `--without` takes a field, or a field and a value, as `fact add` writes them, and `--without-field` goes. The condition as JSON is for programs. One can now name a content too (ask#R294), or a command would have to filter by itself, and a part of a long list would have holes. It fits as in a search, so there is one rule for when two values are equal. It is taken only together with a field, because nobody needs it without one yet.
 With `--history` the list has a second table with who put a thing there and who took it off, in the form that `view show --history` has. No question is new for that, because `connecting` gives these memberships already. A history of a past moment, and one of an outline, are left out.
 A history that shows a removed view or list offers the command that shows what was in it (commands#R1314), as was agreed with D174, and beside it the one that brings it back.
 Q203 is answered by this and by commands#R574: the point of `change list` goes after `--after`.
@@ -1513,8 +1513,8 @@ Alternative: to refuse it with `"Tomm" does not exist` and to offer `datum add`,
 What would change it: the answer of the owner to Q230 of the spec of views.
 
 **D270. What is offered can be run as it stands.** Agent, on 2026-12-28, assumed.
-The judge found two offers that would be refused. `view show` offered `set show` of a removed list without a view, and `fact` alone offered commands that a wrong `DNA_VIEW` refuses. Both are one rule, and commands#R583 says it for all offers: a step carries what it needs from the command that offers it, and works with the settings that are there.
-With a wrong `DNA_VIEW`, what unsets it comes first, because that mends the cause. The other steps name a view, so they work also for who passes over the first.
+The judge found two offers that would be refused. `view show` offered `set show` of a removed list without a view, and `fact` alone offered commands that a wrong `DNA_VIEW` refuses. Both are one rule, and commands#R583 says it for all offers: a step carries what it needs from the command that offers it, and works with the settings that are there, once a wrong `DNA_VIEW` is unset.
+With a wrong `DNA_VIEW`, what unsets it comes first, because that mends the cause. The other steps are those that are offered without that setting, and are run after it. So none names a view only because of the wrong setting: `view add` with `--view` would make the new view a part of that one.
 Alternative: a rule for each command that offers something, by which each new offer can be wrong again.
 What would change it: an offer that nobody can make so that it works.
 

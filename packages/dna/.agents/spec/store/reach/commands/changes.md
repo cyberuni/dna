@@ -314,6 +314,8 @@ Second review of the switch, 2026-12-28 (decisions#D230): F14: as R1285. Updated
 
 The commands on views, round 1 of the judge, 2026-12-28 (decisions#D270): J230 and J232: one rule for all offers. They carry what they need, and a wrong `DNA_VIEW` refuses none. Updated: text.
 
+The commands on views, round 2 of the judge, 2026-12-28 (decisions#D270): J234: `--view` makes a new view a part of that one, so a wrong setting must not bring it into an offer. Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).

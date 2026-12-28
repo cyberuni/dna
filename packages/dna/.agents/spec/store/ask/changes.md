@@ -826,6 +826,8 @@ The commands on views, 2026-12-28 (decisions#D266): A condition can name a conte
 
 The commands on views, round 1 of the judge, 2026-12-28 (decisions#D266): J139: one rule for what a content fits, the one of a search. Updated: text.
 
+The commands on views, round 2 of the judge, 2026-12-28 (decisions#D266): J140: a content is taken only with a field, a limit until somebody needs more. Updated: text.
+
 ## R295
 
 decisions#D87

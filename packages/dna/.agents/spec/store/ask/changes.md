@@ -422,6 +422,8 @@ Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J13, J17, J101,
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): The owner wants it to follow the general rule. It only filters now, so each case is settled by what a question without names gives. J116, J18: a question sees history only when it asks for it, so store#R1202 needs no mention of this one. J117: a total holds nothing that was corrected or removed. J118: R255 and R213 say what a merged thing gives. J119: R1141 says what goes along with a removed thing. J120: a thing stays when one of these people recorded what found it. J19: `spec.md` says that such a question filters. Updated: text.
 
+Round 4 of the judge on the switch, 2026-12-28: J122: Aliases, merges, and removals were not named. J123: Whether a field that is shown with a thing is filtered was not decided. It is, because it is a fact. Updated: text.
+
 ## R240
 
 The specification: a reader who asks can see it.

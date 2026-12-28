@@ -2626,6 +2626,10 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J212 to J215: The word was named only when the store had a fact in its field, and an offer could make a second thing, or remove what a thing is called. One rule takes the place of what R885, R888, and R1045 said or left open. Updated: text.
 
+Round 4 of the judge on the switch, 2026-12-28: J216: A refused correction offered a change. J217: R906 has offers of its own, which stay. J218: Two offers fitted a field that is read as "every" and has several facts. Updated: text.
+
 ## R1291
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): `--only` gives nothing that was corrected, and a reader has to see how to get it. It takes the place of R1290, which marked what no longer holds. Added.
+
+Round 4 of the judge on the switch, 2026-12-28: J219: `--history` was offered also when it was typed. J220: Nothing may be said to be missing when DNA did not look at everything. Updated: text.

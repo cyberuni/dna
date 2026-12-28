@@ -160,7 +160,7 @@ has four settings, and each has a default.
   with none.
 - **A view says what is seen, and the whole store what holds.** Anyone may attach a correction, and it counts in every view. A
   reader who wants to know what one person said names that person. The answer is then filtered by who recorded it, and
-  changes in nothing else (D233). Who recorded something gives no permission to do anything (D222).
+  changes in nothing else (D233). A thing that is found by what they said stays, whoever made it. Who recorded something gives no permission to do anything (D222).
 
 **State** is the answer to "what holds for this thing?" To find a field's state:
 

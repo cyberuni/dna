@@ -1824,6 +1824,12 @@ The owner answered Q205, 2026-12-28 (decisions#D224): an old entry is in a view 
 
 The owner answered Q205, 2026-12-28 (decisions#D224): it says which part of an old answer can differ. Added.
 
+The owner answered Q206, 2026-12-28 (decisions#D224): the case of a fact is R1289. Updated: text.
+
+## R1289
+
+The owner answered Q206, 2026-12-28 (decisions#D224). Proposed by the agent as O53. The owner: "o53." Added.
+
 ## R1256
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.

@@ -1575,7 +1575,10 @@ Alternative: `--only Bot`, which means the same person everywhere else, but `dat
 What would change it: the owner preferring another word, or people who give a date here.
 
 **D281. What others said is not lost by it, and what Bot changed does not come back.** Agent, on 2026-12-28, assumed.
-What only tells of a removed thing goes with it (ask#R1141). So to remove a thing that Bot made would take what Ada said of it. It stays, and so does all that something which stays is about. This one rule also answers for a list on which Ada put something, a field that Ada uses, and what Bot said of the same thing in another view. Its name stays, because a thing without a name cannot be found.
+What only tells of a removed thing goes with it (ask#R1141). So to remove a thing that Bot made would take what Ada said of it. So what somebody else built on stays, with all that it needs. This one rule also answers for a list on which Ada put something, a field that Ada uses, and two things that Ada merged. A thing that stays keeps the name that Bot gave it, because a thing without a name cannot be found.
+It begins at what others recorded. The first rule was that a datum stays while something that stays is about it. That goes in a circle: two facts about each other kept each other. The coordinating agent decided the new one, assumed.
+What Bot said of a thing in another view does not keep it. It goes out of sight with the thing there, and nobody else loses anything by that.
+Whoever recorded something stays, because the command that undoes the removal could not name its author otherwise.
 A link does not keep a thing. It shows it as removed, as when that thing is removed alone.
 A value of Bot that took the place of one of Ada goes, and the one of Ada does not come back, as for `fact remove` (D147). To leave the value of Bot would not do what was asked. To bring back that of Ada would say that it holds now, which nobody said. The answer counts these fields before it is done, and the history shows what was there.
 A removal by Bot stays, so the command only takes away. To remove it brings its thing back, and that is a wish of its own.

@@ -429,3 +429,5 @@ Review of the switch, 2026-12-27 (decisions#D176): F3: `datum add` needs a view 
 ## R1343
 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.
+
+Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J245, J246: `left_empty` had words of its own, and it was not clear whether `stays` is given when nothing can go. Updated: text.

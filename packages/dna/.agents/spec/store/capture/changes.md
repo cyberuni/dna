@@ -694,13 +694,19 @@ Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the ow
 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.
 
+Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J143: it was not clear whether something that Ada recorded can be named, such as one that is merged with a thing of Bot. Updated: text.
+
 ## R1340
 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D281): the owner agreed to the command (Q120). Added.
 
+Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J141 to J144, a rethink: what failed is that a datum stays while something that stays is about it, which goes in a circle. It begins at what somebody else recorded now, and goes one way from there. Updated: text.
+
 ## R1341
 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D281): the owner agreed to the command (Q120). Added.
+
+Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J142: a name that this person gave to a thing of somebody else goes, as any other value. Updated: text.
 
 ## R1342
 

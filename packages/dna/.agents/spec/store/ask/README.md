@@ -129,7 +129,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** an actor wants to know what lies several steps away from a datum in a network of small facts.
 - **Entry node:** `W` for the connections, and `Q` for the question.
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the datum to start from; the ways of being joined that a step (K22) may use; how many steps, or as far as they go; the most datums to return; the view in use; and any of the four settings the actor chooses.
+- **Inputs:** the datum to start from; the ways of being joined that a step (K22) may use; how many steps, or as far as they go; the most datums to return; the view in use; and any of the four settings the actor chooses but whose datums count.
 - **Success:** every datum within that many steps, each with one shortest way to it.
 - **Extensions:**
   - **UC15.1** (assumed) The network loops: the question still ends (E229).
@@ -137,6 +137,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC15.2** (assumed) More datums can be reached than the actor asked for: the answer says that it is not whole (E230).
     <!-- ail -->
   - **UC15.3** (assumed) No datum can be reached: the answer says so (E231).
+    <!-- ail -->
+  - **UC15.4** (assumed) The question names whose datums count: refused (E927).
     <!-- ail -->
 
 ### **UC31** (assumed) — Ask for what is left (A1.2, A2.1)
@@ -276,6 +278,7 @@ flowchart TD
   W -->|E229: a way leads back to a datum already reached| w2[Not followed again]
   W -->|E230: more datums than asked for| w3[Told that the answer is not whole]
   W -->|E231: none| w4[Told that there is none]
+  W -->|E927: it names whose datums count| w5[Refused, saying that it takes no names]
   S([A question for words])
   S -->|E875: datums say every word| s1[Each is given, the one recorded last first, in parts]
   S -->|E876: none does| s2[Told that there is none]
@@ -417,7 +420,7 @@ flowchart TD
   <!-- ail sdd.from: UC8, UC6, dna-spec; sdd.decided-by: decisions#D37 -->
 - **R238** (induced) For a field read as "current", two counted, uncorrected facts from different sources (K19) that hold at the chosen world time, neither of which follows the other, are both returned, whichever was recorded later (E202, E208).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#D35 -->
-- **R239** (assumed) A question that names whose datums count is answered as without these names, and then gives only what these people recorded. What is given for itself, such as a fact, a membership, a merge, or one of the newest things and notes, stays when one of them recorded it. A thing to which something led the question, such as a membership, a name, or a fact that fits a search, stays when one of them recorded something that did, which for a question that follows connections (R263) is what the last step went by. What the question itself names stays. A total adds up only their facts among those that it would add up. Of what is shown with a thing, its name and its text are as without these names: what holds in `dna:name` and in `dna:text`, or its content where it has no such fact. Every other fact is filtered, and so are these two where the question asks for them as facts. What became of what is given is told whoever did it (store#R12). Parts, limits, and counts are of what stays. So when Hanna says that Tom is a nurse, and Ada corrects that to doctor, a question for the job of Tom that names Hanna gives nothing. One that also asks for what no longer holds (R1033) gives nurse, with what became of it (E200, E217).
+- **R239** (assumed) A question that names whose datums count is answered as without these names, and then gives only what these people recorded. What is given for itself, such as a fact, a membership, a merge, or one of the newest things and notes, stays when one of them recorded it. A thing to which something led the question, such as a membership, a name, or a fact that fits a search, stays when one of them recorded something that did. What the question itself names stays. A total adds up only their facts among those that it would add up. Of what is shown with a thing, its name and its text are as without these names: what holds in `dna:name` and in `dna:text`, or its content where it has no such fact. Every other fact is filtered, and so are these two where the question asks for them as facts. What became of what is given is told whoever did it (store#R12). Parts, limits, and counts are of what stays. So when Hanna says that Tom is a nurse, and Ada corrects that to doctor, a question for the job of Tom that names Hanna gives nothing. One that also asks for what no longer holds (R1033) gives nurse, with what became of it (E200, E217).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#{D19, D221, D233} -->
 - **R240** (assumed) A question that asks for everyone is of the whole store (store#R12). It gives each fact with its author (E202, E217).
   <!-- ail sdd.from: UC8, dna-spec; sdd.decided-by: decisions#{D19, D221, D233} -->
@@ -545,6 +548,8 @@ flowchart TD
   <!-- ail sdd.from: UC15; sdd.decided-by: decisions#D68 -->
 - **R291** (assumed) A question that follows connections and names no way of being joined reaches no datum (E231).
   <!-- ail sdd.from: UC15 -->
+- **R1292** (assumed) A question that follows connections and names whose datums count is refused as not understood, whatever number of steps it asks for, and the refusal says that such a question takes no names (E927).
+  <!-- ail sdd.from: UC15; sdd.decided-by: decisions#D233 -->
 
 ### UC31
 

@@ -114,6 +114,8 @@ From the decision graph: a path that does not reach the goal, which the sources 
 
 The specification: a question may follow connections. Added on the owner's words of 2026-12-22 on knowledge networks (parent K21, A13).
 
+Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): It takes no names of whose datums count (R1292). Updated: inputs, extensions.
+
 ## UC15.1
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
@@ -429,6 +431,8 @@ After round 4 of the judge on the switch, 2026-12-28: A message of Hanna whose t
 Round 5 of the judge on the switch, 2026-12-28: J124: The ways to find a thing were a closed list, without a name or an alias. J125: What became of a datum is told as for every question, and this points to it. What repeated is cut. Updated: text.
 
 Round 6 of the judge on the switch, 2026-12-28: J126: It did not say which of several steps counts. Updated: text.
+
+Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: What the filter leaves of a question that follows connections is not settled, and R1292 refuses the two together. Updated: text.
 
 ## R240
 
@@ -1377,3 +1381,7 @@ Review of the switch, 2026-12-27 (decisions#D229): The example of a removed view
 ## R1151
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+## R1292
+
+Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: Two ways of the same length can end in steps of two people, and the way itself could be shown whole or not. Nothing needs it yet, so it is refused. Added.

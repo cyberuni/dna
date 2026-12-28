@@ -1328,7 +1328,7 @@ Alternatives: the command with each of the views, which makes long lists of offe
 What would change it: agents that fail to fill in the placeholder, though the views stand beside it.
 
 **D233. `--only` filters by who recorded it.** Owner, on 2026-12-28 (Q213 of [dna#161](https://github.com/cyberuni/dna/issues/161)). Asked whether to put in the spec that `--only` just filters and `--history` shows what no longer holds, the owner: "Yes, let's go with that. And if needed, file an issue to track any feedback." Before that, of an earlier form: "Note that q212 should still follow the general rule. So if this behavior requires special handling, let's pause and rethink about it."
-So the question is answered as without `--only`, and then only what these people recorded is left (ask#R239). No other statement needs a word on it. What a filter means for a total and for a thing that others recorded is the agent's, assumed:
+So the question is answered as without `--only`, and then only what these people recorded is left (ask#R239). No other statement of what holds needs a word on it. What a filter means for a total and for a thing that others recorded is the agent's, assumed:
 
 - Ada made Tom, and Hanna called Tom a nurse. A search for `nurse --only Hanna` gives Tom, because Hanna recorded what found Tom. A filter by who made Tom would lose what Hanna said.
 - A total adds up only what Hanna recorded, because nobody recorded the total itself.
@@ -1336,7 +1336,8 @@ So the question is answered as without `--only`, and then only what these people
 - `--all --only Hanna` filters the whole store. It was refused, because the names were read in a view, and that is so no more.
 
 What is missing: `set show`, `thread read`, and `thread list` have no `--history`. So that Hanna put a task on a list, and Ada took it off, is not found by them.
-Alternatives, both written first. In one, a question for only Hanna was a store of its own, in which only Hanna counts (Q140). In the other, it picked what Hanna said and did not take back, and marked what became of it in the whole store (O60). Each made a rule of its own on what holds, so merges, totals, removals, and searches each needed a case for it, and three rounds of the judge found gaps between them.
+A question that follows several connections, the request `steps`, refuses names (ask#R1292, O62). That is a limit, and not an exception to what `--only` means, to be lifted when a real program needs it ([dna#207](https://github.com/cyberuni/dna/issues/207)). The owner, on 2026-12-28 (Q215 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8145349260)), asked whether to refuse it: "Yes, and we haven't really designed query anyway." Not taken: two more sentences in the rule (O63), on which of several shortest ways counts and whether a way is shown whole.
+Alternatives to the filter, both written first. In one, a question for only Hanna was a store of its own, in which only Hanna counts (Q140). In the other, it picked what Hanna said and did not take back, and marked what became of it in the whole store (O60). Each made a rule of its own on what holds, so merges, totals, removals, and searches each needed a case for it, and three rounds of the judge found gaps between them.
 What would change it: people who take the silence of `--only Hanna` to mean that Hanna never said it.
 
 **D234. A program from before the prefix is too old for DNA.** Agent, on 2026-12-28, assumed.

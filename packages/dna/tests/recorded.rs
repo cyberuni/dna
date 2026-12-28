@@ -83,11 +83,11 @@ impl Both {
 }
 
 #[test]
-fn the_first_view_is_recorded_in_itself_and_the_next_in_the_one_in_use() {
+fn each_new_view_is_recorded_in_itself() {
     let (mut both, main, mission, _) = Both::two();
     let got = both.ask(json!({ "do": "get", "ids": [main, mission] }));
     let of = |at: usize| got["datums"][at]["recording"]["view"].clone();
-    assert_eq!((of(0), of(1)), (json!(main), json!(main)), "R1251, R1250");
+    assert_eq!((of(0), of(1)), (json!(main), json!(mission)), "R1251, R1253");
 }
 
 #[test]
@@ -242,9 +242,9 @@ fn a_capture_that_sets_up_views_itself_is_recorded_in_the_first() {
     assert_eq!(both.last()["view"], made["keys"]["one"], "R1251");
 }
 
-/// One that sets up a view with several there and none named is recorded in that view, and any other one in none yet.
+/// A capture that sets up a view and names none is recorded in that view, with one view there and with several.
 #[test]
-fn with_several_views_and_none_named_a_new_view_is_recorded_in_itself() {
+fn a_capture_that_sets_up_a_view_goes_to_it_unless_it_names_another() {
     let (mut both, main, mission, ada) = Both::two();
     let scratch = both.view("scratch", None);
     assert_eq!(both.last()["view"], json!(scratch), "R1251, R1253: the request");
@@ -270,11 +270,22 @@ fn with_several_views_and_none_named_a_new_view_is_recorded_in_itself() {
     assert_eq!(both.last()["view"], Value::Null, "R1250: it sets up none");
     both.ask(json!({ "do": "change-view", "view": "main", "by": ada, "include": ["Cy"] }));
     assert_eq!(both.last()["view"], json!(main), "R1253: the one that is changed");
-    // With one view left it is that one, also for a capture that sets up another.
     let mut both = Both::new();
-    let main = both.view("main", None);
-    both.view("mission", None);
-    assert_eq!(both.last()["view"], json!(main), "R1250");
+    both.view("main", None);
+    let ada = both.last()["by"].clone();
+    let datums = json!([{ "key": "a", "content": "a" }, typed("#a")]);
+    let made = both.ask(json!({ "do": "capture", "by": ada, "datums": datums }));
+    assert_eq!(
+        both.last()["view"],
+        made["keys"]["a"],
+        "R1251: also with one view there"
+    );
+    let gone = json!({ "do": "new-view", "name": "b", "by": ada, "include": [ada], "view": "nothing" });
+    assert_eq!(
+        both.refused(gone),
+        "not-a-view",
+        "R1253: the view in use has to be there"
+    );
 }
 
 /// Both stores find a view by its name alike, whatever was captured by hand (capture#R1252, ask#R1147).
@@ -557,7 +568,6 @@ fn every_request_that_records_says_where() {
         json!({ "do": "remove", "datum": keys["thread"] }),
         json!({ "do": "erase", "datums": [keys["tom"]] }),
         json!({ "do": "change-view", "include": ["Cy"] }),
-        json!({ "do": "new-view", "name": "third", "include": [ada] }),
     ];
     for mut request in requests {
         request["by"] = ada.as_str().into();

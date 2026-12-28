@@ -23,12 +23,11 @@ pub struct NewView {
     pub edits: Vec<(Id, Meaning)>,
     pub may_drop: Vec<Id>,
     pub may_erase: Vec<Who>,
-    /// The view in use while it is set up, in which that is recorded.
-    pub view: Option<Id>,
 }
 
 impl NewView {
-    /// The capture that sets the view up. The view is its first datum.
+    /// The capture that sets the view up. The view is its first datum. It names no view, so it is recorded in the new one
+    /// (R1253).
     pub fn capture<N: Network + ?Sized>(&self, network: &N) -> Result<Capture, CaptureRefusal> {
         let by = self.by.as_ref().ok_or(CaptureRefusal::NoAuthor)?;
         if self.include.is_empty() {
@@ -83,7 +82,6 @@ impl NewView {
         Ok(Capture {
             datums,
             by: Some(by),
-            view: self.view,
             ..Capture::default()
         })
     }
@@ -292,8 +290,8 @@ pub fn view_replaced_by<N: Network + ?Sized>(network: &N, id: Id) -> Result<Opti
 }
 
 /// The view in which DNA records something for a request that names this one (R1250, R1252): that one, or else the only one
-/// that is there. With none or several there it is `None`, and what sets up a view is then recorded in that (R1251). The new
-/// views will refuse anything else when there are several (`ask::inside::view_of_capture`).
+/// that is there. With none or several there it is `None`, and the new views will refuse that when there are several
+/// (`ask::inside::view_of_capture`). What sets up a view and names none is recorded in that one (R1251).
 pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) -> Result<Option<Id>, Refusal> {
     if let Some(named) = named {
         return match view_replaced_by(network, named)? {

@@ -2986,8 +2986,12 @@ fn an_agent_records_in_the_view_that_it_was_started_with() {
     assert_eq!(agent.call("dna_post", &post)["isError"], false);
     assert_eq!(recorded_in(&place), chat, "R1257: the one that the call names");
     let third = json!({ "name": "third", "include": [me] });
-    assert_eq!(agent.call("dna_new_view", &third)["isError"], false);
-    assert_eq!(recorded_in(&place), mission, "R1257: a new view");
+    let third = agent.call("dna_new_view", &third);
+    assert_eq!(
+        recorded_in(&place),
+        third["structuredContent"]["view"],
+        "R1257: {third}"
+    );
     agent.end();
 }
 

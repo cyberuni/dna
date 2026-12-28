@@ -2164,6 +2164,8 @@ Tried by hand in the review of dna#100, 2026-12-26 (decisions#D162, decisions#D1
 
 the owner on 2026-12-27, to the coordinating agent, on the words of the note after a second view: "maybe don't need to count and or maybe showing the hierarchy of views?" (decisions#D163). The new words are the coordinating agent's. No behavior changed but the message. Updated through the command: text.
 
+The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
+
 ## R1180
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -2334,7 +2336,7 @@ Read again before the judge, 2026-12-27, against a later withdrawal, removal and
 
 Cold judge, 2026-12-27, by the rule of [Q152](https://github.com/cyberuni/dna/pull/174#issuecomment-8121941576): passed, with wording left (J3). Updated: text.
 
-Merge of the final definition, 2026-12-27: R1200 has a capture that sets up a view go to that view also when several are there and none is named. Decided by the coordinating agent. Updated: text.
+The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
 
 ## R1258
 

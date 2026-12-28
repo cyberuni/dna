@@ -238,10 +238,10 @@ pub fn prepare<N: Network + ?Sized>(
         by: named(v::BY, by)?,
         from: capture.from.map(|from| named(v::FROM, from)).transpose()?,
         why: capture.why.map(|why| named(v::WHY, why)).transpose()?,
-        view: match view_to_record_in(network, capture.view)? {
-            // With none in use, a new view is recorded in itself (R1251).
-            None => first_view_of(&datums),
-            found => found,
+        view: match first_view_of(&datums).filter(|_| capture.view.is_none()) {
+            // A new view is recorded in itself (R1251).
+            Some(new) => Some(new),
+            None => view_to_record_in(network, capture.view)?,
         },
     };
     if left_empty(network, (recording.by, recording.id, &datums))?.is_some() {

@@ -546,7 +546,7 @@ Read again before the judge, 2026-12-27, against a later withdrawal, removal and
 
 Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
 
-Merge of the final definition, 2026-12-27: R1200 has a capture that sets up a view go to that view also when several are there and none is named. Decided by the coordinating agent. Updated: text.
+The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
 
 ## R1251
 
@@ -554,7 +554,7 @@ Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cy
 
 Cold judge, 2026-12-27, first round: J6. Updated: text.
 
-Merge of the final definition, 2026-12-27: R1200 has a capture that sets up a view go to that view also when several are there and none is named. Decided by the coordinating agent. Updated: text.
+The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
 
 ## R1252
 
@@ -584,7 +584,7 @@ Read again before the judge, 2026-12-27, against a later withdrawal, removal and
 
 Ten cases that a reader answered from the specs alone, 2026-12-27: said more plainly. Updated: text.
 
-Merge of the final definition, 2026-12-27: R1200 has a capture that sets up a view go to that view also when several are there and none is named. Decided by the coordinating agent. Updated: text.
+The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated: text.
 
 ## R1254
 

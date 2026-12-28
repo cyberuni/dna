@@ -99,12 +99,12 @@ export interface Requests {
 		may_erase?: string[]
 		/** A name that nobody has exactly is looked for without regard to letter case. */
 		any_case?: boolean
-		/** The view in use, in which this is recorded. Without it, the only one that is there, or the new one itself. */
+		/** The view in use, which has to be there. It changes nothing: a new view is recorded in itself. */
 		view?: string
 	}
 	/** Changes whom a view includes, all or nothing. An exclusion counts from now on. */
 	'change-view': { view: string; by: string; include?: string[]; exclude?: string[]; any_case?: boolean }
-	/** `view` is the one in which it is recorded, by name or identity. Without it, the only one that is there. */
+	/** `view` is the one in which it is recorded, by name or identity. Without it, a view that it sets up, or the only one that is there. */
 	capture: { datums: NewDatum[]; by: Id; view?: string; unless?: Unless[] } & Why
 	post: {
 		thread: Id

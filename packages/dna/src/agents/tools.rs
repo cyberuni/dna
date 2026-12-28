@@ -232,7 +232,7 @@ pub fn all() -> Vec<Value> {
                 "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded wrongly" },
                 "may_drop": texts("Fields whose replaced facts may be dropped"),
                 "any_case": any_case(),
-                "view": recorded_in()
+                "view": text("The view in use, by name or identity. It changes nothing: the new view is recorded in itself")
             }),
             adds(),
         ),

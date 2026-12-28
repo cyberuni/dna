@@ -316,9 +316,10 @@ pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<New
         by: asked.by.as_ref().map(who).transpose()?,
         include: each(&asked.include)?,
         may_erase: each(&asked.may_erase)?,
-        view: names.view_to_record_in(asked.view.as_deref())?,
         ..Default::default()
     };
+    // The view in use has to be there, and changes nothing: the new one is recorded in itself.
+    names.view_to_record_in(asked.view.as_deref())?;
     for (field, rule) in &asked.reads {
         new.reads.push((names.id(field)?, names.id(rule)?));
     }

@@ -14,19 +14,19 @@ fn two() -> (Ada, Value, Value) {
     let ada = Ada::new();
     let chat = newest(&ada.place);
     ada.done(&["view", "add", "mission"]);
-    assert_eq!(newest(&ada.place), chat, "R1257: a view is recorded in the one in use");
     let views = ada.place.json(&["view", "list"])["views"].clone();
     let of = |name: &str| {
         let all = views.as_array().unwrap().iter();
         let found = all.into_iter().find(|view| view["name"] == name);
         found.unwrap_or_else(|| panic!("{views}"))["id"].clone()
     };
-    assert_eq!(
-        of("chat"),
-        chat,
-        "R1257, capture#R1251: the first is recorded in itself"
-    );
     let mission = of("mission");
+    assert_eq!(of("chat"), chat, "R1257: the first view");
+    assert_eq!(
+        newest(&ada.place),
+        mission,
+        "R1257: another one, also where DNA_VIEW names one"
+    );
     (ada, chat, mission)
 }
 
@@ -53,7 +53,6 @@ fn each_command_that_records_names_the_view_in_use() {
         &["store", "copy", &copied],
         &["datum", "remove", &thread],
         &["datum", "erase", &tom, "--yes"],
-        &["view", "add", "third"],
     ];
     for typed in commands {
         let before = ada.last();
@@ -94,30 +93,41 @@ fn a_view_does_not_list_what_was_recorded_in_it() {
 }
 
 #[test]
-fn a_view_that_is_added_with_none_in_use_is_recorded_in_itself() {
+fn each_view_that_is_added_is_recorded_in_itself() {
     let place = Place::new();
     place.run(&["init", "--by", "Ann"]).done();
-    place.run(&["view", "add", "mission", "--by", "Ann"]).done();
-    // Ann, of whom two views know, and Bo, whom the new view makes.
-    let told = place
-        .run(&[
+    let adds = |name: &str, view: Option<&str>, set: Option<&str>| {
+        let mut typed = vec![
             "view",
             "add",
-            "scratch",
+            name,
             "--by",
             "Ann",
             "--include",
             "Ann",
             "--include",
             "Bo",
-        ])
-        .done();
-    let changes = place.json(&["do", &json!({ "do": "recent", "most": 9 }).to_string()])["changes"].clone();
-    let scratch = place.json(&["do", &json!({ "do": "view", "view": "scratch" }).to_string()])["view"].clone();
-    assert_eq!(newest(&place), scratch, "R1257: {told}");
-    let nowhere = changes.as_array().unwrap().iter();
-    let nowhere = nowhere.filter(|change| change["recording"]["view"].is_null());
-    assert_eq!(nowhere.count(), 0, "R1257: {changes}");
+        ];
+        typed.extend(view.into_iter().flat_map(|view| ["--view", view]));
+        let told = match set {
+            Some(set) => place.run_in(set, &typed),
+            None => place.run(&typed),
+        };
+        told.done();
+        let new = place.json(&["do", &json!({ "do": "view", "view": name }).to_string()]);
+        let first = json!({ "do": "get", "ids": [new["view"]] }).to_string();
+        let first = place.json(&["do", &first])["datums"][0]["recording"]["view"].clone();
+        assert_eq!(first, new["view"], "R1257: {name}");
+        assert_eq!(newest(&place), new["view"], "R1257: the names of new people, {name}");
+    };
+    adds("mission", None, None);
+    adds("scratch", None, None);
+    adds("named", Some("mission"), None);
+    adds("set", None, Some("mission"));
+    // Without --include it starts from the one that is named, and is recorded in itself too.
+    let made = place.json(&["view", "add", "after", "--by", "Ann", "--view", "mission"]);
+    assert!(made["from"].is_string(), "R1179: {made}");
+    assert_eq!(newest(&place), made["view"], "R1257");
     assert_eq!(place.json(&["store", "check"])["whole"], true);
 }
 
@@ -131,7 +141,6 @@ fn an_empty_variable_names_no_view() {
     assert_eq!(newest(&place), main, "the only view is in use");
     place.run_in("", &["datum"]).done();
     place.run_in("", &["view", "add", "two", "--by", "Ann"]).done();
-    assert_eq!(newest(&place), main);
     let several = ["datum", "add", "Milk", "--by", "Ann"];
     let [empty, unset] = [place.run_in("", &several), place.run(&several)];
     assert!(empty.out.contains("cause: no-view"), "R1183: {}", empty.out);

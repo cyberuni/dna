@@ -149,7 +149,7 @@ impl<'s> Names<'s> {
         {
             return Err(Failure::new(
                 "another-store",
-                format!("{text} belongs to another store"),
+                format!("{text:?} does not exist. It belongs to another store"),
             ));
         }
         word(text).ok_or_else(|| {
@@ -185,7 +185,11 @@ impl<'s> Names<'s> {
             }
         }
         let Some(id) = self.store.view_called(text)? else {
-            return Err(Failure::new("not-a-view", format!("the store has no view {text:?}")));
+            let message = match super::people::is_something_else(self.store, text)? {
+                true => format!("{text:?} is no view"),
+                false => format!("{text:?} does not exist"),
+            };
+            return Err(Failure::new("not-a-view", message));
         };
         if is_removed_view(self.store, id)? {
             let id = self.text(id);

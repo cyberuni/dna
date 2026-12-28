@@ -246,9 +246,6 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
     for typed in [
         &[][..],
         &["view"],
-        &["fact"],
-        &["set"],
-        &["change"],
         &["view", "list"],
         &["view", "show", "work"],
         &["view", "change", "work", "--include", "Bo", "--by", me],
@@ -263,13 +260,29 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
         &["service"],
         &["service", "status"],
     ] {
-        ada.place.run_in("nothing", typed).done();
+        let told = ada.place.run_in("nothing", typed).done();
+        let looks_at_it = !typed
+            .first()
+            .is_some_and(|one| ["do", "open", "docs", "skill", "service"].contains(one));
+        let says = told.contains("note: \"DNA_VIEW names \\\"nothing\\\", which is no view of this store\"");
+        assert_eq!(says, looks_at_it, "{typed:?}: {told}");
+        assert_eq!(
+            told.contains("  unset DNA_VIEW\n"),
+            looks_at_it,
+            "R583: {typed:?}: {told}"
+        );
     }
+    ada.place
+        .run_in("nothing", &["store", "copy", copy.to_str().unwrap(), "--by", me])
+        .done();
     for typed in [["change", "list"], ["change", "recent"]] {
         ada.place.run(&typed).done();
     }
     for typed in [
         &["datum"][..],
+        &["fact"],
+        &["set"],
+        &["change"],
         &["alias"],
         &["thread"],
         &["change", "list"],
@@ -277,7 +290,6 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
         &["change", "list", "--follow"],
         &["inbox", "--by", me],
         &["view", "add", "new", "--by", me],
-        &["store", "copy", copy.to_str().unwrap(), "--by", me],
         &["datum", "show", milk],
         &["datum", "show", milk, "--all"],
         &["datum", "search", "Milk"],
@@ -305,6 +317,13 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
         assert!(
             told.status == 1 && format!("{}{}", told.out, told.err).contains("not-a-view"),
             "{typed:?}"
+        );
+        let says = "\\\"nothing\\\" does not exist, and DNA_VIEW names it as the view to use";
+        assert!(
+            format!("{}{}", told.out, told.err).contains(says),
+            "{typed:?}: {}{}",
+            told.out,
+            told.err
         );
     }
     // It is recorded in the view that it removes (R1181).
@@ -417,8 +436,8 @@ fn what_is_offered_for_a_view_works_whatever_view_is_in_use() {
             place.run(&["view", "remove", "gone", "--by", "Ada"]).done();
         }
         let told = place.run_in(used, &["view", "show", shown]);
-        let last = told.help().pop().unwrap();
-        assert!(last.contains(offers), "{used}, {shown}: {}", told.out);
+        let is_offered = told.help().iter().any(|one| one.contains(offers));
+        assert!(is_offered, "{used}, {shown}: {}", told.out);
         for one in told.help() {
             place
                 .follow_in(used, &one.replace("<datum>", &format!("new-{at}")), &ada)

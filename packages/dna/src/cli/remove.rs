@@ -54,7 +54,7 @@ fn is_none(all: &Value) -> bool {
 }
 
 /// The view that a removal brings back or takes away, or the datum itself when it is a view.
-fn view_of(names: &Names<'_>, id: &str) -> Result<Option<String>, Stop> {
+pub fn view_of(names: &Names<'_>, id: &str) -> Result<Option<String>, Stop> {
     let mut id = id.to_owned();
     loop {
         match names.ask(&json!({ "do": "view", "view": id })) {
@@ -76,6 +76,10 @@ fn view_of(names: &Names<'_>, id: &str) -> Result<Option<String>, Stop> {
 }
 
 impl Remove {
+    pub fn datum(&self) -> &str {
+        &self.datum
+    }
+
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         // What is done to a view that is named by its identity is recorded in that view, so it needs no other
         // (reach#R1181).

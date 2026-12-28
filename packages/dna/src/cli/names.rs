@@ -6,6 +6,7 @@
 use super::{
     links::MOST_OFFERED,
     run::{Stop, Told},
+    steps::{called, written, REST},
     word_beside::{self, WordBeside},
 };
 use crate::service::{caseless, field_named_by, has_word, is_a_word, is_reserved, renamed, reserved, Client};
@@ -106,6 +107,11 @@ impl<'a> Names<'a> {
     pub fn of_all(self) -> Self {
         let is_of_all = self.view.is_none();
         Names { is_of_all, ..self }
+    }
+
+    /// The same store as a whole, whatever view is in use.
+    pub fn of_whole_store(&self) -> Self {
+        Names::new(self.client, None).of_all()
     }
 
     /// The same store, with this view in use.
@@ -306,7 +312,7 @@ impl<'a> Names<'a> {
 
     /// A text that is an alias of no datum. What it says can still be searched for.
     fn none(&self, text: &str) -> Stop {
-        let mut message = format!("{text:?} is no identity, no word of DNA, no alias, and no name of a datum");
+        let mut message = format!("{text:?} does not exist");
         if let Some(new) = renamed::word(text) {
             message += &format!(". The word {text:?} is now {new:?}");
         }
@@ -316,6 +322,16 @@ impl<'a> Names<'a> {
                 view.clone(),
                 self.names_something_removed(text).unwrap_or(false),
             ),
+            None if self.is_of_all && has_word(text) => {
+                let words = text.replace(char::is_control, " ");
+                Told::Commands(
+                    vec![super::facts::command(&["datum", "search", "--all", REST])
+                        .into_iter()
+                        .chain([written(&words)])
+                        .collect()],
+                    None,
+                )
+            }
             _ => Told::Recent,
         };
         Stop::offered(json!({ "cause": "not-named", "message": message }), next)
@@ -579,21 +595,15 @@ impl<'a> Names<'a> {
     /// The refusal for what is not in the view in use, with the views that have it.
     pub fn elsewhere(&self, text: &str, found: &[String]) -> Result<Stop, Stop> {
         let mut each = vec![];
-        let mut said = vec![];
+        let mut rows = vec![];
         for id in found.iter().take(MOST_OFFERED) {
             let views = self.views_having(id)?;
-            said.push(match views.is_empty() {
-                true => format!("{id}, which is in no view"),
-                false => format!("{id} in {}", views.join(", ")),
-            });
+            rows.push(json!({ "datum": id, "views": views }));
             each.push((id.clone(), views));
         }
-        let message = format!(
-            "{text:?} is not in the view {} that is in use. It leads to {}",
-            self.view()?,
-            said.join("; ")
-        );
-        let refused = json!({ "cause": "not-in-view", "message": message, "found": found });
+        let entry = self.entry()?;
+        let message = format!("{text:?} does not exist in {}", called(&entry).unwrap_or(self.view()?));
+        let refused = json!({ "cause": "not-in-view", "message": message, "found": rows });
         Ok(Stop::offered(refused, Told::Elsewhere(text.into(), each)))
     }
 
@@ -912,7 +922,7 @@ impl<'a> Names<'a> {
             let beside: Vec<WordBeside> = WordBeside::of(text, None).into_iter().collect();
             return Err(word_beside::refused(&beside, self, None, self.none(text)));
         }
-        let message = format!("{text:?} is an alias of {}, which is no field", listed(&other));
+        let message = format!("{text:?} is no field");
         let refused = json!({ "cause": "not-named", "message": message });
         Err(Stop::offered(refused, Told::Datums(other, self.view.clone())))
     }

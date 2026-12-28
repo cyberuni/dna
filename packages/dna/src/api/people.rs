@@ -9,7 +9,8 @@ use super::{
 use crate::{
     ask::{moment, said_by_view, words::caseless, Including, Reader, Refusal, Settings, Toward, Turn, Words},
     capture::{
-        is_removed_view, views_there, Capture, CaptureRefusal, ChangeView, NewDatum, NewView, Ref, Who, Written,
+        is_removed_view, views_there, Capture, CaptureRefusal, ChangeRefusal, ChangeView, NewDatum, NewView, Ref, Who,
+        Written,
     },
     datum::{vocabulary as v, Content, Id},
     store::Store,
@@ -344,6 +345,18 @@ pub fn new_ones(written: &Written, capture: &Capture) -> Vec<Id> {
         .collect()
 }
 
+/// Whether a text that names no view leads to something else (reach#R881).
+pub fn is_something_else(store: &dyn Store, text: &str) -> Result<bool, Failure> {
+    let now = store.last()?.map_or(0, |last| last.at);
+    let looking = Looking::of(store, None, true, now)?;
+    let is_a_view = |id: Id| crate::capture::is_view(store, id);
+    Ok(match looking.find(text) {
+        Ok(Some(id)) => (id.is_vocabulary() || store.find(id)?.is_some()) && !is_a_view(id)?,
+        Ok(None) => false,
+        Err(refused) => refused.cause == "several-named",
+    })
+}
+
 /// Includes and takes out, all or nothing. One request that changes the store is done after the other, so nothing comes
 /// between looking and capturing.
 pub fn change_view(store: &mut dyn Store, asked: &AskedChange, now: i64) -> Answer {
@@ -352,7 +365,7 @@ pub fn change_view(store: &mut dyn Store, asked: &AskedChange, now: i64) -> Answ
         let view = Names::of(store)?.view(Some(&asked.view))?.ok_or(Refusal::NoView)?;
         let looking = Looking::of(store, Some(view), asked.any_case, now)?;
         let there = |found: Option<Id>, text: &String| {
-            found.ok_or_else(|| Failure::new("not-found", format!("nothing has the name {text:?}")))
+            found.ok_or_else(|| Failure::new("not-found", format!("{text:?} does not exist")))
         };
         let by = asked.by.as_ref().ok_or_else(Failure::no_author)?;
         let exclude = asked
@@ -365,7 +378,17 @@ pub fn change_view(store: &mut dyn Store, asked: &AskedChange, now: i64) -> Answ
             include: looking.all(&asked.include)?,
             exclude: exclude.collect::<Result<_, _>>()?,
         };
-        let changing = change.capture(store)?;
+        let changing = change.capture(store).map_err(|refusal| match &refusal {
+            // It is told as it was named (reach#R881).
+            ChangeRefusal::NotInside(id) => {
+                let at = change.exclude.iter().position(|one| one == id);
+                let text = at.map_or("", |at| &asked.exclude[at]);
+                let of = looking.names.said(view).ok().flatten();
+                let of = of.unwrap_or_else(|| looking.names.text(view));
+                Failure::new("not-in-view", format!("{text:?} does not exist in {of}"))
+            }
+            _ => refusal.into(),
+        })?;
         (view, change.exclude, changing)
     };
     let written = store.capture(&changing.capture, now)?;
@@ -419,6 +442,11 @@ impl<'s> AboutViews<'s> {
     }
 
     /// Each view that includes this by its last word, in the order in which they were set up.
+    /// What it is to a view that includes it (reach#R1180).
+    pub fn kind(&mut self, id: Id) -> Result<&'static str, Failure> {
+        Ok(self.including.kind(id)?.text())
+    }
+
     pub fn including(&mut self, id: Id) -> Result<Vec<Id>, Failure> {
         let with = self.including.views_with(id)?;
         Ok(self.there.iter().filter(|view| with.contains(view)).copied().collect())

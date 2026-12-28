@@ -175,7 +175,7 @@ fn command_as(group: &'static str, by: &str, words: Vec<steps::Word>) -> Vec<ste
 
 /// The store holds nobody whom the text names. Somebody whom it holds can add them.
 fn nobody(by: &str, view: Option<&Value>) -> Stop {
-    let message = format!("nothing in this store has the name {by:?}. Somebody whom it holds can add you");
+    let message = format!("{by:?} does not exist. Somebody whom the store holds can add you");
     let refused = json!({ "cause": "not-named", "message": message });
     let words = vec![
         "datum".into(),

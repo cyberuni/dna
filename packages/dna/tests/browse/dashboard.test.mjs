@@ -212,7 +212,7 @@ test('an alias and an identity lead to a datum, and a wrong one is told apart (R
 	await find('nobody/here')
 	await page.until(has('Nothing has the alias “nobody/here”'))
 	await find(told.eve.replace(/\d+$/, '99999'))
-	await page.until(has('The store does not hold'))
+	await page.until(has('does not exist'))
 	await find(told.first)
 	await page.until(has(told.first))
 })

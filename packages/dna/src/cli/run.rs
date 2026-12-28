@@ -1,11 +1,12 @@
 //! Does what was typed: asks the service, and prints what it answers or why it refused.
 
 use super::{
-    browser, encode, examples, facts,
+    browser, encode, examples, facts, gone,
     included::Placed,
     init,
     names::{is_identity, Names},
     offers, old_answer,
+    setting::{Setting, UNSET},
     shown::{self, who, How, Shown},
     steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, TEXT, VALUE, VIEW},
     teach, views, ChangeDo, Control, DatumDo, Format, StoreDo, ThreadDo, Typed, ViewDo, What,
@@ -21,6 +22,7 @@ use clap::{
 };
 use serde_json::{json, Map, Value};
 use std::{
+    cell::RefCell,
     io::{Read, Write},
     path::{Path, PathBuf},
     process::ExitCode,
@@ -122,6 +124,21 @@ pub struct Out<'a> {
     format: Format,
     pub full: bool,
     typed: steps::Typed<'a>,
+    /// `DNA_VIEW`, for a command that looks at it.
+    setting: RefCell<Option<Setting>>,
+    /// The store, and the view in use, to look at what an answer shows.
+    asks: RefCell<Option<(Client, Option<String>)>>,
+}
+
+/// Adds a note to what is told, after the one that is there.
+fn noted(value: &mut Value, note: &str) {
+    if note.is_empty() || !value.is_object() {
+        return;
+    }
+    value["note"] = match value["note"].as_str() {
+        Some(said) => format!("{said}. {note}").into(),
+        None => note.into(),
+    };
 }
 
 impl Out<'_> {
@@ -130,7 +147,16 @@ impl Out<'_> {
     }
 
     pub fn json(&self, value: &Value) {
-        say(&pretty(&for_a_reader(value.clone())));
+        let mut value = for_a_reader(value.clone());
+        if let Some(note) = self.setting.borrow().as_ref().and_then(Setting::note) {
+            noted(&mut value, &note);
+        }
+        say(&pretty(&value));
+    }
+
+    /// Whether `DNA_VIEW` names nothing that can be used, for a command that looks at it.
+    fn has_wrong_setting(&self) -> bool {
+        self.setting.borrow().as_ref().is_some_and(Setting::is_wrong)
     }
 
     /// Whether the command itself names the view, and not only the environment or the store.
@@ -161,14 +187,21 @@ impl Out<'_> {
         say(text);
     }
 
-    pub(super) fn print(&self, value: &Value, steps: Vec<String>) {
+    pub(super) fn print(&self, value: &Value, mut steps: Vec<String>) {
+        let mut value = value.clone();
+        if let Some(note) = self.setting.borrow().as_ref().and_then(Setting::note) {
+            noted(&mut value, &note);
+            if !steps.is_empty() || !note.is_empty() {
+                steps.insert(0, UNSET.into());
+            }
+        }
         let mut lines = match self.format {
             Format::Json => {
-                say(&pretty(value));
+                say(&pretty(&value));
                 return;
             }
-            Format::Toon => encode::toon(value),
-            Format::Text => encode::text(value),
+            Format::Toon => encode::toon(&value),
+            Format::Text => encode::text(&value),
         };
         if !steps.is_empty() {
             lines.push(format!("help[{}]:", steps.len()));
@@ -177,8 +210,18 @@ impl Out<'_> {
         say(&lines.join("\n"));
     }
 
+    /// What is told is about this view.
+    pub fn is_about(&self, view: &str) {
+        if let Some((_, used)) = &mut *self.asks.borrow_mut() {
+            *used = Some(view.to_owned());
+        }
+    }
+
     pub fn shown(&self, shown: Shown<'_>) {
-        let (value, steps) = shown.value();
+        let (value, mut steps) = shown.value();
+        if let Some((client, view)) = &*self.asks.borrow() {
+            gone::offer(&Names::new(client, None), &value, view.as_deref(), &mut steps);
+        }
         self.print(&value, steps.all());
     }
 }
@@ -306,9 +349,17 @@ pub fn run() -> ExitCode {
                     &path,
                     programs,
                     (&words, store.as_deref().filter(|_| named)),
+                    false,
                 );
             }
-            return refuse(Stop::NotUnderstood(said), format, &path, programs, (&words, None));
+            return refuse(
+                Stop::NotUnderstood(said),
+                format,
+                &path,
+                programs,
+                (&words, None),
+                false,
+            );
         }
     };
     let format = form_of(&path, typed.format);
@@ -325,6 +376,8 @@ pub fn run() -> ExitCode {
             store: store.as_deref().filter(|_| named),
             sent: None,
         },
+        setting: RefCell::default(),
+        asks: RefCell::default(),
     };
     let done = match (programs, &typed) {
         _ if reads_old => Err(Stop::NotUnderstood(
@@ -343,7 +396,14 @@ pub fn run() -> ExitCode {
     };
     match done {
         Ok(()) => ExitCode::SUCCESS,
-        Err(stop) => refuse(stop, format, &path, programs, (&words, out.typed.store)),
+        Err(stop) => {
+            let is_wrong = out
+                .setting
+                .borrow()
+                .as_ref()
+                .is_some_and(|setting| setting.is_wrong_after(&stop));
+            refuse(stop, format, &path, programs, (&words, out.typed.store), is_wrong)
+        }
     }
 }
 
@@ -528,10 +588,11 @@ fn refuse(
     path: &[String],
     programs: bool,
     (words, store): (&[String], Option<&str>),
+    is_wrong: bool,
 ) -> ExitCode {
     let is_install = path.first().is_some_and(|one| one == "install-this");
     let help = || vec![format!("dna {} --help", path.join(" ")).replace("  ", " ")];
-    let (mut refused, status, steps) = match stop {
+    let (mut refused, status, mut steps) = match stop {
         Stop::NotUnderstood(why) => (
             json!({ "cause": "not-understood", "message": why }),
             ExitCode::from(NOT_UNDERSTOOD),
@@ -551,6 +612,10 @@ fn refuse(
             (refused, ExitCode::from(NOT_UNDERSTOOD), steps)
         }
     };
+    // Each other step is offered as it is without that setting (reach#R583).
+    if is_wrong && !steps.is_empty() {
+        steps.insert(0, UNSET.into());
+    }
     let message = refused["message"].as_str().unwrap_or_default().to_owned();
     if is_install {
         // A person reads it, in the middle of what the install command says.
@@ -568,7 +633,7 @@ fn refuse(
         let rest = refused.as_object().into_iter().flatten();
         shown.extend(
             rest.filter(|(name, _)| *name != "message")
-                .map(|(name, value)| (name.clone(), value.clone())),
+                .map(|(name, value)| (name.clone(), in_rows(value))),
         );
         let out = Out {
             format,
@@ -578,10 +643,26 @@ fn refuse(
                 store,
                 sent: None,
             },
+            setting: RefCell::default(),
+            asks: RefCell::default(),
         };
         out.print(&shown.into(), steps);
     }
     status
+}
+
+/// What was found, as rows whose cells are texts.
+fn in_rows(value: &Value) -> Value {
+    let mut value = value.clone();
+    for row in value.as_array_mut().into_iter().flatten() {
+        for (_, cell) in row.as_object_mut().into_iter().flatten() {
+            if let Some(all) = cell.as_array() {
+                let all: Vec<&str> = all.iter().filter_map(Value::as_str).collect();
+                *cell = all.join("; ").into();
+            }
+        }
+    }
+    value
 }
 
 fn from_input(json: &str) -> Result<Value, Stop> {
@@ -807,6 +888,28 @@ fn which_view(client: &Client, words: &[String], stop: Stop) -> Stop {
     some.put(&mut refused);
     let only = some.only.as_ref().and_then(called).map(Into::into);
     Stop::offered(refused, Told::InView(words.to_vec(), only))
+}
+
+/// A text that stands for a point and names none, in the words for every text that leads to nothing (reach#R881).
+fn no_point(client: &Client, stop: Stop) -> Stop {
+    stop.map_refused(|mut refused| {
+        let said = refused["message"].as_str().unwrap_or_default();
+        let text = said
+            .strip_suffix(" is not an identity")
+            .and_then(|text| serde_json::from_str::<String>(text).ok());
+        if let (Some(text), true) = (text, refused["cause"] == "not-an-identity") {
+            let is_nothing = match Names::new(client, None).of_all().datum(&text) {
+                Err(stop) => views::cause(&stop) == "not-named",
+                Ok(_) => false,
+            };
+            refused["message"] = match is_nothing {
+                true => format!("{text:?} does not exist"),
+                false => format!("{text:?} is no point"),
+            }
+            .into();
+        }
+        refused.into()
+    })
 }
 
 /// The view that a command names which is offered where none is in use: the only one, or a placeholder, so that DNA picks
@@ -1084,7 +1187,10 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
                 let full = full
                     .to_str()
                     .ok_or_else(|| Stop::NotUnderstood("the place is not plain text".into()))?;
-                let names = cli.names(view.as_deref());
+                // It uses no view of the environment that is not there (reach#R883).
+                let view = view.as_deref().filter(|_| !cli.out.has_wrong_setting());
+                let names = cli.names(view);
+                let names = if view.is_none() { names.of_all() } else { names };
                 let by = names.person(by)?;
                 let why = names.optional(why.as_ref())?;
                 cli.answer(
@@ -1439,6 +1545,9 @@ fn answer(
     if let Some(note) = note {
         shown.put("note", note);
     }
+    if let (Some(_), Some(names), Some(set)) = (&placed, names, request["set"].as_str()) {
+        gone::offer_back(names, set, request["asked"]["view"].as_str(), &mut shown.steps);
+    }
     if let (true, Some(names)) = (is_cut_off, names) {
         let set = request["set"].as_str().unwrap_or_default();
         tell_outside(names, out.typed.words, set, &request["asked"], &mut shown)?;
@@ -1763,18 +1872,34 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
                     view,
                     ..
                 }),
-        }) => return Ok(follow(&Client::of(&store)?, after, view.as_deref())?),
+        }) => {
+            let client = Client::of(&store)?;
+            Setting::of(&client, typed.what.as_ref(), out.names_a_view()).map_or(Ok(()), |setting| setting.check())?;
+            return Ok(follow(&client, after, view.as_deref())?);
+        }
         _ => {}
     }
     let client = Client::of(&store)?;
-    done(typed, out, &client, &store, page, input).map_err(|stop| {
+    let setting = Setting::of(&client, typed.what.as_ref(), out.names_a_view());
+    let can_be_used = setting.as_ref().map_or(Ok(()), Setting::check);
+    let is_refused = can_be_used.is_err();
+    out.setting.replace(setting);
+    out.asks.replace(Some((client.clone(), view.clone().flatten())));
+    let done = can_be_used.and_then(|()| done(typed, out, &client, &store, page, input));
+    done.map_err(|stop| {
+        let stop = match &typed.what {
+            Some(What::Do { .. }) => stop,
+            _ => no_point(&client, stop),
+        };
         let named = view.as_ref().and_then(Option::as_deref);
         let stop = offers::settled_in(Some(&client), named, stop);
         let stop = match &view {
             Some(None) => which_view(&client, out.typed.words, stop),
             _ => stop,
         };
-        without_a_view(&client, view.flatten().as_deref(), removed_view(&client, by, stop))
+        // A view that only the environment names is not the one to make (reach#R583).
+        let named = named.filter(|_| !is_refused);
+        without_a_view(&client, named, removed_view(&client, by, stop))
     })
 }
 

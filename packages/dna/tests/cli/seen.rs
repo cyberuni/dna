@@ -37,7 +37,11 @@ fn what_changes_something_reads_its_name_in_the_view_in_use_only() {
         for _ in 0..2 {
             let told = place.run_in("mission", &[typed, &["--by", "Ada"]].concat());
             refused(&told, "not-in-view");
-            assert!(told.out.contains("in general\""), "R1282: {}", told.out);
+            assert!(
+                told.out.contains("\"\\\"Tom\\\" does not exist in mission\"") && told.out.contains(",general\n"),
+                "R1282: {}",
+                told.out
+            );
             let help = told.help();
             assert_eq!(help.len(), 1, "R1282: {help:?}");
             assert!(help[0].ends_with("--view general"), "R1282: {help:?}");

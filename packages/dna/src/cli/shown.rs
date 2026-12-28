@@ -1,6 +1,7 @@
 //! What an answer shows as TOON and as text: the few parts of each item, or all of them with `--full`.
 
 use super::{
+    gone::REMOVED,
     run::SHOWN,
     steps::{called, written, Steps, ERASURES, IDENTITY, NAME, TEXT, VIEW},
 };
@@ -249,9 +250,6 @@ pub(super) fn who(answer: &Value, id: &Value) -> Value {
         None => Value::Null,
     }
 }
-
-/// What follows the name of a datum that is removed (reach#R1172).
-const REMOVED: &str = " (removed)";
 
 fn is_removed(answer: &Value, id: &str) -> bool {
     !answer["removed"][id].is_null()

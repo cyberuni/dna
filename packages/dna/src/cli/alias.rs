@@ -7,6 +7,7 @@ use super::{
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     steps::{written, Steps, ALIAS, IDENTITY},
+    views::cause,
 };
 use crate::service::caseless;
 use clap::Subcommand;
@@ -145,7 +146,10 @@ fn leading(names: &Names<'_>, typed: &str, of: Option<&str>, offer: impl Fn(Stri
             }
             let message = match &of {
                 Some(of) => format!("{typed:?} is no alias of {of}"),
-                None => format!("{typed:?} is no alias of a datum"),
+                None => match names.datum(typed) {
+                    Err(stop) if cause(&stop) == "not-named" => format!("{typed:?} does not exist"),
+                    _ => format!("{typed:?} is no alias"),
+                },
             };
             let refused = json!({ "cause": "not-named", "message": message });
             let view = names.view()?.to_owned();

@@ -119,7 +119,7 @@ impl Failure {
     }
 
     pub fn not_held(id: Id) -> Self {
-        Failure::about("not-held", "the store does not hold {}", &[id])
+        Failure::about("not-held", "\"{}\" does not exist", &[id])
     }
 
     /// The view that nobody can remove or erase (capture#R1141), and which of the two was asked.
@@ -183,7 +183,7 @@ impl From<Refusal> for Failure {
                 "the view of erasures, {}, is built in and only read. DNA records each erasure there, and nothing else is",
                 &[view],
             ),
-            Refusal::NotAView(id) => Failure::about("not-a-view", "{} is not a view", &[id]),
+            Refusal::NotAView(id) => Failure::about("not-a-view", "\"{}\" is no view", &[id]),
             Refusal::NotYetAView(id) => Failure::about("not-a-view-yet", "{} was not set up yet at that moment", &[id]),
             Refusal::NotAMember(id) => Failure::about("not-a-member", "{} never was a member of this set", &[id]),
             Refusal::Read(process) => {

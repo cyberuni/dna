@@ -814,7 +814,13 @@ impl Show {
         }
         if let Some(removal) = all.head.get("removal").and_then(Value::as_str) {
             if names.stays(removal).is_none() {
-                next.push(command(&["datum", "remove", removal, "--by", IDENTITY]));
+                next.push(
+                    [
+                        command(&["datum", "remove", removal]),
+                        vec!["--by".into(), IDENTITY.into()],
+                    ]
+                    .concat(),
+                );
             }
         }
         if all.is_fact {

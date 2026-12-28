@@ -549,6 +549,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 let mut shown = shape::datum(&names, &datum);
                 if let Some(views) = &mut views {
                     shown["included_in"] = names.texts(&views.including(id)?).into();
+                    shown["kind"] = views.kind(id)?.into();
                     if let Some(reader) = &used {
                         people::put_taken_out(store, &names, reader, id, now, &mut shown)?;
                     }

@@ -15,6 +15,7 @@ mod lines;
 mod links;
 mod names;
 mod nothing_lost;
+mod offered;
 mod prefix;
 mod recorded;
 mod removed;
@@ -110,10 +111,10 @@ impl Place {
 
     /// The same, where the environment names a view, as it does in the shell of who typed the first command.
     fn follow_in(&self, view: &str, offered: &str, me: &str) -> Told {
-        if offered.starts_with("export ") {
+        if offered.starts_with("export ") || offered == "unset DNA_VIEW" {
             // It sets a variable of the shell, and asks nothing of DNA.
             let mut command = Command::new("sh");
-            command.args(["-c", offered]);
+            command.args(["-c", &offered.replace("<view>", "general")]);
             return Self::told(command);
         }
         let typed = offered.strip_prefix("dna ").unwrap();
@@ -276,7 +277,8 @@ fn an_exit_status_and_a_stream_tell_what_happened() {
 
     assert_eq!(
         refused.out,
-        "error: nothing/1 belongs to another store\ncause: another-store\nhelp[1]:\n  dna --store ".to_owned()
+        r#"error: "\"nothing/1\" does not exist. It belongs to another store""#.to_owned()
+            + "\ncause: another-store\nhelp[1]:\n  dna --store "
             + &place.store().display().to_string()
             + " change recent\n",
         "R587"

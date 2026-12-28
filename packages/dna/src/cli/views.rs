@@ -9,7 +9,7 @@ use super::{
     shown::{filled, who, Shown},
     steps::{called, written, Word, DATUM, ERASURES, IDENTITY, NAME},
 };
-use crate::service::caseless;
+use crate::service::{caseless, has_word};
 use clap::Args;
 use serde_json::{json, Value};
 
@@ -187,6 +187,10 @@ fn held_or_new(text: &str, found: Result<String, Stop>) -> Result<String, Stop> 
 }
 
 impl Add {
+    pub fn is_called(&self, name: &str) -> bool {
+        self.name == name
+    }
+
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         // Somebody can name the new view in DNA_VIEW before it is there.
         let within = self.view.as_deref().filter(|view| *view != self.name);
@@ -354,7 +358,18 @@ impl Change {
             "do": "change-view", "view": entry["id"], "by": self.by, "include": self.include, "exclude": self.exclude,
             "any_case": true,
         });
-        let mut answer = names.ask(&request)?;
+        let mut answer = names.ask(&request).map_err(|stop| match cause(&stop) {
+            "not-found" => {
+                let is_it = |text: &&String| message(&stop).starts_with(&format!("{text:?} "));
+                let text = self.exclude.iter().chain([&self.by]).find(is_it).cloned();
+                let view = called(&entry).unwrap_or_default().to_owned();
+                stop.map_refused(|refused| match text {
+                    Some(text) if has_word(&text) => Stop::offered(refused, Told::Search(text, view, false)),
+                    _ => refused.into(),
+                })
+            }
+            _ => stop,
+        })?;
         let made = strings(&answer["new"]);
         // What was in the store already, apart from what this command made.
         let there: Vec<Value> = strings(&answer["included"])
@@ -427,6 +442,9 @@ impl Show {
             return Ok(());
         }
         let removals = strings(&answer["removed_by"]);
+        let its_own = called(&answer).filter(|_| removals.is_empty());
+        cli.out
+            .is_about(its_own.or(answer["view"].as_str()).unwrap_or(&self.view));
         let mut told = Shown::new(cli.out.steps());
         // What became of it is told below.
         let mut plain = answer.clone();

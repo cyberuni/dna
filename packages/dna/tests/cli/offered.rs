@@ -1,0 +1,290 @@
+//! What is refused in which words, and that each step that is offered can be run as it stands.
+
+use super::{names::Ada, Place, Told};
+use serde_json::Value;
+
+fn text(value: &Value) -> String {
+    value.as_str().unwrap().to_owned()
+}
+
+/// The message of a refusal.
+fn message(told: &Told) -> String {
+    assert_ne!(told.status, 0, "{}", told.out);
+    let line = told.out.lines().next().unwrap().strip_prefix("error: ").unwrap();
+    match line.starts_with('"') {
+        true => serde_json::from_str(line).unwrap(),
+        false => line.into(),
+    }
+}
+
+/// commands#R881
+#[test]
+fn what_does_not_exist_is_told_in_the_same_words() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "mission"]);
+    ada.done(&["datum", "add", "Tom", "job=nurse"]);
+    ada.done(&["alias", "add", "Tom", "tommy"]);
+    let mark = ada.me.split_once('/').unwrap().0;
+    let far = format!("{mark}/999");
+    for (typed, text) in [
+        (&["datum", "show", "nope"][..], "nope"),
+        (&["datum", "show", "nope", "--all"], "nope"),
+        (&["datum", "add", "x", "--by", "nope"], "nope"),
+        (&["view", "show", "nope"], "nope"),
+        (&["view", "remove", "nope"], "nope"),
+        (&["view", "change", "chat", "--exclude", "nope"], "nope"),
+        (&["datum", "--view", "nope"], "nope"),
+        (&["fact", "show", "Tom", "nope"], "nope"),
+        (&["fact", "show", "Tom", "--at", "nope"], "nope"),
+        (&["alias", "show", "nope"], "nope"),
+        (&["alias", "remove", "nope"], "nope"),
+        (&["change", "list", "--after", "nope"], "nope"),
+        (&["change", "recent", "--before", "nope"], "nope"),
+        (&["set", "show", "nope"], "nope"),
+        (&["datum", "show", &far], &far),
+        (&["view", "show", &far], &far),
+    ] {
+        assert_eq!(
+            message(&ada.run(typed)),
+            format!("{text:?} does not exist"),
+            "{typed:?}"
+        );
+    }
+    for (typed, says) in [
+        (&["view", "show", "Tom"][..], r#""Tom" is no view"#),
+        (&["view", "show", "tommy"], r#""tommy" is no view"#),
+        (&["view", "show", &ada.me], &format!("{:?} is no view", ada.me)),
+        (&["fact", "show", "Tom", "tommy"], r#""tommy" is no field"#),
+        (&["alias", "remove", "Tom"], r#""Tom" is no alias"#),
+        (&["change", "list", "--after", "Tom"], r#""Tom" is no point"#),
+        (
+            &["datum", "remove", "Tom", "--view", "mission"],
+            r#""Tom" does not exist in mission"#,
+        ),
+        (
+            &["alias", "remove", "tommy", "--view", "mission"],
+            r#""tommy" does not exist in mission"#,
+        ),
+        (
+            &["view", "change", "mission", "--exclude", "Tom"],
+            r#""Tom" does not exist in mission"#,
+        ),
+    ] {
+        assert_eq!(message(&ada.run(typed)), says, "{typed:?}");
+    }
+    let told = ada.run(&["datum", "show", "nope"]);
+    assert!(told.out.contains("cause: not-named"), "{}", told.out);
+    assert!(
+        told.help()[0].ends_with("datum search nope --view chat"),
+        "R944: {}",
+        told.out
+    );
+    assert!(
+        ada.run(&["view", "show", "nope"]).help()[0].ends_with("view list"),
+        "R583"
+    );
+}
+
+/// commands#R883: a removed view in `DNA_VIEW` is as wrong as one that never was.
+#[test]
+fn a_removed_view_of_the_environment_is_refused_or_told() {
+    let ada = Ada::new();
+    let side = text(&ada.json(&["view", "add", "side"])["view"]);
+    let removal = text(&ada.json(&["view", "remove", "side"])["removal"]);
+    for named in ["side", &side] {
+        let told = ada.place.run_in(named, &["datum"]);
+        let says = format!("the view {named:?} was removed, and DNA_VIEW names it as the view to use");
+        assert_eq!(message(&told), says);
+        assert_eq!(told.help()[0], "unset DNA_VIEW");
+        assert!(
+            told.help()[1].contains(&format!("datum remove {removal}")),
+            "{}",
+            told.out
+        );
+        let told = ada.place.json_in(named, &["view", "list"]);
+        assert_eq!(
+            told["note"],
+            format!("DNA_VIEW names {named:?}, a view that was removed"),
+            "R576"
+        );
+    }
+    // Once it is back, nothing is wrong with it.
+    let told = ada.place.run_in(&side, &["datum", "remove", &removal, "--by", &ada.me]);
+    assert!(told.status == 0 && !told.out.contains("DNA_VIEW"), "{}", told.out);
+    // A view that a command names itself is used, whatever is set.
+    let told = ada.place.run_in("nothing", &["datum", "--view", "chat"]);
+    assert!(told.status == 0 && !told.out.contains("note:"), "{}", told.out);
+    assert_eq!(told.help()[0], "unset DNA_VIEW", "R583");
+}
+
+/// commands#R883, commands#R1184
+#[test]
+fn a_new_store_offers_init_whatever_the_environment_names() {
+    let place = Place::new();
+    for typed in [&["datum"][..], &["fact"], &["alias"], &["set"]] {
+        let told = place.run_in("nothing", typed);
+        assert_eq!(told.status, 1, "{typed:?}: {}", told.out);
+        assert_eq!(told.help().len(), 2, "{}", told.out);
+        assert_eq!(told.help()[0], "unset DNA_VIEW");
+        assert!(told.help()[1].ends_with("init --by <you>"), "{}", told.out);
+    }
+    for typed in [&[][..], &["view"], &["view", "list"]] {
+        let told = place.run_in("nothing", typed);
+        assert_eq!(told.status, 0, "{typed:?}: {}", told.out);
+        assert!(told.out.contains("which is no view of this store") && told.out.contains("init --by <you>"));
+    }
+    // The view that it names is made, so nothing is wrong with it then.
+    let told = place.run_in("general", &["init", "--by", "Ada"]).done();
+    assert!(!told.contains("note:") && !told.contains("unset"), "{told}");
+}
+
+/// commands#R1314
+#[test]
+fn what_was_removed_is_offered_back() {
+    let ada = Ada::new();
+    let side = text(&ada.json(&["view", "add", "side"])["view"]);
+    let team = ada.add(&["Team"]);
+    let tom = ada.add(&["Tom"]);
+    ada.done(&["set", "add", "Team", "Tom"]);
+    ada.done(&["view", "change", "chat", "--include", &team, "--include", &tom]);
+    let of_view = text(&ada.json(&["view", "remove", "side"])["removal"]);
+    let of_list = text(&ada.json(&["datum", "remove", "Team"])["removal"]);
+    let of_tom = text(&ada.json(&["datum", "remove", "Tom"])["removal"]);
+    let offers = |typed: &[&str], one: &str| ada.run(typed).help().iter().any(|line| line.contains(one));
+    let back = |of: &str| format!("datum remove {of} --by <your-identity>");
+    for typed in [&["view", "show", "chat"][..], &["view", "show", "chat", "--history"]] {
+        assert!(offers(typed, &back(&of_view)) && offers(typed, &format!("datum --view {side}")));
+        assert!(offers(typed, &back(&of_list)) && offers(typed, &format!("set show {team}")));
+        assert!(!offers(typed, &back(&of_tom)), "it is no view and no list");
+    }
+    assert!(offers(&["view", "show", "side"], &format!("datum --view {side}")));
+    assert!(offers(&["datum", "show", &team], &format!("set show {team}")));
+    assert!(offers(&["set", "show", &team], &back(&of_list)));
+    assert!(offers(
+        &["datum", "search", "Team", "--history"],
+        &format!("set show {team}")
+    ));
+    // Nothing brings back what was erased as a whole.
+    ada.done(&["datum", "erase", &side, "--yes"]);
+    assert!(!offers(&["view", "show", &side], "datum"));
+    // What somebody wrote is not taken for it.
+    let name = format!("x (removed) ({tom})");
+    ada.done(&["datum", "add", &name]);
+    assert!(!offers(&["datum"], &back(&of_tom)));
+}
+
+/// commands#R583: each step that these offer is run, in the environment of the command, on a copy of the store.
+#[test]
+fn each_offered_step_can_be_run() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "side", "--view", "chat"]);
+    ada.done(&["view", "add", "gone", "--view", "side"]);
+    ada.done(&["datum", "add", "Tom", "job=nurse", "size=5"]);
+    ada.done(&["datum", "add", "--", "-odd = name"]);
+    ada.done(&["alias", "add", "Tom", "tommy"]);
+    ada.done(&["datum", "add", "Team"]);
+    ada.done(&["set", "add", "Team", "Tom"]);
+    ada.done(&["set", "add", "Team", "--name", "Eve"]);
+    ada.done(&["fact", "change", "Tom", "job=doctor"]);
+    ada.done(&["datum", "add", "Old", "--view", "side"]);
+    ada.done(&["view", "change", "side", "--include", "Tom", "--include", "Team"]);
+    ada.done(&["view", "change", "side", "--exclude", "Team"]);
+    ada.done(&["datum", "remove", "Eve"]);
+    ada.done(&["view", "remove", "gone"]);
+    let all: &[&[&str]] = &[
+        &[],
+        &["view"],
+        &["datum"],
+        &["fact"],
+        &["set"],
+        &["alias"],
+        &["change"],
+        &["store"],
+        &["store", "show"],
+        &["view", "list"],
+        &["view", "show", "chat"],
+        &["view", "show", "side"],
+        &["view", "show", "side", "--history"],
+        &["view", "show", "gone"],
+        &["view", "show", "nope"],
+        &["view", "show", "dna_log:erasures"],
+        &["view", "add", "more", "--view", "side", "--by", "Ada"],
+        &["view", "add", "gone", "--by", "Ada"],
+        &["view", "change", "side", "--exclude", "Tom", "--by", "Ada"],
+        &["view", "remove", "side", "--by", "Ada"],
+        &["init", "--by", "Ada"],
+        &["datum", "show", "Tom"],
+        &["datum", "show", "Tom", "--history"],
+        &["datum", "show", "Tom", "--all"],
+        &["datum", "show", "Team", "--view", "side"],
+        &["datum", "show", "nope"],
+        &["datum", "show", "nope", "--all"],
+        &["datum", "search", "Tom"],
+        &["datum", "search", "Eve", "--history"],
+        &["datum", "search", "zzz"],
+        &["datum", "add", "New", "job=cook", "--by", "Ada"],
+        &["datum", "remove", "Tom", "--by", "Ada"],
+        &["datum", "remove", "Old", "--by", "Ada"],
+        &["datum", "erase", "Tom", "--by", "Ada"],
+        &["fact", "show", "Tom"],
+        &["fact", "show", "Tom", "job", "--history"],
+        &["fact", "add", "Tom", "town=Bern", "--by", "Ada"],
+        &["fact", "change", "Tom", "job=cook", "--by", "Ada"],
+        &["fact", "remove", "Tom", "job", "--by", "Ada"],
+        &["fact", "change", "Old", "job=cook", "--by", "Ada"],
+        &["alias", "list"],
+        &["alias", "show", "tommy"],
+        &["alias", "remove", "tommy", "--by", "Ada"],
+        &["set", "show", "Team"],
+        &["set", "show", "Team", "--depth", "2"],
+        &["set", "add", "Team", "Old", "--by", "Ada"],
+        &["change", "recent"],
+        &["change", "list"],
+        &["inbox", "--by", "Ada"],
+    ];
+    ada.done(&["service", "stop"]);
+    let file = ada.place.store();
+    let copied = || {
+        let place = Place::new();
+        std::fs::copy(&file, place.store()).unwrap();
+        place
+    };
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let views = ["chat", "side", "", "nothing"];
+    let failed = std::sync::Mutex::new(vec![]);
+    let one = || loop {
+        let at = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let Some(typed) = all.get(at / views.len()) else { break };
+        let used = views[at % views.len()];
+        let place = copied();
+        let told = place.run_in(used, typed);
+        place.run(&["service", "stop"]).done();
+        let done = std::fs::read(place.store()).unwrap();
+        let mut used = used;
+        // The command that was typed is offered in the view that is there, and can be refused there for another reason
+        // (R1183).
+        let names_no_view = told.out.contains("cause: no-view");
+        for step in told.help() {
+            // Each is run on the store as the command left it.
+            place.run(&["service", "stop"]).done();
+            std::fs::write(place.store(), &done).unwrap();
+            let run = place.follow_in(used, &step, &ada.me);
+            if step == "unset DNA_VIEW" {
+                used = "";
+            }
+            let is_ok = run.status == 0 || (names_no_view && run.status == 1);
+            if !is_ok {
+                failed.lock().unwrap().push(format!(
+                    "{typed:?} in {used:?} offers {step}\n{}{}\nof: {}",
+                    run.out, run.err, told.out
+                ));
+            }
+        }
+    };
+    std::thread::scope(|scope| {
+        let threads: Vec<_> = (0..8).map(|_| scope.spawn(one)).collect();
+        threads.into_iter().for_each(|thread| thread.join().unwrap());
+    });
+    let failed = failed.into_inner().unwrap();
+    assert!(failed.is_empty(), "R583: {}: {}", failed.len(), failed.join("\n---\n"));
+}

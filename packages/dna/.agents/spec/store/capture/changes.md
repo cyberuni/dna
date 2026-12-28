@@ -438,6 +438,8 @@ The switch, 2026-12-27 (decisions#D221): S1 of dna#161. Whether a source holds i
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed that `datum remove` takes out what one person recorded in a view (Q120 of [dna#161](https://github.com/cyberuni/dna/issues/161)). Updated: inputs.
+
 ## UC51.1
 
 As UC51. Added.
@@ -683,3 +685,23 @@ The switch, 2026-12-27 (decisions#D221): In which view something was recorded de
 The switch, 2026-12-27 (decisions#D227): The prefix makes the long name needless: as a datum the word is `dna:recorded in`. Updated: text.
 
 The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
+
+## UC51.4
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.
+
+## R1339
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.
+
+## R1340
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D281): the owner agreed to the command (Q120). Added.
+
+## R1341
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D281): the owner agreed to the command (Q120). Added.
+
+## R1342
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.

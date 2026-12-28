@@ -380,6 +380,8 @@ After the first reading of the switch, 2026-12-27 (decisions#D229): R1181 says i
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): one removal can bring back thousands. Updated: text.
+
 ## R1173
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -423,3 +425,7 @@ Cold judge, 2026-12-27, second round (G3): `set add --name` was not named. Updat
 Cold judge, 2026-12-27, a new judge, first round (F4). Updated through the command: text.
 
 Review of the switch, 2026-12-27 (decisions#D176): F3: `datum add` needs a view now. Updated: text.
+
+## R1343
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.

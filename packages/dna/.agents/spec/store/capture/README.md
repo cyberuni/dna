@@ -85,7 +85,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** an actor no longer wants to see a thing, a note, or another datum, or wants to have it back.
 - **Entry node:** `Z`
 - **Entry points:** the local service (primary); the command line; the endpoint for agents.
-- **Inputs:** the datum, or the removal that took it away; the author; the view in use; and why, when the actor says so.
+- **Inputs:** the datum, or the removal that took it away, or a person whose datums are meant; the author; the view in use; and why, when the actor says so.
 - **Success:** the datum turns up nowhere from now on (ask#R1140), nothing is deleted, and the removal can be removed too.
 - **Extensions:**
   - **UC51.1** (assumed) The datum cannot be removed, such as a field that is in use: refused, saying why (E911).
@@ -94,6 +94,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
     <!-- ail -->
   - **UC51.3** (assumed) The datum is the view that is fixed for the way into DNA, and the request names none, or it is the view that always stays: refused (E913).
     <!-- ail sdd.decided-by: decisions#{D222, D229} -->
+  - **UC51.4** (assumed) It names a person, and nothing that this person recorded there can go: the answer says so, and nothing is recorded (E931).
+    <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D280 -->
 
 ## Decision graph
 
@@ -122,6 +124,8 @@ flowchart TD
   Z -->|E910: it can be removed| z1[A removal of it]
   Z -->|E911: it is a word, a field in use, or something that a removal does not end| z2[Refused, saying why]
   Z -->|E912: it is removed already, or is a removal that is itself removed| z3[Refused, naming what removed it]
+  Z -->|E930: it names a person, who recorded something in the view that can go| z5[One removal of all of it]
+  Z -->|E931: it names a person, and nothing that this person recorded there can go| z6[Told so, and nothing recorded]
   Z -->|E913: it is the view that is fixed for the way into DNA, and the request names none, or the view that always stays| z4[Refused, saying why]
 ```
 
@@ -274,6 +278,15 @@ flowchart TD
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D162, D265} -->
 - **R1141** (assumed) What R1140 keeps is the view itself, known by its identity: the one that was set up first in the store, whatever it is called. In a store whose first view an earlier DNA let somebody remove, it is the one that was set up first of those that are not removed (ask#R1147). A request to remove is refused, and so is any capture when it names that view as removed, or when it removes, withdraws, or corrects a removal without which that view would be removed, whatever the correction says. The refusal has a cause of its own. It names the view, whatever it is called, and says that it is a built-in view and cannot be removed, or, when it was to be erased (forget#R1166), that it cannot be erased (E913, E925).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D162, D222} -->
+
+- **R1339** (assumed) A request to remove can name a person in the place of a datum. It then has to name a view, and captures there one removal (R1130) of all that can go (R1340) of what this person recorded in that view, whoever sends it. That is what a recording of that view, by this person or by one merged with them, recorded, and, of what an older DNA recorded, what this person recorded that is an entry of the view (store#R1255). What the person recorded in another view, also in one that this view includes, is not touched. What is corrected, removed, erased, or dropped already is not named. Neither is what goes with a datum that is named (ask#R1141), nor what somebody else recorded and one of them is merged with, other than R1131 has it. The removal names at most 100,000 datums, those that were recorded last, and the answer says when there are more. To remove that removal brings back all that it took away (R1132) (E930).
+  <!-- ail sdd.from: UC51, dna-spec; sdd.decided-by: decisions#D280 -->
+- **R1340** (assumed) Of what the person recorded, these stay: the view that the request names; what a request to remove it alone would be refused for (R1134, R1136, R1141), such as a merge or what a view includes; a removal, because to remove it would bring something back; whoever recorded something; and a datum that has a saying that stays, which is one that counts, is no merge, names the datum as a key (store#K62), and does not go by this request, whoever recorded it and in whichever view. So a thing stays once Ada said something of it, a list on which Ada put something, and a field that Ada uses. What gives a datum that stays a name or an alias stays too. Everything else goes (E930, E931).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D281 -->
+- **R1341** (assumed) What goes by such a request goes as if it was removed alone. So a value that this person corrected or changed does not come back (ask#R1032), and a thing is gone from every view that has it, also from one that includes it (R1133) (E930).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D281 -->
+- **R1342** (assumed) A request that names a person can ask only to be told. Then nothing is recorded, and the answer is what it would be. Either way the answer gives how many things and notes, facts, places on lists, and other datums go, with what goes along; how many of the things and notes are in another view too, and in which; how many fields, of things that stay, hold nothing afterwards though somebody else had said something there; and how many datums stay, each with why, but for the names and aliases of these. DNA looks at the 1,000 things that were recorded last to tell which are in another view, and the answer says when there are more. It names at most 100 datums that go and 100 that stay, those recorded last. So does every other answer that names what a removal took away or brought back, with the number of all (E930, E931).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D280 -->
 
 ## Open questions
 

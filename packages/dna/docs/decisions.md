@@ -1565,6 +1565,24 @@ To suggest a description each time would be a line that most people pass over, f
 Alternatives: to guess which field is meant by how its name is spelled, which does not find `job` for `occupation`; to refuse a new field until it is made with `field add`, which the owner's way to say a fact in one step speaks against (D123).
 What would change it: stores in which few fields have a description.
 
+**D280. What one person recorded in a view is removed by one command.** The owner on 2026-12-27 to the command `dna datum remove --recorded-by Bot --view mission-42 --by Ada` (Q120 of [dna#161](https://github.com/cyberuni/dna/issues/161)): "good idea". The proposal had it tell first how much that is, need `--yes`, be one removal that one command undoes, and leave alone what Bot recorded in other views.
+Before D221, a view that excluded Bot also hid what Bot had recorded. Now it takes out only Bot, so this command is for the rest.
+The rest is the agent's, on 2026-12-28, assumed. Without `--yes` it tells also what stays and why, and from which other views something goes, because that is what a person would be surprised by afterwards. The tool for agents has `yes`, as for an erasure (D239).
+A removal names 100,000 datums at most, because a store cannot be held up for as long as somebody wants. Whoever has more types the command again.
+`--all` is not taken with it. What a person recorded in the whole store is seldom one mistake, and one view at a time can be looked at first.
+On `datum show`, `fact show`, and `datum search`, `--recorded-by` takes a moment, and here it takes a person. This is the option as it was agreed, and a moment given here is refused, because nobody has that name. It is still one word for two things.
+Alternative: `--only Bot`, which means the same person everywhere else, but `datum remove --only Bot` reads as if Bot was removed.
+What would change it: the owner preferring another word, or people who give a date here.
+
+**D281. What others said is not lost by it, and what Bot changed does not come back.** Agent, on 2026-12-28, assumed.
+What only tells of a removed thing goes with it (ask#R1141). So to remove a thing that Bot made would take what Ada said of it. It stays, and so does all that something which stays is about. This one rule also answers for a list on which Ada put something, a field that Ada uses, and what Bot said of the same thing in another view. Its name stays, because a thing without a name cannot be found.
+A link does not keep a thing. It shows it as removed, as when that thing is removed alone.
+A value of Bot that took the place of one of Ada goes, and the one of Ada does not come back, as for `fact remove` (D147). To leave the value of Bot would not do what was asked. To bring back that of Ada would say that it holds now, which nobody said. The answer counts these fields before it is done, and the history shows what was there.
+A removal by Bot stays, so the command only takes away. To remove it brings its thing back, and that is a wish of its own.
+What a view includes stays too, because no removal takes a part of a view (capture#R1134), and `view change` is there for it.
+Alternatives: to remove everything and to tell how much of others goes along, which is one step for one command and a loss for whoever does not read it; to stop when something of others is in the way, which would stop nearly always.
+What would change it: people who mostly want the earlier values back after a program changed many.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

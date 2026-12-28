@@ -702,6 +702,8 @@ Round 2 of the judge on the switch, 2026-12-28 (decisions#D232): J209, J210: The
 
 The commands on views, 2026-12-28 (decisions#D267): It has the edge that R585 had. Updated: text.
 
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): a second command takes `--yes`, so it is one rule for both. Updated: text.
+
 ## R1240
 
 Agent's choice, 2026-12-27 (decisions#D170). Step 7a of the plan for new views: a command that takes a datum refused the name of a view.

@@ -1940,6 +1940,8 @@ The switch, 2026-12-28 (decisions#D228): The owner chose `dna_log:` for what DNA
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J20: The view of erasures was an exception to the prefix, and the owner wants none. Updated: text.
+
 ## R1279
 
 The switch, 2026-12-27 (decisions#D227): The owner agreed to it (Q198 and, for views, Q186 of dna#161). What a raw capture may hold follows R27. Added.
@@ -1949,6 +1951,8 @@ Review of the switch, 2026-12-27: F9: a book could not be recorded under its tit
 The switch, 2026-12-28 (decisions#D227): A prefix is the name of a store, and the names of stores that begin with `dna_` are kept for DNA (Q209, Q210). Updated: text.
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J21: "More letters" did not say whether `dna_v2:x` is kept for DNA. It is. Updated: text.
 
 ## R1280
 

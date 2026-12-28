@@ -1152,6 +1152,8 @@ Review of the switch, 2026-12-27 (decisions#D176): F3: a name alone needed no vi
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J212: `datum add Tom name=Thomas` follows R1281 too. Updated: text.
+
 ## R886
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle that leads to two things is refused everywhere it is used.
@@ -1214,6 +1216,8 @@ The switch, 2026-12-27 (decisions#D227): A person's field may have the text of a
 
 Review of the switch, 2026-12-27: F4: `fact add <message> awaits=@ben` made a field without a word, and nothing waited for Ben. Updated: text.
 
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J212: R1281 says it, once. Updated: text.
+
 ## R889
 
 Agent's choice, 2026-12-24 (decisions#D123). A change typed as an addition would become a disagreement.
@@ -1251,6 +1255,8 @@ dna#109: when a plan was moved up, the answer named the plan and not the value t
 Cold judge, 2026-12-26. A plan can be moved up to a date that is still to come. Updated: text. Updated through the command: text.
 
 Cold judge, 2026-12-26, in the first of the two rounds that were allowed after the stop. The name of the output field is not pinned. Updated: text. Updated through the command: text.
+
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J214: The two statements offered different commands. Updated: text.
 
 ## R891
 
@@ -1857,6 +1863,8 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: 
 Review of the switch, 2026-12-27 (decisions#{D176, D227}): F3, F9: `datum add` needs a view now, and a name that begins with `dna:` is refused (store#R1279). Updated: text.
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. So a thing can be called `text`, and is found by it. Updated: text.
+
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J212: `datum add name=Tom` makes a thing called "name=Tom", and says how to call it Tom. Updated: text.
 
 ## R1046
 
@@ -2613,6 +2621,8 @@ The switch, 2026-12-27 (decisions#D227): Without the note, a person who goes on 
 Review of the switch, 2026-12-27: F4: R888 says what is told of a new field, whether the store has older facts or not. Updated: text.
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. A person who types `name=` out of habit makes a field of their own, and has to see that the name of the thing did not change. Updated: text.
+
+Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J212 to J215: The word was named only when the store had a fact in its field, and an offer could make a second thing, or remove what a thing is called. One rule takes the place of what R885, R888, and R1045 said or left open. Updated: text.
 
 ## R1290
 

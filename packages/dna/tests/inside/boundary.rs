@@ -673,3 +673,52 @@ fn history_shows_a_removed_view_and_a_removed_list_and_nothing_through_them() {
         assert_eq!(world.sees_at(history, mission, at), is_seen, "{at}");
     }
 }
+
+/// K64, K66, R1211: the job of Tom was recorded in the mission, which also includes Tom. The crew only includes Tom. Then Tom is
+/// removed, and stays in the mission by what was recorded there.
+#[test]
+fn a_removed_person_stays_where_something_was_recorded_about_them() {
+    let (mut world, main, [mission, crew]) = views();
+    let [tom, job] = [(); 2].map(|()| world.thing(None));
+    let fact = world.fact(Some(mission), tom, job);
+    for view in [mission, crew] {
+        world.include(view, tom);
+        sees_all(&world, view, &[tom], &[]);
+    }
+    world.say(Some(main), &[(v::REMOVES, tom)]);
+    sees_all(&world, mission, &[tom, job, fact], &[]);
+    sees_all(&world, crew, &[], &[tom, job, fact]);
+}
+
+/// K72: the mission takes out Ann and then includes Ann, or the other way round. One correction in place of both says only a
+/// reason, so each keeps its place, and the last one decides.
+#[test]
+fn a_correction_of_a_taking_out_and_an_inclusion_leaves_the_last_of_them() {
+    for is_in in [true, false] {
+        let (mut world, main, [mission]) = views();
+        let [ann, reason] = [(); 2].map(|()| world.thing(None));
+        let words = if is_in {
+            [world.exclude(mission, ann), world.include(mission, ann)]
+        } else {
+            [world.include(mission, ann), world.exclude(mission, ann)]
+        };
+        assert_eq!(world.sees(mission, ann), is_in);
+        let [first, last] = words.map(|word| (v::REPLACES, word));
+        world.say(Some(main), &[first, last, (v::BECAUSE, reason)]);
+        assert_eq!(world.sees(mission, ann), is_in);
+    }
+}
+
+/// K72, K73: the mission takes out Ann, and that is taken back. So Ann is in again, though nobody included Ann anew.
+#[test]
+fn what_was_taken_out_is_back_when_that_is_taken_back() {
+    for role in [v::REMOVES, v::WITHDRAWS] {
+        let (mut world, main, [mission]) = views();
+        let ann = world.thing(None);
+        world.include(mission, ann);
+        let out = world.exclude(mission, ann);
+        sees_all(&world, mission, &[], &[ann]);
+        world.say(Some(main), &[(role, out)]);
+        sees_all(&world, mission, &[ann], &[]);
+    }
+}

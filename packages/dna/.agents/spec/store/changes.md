@@ -1240,6 +1240,8 @@ The rethink of 2026-12-27 on two words (decisions#D169): a datum names what its 
 
 A second reader who saw only K24 and K61 to K72 answered the same 28 cases, 2026-12-27. The sentences behind the wrong answers are mended. Updated through the command: text.
 
+The judge after R1212, 2026-12-27, (J1): a removed person of whom something was recorded in the view is in it. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
+
 ## K67
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
@@ -1292,6 +1294,8 @@ A second reader who saw only K24 and K60 to K73 answered the same 16 cases, 2026
 
 The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decisions#D174): R1212 says what history shows of a removed view. Updated through the command: text.
 
+The judge after R1212, 2026-12-27, (J1): a removed person of whom something was recorded in the view is in it. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
+
 ## K70
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
@@ -1330,6 +1334,8 @@ A third reader who saw only K24 and K60 to K72 answered 32 cases, 2026-12-27. "P
 
 A new judge after the rethink of the place, 2026-12-27, first round (J1, J2). Updated through the command: text.
 
+The judge after R1212, 2026-12-27, (J2): one that says both at two places is decided by the last place. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
+
 ## K73
 
 The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): the new views in five plain sentences, in front of what spells them out, and that a view takes out things by name only.
@@ -1341,6 +1347,8 @@ The owner on the short form of the views, 2026-12-27: "should this be "A list ho
 The review of the short form of the views, 2026-12-27 (F346, F347): a view that is only on the list gives only itself. Updated through the command: text.
 
 A new judge on the whole spec, 2026-12-27, first round (J2): a view that is only on a list gives itself. Updated through the command: text.
+
+The judge after R1212, 2026-12-27, (J3): the word can be removed, or end. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
 
 ## R1192
 
@@ -1587,6 +1595,10 @@ The review of the laws of the views, 2026-12-27 (F343): what K69 gives already i
 A new judge after the rethink of the place, 2026-12-27, first round (J1, J2). Updated through the command: text.
 
 The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decisions#D174): R1212 says what history shows of a removed view. Updated through the command: text.
+
+The judge after R1212, 2026-12-27, (J1): a removed person of whom something was recorded in the view is in it. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
+
+The judge after R1212, 2026-12-27, (J1): a removed person of whom something was recorded in the view is in it. Decided by the coordinating agent, assumed (decisions#D169). Updated through the command: text.
 
 ## R1212
 

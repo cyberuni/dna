@@ -1168,6 +1168,8 @@ The switch, 2026-12-27 (decisions#D222): These refusals guard against mistakes a
 
 The review of step 6, 2026-12-28 (decisions#D269): F47: a thing that was removed could not be taken out any more, though the view still includes it, and a removed view was said to be included. F50: a view could include itself, which says nothing. Updated: text.
 
+The judge on the review of step 6, 2026-12-28 (decisions#D269): J264: a removed view that is one with a view that is there was refused by one reading. K60 says when the whole is removed. Updated: text.
+
 ## R33
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.

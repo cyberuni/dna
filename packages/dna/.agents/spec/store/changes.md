@@ -1662,6 +1662,8 @@ Independent review of step 3, 2026-12-27, F360 and F362: it promised too much. M
 
 Cold judge, 2026-12-27, first round after the merge of step 2: J2. The things are those of K63. Updated: text.
 
+The rethink after round 2 of 6 of the judge, 2026-12-27: the things are those that the list gives. Updated: text.
+
 ## R1271
 
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). These are the shapes in which the search for what brings a thing in could be long.
@@ -1673,6 +1675,8 @@ Cold judge, 2026-12-27, first round after the merge of step 2: J3. The 100,000 t
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). No statement said whether a list of what is in a view tells the recordings that were made there. The agent that leads the work decided it (decisions#D191). Added.
 
 Cold judge, 2026-12-27, first round after the merge of step 2: J1 and J2. It says only what a list leaves out. What ask#R1039 gives stays as it is. Updated: text.
+
+The rethink after round 2 of 6 of the judge, 2026-12-27: J1 to J3. It said twice what a list gives, and ask#R1039 is the home of that. So it is cut down to the recordings. Updated: text.
 
 ## R1255
 

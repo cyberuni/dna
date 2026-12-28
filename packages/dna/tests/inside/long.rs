@@ -233,6 +233,13 @@ fn a_recording_is_listed_only_when_something_else_leads_to_it() {
         let is_in = |world: &World, view| world.inside(view, world.now()).is_in(world.ids[recording]).unwrap();
         assert_eq!(list(&world, mission), ids(&world, &[note, thing, mission, world.ada]));
         assert!(is_in(&world, mission) && world.sees(mission, recording) && !is_in(&world, crew));
+        let fleet = world.view(Some(main));
+        world.include(fleet, mission);
+        assert_eq!(
+            list(&world, fleet),
+            ids(&world, &[fleet, note, thing, mission, world.ada])
+        );
+        assert!(is_in(&world, fleet));
         world.include(crew, recording);
         assert_eq!(list(&world, crew), ids(&world, &[recording, crew, world.ada]));
         assert!(is_in(&world, crew));

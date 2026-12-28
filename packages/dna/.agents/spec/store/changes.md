@@ -1490,6 +1490,8 @@ A new judge on the whole spec, 2026-12-27, first round (J1): the view can be the
 
 The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decisions#D174): R1212 says what history shows of a removed view. Updated through the command: text.
 
+The review of 22525000, 2026-12-27 (F350): "seen" is what K66 says, and an answer gives something. Updated through the command: text.
+
 ## R1203
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G10 of the plan. K26 says how it is until the switch.

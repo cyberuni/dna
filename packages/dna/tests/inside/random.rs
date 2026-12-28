@@ -666,6 +666,6 @@ fn the_functions_and_the_model_agree_on_random_worlds() {
 
 #[test]
 fn they_agree_on_a_store_in_a_file_too() {
-    let met = check_worlds(5, |folder| Box::new(Sqlite::open(&folder.join("a.dna")).unwrap()));
+    let met = check_worlds(60, |folder| Box::new(Sqlite::open(&folder.join("a.dna")).unwrap()));
     println!("{} worlds in files, {} answers", met.worlds, met.compared);
 }

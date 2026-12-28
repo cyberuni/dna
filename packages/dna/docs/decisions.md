@@ -1200,7 +1200,7 @@ A store tells by which entries a thing can be in a view, into which views a thin
 - A list that a view includes, and what is on a view as a list, is read whole, once for each question. A member can be a saying, or be one with others, and then it brings in more than itself (K68). Which members are so is asked of the store for all of them at once. Reading 10,000 members takes about 15 ms, and a million takes 2 to 3 seconds.
 
 Alternatives: a table of the members of each list, by the member, which was built first and taken out again, because it made each store larger and could not tell which members were replaced later; and to look at the members only when a thing is asked about, which misses what they bring in.
-What would change it: included lists with far more than 10,000 members (R1270). Then the store would have to keep which members bring in more than themselves.
+What would change it: included lists with far more than 10,000 members, or with many that were merged or replaced (R1270). Then the store would have to keep which members bring in more than themselves.
 
 **D191. A view is asked from both sides, and each thing comes once.** Agent, on 2026-12-27, all assumed.
 What a view leads to, through all that it includes, is gathered once for a question. What is taken out is worked out for each thing apart (K70), but only for a view with something taken out, and once for all things that the same views take out. A view with nothing taken out needs only a plain walk. A thing is looked up by the entries that can bring it in. The walk from the newest thing on takes one stream for each view and each list, and merges them.

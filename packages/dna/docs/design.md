@@ -192,6 +192,7 @@ The last three rows are for the view with 100 channels. A search by status looks
 - **The goal of 50 ms is met for the two questions of R1270 and R1271.** The hard shapes take 27 ms at most: a thing that was corrected 5,000 times 13 / 15, one with 5,000 entries that were removed at once 23 / 27, and one known in 1,000 views 1.5 / 1.6 in the view with 100 channels.
 - **It is missed by what looks at many things.** The newest 10,000, and a search that looks at 10,000 things, take 50 to 270 ms. The newest 30 past 20,000 that were removed at once take 146 ms. So a search has to say where it stopped, and go on from there.
 - **A long included list costs each question.** It is read whole. In a copy of a store with 7.3 million datums, a view with a list of a million members took 2 to 3 s, and one with the 49 next lists 0.5 s. All else in that store took 25 ms at most.
+- **Four shapes are slower,** as the review measured them. A list of 10,000 of which a quarter was merged took 62 ms, half 165 ms, and one with every member replaced 363 ms. 10,000 things that were included one by one took 73 ms, and as many taken out 107 ms. A chain of 800 views with 100 takings out took 157 ms.
 - **An entry costs the same in a view as in none:** 3.0 ms for a thing with three facts, with the flush to disk.
 - **The size:** the two tables of what is brought into a view take 27 of 106 MB here. When all recordings of that store with 7.3 million datums were given a view, it grew from 856 to 1,171 MB.
 

@@ -265,3 +265,26 @@ fn a_replacement_that_was_withdrawn_is_history_for_who_is_on_a_list() {
         assert!(!world.sees(mission, tom) && world.sees_at(history, mission, tom));
     });
 }
+
+/// Tom, or a fact about Tom, is merged with a note that is on an included list, in either direction. They are one, so the list
+/// brings in all that each of them does (K68, K69).
+#[test]
+fn what_was_merged_with_a_member_comes_with_it() {
+    for is_fact in [false, true] {
+        for is_into in [false, true] {
+            in_both_stores(|mut world| {
+                let main = world.view(None);
+                let mission = world.view(Some(main));
+                let [tom, job, notes, note] = [0; 4].map(|_| world.thing(Some(main)));
+                let other = if is_fact { world.fact(Some(main), tom, job) } else { tom };
+                world.say(Some(main), &[(v::SET, notes), (v::MEMBER, note)]);
+                world.include(mission, notes);
+                assert!(!world.sees(mission, tom));
+                let (gone, stays) = if is_into { (other, note) } else { (note, other) };
+                world.say(Some(main), &[(v::DUPLICATE, gone), (v::OF, stays)]);
+                world.check(world.now(), &[mission], "merged");
+                assert!(world.sees(mission, tom) && world.sees(mission, other));
+            });
+        }
+    }
+}

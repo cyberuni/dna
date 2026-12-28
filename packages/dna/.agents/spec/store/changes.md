@@ -1658,6 +1658,8 @@ Step 3 of the plan, 2026-12-27: which things the second question gives, as R1272
 
 Step 3 of the plan, 2026-12-27: what is on a view as a list is in it (K73), so those members are read too. Updated: text.
 
+Independent review of step 3, 2026-12-27, F360 and F362: it promised too much. Members that were merged or replaced, thousands of things included or taken out one by one, and long chains of views take longer. Updated: text.
+
 ## R1271
 
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). These are the shapes in which the search for what brings a thing in could be long.

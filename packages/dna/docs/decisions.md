@@ -1406,7 +1406,7 @@ What would change it: a use that has to drop in the whole store, which would the
 
 **D249. What the review of the switch changed in the build.** Agent, on 2026-12-28, assumed.
 
-- `datum erase --field text` is refused when the thing has nothing in the person's field `text`, and says that nothing was erased (reach#R1281). "Erased: nothing", with success, left a secret in `dna:text` that the person took for gone. Of several things, one that has nothing there is enough to refuse all. When something is there, it goes, and the answer says that what is in `dna:text` stays.
+- `datum erase --field text` is refused when the thing has nothing in the person's field `text`, and says that nothing was erased (reach#R1281). "Erased: nothing", with success, left a secret in `dna:text` that the person took for gone. A fact there that is also about something else stays and is named, and nothing is refused for it (forget#R431). When no field has the alias, the refusal says only that, because a program can have made one without. Of several things, one that has nothing there is enough to refuse all. When something is there, it goes, and the answer says that what is in `dna:text` stays.
 - Whom `--only` names is checked to be held, and is otherwise a plain filter (ask#R239). Naming a removed person asks for no history.
 - A form 7 was never released. Only a build from `main` between two releases wrote one. There an erasure that named a view stays in that view after the raise, and is not in the view of erasures. That is left so.
 

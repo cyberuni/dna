@@ -1,6 +1,6 @@
 ---
 metadata:
-  ail: "1.0"
+  ail: "0.1"
   ail.imports.dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
   ail.imports.store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
   ail.imports.plan: ../../../docs/plan.md

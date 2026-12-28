@@ -108,6 +108,8 @@ Review of the switch, 2026-12-27 (decisions#D230): F10: as R903. Updated: text.
 
 The commands on views, 2026-12-28 (decisions#D266): [dna#207](https://github.com/cyberuni/dna/issues/207): what Ada took off a list was found nowhere. Added.
 
+The review of step 6, 2026-12-28 (decisions#D266): F43: the answer said that nothing else was on the set, when something was on it and was then removed, was erased, or was not in the view. The text told only of a place that was taken back. It now says what ends a row, whatever did it, and what is said of the rows that the view does not show. Updated: text.
+
 ## Q202
 
 The commands on views, 2026-12-28 (decisions#D267): `thread post` goes. Removed.

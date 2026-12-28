@@ -382,6 +382,8 @@ The rethink after round 4 of the judge, 2026-12-28 (decisions#D253): J240 to J24
 
 The same rethink, 2026-12-28 (decisions#D253): what an erase leaves is told where the answer of an erase is specified. Updated: text.
 
+The judge on what an erase leaves, 2026-12-28 (decisions#D253): J244: only a command that reads was offered for `type`, while an erase of what is in `dna:type` can be offered too (datums#R1175). The reason was that the word takes no new fact, so the sentence now says no more than that. Updated: text.
+
 ## R1291
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): `--only` gives nothing that was corrected, and a reader has to see how to get it. It takes the place of R1290, which marked what no longer holds. Added.

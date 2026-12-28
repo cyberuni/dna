@@ -731,3 +731,5 @@ What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier
 Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J253: the preview told values and things only, and not what comes or goes by an inclusion, an exclusion, or a merge. Updated: text.
 
 Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J257 and J258: how many are in doubt or stale afterwards is told, and that the answer follows no further what comes of the removal. Updated: text.
+
+Round 4 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J259: "So does" pointed to the wrong sentence. The meaning is the same. Updated: text.

@@ -134,6 +134,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
+The switch, 2026-12-27 (decisions#D221): What holds is asked of the whole store, so whom a view includes no longer makes an answer stale. F263 of dna#161. Updated: state, text.
+
 ## R814
 
 "Who is Ann at chapter 10?" is the best test of the model.
@@ -147,6 +149,8 @@ A drop keeps what a dropped answer was derived from. Updated through the command
 ## R816
 
 A stranger who takes back the claim is not counted either, so DNA would say fresh and be wrong.
+
+The switch, 2026-12-27 (decisions#D221): Without that every source is counted, whatever the view. Updated: text.
 
 ## R817
 
@@ -323,6 +327,8 @@ Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: 
 Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.
 
 Revised on 2026-12-26 after an independent review found texts that were fresh for good, or lost a source (decisions#D150). Updated: text.
+
+The switch, 2026-12-27 (decisions#D221): What holds is asked of the whole store. F263 of dna#161: a source that is not in the view is told by what became of it. Updated: text.
 
 ## UC50
 

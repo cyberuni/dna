@@ -188,6 +188,8 @@ On 2026-12-22, after a judge: the fact may not hold. Updated through the command
 
 D37: a merge or a later fact counts only when its author does.
 
+The switch, 2026-12-27 (decisions#D221): Only a question that names whose datums count still goes by the author. Updated: state, text.
+
 ## R209
 
 The specification, "Capturing": a replacement stands in the place of what it replaced.
@@ -408,6 +410,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
+The switch, 2026-12-27 (decisions#D221): A question for one person looks in the view that is asked. The owner has not answered Q146 of dna#161, so its proposal holds as assumed. The example is that of Q140. Updated: state, text.
+
 ## R240
 
 The specification: a reader who asks can see it.
@@ -416,13 +420,7 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
-## R241
-
-The specification says who may change voices, and not what becomes of earlier datums. The voices setting chooses authors, so it covers all their datums.
-
-The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
-
-The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+The switch, 2026-12-27 (decisions#D221): A question in a view counts everyone by itself, so asking for everyone now means the whole store. Updated: state, text.
 
 ## R243
 
@@ -716,6 +714,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
+The switch, 2026-12-27 (decisions#D221): A view at an earlier moment has what it had then, by store#K61. Updated: text.
+
 ## R287
 
 Added on 2026-12-22, after a judge. The program gave such a total and said nothing of the doubt, which is fixed.
@@ -784,6 +784,8 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. A me
 
 decisions#D87
 
+The switch, 2026-12-27 (decisions#D221): A message that was answered in another view is answered. So the wait is over there too (K36), and a list of what is left and the inbox agree. Updated: text.
+
 ## R295
 
 decisions#D87
@@ -815,6 +817,8 @@ decisions#D87 Updated through the command: text.
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
+The switch, 2026-12-27 (decisions#D221): F260 of dna#161: a membership that is not seen in the view gives no place. Updated: text.
 
 ## R299
 
@@ -894,6 +898,8 @@ Agent's choice, 2026-12-24 (decisions#D127). A common word of authors who do not
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. When DNA stops looking, it does not know that a match is left. Updated through the command: text.
 
+The switch, 2026-12-27 (decisions#D221): The view leaves out what is not seen, and no author. Updated: text.
+
 ## R938
 
 Agent's choice, 2026-12-24 (decisions#D127). As R262 for connections.
@@ -918,6 +924,8 @@ Agent's choice, 2026-12-24 (decisions#D127). Measured on 2026-12-24 with a proto
 
 The independent spec judge, 2026-12-24, accepted by the coordinating agent. The bound was measured with nothing dropped and nothing left to prepare. The slower case after many drops is asked in the parent, Q50. Updated through the command: text.
 
+The switch, 2026-12-27 (decisions#D221): The view leaves out what is not seen, and no author. Updated: text.
+
 ## R972
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. R211 and R258 said this of facts only. It says what the program did already.
@@ -934,6 +942,8 @@ The command line needs to find a datum by its name (decisions#D145), and no ques
 
 Letter case (decisions#D146). Updated: text.
 
+The switch, 2026-12-27 (decisions#D221): A name is found in a view when the datum is in it, whoever gave it. Updated: text.
+
 ## UC10.5
 
 The extension for a name that nothing has (decisions#D145). Added.
@@ -946,6 +956,8 @@ The answer said whether a named datum is used as a field, and no statement did. 
 
 Letter case (decisions#D146). Updated: text.
 
+The switch, 2026-12-27 (decisions#D221): An alias is seen where its datum is, whoever gave it. Updated: text.
+
 ## R1003
 
 The commands need the service to compare without case, and programs stay exact unless they ask (decisions#D146). The rule of comparison is the agent's choice. Added.
@@ -957,6 +969,8 @@ A search for an alias gave the text of the alias and not the datum (decisions#D1
 Independent review, 2026-12-25 (decisions#D146). A fact by one who is not counted, on the text of an alias, took the datum out of a search. The alias connections now decide. Merged datums are one. Aliases are given once, where the datum is listed. Updated: text.
 
 Independent review, 2026-12-25 (decisions#D146). A datum merged into two was named as one that no match listed. Updated: text.
+
+The switch, 2026-12-27 (decisions#D221): F261 of dna#161: a text is only an alias by what holds in the whole store, and is found in a view by the datum that it leads to. Updated: text.
 
 ## R1009
 
@@ -990,6 +1004,8 @@ dna#118: a datum that replaced several was removed only with the first of them, 
 
 Cold judge, 2026-12-26. A replacement of a replacement was not covered. Updated: text. Updated through the command: text.
 
+The switch, 2026-12-27 (decisions#D221): What a view includes ends when it is removed, as store#K61 has it. Updated: text.
+
 ## R1033
 
 `fact show --history` had to read every change since the thing was captured to work out what became of a value, 2026-12-25 (decisions#D147). The agent chose to let the question say it. Added.
@@ -1019,6 +1035,10 @@ A thing was no thing any more when somebody used it as a field or a start, those
 Revised on 2026-12-25 after a cold judge of the mended spec (decisions#D148). Updated: text.
 
 Revised on 2026-12-25 after a last cold judge and the test over random stores (decisions#D148). Updated: text.
+
+The switch, 2026-12-27 (decisions#D221): The list of a view is what is in it. That it leaves out what was removed, and gives the first recorded of those that were merged, stands: what walks through a view from the newest on has to follow it. Updated: text.
+
+The switch, 2026-12-27 (decisions#D228): Such a record is `held`, so without this the view of erasures would list nothing. Updated: text.
 
 ## R1052
 
@@ -1058,6 +1078,8 @@ An independent review found things and notes that were in no answer, and the bri
 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
+The switch, 2026-12-27 (decisions#D221): A view leaves out what is not in it, and no author. Updated: text.
+
 ## R1059
 
 A fact of a story was in no answer about the thing that did not name the story, found by an independent review, 2026-12-25 (decisions#D148). The form is the agent's choice. Added.
@@ -1075,6 +1097,8 @@ Revised again on 2026-12-25 after a third cold judge (decisions#D148). Updated: 
 The commands followed merges with one request for each, and read each merged datum with a list of all the others, 2026-12-26 ([dna#118](https://github.com/cyberuni/dna/issues/118), decisions#D153). Updated: text.
 
 the judge of the specs, in the last round on dna#147 (J26) Updated through the command: text.
+
+The switch, 2026-12-27 (decisions#D221): What became of a datum is told whatever view is asked, and a removal of a view counts as any other. Updated: text.
 
 ## UC49
 
@@ -1135,6 +1159,8 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
 [dna#155](https://github.com/cyberuni/dna/issues/155), 2026-12-26, decided by the coordinating agent. Of two that were merged, one was removed and the other was there. By the order in which they were recorded, a search with the history could give the removed one, while the same search without it gave the other. The history adds what is old, and never takes the place of what is there. Updated: text.
+
+The switch, 2026-12-27 (decisions#D221): F262 of dna#161: a reason, or any other text, leads only to what is in the view. Updated: text.
 
 ## R1065
 
@@ -1254,6 +1280,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
+The switch, 2026-12-27 (decisions#D221): What was only in the view by what was removed is still told when it is named. Updated: text.
+
 ## R1143
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -1270,6 +1298,8 @@ The review of [dna#135](https://github.com/cyberuni/dna/pull/135), 2026-12-26, d
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
 
+The switch, 2026-12-27 (decisions#D221): What is removed no longer differs from view to view. Updated: text.
+
 ## R1146
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -1282,6 +1312,8 @@ the review of dna#147 found that an exclusion could take a view away (F150, F152
 
 the judge of the specs, in the last round on dna#147 (J27) Updated through the command: text.
 
+The switch, 2026-12-27 (decisions#D222): Who removes a view decides nothing. What was removed by an older DNA store#R1273 says. Updated: text.
+
 ## R1148
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -1293,6 +1325,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 ## R1150
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+The switch, 2026-12-27 (decisions#D221): A removal is seen where what it names is, also when the thing left the view by it. U4 of dna#161: one that names several is given with all of them, since bringing it back brings all back. Updated: text.
 
 ## R1151
 

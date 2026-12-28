@@ -164,6 +164,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
+The switch, 2026-12-27 (decisions#D221): A correction holds for the whole store, whoever made it. Updated: state, text.
+
 ## R120
 
 The specification: a correction may name only datums from an earlier capture.
@@ -358,6 +360,8 @@ The owner approved that several changes are done all or none, 2026-12-25 (decisi
 
 An independent review found that a change and a removal at once were both kept, 2026-12-25 (decisions#D147). The agent chose to refuse the later one. Added.
 
+The switch, 2026-12-27 (decisions#D221): A removal counts whichever view is in use. Updated: text.
+
 ## R1036
 
 A second independent review found that a change from before an earlier value left nothing that holds, 2026-12-25 (decisions#D147). The agent chose that the new value holds. Added.
@@ -416,9 +420,13 @@ Cold judge, 2026-12-26. It was not clear for which sources it goes, and what is 
 
 Second cold judge, 2026-12-26. It is told as two steps in their order now, and not as a rule with exceptions. Updated: text.
 
+The switch, 2026-12-27 (decisions#D221): S1 and S3 of dna#161. What holds in the place of a source is asked of the whole store, so no source is left that a view does not count, and the two steps for one go. Updated: text.
+
 ## R1087
 
 Found on 2026-12-26, when a text that was said again kept a source that had ended (decisions#D150). The coordinating agent asked for it, and the form is the agent's choice. Added.
+
+The switch, 2026-12-27 (decisions#D221): S1 of dna#161. Whether a source holds is asked of the whole store. So one that somebody ended in another view is refused too, which an older DNA took, and the refusal names what holds in its place. Updated: text.
 
 ## UC51
 
@@ -436,6 +444,8 @@ As UC51. Added.
 
 As UC51. Added.
 
+The switch, 2026-12-27 (decisions#D222): Who asks decides nothing. Updated: text.
+
 ## R1130
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -443,6 +453,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 ## R1131
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+The switch, 2026-12-27 (decisions#D221): A merge counts whichever view is in use. Updated: text.
 
 ## R1132
 
@@ -455,6 +467,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 the judge of the mended statements found it, after the review of dna#147 Updated through the command: text.
 
 the second round of the judge found it, after the review of dna#147 Updated through the command: text.
+
+The switch, 2026-12-27 (decisions#D221): A removal holds for the whole store, a view included, and gives way to nobody's permission. Updated: text.
 
 ## R1134
 
@@ -469,6 +483,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
 the review of dna#147 found that an exclusion could take a view away (F150, F152) Updated through the command: text.
+
+The switch, 2026-12-27 (decisions#D221): What is removed is so in every view. Updated: text.
 
 ## R1137
 
@@ -485,6 +501,8 @@ Independent review, 2026-12-27, F316: a view made by hand that includes nobody m
 2026-12-27. Independent review, F318: anybody could take a datum of another away by calling it a view. Who recorded a view that never included anybody decides on it, and nobody else. Decided by the coordinating agent. Updated: text.
 
 The rethink after round 2 of the judge, 2026-12-27: what it said of a view that never included anybody is cut (Q78 of the parent). Updated: text.
+
+The switch, 2026-12-27 (decisions#D222): Who asks decides nothing. That the view in use is not removed guards against a mistake, and stays. Updated: text.
 
 ## R1138
 
@@ -508,13 +526,13 @@ F201 of the third review of dna#147 gave a capture an edge of its own for this U
 
 the owner on 2026-12-27, to the coordinating agent, on the words of the refusal: "How about \"main is a built-in view and cannot be removed.\"?" (decisions#D162). The words for an erasure are the coordinating agent's. No behavior changed but the message. Updated through the command: text.
 
+The switch, 2026-12-27 (decisions#D222): No view asks who somebody is. What is kept stays as it was. Updated: text.
+
 ## UC3.8
 
 F201 of the third review of dna#147, 2026-12-27 (decisions#D162). The words are the agent's. Added.
 
-## R1142
-
-F201 of the third review of dna#147: a raw capture could leave a view that includes nobody, with no way back. The words are the agent's.
+The switch, 2026-12-27 (decisions#D221): A view may include nothing. Updated: text.
 
 ## UC3.9
 
@@ -560,6 +578,8 @@ Cold judge, 2026-12-27, second round after the merge of the final definition: J1
 
 The rethink after round 2 of the judge, 2026-12-27: what only a raw request can cause, and only until the new views take effect, is cut. Q78 of the parent asks about it. Updated: text.
 
+The switch, 2026-12-27 (decisions#D221): A capture that names no view is refused, also when there is only one. Updated: text.
+
 ## R1251
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -573,6 +593,8 @@ The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27.
 Cold judge, 2026-12-27, first round after the merge of the final definition: J3. Updated: text.
 
 The rethink after round 2 of the judge, 2026-12-27: said in fewer words. Updated: text.
+
+The switch, 2026-12-27 (decisions#D223): A capture sets up one view at most (store#R1274). Updated: text.
 
 ## R1252
 
@@ -593,6 +615,8 @@ Independent review, 2026-12-27, F324: an erasure that named a view did not look 
 Cold judge, 2026-12-27, third round: passed, with wording left (J2). A command or an agent that names a view itself does not give the fixed one. Updated: text.
 
 Cold judge, 2026-12-27, fourth round: passed, with wording left (J1). Updated: text.
+
+The switch, 2026-12-27 (decisions#D228): Only an erasure is recorded there. Updated: text.
 
 ## R1253
 
@@ -616,6 +640,8 @@ The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27.
 
 The rethink after round 2 of the judge, 2026-12-27: what only a raw request can cause, and only until the new views take effect, is cut. Updated: text.
 
+The switch, 2026-12-27 (decisions#D228): The owner answered Q197 of dna#161 with a built-in view that saves the records of erasures, and agreed to its name `dna:erasures` (Q199). So the view of erasures holds it, whichever view is in use. Updated: text.
+
 ## R1254
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -629,3 +655,5 @@ Cold judge, 2026-12-27, second round: J12. Updated: text.
 Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorded in`, so the role is `recorded in view`. Updated: text.
 
 The rethink after round 2 of the judge, 2026-12-27: what only repeated the first sentence is cut. Updated: text.
+
+The switch, 2026-12-27 (decisions#D221): In which view something was recorded decides now what is seen there, and store#K64 says how. Updated: text.

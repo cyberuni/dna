@@ -1658,6 +1658,8 @@ Cold judge, 2026-12-27, second round after the merge of the final definition: J1
 
 The rethink after round 2 of the judge, 2026-12-27: the word is read as every other word, so this links to where that is said. Updated: text.
 
+Cold judge, 2026-12-27, third round: passed, with wording left (J1). Updated: text.
+
 ## R1256
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.

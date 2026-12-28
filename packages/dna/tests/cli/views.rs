@@ -1391,6 +1391,10 @@ fn an_erased_view_is_not_offered_back() {
             place.follow(&one, &ada).done();
         }
     }
+    // R1179: its name went with it, so another view can have it.
+    place
+        .run(&["view", "add", "work", "--by", "Ada", "--view", "main"])
+        .done();
 }
 
 /// reach#R1177: what `init` offers works as it stands, whomever else the text can mean.

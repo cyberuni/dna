@@ -590,6 +590,8 @@ The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27.
 
 Independent review, 2026-12-27, F324: an erasure that named a view did not look at the fixed one, and a capture did. Both refuse it now. Updated: text.
 
+Cold judge, 2026-12-27, third round: passed, with wording left (J2). A command or an agent that names a view itself does not give the fixed one. Updated: text.
+
 ## R1253
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.

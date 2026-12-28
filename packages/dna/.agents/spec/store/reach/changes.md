@@ -2174,6 +2174,8 @@ Cold judge, 2026-12-27, first round after the merge of the final definition: J4.
 
 The rethink after round 2 of the judge, 2026-12-27: `view change` was offered for a view that includes nobody, and was refused whoever ran it. Updated: text.
 
+Cold judge, 2026-12-27, second round after the merge: J1. The name of an erased view is free, so no such refusal comes. Said here. Updated: text.
+
 ## R1180
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.

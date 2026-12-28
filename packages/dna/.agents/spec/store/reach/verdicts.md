@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 2 | J2, R1179, R583 and store#R32: view change is offered for a view that includes nobody, and is refused whoever runs it (contradiction); J3, R1026: whether a fact that was changed and then removed is told as changed or removed (undecided) | claude-sonnet-5-6 |  |  |  | 10c91dd53d71 | 2026-12-27 | a21a612f |
+| README.md | 2, 1 | J1, R1179 and R1185: what is offered when the name is that of a view that was erased. No such name is left, because the name is the content of the view and goes with it. The text did not say so | claude-sonnet-5-6 |  |  |  | e2f269759c9c | 2026-12-27 | fb8edffc |

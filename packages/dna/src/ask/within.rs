@@ -678,6 +678,10 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
 
     /// Whether it is a recording that is an entry of an open view.
     fn is_recorded_there(&self, id: Id, is_open: &impl Fn(EntriesOf) -> bool) -> Result<bool, Refusal> {
+        // A recording names at least who made it.
+        if self.whole.dates.held(id)?.links.is_empty() {
+            return Ok(false);
+        }
         let recording = self.whole.dates.recording(id)?.filter(|recording| recording.id == id);
         let of = recording.map(|recording| self.whole.dates.network().entries_of(&recording));
         Ok(of.transpose()?.flatten().is_some_and(is_open) && self.holds_for(id)?)

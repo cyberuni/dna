@@ -985,6 +985,27 @@ fn both_stores_give_the_same_matches_for_many_questions() {
     assert!(some > 200, "{some}");
 }
 
+/// The index is asked for a whole word when no longer one begins with it, and that can change with each capture.
+#[test]
+fn a_word_finds_a_longer_one_from_when_that_is_there() {
+    for (word, longer) in [
+        ("sour", "sourdough"),
+        ("straße", "straßenbahn"),
+        ("οδοσ", "οδοστρωμα"),
+        ("2026", "20261"),
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let mut w = World::new(Sqlite::open(&folder.path().join("a.dna")).unwrap());
+        w.say(word);
+        assert_eq!(read_all(&mut w, word, "first", 7, |_| {}), [word], "{word}");
+        let long = w.say(longer);
+        assert_eq!(read_all(&mut w, word, "first", 7, |_| {}), [longer, word], "{word}");
+        let by = w.me.clone();
+        w.run(json!({ "do": "erase", "datums": [long], "by": by }));
+        assert_eq!(read_all(&mut w, word, "first", 7, |_| {}), [word], "{word}");
+    }
+}
+
 /// Few letters and long words, so that many words head a page of the index with a long beginning of their own.
 #[test]
 fn the_list_of_the_pages_of_the_index_keeps_no_beginning_of_a_word_that_went() {

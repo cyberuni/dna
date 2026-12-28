@@ -1393,6 +1393,11 @@ SQLite gathers all texts that hold the beginning of a word each time it is asked
 Alternatives: an index of words for each view, which every change of a view would have to write again.
 What would change it: a store in which searches that find nothing in the view are common and slow.
 
+**D242. A word that no longer word begins with is asked for as a whole.** Agent, on 2026-12-28.
+SQLite gives the texts of a whole word one by one, and gathers all texts of a beginning before it gives the first. Many words are the beginning of no other. So the index is first asked whether it has a longer word, and only then for all that begins so. A beginning of up to three characters is kept apart in the index, and gains nothing.
+Alternatives: the datums are read many at once, which was built and measured, and saved about a twentieth, because most of the time goes to other work; an index that keeps longer beginnings apart, which makes the file larger and has to be made anew in each store.
+What would change it: a version of SQLite that gives the texts of a beginning one by one.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

@@ -1218,6 +1218,8 @@ Review of the switch, 2026-12-27: F4: `fact add <message> awaits=@ben` made a fi
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J212: R1281 says it, once. Updated: text.
 
+The names of fields, 2026-12-28 (decisions#D250): Only a name that fits makes a field. Updated: text.
+
 ## R889
 
 Agent's choice, 2026-12-24 (decisions#D123). A change typed as an addition would become a disagreement.
@@ -1257,6 +1259,12 @@ Cold judge, 2026-12-26. A plan can be moved up to a date that is still to come. 
 Cold judge, 2026-12-26, in the first of the two rounds that were allowed after the stop. The name of the output field is not pinned. Updated: text. Updated through the command: text.
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J214: The two statements offered different commands. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D250): No offer makes a field with a name that does not fit. Updated: text.
+
+Round 1 of the judge on the names of fields, 2026-12-28: J222, J224: an offer to change a field was itself refused when the thing holds nothing there. One rule for all offers. Updated: text.
+
+The rethink after round 2 of the judge on the names of fields, 2026-12-28: said in fewer words. Updated: text.
 
 ## R891
 
@@ -1554,6 +1562,14 @@ The switch, 2026-12-27 (decisions#D227): All words but three have another name t
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
+The names of fields, 2026-12-28 (decisions#D253): It holds for the names with a space too. Updated: text.
+
+Round 1 of the judge on the names of fields, 2026-12-28: J223: `dealt with` was offered as `dealt_with`, a field of the person, so the message went on waiting. Updated: text.
+
+The rethink after round 2 of the judge on the names of fields, 2026-12-28: J227: R983 and R1281 both said what is offered. Only R1281 does now. Updated: text.
+
+Round 5 of the judge on the names of fields, 2026-12-28 (decisions#D253): J235: a command that is given `voice` as a field was to tell the name of today, also where R1281 is quiet. Updated: text.
+
 ## R984
 
 The owner approved `alias add` as the command, 2026-12-25 (decisions#D145). Added.
@@ -1571,6 +1587,12 @@ The owner approved that an alias leads to one datum, and what is refused, 2026-1
 ## R986
 
 What cannot be an alias, approved 2026-12-25 (decisions#D145). Added. Holds for `alias change` too (decisions#D145). `field:` is for fields (decisions#D145).
+
+The names of fields, 2026-12-28 (decisions#D250): `alias add due field:dna:sort` made `dna:sort` a name of the field `due`. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D250): One that is there has to be removable. Updated: text.
+
+Round 3 of the judge on the names of fields, 2026-12-28: J135: a name that the field had already may be given again. Updated: text.
 
 ## R988
 
@@ -1677,6 +1699,8 @@ A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The m
 ## R1011
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
+
+The names of fields, 2026-12-28 (decisions#D250): Only a field from before can have a space. Updated: text.
 
 ## R1012
 
@@ -1826,6 +1850,12 @@ The owner approved that `fact show` takes the place of `fact history` and of `da
 
 Found by a review: `job = nurse` made a field with a space at its end, 2026-12-25 (decisions#D147). Added.
 
+The names of fields, 2026-12-28 (decisions#D250): It was only about spaces at the ends. Now it is what a command says of every name that does not fit. Updated: text.
+
+Round 1 of the judge on the names of fields, 2026-12-28: J222, J223, J226: the offer follows R890, the old name of a word leads to the word, and an identity is no name. Updated: text.
+
+The rethink after round 2 of the judge on the names of fields, 2026-12-28: what K75, R880, and R1281 say is not said again. Updated: text.
+
 ## R1041
 
 The owner approved `@` for a link, 2026-12-25 (decisions#D148). What each form means was written down before the build, and is tested over all short values. Added.
@@ -1839,6 +1869,10 @@ A person who links to somebody new mostly wants to add them, and only the text w
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
+Round 1 of the judge on the names of fields, 2026-12-28: found in the same look: `about=@dna:date` offered `datum add dna:date`, which is refused. Updated: text.
+
+The rethink after round 2 of the judge on the names of fields, 2026-12-28: the two fields were named twice. Updated: text.
 
 ## R1043
 
@@ -1893,6 +1927,8 @@ Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorde
 The switch, 2026-12-27 (decisions#D221): What a view takes out is a part of the view, as what it includes is. Updated: text.
 
 The switch, 2026-12-27 (decisions#D227): The word has a shorter name. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
 
 ## R1047
 
@@ -1992,6 +2028,12 @@ Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a s
 
 The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. Updated: text.
 
+The names of fields, 2026-12-28 (decisions#D254): The third of the [three refusals](https://github.com/cyberuni/dna/issues/161#issuecomment-8145884102) for the types of fields. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D254): `due=..2026` is a text today and becomes a range with D242, so it is refused as well. Decided by the coordinating agent. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D254): A value that is always a text is never a range, so it is not refused, and a value such as `../src` can still be found in its field. Decided by the coordinating agent. Updated: text.
+
 ## R1076
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -2049,6 +2091,8 @@ Revised on 2026-12-26: a text that was said again could keep a source that had e
 Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): A view counts everybody. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
 
 ## R1081
 
@@ -2616,6 +2660,8 @@ Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorde
 
 The switch, 2026-12-27 (decisions#D227): The word has a shorter name. Updated: text.
 
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
+
 ## R1281
 
 The switch, 2026-12-27 (decisions#D227): Without the note, a person who goes on typing `from` would not know why the older facts are elsewhere. Added.
@@ -2629,6 +2675,20 @@ Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J212 to J215: T
 Round 4 of the judge on the switch, 2026-12-28: J216: A refused correction offered a change. J217: R906 has offers of its own, which stay. J218: Two offers fitted a field that is read as "every" and has several facts. Updated: text.
 
 Round 5 of the judge on the switch, 2026-12-28: J221: After a correction that was done, the offer was still a change. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D254): `dna:type` takes no new fact, so it is not offered. Updated: text.
+
+Round 1 of the judge on the names of fields, 2026-12-28: J224, J225: the offer with `type` was refused when `type` holds nothing, and it was not clear whether `fact add` stays. What is offered for no fact or several is now in R890. A full stop was missing. Updated: text.
+
+The rethink after round 2 of the judge on the names of fields, 2026-12-28: J227, J228: the one home of what is offered for a plain and for an old name of a word, by the kind of command. Updated: text.
+
+Round 3 of the judge on the names of fields, 2026-12-28: J229: the pair for the word can need another command than the one that was typed. Updated: text.
+
+The rethink after round 3 of the judge on the names of fields, 2026-12-28: J229: which command puts a value right depends on the field and on what the thing holds there, so each pair follows its own rule. Updated: text.
+
+The review of the names of fields, 2026-12-28 (decisions#D253): `voice` and `instance` are likely names for a field of a person, and nearly nobody means the word of DNA by them. They follow the rule that `type` has. Updated: text.
+
+Round 5 of the judge on the names of fields, 2026-12-28 (decisions#D253): J235, J236: the text said when a command speaks of the word, and not what holds when it is quiet. Then the text is as any other. Updated: text.
 
 ## R1291
 

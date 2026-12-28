@@ -36,7 +36,7 @@ pub fn plain(ada: &Ada, thing: &str, name: &str, value: &str, starts: Option<&st
     let mut datums = vec![];
     if let Some(starts) = starts {
         datums.push(json!({ "key": "since", "content": starts }));
-        fact["connects"]["starts at"] = "#since".into();
+        fact["connects"]["starts_at"] = "#since".into();
     }
     datums.push(fact);
     let made = ask(
@@ -90,7 +90,7 @@ fn a_value_that_is_added_beside_plain_facts_holds() {
     });
     let doctor = ask(&ada, &edit);
     let connects = ada.got(doctor["fact"].as_str().unwrap())["connects"].clone();
-    assert!(connects["added beside"].is_null(), "R1021: {connects}");
+    assert!(connects["added_beside"].is_null(), "R1021: {connects}");
     ada.done(&["fact", "add", &ann, "job=vet"]);
     assert_eq!(holds(&ada, &ann, "job"), ["doctor", "vet"], "R1019");
     ada.done(&["fact", "remove", doctor["fact"].as_str().unwrap()]);
@@ -192,7 +192,7 @@ fn a_plain_fact_in_a_store_of_0_1_0_ends_only_the_plain_one() {
     ada.done(&["fact", "add", &ann, "job=cook"]);
     // As the program of 0.1.0 captures it, with the time of its recording as its start.
     let pilot = json!([{ "content": "pilot", "connects":
-        { "subject": ann, "field": field(&ada, "job"), "starts at": "#recording" } }]);
+        { "subject": ann, "field": field(&ada, "job"), "starts_at": "#recording" } }]);
     ask(
         &ada,
         &json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": pilot }),
@@ -223,8 +223,8 @@ fn a_fact_is_removed_also_when_what_it_replaced_was_dropped() {
     let ann = ada.add(&["Ann"]);
     let tag = field(&ada, "tag");
     let view = ask(&ada, &json!({ "do": "views" }))["views"][0]["id"].clone();
-    let schema = json!([{ "connects": { "view": view, "reads": tag, "by rule": "dna:every" } },
-        { "connects": { "view": view, "may drop": tag } }]);
+    let schema = json!([{ "connects": { "view": view, "reads": tag, "by_rule": "dna:every" } },
+        { "connects": { "view": view, "may_drop": tag } }]);
     ask(
         &ada,
         &json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": schema }),
@@ -572,7 +572,7 @@ fn an_offered_command_asks_about_the_same_scope_and_people() {
     let plan = ada.add(&["plan b"]);
     let mut said = vec![];
     for value in ["Rome", "Oslo", "Kyiv"] {
-        let connects = json!({ "subject": ann, "field": home, "claimed in": plan, "added beside": home });
+        let connects = json!({ "subject": ann, "field": home, "claimed_in": plan, "added_beside": home });
         let datums = json!([{ "key": "fact", "content": value, "connects": connects }]);
         let made = ask(
             &ada,
@@ -609,7 +609,7 @@ fn an_offered_command_asks_about_the_same_scope_and_people() {
         offers(&[&["fact", "show", &said[0], "--history"], asked].concat(), &wanted);
     }
     // Where nothing holds in the scope any more, a refusal offers its past.
-    let connects = json!({ "subject": ann, "field": home, "claimed in": ada.add(&["plan c"]) });
+    let connects = json!({ "subject": ann, "field": home, "claimed_in": ada.add(&["plan c"]) });
     let datums = json!([{ "key": "fact", "content": "Rome", "connects": connects }]);
     let made = ask(
         &ada,
@@ -618,7 +618,7 @@ fn an_offered_command_asks_about_the_same_scope_and_people() {
     let alone = made["keys"]["fact"].as_str().unwrap();
     ada.done(&["fact", "remove", alone]);
     let refused = ada.refused(&["fact", "remove", alone], "not-holding");
-    let scope = format!("--scope {}", connects["claimed in"].as_str().unwrap());
+    let scope = format!("--scope {}", connects["claimed_in"].as_str().unwrap());
     assert!(refused["help"][0].as_str().unwrap().contains(&scope), "R583: {refused}");
 }
 

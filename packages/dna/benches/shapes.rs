@@ -465,7 +465,7 @@ fn questions(built: &Built, about: &[Id]) -> Vec<(String, Value)> {
         ("derived", json!({ "do": "derived", "from": [text(about[0])], "asked": asked })),
         ("every answer", json!({ "do": "derived", "asked": asked })),
         (
-            "derived from",
+            "derived_from",
             json!({ "do": "search", "derived_from": [thing], "stale": true, "most": 1, "asked": asked }),
         ),
     ]

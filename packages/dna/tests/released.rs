@@ -15,12 +15,16 @@ fn fixture(name: &str) -> std::path::PathBuf {
 
 /// What an older DNA called a part, a role or a request, as it is called now.
 fn now(text: &str) -> &str {
+    let plain = dna::datum::vocabulary::plainly(&text.replace(' ', "_")).map(dna::datum::vocabulary::plain);
+    if let Some(word) = plain {
+        return word;
+    }
     match text {
         "instance" => "view",
         "instances" => "views",
         "voice" => "includes",
         "voices" => "only",
-        "recorded in view" => "recorded in",
+        "recorded in view" => "recorded_in",
         text => text,
     }
 }
@@ -341,8 +345,7 @@ fn a_store_of_form_7_is_raised_by_what_its_entries_say_now() {
 #[test]
 fn the_words_in_a_raised_file_have_their_names_of_today() {
     let folder = tempfile::tempdir().unwrap();
-    let words = |path: &Path| -> Vec<(i64, String)> {
-        drop(Sqlite::open(path).unwrap());
+    let named_in = |path: &Path| -> Vec<(i64, String)> {
         let file = rusqlite::Connection::open(path).unwrap();
         let mut find = file
             .prepare("select id, content from datum where id < 0 order by id")
@@ -350,11 +353,19 @@ fn the_words_in_a_raised_file_have_their_names_of_today() {
         let found = find.query_map([], |row| Ok((row.get(0)?, row.get(1)?))).unwrap();
         found.map(Result::unwrap).collect()
     };
+    let words = |path: &Path| {
+        drop(Sqlite::open(path).unwrap());
+        named_in(path)
+    };
     let new = words(&folder.path().join("new.dna"));
-    assert!(new.iter().any(|(_, name)| name == "dna:name"));
+    for name in ["dna:name", "dna:read_to", "dna:starts_at"] {
+        assert!(new.iter().any(|(_, new)| new == name), "store#K74: {name}");
+    }
+    assert!(!new.iter().any(|(_, name)| name.contains(' ')), "store#K74");
     for name in ["before-words.dna", "by-0.1.0.dna", "form-6.dna", "form-7.dna"] {
         let path = folder.path().join(name);
         fs::copy(fixture(name), &path).unwrap();
-        assert_eq!(words(&path), new, "{name}");
+        assert!(named_in(&path).iter().any(|(_, name)| name == "read to"), "{name}");
+        assert_eq!(words(&path), new, "store#K74: {name}");
     }
 }

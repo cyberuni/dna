@@ -16,16 +16,17 @@ pub fn part(old: &str, of_new_view: bool) -> Option<&'static str> {
     })
 }
 
-/// What a word of the starting vocabulary is called now, by a name that it had before its names got a prefix.
+/// What a word of the starting vocabulary is called now, by a name that it had before its names got a prefix, and `_` in
+/// place of a space.
 pub fn word(old: &str) -> Option<&'static str> {
     let old = match old {
         "instance" => "view",
         "voice" => "includes",
-        "recorded in view" => "recorded in",
+        "recorded in view" => "recorded_in",
         old => old,
     };
     Some(v::named_as(
-        v::plainly(old).or_else(|| v::plainly(&old.replace('-', " ")))?,
+        v::plainly(old).or_else(|| v::plainly(&old.replace([' ', '-'], "_")))?,
     ))
 }
 

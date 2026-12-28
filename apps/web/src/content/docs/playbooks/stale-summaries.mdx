@@ -22,7 +22,7 @@ Skip this step if you did [Give an agent a memory](/dna/playbooks/agent-memory/)
 export DNA_BY=Ada
 dna view add home --include Ada --include helper
 export DNA_VIEW=home
-dna datum add "web server" os="Ubuntu 24.04" "ssh port"=2222 --alias web-server
+dna datum add "web server" os="Ubuntu 24.04" ssh_port=2222 --alias web-server
 ```
 
 The view `home` says whose facts count: yours, and those of an agent called `helper`. `DNA_BY` is who is writing.
@@ -46,7 +46,7 @@ The summary is a fact of the web server, as its version is. What to name as the 
 ## 3. Something changes
 
 ```sh
-dna fact change web-server "ssh port"=22
+dna fact change web-server ssh_port=22
 dna datum search --stale
 ```
 

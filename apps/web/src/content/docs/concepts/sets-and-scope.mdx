@@ -25,12 +25,12 @@ Order is captured on the membership: its content is the member's position. A thr
 
 ## A claim holds in a scope
 
-In one story the sun implodes in the year 3000. In another, it implodes in 5000. Each fact names its story, in the role `claimed in`. A set used that way is a **scope**. Any datum will do as the story, and it needs no members:
+In one story the sun implodes in the year 3000. In another, it implodes in 5000. Each fact names its story, in the role `claimed_in`. A set used that way is a **scope**. Any datum will do as the story, and it needs no members:
 
 ```json
 { "by": "<you>", "datums": [
   { "key": "story" },
-  { "content": "pirate", "connects": { "subject": "<mara>", "field": "<job>", "claimed in": "#story" } }
+  { "content": "pirate", "connects": { "subject": "<mara>", "field": "<job>", "claimed_in": "#story" } }
 ] }
 ```
 

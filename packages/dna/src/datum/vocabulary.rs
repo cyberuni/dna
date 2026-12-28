@@ -40,10 +40,10 @@ vocabulary! {
     FROM = 12, "from";
     WHY = 13, "why";
     // The view in which something was recorded. `view` gathers the parts of a view, and this one does not (D180).
-    RECORDED_IN = 14, "recorded in";
+    RECORDED_IN = 14, "recorded_in";
 
-    STARTS_AT = 20, "starts at";
-    ENDS_AT = 21, "ends at";
+    STARTS_AT = 20, "starts_at";
+    ENDS_AT = 21, "ends_at";
     FOLLOWS = 22, "follows";
     TIMELINE = 23, "timeline";
 
@@ -55,32 +55,32 @@ vocabulary! {
 
     MEMBER = 40, "member";
     SET = 41, "set";
-    CLAIMED_IN = 42, "claimed in";
+    CLAIMED_IN = 42, "claimed_in";
 
     ALIAS = 50, "alias";
     DUPLICATE = 51, "duplicate";
     OF = 52, "of";
 
     READS = 60, "reads";
-    BY_RULE = 61, "by rule";
+    BY_RULE = 61, "by_rule";
     INCLUDES = 62, "includes";
     // What a view takes out, until it includes that again (D165).
     EXCLUDES = 63, "excludes";
 
     VIEW = 70, "view";
-    EDITS_AS = 71, "edits as";
-    MAY_DROP = 72, "may drop";
-    MAY_ERASE = 73, "may erase";
+    EDITS_AS = 71, "edits_as";
+    MAY_DROP = 72, "may_drop";
+    MAY_ERASE = 73, "may_erase";
 
     OBSERVED = 80, "observed";
     VERSION = 81, "version";
-    SEEN_AT = 82, "seen at";
+    SEEN_AT = 82, "seen_at";
 
     ERASED = 90, "erased";
     DROPPED = 91, "dropped";
     COPIED = 92, "copied";
 
-    DERIVED_FROM = 100, "derived from";
+    DERIVED_FROM = 100, "derived_from";
     PART = 101, "part";
     ANSWERS = 102, "answers";
 
@@ -93,19 +93,19 @@ vocabulary! {
     DIRECTION = 130, "direction";
 
     AWAITS = 140, "awaits";
-    READ_TO = 141, "read to";
-    DEALT_WITH = 142, "dealt with";
+    READ_TO = 141, "read_to";
+    DEALT_WITH = 142, "dealt_with";
     MENTIONS = 143, "mentions";
     // A fact that is one more value of its field: it begins a line of its own, and ends no value of another line (D147).
-    ADDED_BESIDE = 144, "added beside";
+    ADDED_BESIDE = 144, "added_beside";
 
     CURRENT = 200, "current";
     EVERY = 201, "every";
     SUM = 202, "sum";
-    NEWEST_FROM_OWNER = 203, "newest from its owner";
+    NEWEST_FROM_OWNER = 203, "newest_from_its_owner";
 
     HAPPENED = 210, "happened";
-    RECORDED_WRONGLY = 211, "recorded wrongly";
+    RECORDED_WRONGLY = 211, "recorded_wrongly";
 
     @log ERASURES = 220, "erasures";
 }
@@ -168,11 +168,11 @@ mod tests {
             assert!(is_reserved(name), "store#R1279: {name}");
         }
         assert_eq!((numbered(0), numbered(5), numbered(u64::MAX)), (None, None, None));
-        assert_eq!(named("dna:claimed in"), Some(CLAIMED_IN));
-        assert_eq!((named("claimed in"), plainly("claimed in")), (None, Some(CLAIMED_IN)));
+        assert_eq!(named("dna:claimed_in"), Some(CLAIMED_IN));
+        assert_eq!((named("claimed_in"), plainly("claimed_in")), (None, Some(CLAIMED_IN)));
         assert_eq!(
             (plain(CLAIMED_IN), named_as(ERASURES)),
-            ("claimed in", "dna_log:erasures")
+            ("claimed_in", "dna_log:erasures")
         );
     }
 

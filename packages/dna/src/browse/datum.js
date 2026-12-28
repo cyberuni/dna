@@ -143,7 +143,7 @@ function head(screen, datum) {
 			'p',
 			{ class: 'line' },
 			datum.connected_as.includes('set') && to('thread', {}, 'Read it as a thread'),
-			datum.connected_as.includes('claimed in') &&
+			datum.connected_as.includes('claimed_in') &&
 				to('datum', { scopes: datum.id, at: undefined }, 'Read what holds inside it'),
 		),
 	)

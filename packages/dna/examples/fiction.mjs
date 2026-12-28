@@ -19,7 +19,7 @@ const chapters = Array.from({ length: 12 }, (_, at) => at + 1)
 /** A fact about Ann that belongs to the story, from a chapter on. */
 const inStory = (field, content, chapter) => ({
 	content,
-	connects: { subject: '#ann', field, 'claimed in': '#story', 'starts at': `#c${chapter}` },
+	connects: { subject: '#ann', field, claimed_in: '#story', starts_at: `#c${chapter}` },
 })
 
 const { keys } = await ask({
@@ -38,11 +38,11 @@ const { keys } = await ask({
 		{ key: 'ann' },
 		{ key: 'trade', content: 'trade' },
 		{ key: 'arms', content: 'arms' },
-		{ content: 'Ann', connects: { subject: '#ann', field: 'dna:name', 'claimed in': '#story' } },
+		{ content: 'Ann', connects: { subject: '#ann', field: 'dna:name', claimed_in: '#story' } },
 		inStory('#trade', 'smith', 1),
 		{ key: 'captain', ...inStory('#trade', 'captain', 6) },
 		inStory('#arms', 2, 1),
-		{ key: 'battle', content: 'the battle at the bridge', connects: { 'claimed in': '#story', 'starts at': '#c8' } },
+		{ key: 'battle', content: 'the battle at the bridge', connects: { claimed_in: '#story', starts_at: '#c8' } },
 		{ key: 'lost', content: 1, connects: { ...inStory('#arms', 1, 8).connects, because: '#battle' } },
 	],
 })
@@ -70,7 +70,7 @@ await ask({
 	do: 'edit',
 	fact: keys.captain,
 	content: 'spy',
-	meaning: 'recorded wrongly',
+	meaning: 'recorded_wrongly',
 	by: author,
 	view: 'novel',
 })

@@ -42,21 +42,21 @@ dna change recent
 Give each thing, and each new person, an alias of the form kind:name.
 
 ```sh
-dna datum add 'web server' 'Ubuntu version'=22.04 --alias server:web
+dna datum add 'web server' ubuntu_version=22.04 --alias server:web
 dna fact add server:web owner=@<user> offset=-5
 dna datum show server:web
 ```
 
-The name comes first. Write each fact as `field=value`; the first `=` parts them. Put quotes around a text with spaces. A longer text goes in the field `dna:text`. A word of DNA has that prefix: `name` alone is a field of a person. An `@` before the value links to a datum: `owner=@ann`. Without it the value is only the word, so link whenever you mean a datum. A text that starts with an `@` takes two: `@@ann`. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`. A new value of one fact stands alone: put `--` before a value that starts with a dash, after all options.
+The name comes first. Each fact is `field=value`; the first `=` parts them. The name of a new field has only letters A to Z, digits, `_` and `-`: `due_date`. Quote a value with spaces. A longer text goes in `dna:text`. `name` alone is a field of a person. An `@` before the value links to a datum: `owner=@ann`. Without it the value is only the word, so link whenever you mean a datum. A text that starts with an `@` takes two: `@@ann`. `fact add` always adds: when the field then holds several values, the answer lists them under `holds`. A new value of one fact stands alone: put `--` before a value that starts with a dash, after all options.
 
 ### Change a fact without losing the old one
 
 `fact add` says one more value. To put another in the place of what holds, say why:
 
 ```sh
-dna fact change server:web 'Ubuntu version'=24.04 --since 2026-04-01
-dna fact correct server:web 'Ubuntu version'=24.10
-dna fact remove server:web 'Ubuntu version'
+dna fact change server:web ubuntu_version=24.04 --since 2026-04-01
+dna fact correct server:web ubuntu_version=24.10
+dna fact remove server:web ubuntu_version
 ```
 
 `change` means that the world changed. `correct` means that the old value was never true. `remove` means that it no longer holds and nothing takes its place. An earlier value does not come back after `remove`; say it again with `correct` or `change`. A value planned with a later `--since` is cancelled with `dna fact remove <fact>`. Each acts on the one value that holds. When several hold, the command lists them; name one by its identity, with the new value and no field: `dna fact change <fact> <value>`.
@@ -74,7 +74,7 @@ It is then in no search and no list, but not deleted. The answer gives the remov
 
 ```sh
 dna fact show server:web
-dna fact show server:web 'Ubuntu version' --history
+dna fact show server:web ubuntu_version --history
 dna datum show server:web --at 2026-01-01
 dna datum show server:web --recorded-by <point>
 ```
@@ -102,7 +102,7 @@ dna inbox
 dna thread post thread:plans 'Yes' --answers <message>
 ```
 
-`inbox` lists what waits for you. `--direction` on a post asks agents to act. To end a wait without an answer, run `dna datum show <message>`, take the identity under `fact` in the row whose field is `dna:awaits`, and run `dna fact add <fact> 'dna:dealt with'=true`.
+`inbox` lists what waits for you. `--direction` on a post asks agents to act. To end a wait without an answer, run `dna datum show <message>`, take the identity under `fact` in the row whose field is `dna:awaits`, and run `dna fact add <fact> 'dna:dealt_with'=true`.
 
 ### Keep what you worked out
 

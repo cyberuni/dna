@@ -98,7 +98,7 @@ fn a_new_view_starts_with_nothing_and_is_a_part_of_the_view_in_use() {
     let bo = text(&ada.json(&["view", "change", "chat", "--include", "Bo"])["new"][0]);
     let chat = ada.json(&["view", "show", "chat"])["view"].clone();
     let rules = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": [
-        { "connects": { "view": chat, "reads": "dna:text", "by rule": "dna:every" } },
+        { "connects": { "view": chat, "reads": "dna:text", "by_rule": "dna:every" } },
     ] });
     ada.done(&["do", &rules.to_string()]);
 

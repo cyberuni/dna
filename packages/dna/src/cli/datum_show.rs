@@ -26,24 +26,24 @@ const COUNTED: usize = 100_000;
 const HELD_BY: [&str; 25] = [
     "alias",
     "by",
-    "by rule",
+    "by_rule",
     "copied",
     "dropped",
     "duplicate",
-    "edits as",
-    "ends at",
+    "edits_as",
+    "ends_at",
     "erased",
     "field",
     "from",
     "includes",
-    "may drop",
-    "may erase",
+    "may_drop",
+    "may_erase",
     "of",
     "reads",
     "recorded",
-    "recorded in",
+    "recorded_in",
     "removes",
-    "starts at",
+    "starts_at",
     "timeline",
     "type",
     "typed",
@@ -353,12 +353,12 @@ fn own_connections(datum: &Value, told: Option<&Map<String, Value>>) -> Vec<Valu
     let is_told = |role: &str, to: &Value| match role {
         "subject" => is_line("about") && *to == datum["connects"][role][0],
         "field" => is_line("field") && *to == datum["connects"][role][0],
-        "starts at" => is_line("since") && *to == datum["connects"][role][0],
-        "ends at" => is_line("until") && *to == datum["connects"][role][0],
-        "claimed in" => told.is_some_and(|head| head.get("scope") == Some(to)),
+        "starts_at" => is_line("since") && *to == datum["connects"][role][0],
+        "ends_at" => is_line("until") && *to == datum["connects"][role][0],
+        "claimed_in" => told.is_some_and(|head| head.get("scope") == Some(to)),
         "value" => is_line("links_to"),
         // A fact that was said as one value beside the others names its own field for that.
-        "added beside" => told.is_some() && *to == datum["connects"]["field"][0],
+        "added_beside" => told.is_some() && *to == datum["connects"]["field"][0],
         _ => false,
     };
     let all = datum["connects"].as_object().into_iter().flatten();
@@ -441,7 +441,7 @@ impl Show {
         let id = names.datum(&self.thing)?;
         asked["view"] = view.into();
         let got = names.ask(&json!({
-            "do": "get", "ids": [id], "view": view, "takes_over": ["starts at", "claimed in", "derived from"],
+            "do": "get", "ids": [id], "view": view, "takes_over": ["starts_at", "claimed_in", "derived_from"],
         }))?;
         let datum = &got["datums"][0];
         // What connects one that it was merged with is told here too.

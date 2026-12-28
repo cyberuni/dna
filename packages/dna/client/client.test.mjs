@@ -56,8 +56,8 @@ async function everything({ ask }) {
 			{ content: 1, connects: { member: '#ann', set: '#line' } },
 			{ key: 'gone', content: 'gone' },
 			{ key: 'tea', content: 'tea', connects: { subject: '#ann', field: 'dna:text' } },
-			{ key: 'milk', content: 'milk', connects: { subject: '#ann', field: 'dna:text', 'added beside': 'dna:text' } },
-			{ key: 'kept', content: 'She is called Ann.', connects: { 'derived from': '#fact' } },
+			{ key: 'milk', content: 'milk', connects: { subject: '#ann', field: 'dna:text', added_beside: 'dna:text' } },
+			{ key: 'kept', content: 'She is called Ann.', connects: { derived_from: '#fact' } },
 		],
 	})
 	await keep({ do: 'about' })
@@ -71,7 +71,7 @@ async function everything({ ask }) {
 		do: 'edit',
 		fact: keys.fact,
 		content: 'Anna',
-		meaning: 'recorded wrongly',
+		meaning: 'recorded_wrongly',
 		derived_from: [keys.ann],
 		by,
 		view: 'x',
@@ -80,7 +80,7 @@ async function everything({ ask }) {
 	await keep({ do: 'fresh', answers: [keys.kept], asked })
 	await keep({ do: 'derived', from: [keys.fact], states: ['stale'], asked })
 	await keep({ do: 'get', ids: [keys.ann, 'dna:subject'], view: 'x' })
-	await ask({ do: 'capture', by, view: 'x', datums: [{ connects: { removes: keys.tea, 'starts at': '#recording' } }] })
+	await ask({ do: 'capture', by, view: 'x', datums: [{ connects: { removes: keys.tea, starts_at: '#recording' } }] })
 	await keep({ do: 'state', thing: keys.ann, others_too: true, asked })
 	await keep({ do: 'members', set: keys.thread, fields: ['dna:text'], part: { from: 'last', most: 5 }, asked })
 	await keep({ do: 'timeline', scope: keys.thread, asked })

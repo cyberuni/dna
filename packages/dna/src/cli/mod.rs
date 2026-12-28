@@ -11,6 +11,7 @@ mod init;
 mod links;
 mod names;
 mod new_datum;
+mod offers;
 mod old_answer;
 mod old_datum;
 #[cfg(test)]

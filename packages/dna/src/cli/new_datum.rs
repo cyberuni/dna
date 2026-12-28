@@ -2,7 +2,7 @@
 
 use super::{
     alias::tell_also_name_of,
-    facts::{command, joined, pair, sources, spaced, unspaced, with_by, with_sources, written, Facts, Reasons},
+    facts::{all_named, command, joined, pair, sources, with_by, with_sources, written, Facts, Reasons},
     links::{self, Kept, Reads},
     names::{can_be_given, is_identity, Names},
     run::{content, Cli, Stop, Told, SHOWN},
@@ -34,7 +34,7 @@ impl New<'_> {
         if let Some(name) = self.name {
             let mut fact = json!({ "content": name, "connects": { "subject": "#it", "field": "dna:name" } });
             if !self.from.is_empty() {
-                fact["connects"]["derived from"] = self.from.clone().into();
+                fact["connects"]["derived_from"] = self.from.clone().into();
             }
             datums.push(fact);
         }
@@ -206,7 +206,8 @@ pub struct Add {
     /// What the datum is called, kept as a text exactly as typed. One with spaces needs quotes
     #[arg(allow_negative_numbers = true)]
     name: Option<String>,
-    /// Facts about it. The first `=` parts the two. A value that begins with `@` links to a datum, by its identity, alias,
+    /// Facts about it. The first `=` parts the two. The name of a new field has letters from A to Z, digits, `_`, and
+    /// `-`, and begins with a letter. A value that begins with `@` links to a datum, by its identity, alias,
     /// or name, as in friend=@ben, and `@@ben` is the text "@ben". A longer text is dna:text='...'. A number, `true`, or
     /// `false` is kept as one when written as DNA writes it back, and `count='"12"'` keeps a number as text
     #[arg(value_name = "FIELD=VALUE", allow_negative_numbers = true)]
@@ -365,10 +366,6 @@ impl Add {
             from: of_name,
         };
         let checked = |pairs: &[String]| -> Result<Facts, Stop> {
-            if let Some(meant) = unspaced(names, pairs)? {
-                let meant = links::settled(names, &meant, Reads::Pairs)?;
-                return Err(spaced(self.typed(Some(name), &meant), names.view_if_any()));
-            }
             Facts::read(
                 names,
                 "#it",
@@ -390,6 +387,7 @@ impl Add {
             checked(pairs)?.build(names)?;
             Ok(true)
         };
+        all_named(names, &self.pairs, &|pairs| self.typed(Some(name), pairs))?;
         links::all_lead(
             names,
             &self.pairs,

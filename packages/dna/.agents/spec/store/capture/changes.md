@@ -352,6 +352,8 @@ Random histories of nine steps found one more, 2026-12-26 (decisions#D154): what
 
 Wording, on the same day. Updated: text. Updated through the command: text.
 
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
+
 ## R1022
 
 The owner approved that several changes are done all or none, 2026-12-25 (decisions#D147). The request is the agent's choice. Added.
@@ -379,6 +381,8 @@ Cold judge, 2026-12-26. The sentence had no clear subject. Updated: text. Update
 An independent review of dna#125, 2026-12-26 (decisions#D154). It could be read against R1037, and an edit ended a value beside the named one, from six steps on. Updated: text. Updated through the command: text.
 
 Cold judge, 2026-12-26. It was no stated exception. Updated: text. Updated through the command: text.
+
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
 
 ## R1037
 
@@ -421,6 +425,8 @@ Cold judge, 2026-12-26. It was not clear for which sources it goes, and what is 
 Second cold judge, 2026-12-26. It is told as two steps in their order now, and not as a rule with exceptions. Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): S1 and S3 of dna#161. What holds in the place of a source is asked of the whole store, so no source is left that a view does not count, and the two steps for one go. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
 
 ## R1087
 
@@ -588,6 +594,8 @@ The switch, 2026-12-27 (decisions#D221): A capture that names no view is refused
 
 The switch, 2026-12-27 (decisions#D227): The prefix makes the long name needless: as a datum the word is `dna:recorded in`. Updated: text.
 
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
+
 ## R1251
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -671,3 +679,5 @@ The rethink after round 2 of the judge, 2026-12-27: what only repeated the first
 The switch, 2026-12-27 (decisions#D221): In which view something was recorded decides now what is seen there, and store#K64 says how. Updated: text.
 
 The switch, 2026-12-27 (decisions#D227): The prefix makes the long name needless: as a datum the word is `dna:recorded in`. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.

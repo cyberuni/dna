@@ -63,15 +63,15 @@ The **schema** of a view answers the questions that a reader should not have to 
 
 | It says | Example | In a request | In a capture |
 | --- | --- | --- | --- |
-| How a field is read | Job has one value at a time. Notes are all kept. | `reads` | `reads`, `by rule` |
-| What an ordinary edit means | An edit of an age is a birthday. An edit of a text is a fix. | `edits` | `edits as` |
-| What may be dropped | Replaced drafts | `may_drop` | `may drop` |
+| How a field is read | Job has one value at a time. Notes are all kept. | `reads` | `reads`, `by_rule` |
+| What an ordinary edit means | An edit of an age is a birthday. An edit of a text is a fix. | `edits` | `edits_as` |
+| What may be dropped | Replaced drafts | `may_drop` | `may_drop` |
 
 A schema is made of datums too. To set it at the start, send the request itself:
 
 ```sh
 dna do '{ "do": "new-view", "name": "home", "by": "Ada", "include": ["Ada"],
-  "reads": { "dna:name": "every" }, "edits": { "dna:text": "recorded wrongly" }, "may_drop": ["dna:text"] }'
+  "reads": { "dna:name": "every" }, "edits": { "dna:text": "recorded_wrongly" }, "may_drop": ["dna:text"] }'
 ```
 
 There, letter case matters in a name unless you add `"any_case": true`.

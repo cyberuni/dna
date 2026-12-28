@@ -167,7 +167,7 @@ fn a_datum_is_named_by_identity_word_or_handle() {
     }
     assert_eq!(
         ada.json(&["datum", "show", "dna:claimed-in"])["datum"],
-        "dna:claimed in",
+        "dna:claimed_in",
         "R880"
     );
     // An alias that looks like a word is read as the word.
@@ -301,7 +301,7 @@ fn a_datum_is_added_with_its_name_and_handles() {
     assert_eq!(shown["state"][0]["facts"][0]["content"], "Twelve", "R885, R576");
     let got = ada.json(&["fact", "show", "n/twelve", "count"]);
     assert_eq!(got["facts"][0]["value"], 12, "R885, R525");
-    let linked = ada.add(&["about", "derived from=@n/twelve"]);
+    let linked = ada.add(&["about", "derived_from=@n/twelve"]);
     let got = ada.json(&["datum", "show", &linked]);
     assert!(
         got["facts"]

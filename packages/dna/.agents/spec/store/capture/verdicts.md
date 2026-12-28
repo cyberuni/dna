@@ -11,6 +11,6 @@
 
 ## Review rounds
 
-| Spec | Findings | Left | Judge | Assumption | Showed | Found | Sorted | Council | Graded | Date | Commit |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 0 |  | claude-sonnet-5-6 |  |  |  |  |  | 386745c8b7c9 | 2026-12-28 | b6cf1c9b |
+| Spec | Findings | Left | Judge | Assumption | Showed | Found | Limit | Closing | Council | Graded | Date | Commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| README.md | 0, 0 |  | claude-sonnet-5-6 |  |  |  | 6 (default) |  |  | 0521634b068f | 2026-12-28 | 6d34681d |

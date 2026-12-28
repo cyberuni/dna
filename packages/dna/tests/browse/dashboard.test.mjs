@@ -150,7 +150,7 @@ test('what an answer is unsure of is said beside its field, each in its own word
 		({ shop }) => datum(shop),
 		({ ask }) => {
 			const { by, view } = ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
-			const rule = (field, rule) => ({ connects: { view, reads: field, 'by rule': `dna:${rule}` } })
+			const rule = (field, rule) => ({ connects: { view, reads: field, by_rule: `dna:${rule}` } })
 			const about = (field, content, more) => ({ content, connects: { subject: '#shop', field, ...more } })
 			const told = ask({
 				do: 'capture',
@@ -169,7 +169,7 @@ test('what an answer is unsure of is said beside its field, each in its own word
 					{ ...about('#weight', 'heavy'), key: 'heavy' },
 					{ ...about('#owner', 'Ann', { because: '#order' }), key: 'ann' },
 					about('#colour', 'red'),
-					{ ...about('#place', 'Oslo', { 'starts at': '#tale' }), key: 'nowhere' },
+					{ ...about('#place', 'Oslo', { starts_at: '#tale' }), key: 'nowhere' },
 				],
 			}).keys
 			ask({ do: 'capture', by, datums: [{ connects: { withdraws: told.order } }] })
@@ -432,7 +432,7 @@ test('a thread marks what a changed setting changes (R627)', async () => {
 	const field = (thing, name) =>
 		dna.ask({ do: 'state', thing, field: name, asked: { view: 'chat' } }).state[0].facts[0].id
 	const edit = (fact, content) =>
-		dna.ask({ do: 'edit', fact, content, meaning: 'recorded wrongly', by: told.ann, view: 'chat' })
+		dna.ask({ do: 'edit', fact, content, meaning: 'recorded_wrongly', by: told.ann, view: 'chat' })
 	edit(field(told.first, 'dna:text'), 'Shall we wait?')
 	edit(field(told.thread, 'dna:name'), 'Another plan')
 	dna.ask({ do: 'post', thread: told.thread, text: 'One more thing.', by: told.ann })
@@ -470,7 +470,7 @@ test('a long thread marks only what the setting changed (R627)', async () => {
 		},
 	)
 	const { by, thread, point } = told
-	dna.ask({ do: 'edit', fact: told.t20, content: 'better.', meaning: 'recorded wrongly', by, view: 'x' })
+	dna.ask({ do: 'edit', fact: told.t20, content: 'better.', meaning: 'recorded_wrongly', by, view: 'x' })
 	for (let at = 0; at < 9; at++) dna.ask({ do: 'post', thread, text: `later ${at}.`, by })
 	// Written before all the others, and added after them.
 	dna.ask({ do: 'capture', by, datums: [{ content: 500, connects: { member: told.old, set: thread } }] })
@@ -611,7 +611,7 @@ test('a page of now follows what is captured, and one of the past does not (R640
 		do: 'edit',
 		fact: state[0].facts[0].id,
 		content: 'Lima',
-		meaning: 'recorded wrongly',
+		meaning: 'recorded_wrongly',
 		by: told.ann,
 		view: 'chat',
 	})
@@ -624,7 +624,7 @@ test('a page of now follows what is captured, and one of the past does not (R640
 		datums: [
 			{ key: 'job', content: 'job' },
 			{ key: 'soon', content: soon },
-			{ content: 'cook', connects: { subject: told.eve, field: '#job', 'starts at': '#soon' } },
+			{ content: 'cook', connects: { subject: told.eve, field: '#job', starts_at: '#soon' } },
 		],
 	})
 	await page.until(`${main}.split('As subject')[0].includes('cook')`, 6000)
@@ -640,7 +640,7 @@ test('a page of what was recorded by then still follows the present (R640)', asy
 		datums: [
 			{ key: 'job', content: 'job' },
 			{ key: 'soon', content: soon },
-			{ content: 'cook', connects: { subject: told.eve, field: '#job', 'starts at': '#soon' } },
+			{ content: 'cook', connects: { subject: told.eve, field: '#job', starts_at: '#soon' } },
 		],
 	})
 	const { point } = dna.ask({ do: 'recent', most: 1 }).changes[0]
@@ -745,7 +745,7 @@ test('a long thread opens at its newest hundred, and an edited message says so (
 				)
 			}
 			const { keys } = ask({ do: 'capture', by, datums })
-			ask({ do: 'edit', fact: keys.t129, content: 'better words', meaning: 'recorded wrongly', by, view: 'x' })
+			ask({ do: 'edit', fact: keys.t129, content: 'better words', meaning: 'recorded_wrongly', by, view: 'x' })
 			return keys
 		},
 	)
@@ -914,7 +914,7 @@ test('the inbox shows what waits for a person first, and what they answer or dea
 			{ role: 'subject', to: first },
 			{ role: 'field', to: 'dna:awaits' },
 		],
-		without: [{ role: 'subject', connects: [{ role: 'field', to: 'dna:dealt with' }] }],
+		without: [{ role: 'subject', connects: [{ role: 'field', to: 'dna:dealt_with' }] }],
 		asked: chat,
 	})
 	assert.deepEqual(
@@ -982,7 +982,7 @@ test('what a person does on a page is recorded in the view that it shows (R1257)
 	assert.deepEqual(since(), [id], 'an answer')
 	await press(page, 'May I?', DEALT)
 	await page.until(`!${has('May I?')}`)
-	assert.deepEqual(since(), [id], 'dealt with')
+	assert.deepEqual(since(), [id], 'dealt_with')
 	await page.click('Mark as read')
 	await page.until(has('you have read everything here'))
 	assert.deepEqual(since(), [id], 'read to here')
@@ -1108,7 +1108,7 @@ test('a person who is new, or whom the view does not count, has an inbox too (R6
 	await page.until(has('Nothing waits for you'))
 	const { answers } = dna.ask({
 		do: 'connecting',
-		connects: [{ role: 'field', to: 'dna:read to' }],
+		connects: [{ role: 'field', to: 'dna:read_to' }],
 		asked: { ...chat, only: 'every' },
 	})
 	const zoe = answers[0].datums[0].recording.by
@@ -1128,7 +1128,7 @@ test('a word of DNA is refused as the name of a person, before anything is kept 
 		await page.run('document.getElementById("other").value = ""')
 		await page.type('#other', word)
 		await page.click('This is me')
-		await page.until(has(`${word.replace('-', ' ')} is a word of DNA itself`))
+		await page.until(has(`${word.replace('-', '_')} is a word of DNA itself`))
 		await page.click('Mark this thread as read')
 		await page.until(has('Say who you are first'))
 	}

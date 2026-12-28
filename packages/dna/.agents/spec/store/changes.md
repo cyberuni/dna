@@ -878,6 +878,8 @@ Agent's choice, 2026-12-24. Wording from the spec judge. Merged people are one o
 
 A judge of the text found that a wait stayed over by this text after what ended it was removed, 2026-12-25 (decisions#D147). The text follows the program, as the agent chose. Updated: text.
 
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
+
 ## K37
 
 Agent choice, D89. The inbox needs one meaning of what is unread.
@@ -886,9 +888,13 @@ Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text
 
 Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the command: text.
 
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
+
 ## K38
 
 The specification, "Kept answers and staleness".
+
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
 
 ## K39
 
@@ -896,11 +902,15 @@ The specification: "what it read, down to the part that matters".
 
 Fifth cold judge for D116, 2026-12-23. K19 is the source of a fact. Updated through the command: text. Updated through the command: text.
 
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
+
 ## K40
 
 An agent reads, thinks, and then captures.
 
 Finding of the cold judge, 2026-12-22. An answer kept in the field that it read was stale at once. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
 
 ## K41
 
@@ -1944,6 +1954,10 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J20: The view of erasures was an exception to the prefix, and the owner wants none. Updated: text.
 
+The names of fields, 2026-12-28 (decisions#D251): The owner wants DNA's own words to follow the rule for the fields of people. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D251): A role has the `_` too. Updated: text.
+
 ## R1279
 
 The switch, 2026-12-27 (decisions#D227): The owner agreed to it (Q198 and, for views, Q186 of dna#161). What a raw capture may hold follows R27. Added.
@@ -1956,8 +1970,32 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J21: "More letters" did not say whether `dna_v2:x` is kept for DNA. It is. Updated: text.
 
+The names of fields, 2026-12-28 (decisions#D252): The name of a field is checked in a raw capture too. Updated: text.
+
 ## R1280
 
 The switch, 2026-12-27 (decisions#D227): The point was left open on dna#161: what a person sees who has both, and whether old facts can be moved. Added.
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. An old store keeps the names of its things. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D254): An older DNA took `type` for its own word too. Updated: text.
+
+## K75
+
+The names of fields, 2026-12-28 (decisions#D250): The owner chose the characters (Q219 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8159774476)). That it begins with a letter is the agent's. Added.
+
+Round 1 of the judge on the names of fields, 2026-12-28: J226: the identity of a datum was taken for a name. Updated: text.
+
+## R1293
+
+The names of fields, 2026-12-28 (decisions#D250, decisions#D252): The owner: "It's better, it's easier to relax later on than keep it open from the beginning." That a raw capture is checked, and that the rule is one for all aliases that begin with `field:`, is the agent's. It has in it that no alias begins with `field:dna:` or `field:dna_`, which the [check for the core library](https://github.com/cyberuni/dna/issues/205#issuecomment-8159568719) asked for. Added.
+
+Round 1 of the judge on the names of fields, 2026-12-28: J132: a removal of an old alias could not be taken back. Updated: text.
+
+The rethink after round 2 of the judge on the names of fields, 2026-12-28: J132, J134: a list of the ways by which an old name comes back was never whole. What is new is said instead. Updated: text.
+
+Round 3 of the judge on the names of fields, 2026-12-28: J136: letter case makes no name new. Updated: text.
+
+## R1294
+
+The names of fields, 2026-12-28 (decisions#D254): The first of the [three refusals](https://github.com/cyberuni/dna/issues/161#issuecomment-8145884102) for the types of fields. Added.

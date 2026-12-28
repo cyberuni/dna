@@ -43,7 +43,7 @@ A summary, an index entry and an agent's conclusion are all **derived from** som
 
 Name the facts that you used. A text that was derived from a whole thing becomes stale with each new fact about that thing, so name a thing only when the text sums up all of it.
 
-`datum add`, `fact add`, `fact change` and `fact correct` take `--derived-from`, once for each source. In the data, the text connects each source in the role `derived from`. The specification and the requests of programs call such a text a **kept answer**. The two are the same.
+`datum add`, `fact add`, `fact change` and `fact correct` take `--derived-from`, once for each source. In the data, the text connects each source in the role `derived_from`. The specification and the requests of programs call such a text a **kept answer**. The two are the same.
 
 ## Write it again
 
@@ -92,12 +92,12 @@ A reading is a small datum that stands for one part of a thing. This one stands 
   "by": "<you>",
   "datums": [
     { "key": "read", "connects": { "of": "<ann>", "part": "<age>" } },
-    { "content": "Old enough to vote.", "connects": { "derived from": "#read" } }
+    { "content": "Old enough to vote.", "connects": { "derived_from": "#read" } }
   ]
 }
 ```
 
-The `part` is a field, or a role. With `"part": "because"` and a battle, the reading stands for everything the battle caused, and a new effect makes the text stale. For a story, add `claimed in`, and `starts at` for a point on its timeline: who Ann is at chapter 10 stays fresh when chapter 12 is written.
+The `part` is a field, or a role. With `"part": "because"` and a battle, the reading stands for everything the battle caused, and a new effect makes the text stale. For a story, add `claimed_in`, and `starts_at` for a point on its timeline: who Ann is at chapter 10 stays fresh when chapter 12 is written.
 
 ## Through others
 
@@ -105,7 +105,7 @@ What was derived from a stale text is stale too. `datum search --derived-from` a
 
 ## Say when you read it
 
-An agent can read, think for minutes, and only then capture. To have DNA notice what changed meanwhile, take the point before reading, which is `last.point` in the answer of `dna store show`, and connect it in the role `seen at`. Without it, DNA takes the capture as the moment of reading, and misses a fact that was added while the agent was thinking.
+An agent can read, think for minutes, and only then capture. To have DNA notice what changed meanwhile, take the point before reading, which is `last.point` in the answer of `dna store show`, and connect it in the role `seen_at`. Without it, DNA takes the capture as the moment of reading, and misses a fact that was added while the agent was thinking.
 
 ## After a change
 

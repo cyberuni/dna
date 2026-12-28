@@ -70,8 +70,8 @@ export function story({ ask }) {
 	}).keys
 	ask({ do: 'capture', by: bot, datums: [{ content: 31, connects: { subject: made.eve, field: made.age } }] })
 	// The application says that an age is one value, so two that hold are a disagreement.
-	ask({ do: 'capture', by: ann, datums: [{ connects: { view, reads: made.age, 'by rule': 'dna:current' } }] })
-	ask({ do: 'edit', fact: made.moved, content: 'Rome', meaning: 'recorded wrongly', by: ann, view: 'chat' })
+	ask({ do: 'capture', by: ann, datums: [{ connects: { view, reads: made.age, by_rule: 'dna:current' } }] })
+	ask({ do: 'edit', fact: made.moved, content: 'Rome', meaning: 'recorded_wrongly', by: ann, view: 'chat' })
 	const first = ask({ do: 'post', thread: made.thread, text: 'Shall we ship?', by: ann })
 	const second = ask({
 		do: 'post',
@@ -95,9 +95,9 @@ export function story({ ask }) {
 			]),
 			{
 				content: 'whole',
-				connects: { subject: made.eve, field: made.home, 'claimed in': '#tale', 'starts at': '#c1', 'ends at': '#c2' },
+				connects: { subject: made.eve, field: made.home, claimed_in: '#tale', starts_at: '#c1', ends_at: '#c2' },
 			},
-			{ content: 'lost', connects: { subject: made.eve, field: made.home, 'claimed in': '#tale', 'starts at': '#c2' } },
+			{ content: 'lost', connects: { subject: made.eve, field: made.home, claimed_in: '#tale', starts_at: '#c2' } },
 			{ key: 'secret', content: 'a secret' },
 			{ key: 'empty', content: '' },
 		],

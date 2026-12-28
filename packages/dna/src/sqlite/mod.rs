@@ -74,7 +74,7 @@ const VIEWS_FORM: i64 = 7;
 /// The form in which a view is what is seen, and no more a list of authors.
 const SEEN_FORM: i64 = 8;
 
-/// Holds only the few datums that connect something in the role `derived from`. SQLite keeps it up by itself, also for an
+/// Holds only the few datums that connect something in the role `derived_from`. SQLite keeps it up by itself, also for an
 /// older DNA that does not know it, so it needs no later form.
 fn derivations_index() -> String {
     let role = stored(v::DERIVED_FROM);

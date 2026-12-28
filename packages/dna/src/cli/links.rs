@@ -3,7 +3,7 @@
 
 use super::{
     facts::{as_value, command, with_by, written},
-    names::{is_identity, Names},
+    names::{can_be_given, is_identity, Names},
     run::{content, Cli, Stop, Told},
     shown,
     steps::{Steps, Word},
@@ -209,7 +209,9 @@ pub fn all_lead(
     for (at, ..) in failed.iter().filter(|(.., no)| makes && no.cause == "not-named") {
         let (_, value, _) = parts(names, &words[*at], reads)?;
         let name = linked(value).unwrap_or_default();
-        if !added.contains(&name) && added.len() < MOST_OFFERED {
+        // Only DNA has such a name, so nothing can be added with it (store#R1279).
+        let is_free = can_be_given(name).is_ok();
+        if is_free && !added.contains(&name) && added.len() < MOST_OFFERED {
             let words = [command(&["datum", "add"]), written(&[name])].concat();
             offered.insert(added.len(), with_by(words, by));
             added.push(name);

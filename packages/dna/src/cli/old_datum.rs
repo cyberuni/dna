@@ -90,8 +90,8 @@ impl Find {
             return gone(message, vec![command(&["datum", "search", "--help"])], None);
         }
         let mut search = command(&["datum", "search"]);
-        // What was one text is searched for as words, also when it has a `=`.
-        if text.iter().any(|word| word.contains('=')) {
+        // What was one text is searched for as words, also when it has a `=`, a `<` or a `>`.
+        if text.iter().any(|word| word.contains(['=', '<', '>'])) {
             search.push(REST.into());
         }
         search.extend(written(&text));

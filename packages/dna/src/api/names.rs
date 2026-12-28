@@ -49,14 +49,14 @@ fn as_text(content: &Content) -> Option<String> {
     (!short.is_empty()).then_some(short)
 }
 
-/// Words of the vocabulary may be written with hyphens, which is easier in a shell.
+/// Words of the vocabulary may be written with hyphens in place of `_`.
 pub fn word(text: &str) -> Option<Id> {
-    v::named(text).or_else(|| v::named(&text.replace('-', " ")))
+    v::named(text).or_else(|| v::named(&text.replace('-', "_")))
 }
 
 /// A word where only words of DNA can stand: a role, a reading rule, or what an edit means.
 fn plain_word(text: &str) -> Option<Id> {
-    v::plainly(text).or_else(|| v::plainly(&text.replace('-', " ")))
+    v::plainly(text).or_else(|| v::plainly(&text.replace('-', "_")))
 }
 
 /// What an edit means.
@@ -263,7 +263,7 @@ impl<'s> Names<'s> {
                     match key.as_str() {
                         // Content is what somebody wrote. It mentions nothing, whatever it looks like.
                         "content" => {}
-                        "follows" | "replaces" | "added beside" => self.mentioned(one, old, &mut vec![]),
+                        "follows" | "replaces" | "added_beside" => self.mentioned(one, old, &mut vec![]),
                         _ => self.mentioned(one, found, old),
                     }
                 }

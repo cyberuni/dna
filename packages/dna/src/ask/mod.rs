@@ -218,7 +218,7 @@ pub trait Network {
         found.sort_by(Place::order);
         way.part(found, after, most, Place::order)
     }
-    /// Datums that connect something in the role `derived from`, in recorded order in the direction of `way`, beginning
+    /// Datums that connect something in the role `derived_from`, in recorded order in the direction of `way`, beginning
     /// after a datum.
     fn derivations(&self, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal>;
     /// Datums that connect something in the role `removes`, the newest first, before one.

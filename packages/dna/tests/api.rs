@@ -309,10 +309,10 @@ fn a_part_goes_on_after_a_word() {
         json!({ "do": "new-view", "name": "x", "by": "me", "include": ["me"] }),
     )["by"]
         .clone();
-    let words = ["dna:starts at", "dna:subject", "dna:newest from its owner"];
+    let words = ["dna:starts_at", "dna:subject", "dna:newest_from_its_owner"];
     let mut datums = vec![json!({ "key": "set" })];
     for (at, word) in words.iter().enumerate() {
-        datums.push(json!({ "content": at, "connects": { "member": word, "set": "#set", "claimed in": "dna:type" } }));
+        datums.push(json!({ "content": at, "connects": { "member": word, "set": "#set", "claimed_in": "dna:type" } }));
     }
     let set = ok(store, json!({ "do": "capture", "by": me, "datums": datums }))["keys"]["set"].clone();
     let (mut read, mut from) = (vec![], json!("first"));
@@ -468,10 +468,10 @@ fn members_come_with_the_state_of_the_fields_asked_for() {
     let datums = json!([
         { "key": "cast" }, { "key": "story" }, { "key": "ann" }, { "key": "ben" }, { "key": "age", "content": "age" },
         { "content": "Ann", "connects": { "subject": "#ann", "field": "dna:name" } },
-        { "content": 30, "connects": { "subject": "#ann", "field": "#age", "claimed in": "#story" } },
+        { "content": 30, "connects": { "subject": "#ann", "field": "#age", "claimed_in": "#story" } },
         { "content": 1, "connects": { "member": "#ann", "set": "#cast" } },
         { "content": 2, "connects": { "member": "#ben", "set": "#cast" } },
-        { "content": 1, "connects": { "member": "#ann", "set": "#cast", "claimed in": "#story" } },
+        { "content": 1, "connects": { "member": "#ann", "set": "#cast", "claimed_in": "#story" } },
     ]);
     let keys = ok(store, json!({ "do": "capture", "by": me, "datums": datums }))["keys"].clone();
     let (age, story) = (&keys["age"], &keys["story"]);
@@ -573,12 +573,12 @@ fn an_erasure_says_what_still_holds_content() {
     let store = &mut Memory::default();
     let (me, other, message) = a_message(store);
     let words = the_text(store, &message)["id"].clone();
-    let note = json!({ "do": "capture", "by": other, "datums": [{ "content": "a note", "connects": { "derived from": message } }] });
+    let note = json!({ "do": "capture", "by": other, "datums": [{ "content": "a note", "connects": { "derived_from": message } }] });
     let note = ok(store, note)["ids"][0].clone();
     let erase = json!({ "do": "erase", "datums": [message], "by": me });
     let left = json!([
         { "id": words, "what": "fact", "alias": null, "role": "subject", "field": "dna:text", "by": me, "also_about": [] },
-        { "id": note, "what": "links", "alias": null, "role": "derived from", "field": null, "by": other, "also_about": [] },
+        { "id": note, "what": "links", "alias": null, "role": "derived_from", "field": null, "by": other, "also_about": [] },
     ]);
     // Neither the place in the thread nor a recording is named. Asked again, the answer is the same.
     for _ in 0..2 {
@@ -809,7 +809,7 @@ fn a_question_that_must_find_nothing_is_refused_when_it_cannot_say_so() {
         json!({ "do": "capture", "by": me, "view": "sums", "datums": [{ "content": "some day" }] }),
     )["ids"][0]
         .clone();
-    ok(store, fact(&me, "sums", json!({ "starts at": odd })));
+    ok(store, fact(&me, "sums", json!({ "starts_at": odd })));
     assert_eq!(ask(store, post(json!({ "view": "sums" }))), Err("cannot-tell".into()));
 }
 
@@ -836,7 +836,7 @@ fn a_claim_that_ran_out_is_not_in_the_way() {
     let claim = |by: &Value, until: &str| {
         json!({ "do": "capture", "by": by, "datums": [
             { "key": "until", "content": until },
-            { "connects": { "subject": thing, "field": "dna:name", "value": by, "ends at": "#until" } },
+            { "connects": { "subject": thing, "field": "dna:name", "value": by, "ends_at": "#until" } },
         ], "unless": [{ "do": "state", "thing": thing, "field": "dna:name", "asked": { "view": "chat" } }] })
     };
     ok(store, claim(&me, "2020-01-01"));
@@ -1248,7 +1248,7 @@ fn a_post_says_who_it_waits_for() {
             "connects": [{ "role": "value", "to": person }, { "role": "field", "to": "dna:awaits" }],
             "without": [
                 { "role": "answers", "step": "subject", "author": "value" },
-                { "role": "subject", "connects": [{ "role": "field", "to": "dna:dealt with" }] },
+                { "role": "subject", "connects": [{ "role": "field", "to": "dna:dealt_with" }] },
             ],
             "asked": { "view": "chat" },
         });
@@ -1256,7 +1256,7 @@ fn a_post_says_who_it_waits_for() {
     };
     assert_eq!(waits(store, &other)[0]["connects"]["subject"], json!([asks]));
     let mine = waits(store, &me)[0]["id"].clone();
-    let deal = json!([{ "content": true, "connects": { "subject": mine, "field": "dna:dealt with" } }]);
+    let deal = json!([{ "content": true, "connects": { "subject": mine, "field": "dna:dealt_with" } }]);
     let dealt = ok(store, json!({ "do": "capture", "by": me, "datums": deal }))["ids"][0].clone();
     assert_eq!(
         (waits(store, &me).len(), waits(store, &other).len()),
@@ -1303,8 +1303,8 @@ fn what_went_stale_is_named_with_the_reason() {
         store,
         json!({ "do": "capture", "by": me, "datums": [
             { "key": "read", "connects": { "of": key("r7"), "part": key("says") } },
-            { "key": "test", "content": "test of R7", "connects": { "derived from": "#read" } },
-            { "key": "other", "content": "test of R8", "connects": { "derived from": [key("eight")] } },
+            { "key": "test", "content": "test of R7", "connects": { "derived_from": "#read" } },
+            { "key": "other", "content": "test of R8", "connects": { "derived_from": [key("eight")] } },
         ]}),
     );
     let kept = |key: &str| made["keys"][key].clone();
@@ -1392,7 +1392,7 @@ fn a_word_of_dna_is_never_a_person() {
             assert!(
                 failure
                     .message
-                    .starts_with(&format!("{} is a word", word.replace('-', " "))),
+                    .starts_with(&format!("{} is a word", word.replace('-', "_"))),
                 "{}",
                 failure.message
             );
@@ -1480,16 +1480,16 @@ fn a_program_says_one_more_value_and_removes_one() {
         capture(json!([
             { "key": "ann", "content": "ann" }, { "key": "job", "content": "job" }, { "key": "far", "content": "2999-01-01" },
             { "key": "nurse", "content": "nurse", "connects": { "subject": "#ann", "field": "#job" } },
-            { "key": "vet", "content": "vet", "connects": { "subject": "#ann", "field": "#job", "added beside": "#job" } },
+            { "key": "vet", "content": "vet", "connects": { "subject": "#ann", "field": "#job", "added_beside": "#job" } },
             { "key": "pope", "content": "pope", "connects":
-                { "subject": "#ann", "field": "#job", "added beside": "#job", "starts at": "#far" } },
+                { "subject": "#ann", "field": "#job", "added_beside": "#job", "starts_at": "#far" } },
         ])),
     )["keys"]
         .clone();
     let (ann, vet) = (&made["ann"], &made["vet"]);
     let removal = ok(
         store,
-        capture(json!([{ "connects": { "removes": vet, "starts at": "#recording" } }])),
+        capture(json!([{ "connects": { "removes": vet, "starts_at": "#recording" } }])),
     )["ids"][0]
         .clone();
     let asked = json!({ "view": "work" });
@@ -1564,7 +1564,7 @@ fn searchable() -> (Memory, Value, Value) {
             fact("#ada", "dna:name", json!("Ada")), fact("#ada", "#job", json!("Nurse")), fact("#ada", "#age", json!(42)),
             fact("#ada", "#in", json!(true)), fact("#ben", "dna:name", json!("Ben")), fact("#ben", "#age", json!(2.5)),
             { "key": "link", "connects": { "subject": "#ben", "field": "#friend", "value": "#ada" } },
-            { "key": "note", "content": "Ada likes tea", "connects": { "derived from": "#link" } },
+            { "key": "note", "content": "Ada likes tea", "connects": { "derived_from": "#link" } },
         ] }),
     );
     (store, me, made["keys"].clone())
@@ -1657,8 +1657,8 @@ fn an_edit_keeps_what_a_text_was_worked_out_from() {
     let made = ok(
         &mut store,
         json!({ "do": "capture", "by": me, "datums": [
-            { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "dna:text", "derived from": keys["job"] } },
-            { "key": "more", "content": "Old", "connects": { "subject": ben, "field": "dna:text", "derived from": [ada, ben] } },
+            { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "dna:text", "derived_from": keys["job"] } },
+            { "key": "more", "content": "Old", "connects": { "subject": ben, "field": "dna:text", "derived_from": [ada, ben] } },
         ] }),
     );
     let mut edit = |fact: &Value, more: Value| {
@@ -1675,7 +1675,7 @@ fn an_edit_keeps_what_a_text_was_worked_out_from() {
         let all = held["datums"].as_array().unwrap().iter();
         (
             ids,
-            all.map(|one| one["connects"]["derived from"].clone())
+            all.map(|one| one["connects"]["derived_from"].clone())
                 .collect::<Vec<_>>(),
         )
     };
@@ -1685,7 +1685,7 @@ fn an_edit_keeps_what_a_text_was_worked_out_from() {
     let (_, sources) = edit(&ids[0], json!({ "derived_from": [ben] }));
     assert_eq!(sources, [json!([ben])], "R1074");
     // A correction names only what is given, and stands on what it replaced had all the same.
-    let (wrong, sources) = edit(&ids[1], json!({ "meaning": "recorded wrongly" }));
+    let (wrong, sources) = edit(&ids[1], json!({ "meaning": "recorded_wrongly" }));
     assert_eq!(sources, [Value::Null], "R1074");
     let (_, sources) = edit(&wrong[0], json!({ "meaning": "happened" }));
     assert_eq!(sources, [json!([ada, ben])], "R1074: through what it replaced");
@@ -1699,7 +1699,7 @@ fn a_text_that_is_changed_with_its_source_is_based_on_the_new_one() {
         &mut store,
         json!({ "do": "capture", "by": me, "datums": [
             { "key": "job", "content": "nurse", "connects": { "subject": ada, "field": keys["job"] } },
-            { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "dna:text", "derived from": "#job" } },
+            { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "dna:text", "derived_from": "#job" } },
         ] }),
     );
     let (text, job) = (&made["keys"]["text"], &made["keys"]["job"]);
@@ -1764,7 +1764,7 @@ fn a_text_is_derived_from_the_fact_that_an_edit_beside_it_makes_of_an_older_one(
         &mut store,
         json!({ "do": "capture", "by": me, "datums": [
             { "key": "text", "content": "A doctor", "connects":
-                { "subject": keys["ada"], "field": "dna:text", "derived from": doctor } },
+                { "subject": keys["ada"], "field": "dna:text", "derived_from": doctor } },
         ] }),
     );
     // The older fact is named, and its new value ends the one that holds.
@@ -1820,25 +1820,25 @@ fn a_replacement_tells_what_it_takes_over() {
     };
     let ids = one_after_the_other(store, &me, 4, |n| {
         json!({ "content": n, "connects": match n {
-            0 => fact(json!({ "starts at": "#recording", "derived from": ann })),
-            1 => fact(json!({ "replaces": "$", "derived from": job })),
+            0 => fact(json!({ "starts_at": "#recording", "derived_from": ann })),
+            1 => fact(json!({ "replaces": "$", "derived_from": job })),
             _ => fact(json!({ "replaces": "$" })),
         } })
     });
-    let roles = ["starts at", "ends at", "claimed in", "derived from", "follows"];
+    let roles = ["starts_at", "ends_at", "claimed_in", "derived_from", "follows"];
     let get = json!({ "do": "get", "ids": ids, "view": "work", "takes_over": roles });
     let got = ok(store, get.clone());
-    let start = got["datums"][0]["connects"]["starts at"].clone();
+    let start = got["datums"][0]["connects"]["starts_at"].clone();
     assert!(
         start[0].is_string() && got["datums"][0]["takes_over"].is_null(),
         "R1110: {got}"
     );
     assert_eq!(
         got["datums"][1]["takes_over"],
-        json!({ "starts at": start, "derived from": [ann] }),
+        json!({ "starts_at": start, "derived_from": [ann] }),
         "R1110"
     );
-    let takes_over = json!({ "starts at": start, "derived from": [job] });
+    let takes_over = json!({ "starts_at": start, "derived_from": [job] });
     assert_eq!(got["datums"][3]["takes_over"], takes_over, "R1110");
     let state =
         json!({ "do": "state", "thing": ann, "others_too": true, "takes_over": roles, "asked": { "view": "work" } });
@@ -1851,9 +1851,9 @@ fn a_replacement_tells_what_it_takes_over() {
             true => told["state"][0]["facts"][0].clone(),
             false => told["datums"][3].clone(),
         };
-        question["takes_over"] = json!(["starts at"]);
+        question["takes_over"] = json!(["starts_at"]);
         let told = ok(store, question.clone());
-        assert_eq!(facts(&told)["takes_over"], json!({ "starts at": start }), "R1110");
+        assert_eq!(facts(&told)["takes_over"], json!({ "starts_at": start }), "R1110");
         question["takes_over"] = json!([]);
         let told = ok(store, question.clone());
         assert!(facts(&told)["takes_over"].is_null(), "R1110: {told}");
@@ -1892,7 +1892,7 @@ fn an_edit_leaves_a_value_beside_it_that_was_corrected() {
             connects[role] = of.clone();
         }
         if role == "follows" {
-            connects["starts at"] = "#recording".into();
+            connects["starts_at"] = "#recording".into();
         }
         let datum = json!({ "content": content, "connects": connects });
         ok(store, json!({ "do": "capture", "by": by, "datums": [datum] }))["ids"][0].clone()
@@ -1937,7 +1937,7 @@ fn a_question_for_a_state_names_the_facts_that_it_wants() {
     });
     let later = json!([
         { "key": "then", "content": "2099-01-01T00:00:00Z" },
-        { "key": "plan", "content": "boss", "connects": { "subject": ann, "field": job, "follows": ids[3], "starts at": "#then" } },
+        { "key": "plan", "content": "boss", "connects": { "subject": ann, "field": job, "follows": ids[3], "starts_at": "#then" } },
     ]);
     let made = ok(store, json!({ "do": "capture", "by": me, "datums": later }));
     let plan = &made["keys"]["plan"];
@@ -2064,13 +2064,13 @@ fn a_replaced_text_is_in_no_name_of_what_holds() {
         let got = ok(store, json!({ "do": "get", "ids": [old] }));
         assert!(got["datums"][0]["content"].is_string(), "R1102");
     }
-    // An edit from an earlier time names the old one as `added beside` too.
+    // An edit from an earlier time names the old one as `added_beside` too.
     let edit = json!({ "do": "edit", "fact": fact, "content": "Any system", "meaning": "happened", "by": me, "view": "work", "starts": "2026-01-01" });
     let edited = ok(store, edit);
     let old = fact.as_str().unwrap();
     let got = ok(store, json!({ "do": "get", "ids": [edited["fact"]] }));
     assert_eq!(
-        got["datums"][0]["connects"]["added beside"],
+        got["datums"][0]["connects"]["added_beside"],
         json!([old]),
         "capture#R1036"
     );
@@ -2123,7 +2123,7 @@ fn a_source_that_the_view_leaves_out_gives_way_to_an_edit_beside_it() {
         let made = ok(
             store,
             json!({ "do": "capture", "view": "mine", "by": me, "datums": [
-                { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "dna:text", "derived from": job } },
+                { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "dna:text", "derived_from": job } },
             ] }),
         );
         let text = &made["keys"]["text"];

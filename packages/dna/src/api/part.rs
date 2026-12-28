@@ -92,7 +92,7 @@ impl Part {
 /// A word by its name, after a sign that no number has.
 fn written(id: Id) -> String {
     match id.kind() {
-        Kind::Word(_) => format!("-{}", v::named_as(id).replace(' ', "-")),
+        Kind::Word(_) => format!("-{}", v::named_as(id)),
         Kind::Minted(number) => format!("{number:x}"),
     }
 }

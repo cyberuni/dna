@@ -33,7 +33,7 @@ fixed when it is written. Content and connections may each be empty.
 | `f2` | "tests fail" | subject: `m1`, field: `text` |
 | `b1` | none | child: `ann`, mother: `eve`, place: `rome` |
 | `f3` | none | subject: `ann`, field: `home`, value: `rome` |
-| `f4` | 1 | subject: `ann`, field: `arms`, claimed in: `story`, starts at: `chapter-5`, because: `battle` |
+| `f4` | 1 | subject: `ann`, field: `arms`, claimed_in: `story`, starts_at: `chapter-5`, because: `battle` |
 
 `ann` is a thing: a datum that others describe. `f1` is a **fact**: a datum that gives one field of a
 thing. Its value is its content, or another datum in the role `value`. `b1` is an **event**: a datum that several others take part in. These are ways of using a
@@ -121,12 +121,12 @@ DNA has no built-in clock. Two kinds of time are connected, like anything else.
 - **Author time** is when something was recorded. The recording carries it. The store that records it assigns it, always
   increasing, so the past never gains a datum. When someone says "I knew this last week", that is separate information.
 
-A fact with no start holds from the beginning of its scope's timeline. A fact holds until the `ends at` it was captured
+A fact with no start holds from the beginning of its scope's timeline. A fact holds until the `ends_at` it was captured
 with, until the fact that follows it starts, or until it is removed. For a field read as "current", a later fact from
 the same source also ends the earlier one of its **line of values**, with or without `follows`. The plain facts of one
-source in a field are one line. A fact said as one value beside the others, through the role `added beside`, begins a
+source in a field are one line. A fact said as one value beside the others, through the role `added_beside`, begins a
 line of its own. A change or a correction belongs to the line of the fact it names. Facts of different lines never end
-each other this way, and nor do two facts of which one connects the other as `added beside`. Later means that it starts
+each other this way, and nor do two facts of which one connects the other as `added_beside`. Later means that it starts
 later, or, when both start together, that it was recorded later. Facts
 of one capture that start together do not end each other. The source is what the recording says it is `from`, or its
 author when it says nothing. A later fact from another source that follows nothing does not end it: the two disagree. So
@@ -171,12 +171,12 @@ has four settings, and each has a default.
 3. Leave out each one with a correction that passes recorded by, and is not itself corrected.
 4. Keep the facts that hold at the chosen world time. Only a fact that reached this step can end another.
 5. Read what is left by the field's **reading rule**: **current** (all that still hold), **every** (all that started, ended
-   or not, except those that were removed), **newest from its owner**, a sum, and so on.
+   or not, except those that were removed), **newest_from_its_owner**, a sum, and so on.
 6. When the question names people, keep only what they recorded. A sum adds up only that.
 
 A reading rule is attached to the field. Without one, the rule is "current", and for the fields `mentions` and `awaits` it is "every". When more than one fact is still left,
 all are returned with their recordings. **A disagreement is an answer, not an error.** For "every", a fact counts once it has
-started, also after it has ended, until it is removed. For a sum, it counts from its start until its own `ends at` or its removal, and no
+started, also after it has ended, until it is removed. For a sum, it counts from its start until its own `ends_at` or its removal, and no
 other fact ends it.
 
 **Latest** is the state asked for with every setting at its default. It moves as datums arrive, and each answer it has
@@ -212,7 +212,7 @@ the membership is a third datum.
 from outside with both stories named, DNA gives both answers, each with its story.
 
 Belonging and being claimed differ. The sun can be a member of every story. "Implodes in 3000" is claimed
-in one. A fact names its scope in its own role, `claimed in`. Membership is a datum of its own.
+in one. A fact names its scope in its own role, `claimed_in`. Membership is a datum of its own.
 
 ## Kept answers and staleness
 
@@ -274,7 +274,7 @@ observations.
 
 - **The owning store is the home.** DNA keeps an **observation**: what a field was, at which version, and when it
   was seen. GitHub overwrites, so DNA can report only what it saw.
-- **Fields from an owner are read "newest from its owner".** Two observations are a change, not a disagreement. Newest
+- **Fields from an owner are read "newest_from_its_owner".** Two observations are a change, not a disagreement. Newest
   goes by the owner's version where versions have an order, then by when it was seen, never by when DNA recorded it.
 - **A change is written to the owning store,** and then observed. DNA does not record it as done before the store
   confirms it.
@@ -304,31 +304,31 @@ datum that stands for both.
 
 | For | Roles |
 | --- | --- |
-| Facts | subject, field, value, because, added beside |
-| Recording | recorded, by, recorded in, from, why |
-| World time | starts at, ends at, follows, timeline |
+| Facts | subject, field, value, because, added_beside |
+| Recording | recorded, by, recorded_in, from, why |
+| World time | starts_at, ends_at, follows, timeline |
 | Correction and removal | replaces, withdraws, confirms, removes |
-| Sets and scope | member, set, claimed in |
+| Sets and scope | member, set, claimed_in |
 | Identity | alias, duplicate, of |
-| Reading | reads, by rule, includes, excludes |
-| Schema | view, edits as, may drop, may erase |
-| Other stores | observed, version, seen at |
+| Reading | reads, by_rule, includes, excludes |
+| Schema | view, edits_as, may_drop, may_erase |
+| Other stores | observed, version, seen_at |
 | Forgetting | erased, dropped |
 | Copies | copied |
-| Derivation | derived from, part, answers |
+| Derivation | derived_from, part, answers |
 | Type | typed, type, and the type direction |
 | Common fields | name, text |
-| Attention | awaits, read to, dealt with |
+| Attention | awaits, read_to, dealt_with |
 | Reference | mentions |
 
 As a datum or a field, each word has a name that begins with the prefix of the store that it is in, `dna:` or
 `dna_log:`, such as `dna:from` and `dna_log:erasures`. So it never meets a name that a person gave.
-The table and this text leave the prefix out (D227, D228).
+The table and this text leave the prefix out (D227, D228). A name has `_` where a space would be (D251).
 
 `name` and `text` are fields, not roles. What a thing is called, and what a message says, are facts, so both can be edited while
 the thing stays the same. A datum with neither is shown by its own content.
 
-`awaits`, `read to` and `dealt with` are fields too. They say that a message waits for a person, how far its author read a thread, and
+`awaits`, `read_to` and `dealt_with` are fields too. They say that a message waits for a person, how far its author read a thread, and
 that a wait is over for the one it named. A message can wait for several people, each by a fact of its own. A later one leaves
 the earlier ones as they are, unless it follows one of them.
 
@@ -336,8 +336,8 @@ the earlier ones as they are, unless it follows one of them.
 app finds out whom a name in a text means. DNA reads no text for it, says nothing about how it was decided, and tells nobody. A message can
 mention none, one or many, each in a fact of its own.
 
-It also holds the reading rules (current, every, sum, newest from its owner) and the two meanings of an edit (happened, recorded
-wrongly).
+It also holds the reading rules (current, every, sum, newest_from_its_owner) and the two meanings of an edit (happened,
+recorded_wrongly).
 
 ## Applications
 

@@ -289,7 +289,7 @@ impl World {
                 }
             }
             _ => {
-                self.add(by, why, true, vec![("derived from", thing)], None);
+                self.add(by, why, true, vec![("derived_from", thing)], None);
             }
         }
     }
@@ -355,7 +355,7 @@ impl World {
                 "of",
                 "duplicate",
                 "answers",
-                "derived from",
+                "derived_from",
                 "because",
             ];
             // An erased fact links to nothing.

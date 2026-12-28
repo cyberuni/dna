@@ -124,6 +124,8 @@ The independent spec judge, second round, 2026-12-24, accepted by the coordinati
 
 Reading a thread, or keeping a second summary of it, is no news about it. Otherwise every summary would make the others stale.
 
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
+
 ## R813
 
 Voices protect an open network. The answer was worked out without what the new voice says.

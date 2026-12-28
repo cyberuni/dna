@@ -395,10 +395,13 @@ impl Show {
     }
 
     /// This command with the word of DNA in place of a field that was typed without its prefix (reach#R1281).
-    fn by_the_word(&self) -> Option<Vec<Word>> {
-        let field = word_beside::with_words(self.words.get(1..)?)?;
-        let words = [&self.words[..1], &field[..]].concat();
-        Some(self.typed(&words, self.history))
+    fn by_the_word(&self, names: &Names<'_>, thing: &str) -> Option<Vec<Word>> {
+        let beside = self.beside(names, thing)?;
+        Some(self.typed(&[self.words[0].clone(), beside.word().into()], self.history))
+    }
+
+    fn beside(&self, names: &Names<'_>, thing: &str) -> Option<WordBeside> {
+        WordBeside::of_thing(self.words.get(1)?, names, || Some(thing.into()))
     }
 
     /// Another command that asks in these scopes, about what the same people said.
@@ -429,11 +432,14 @@ impl Show {
         let thing = names.datum(&self.words[0])?;
         let field = match self.words.get(1) {
             Some(field) => match names.field_if_any(field)? {
-                None if word_beside::with_words(&self.words[1..]).is_some() => {
+                None if self.beside(&names, &thing).is_some() => {
                     let message = format!("there is no field {field:?}");
                     let refused = json!({ "cause": "not-named", "message": message });
-                    let offered = Told::Commands(self.by_the_word().into_iter().collect(), view.map(Into::into));
-                    let beside: Vec<WordBeside> = WordBeside::of(field, None).into_iter().collect();
+                    let offered = Told::Commands(
+                        self.by_the_word(&names, &thing).into_iter().collect(),
+                        view.map(Into::into),
+                    );
+                    let beside: Vec<WordBeside> = self.beside(&names, &thing).into_iter().collect();
                     return Err(word_beside::refused(
                         &beside,
                         &names,
@@ -540,7 +546,7 @@ impl Show {
             listing.put("more", true);
             listing.steps.again_full(view);
         }
-        if let (0, Some(words)) = (count, self.by_the_word()) {
+        if let (0, Some(words)) = (count, self.by_the_word(names, thing)) {
             listing.steps.command(&words, view);
         }
         for words in self.in_scopes(&also_in) {
@@ -576,7 +582,7 @@ impl Show {
         let none = self.asked.nothing(none);
         let mut next = [self.in_scopes(&also_in), vec![self.typed(&self.words, false)]].concat();
         if rows.is_empty() {
-            next.splice(0..0, self.by_the_word());
+            next.splice(0..0, self.by_the_word(names, thing));
         }
         let account = Account {
             of: (thing, field),
@@ -1370,7 +1376,7 @@ fn strings(all: &Value) -> Vec<String> {
     all.filter_map(|one| one.as_str().map(Into::into)).collect()
 }
 
-pub(super) fn first<'v>(fact: &'v Value, role: &str) -> Option<&'v str> {
+pub(in crate::cli) fn first<'v>(fact: &'v Value, role: &str) -> Option<&'v str> {
     fact["connects"][role][0].as_str()
 }
 

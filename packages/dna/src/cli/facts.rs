@@ -13,7 +13,7 @@ use super::{
     steps::{self, Word, DATUM, FIELD, IDENTITY, VALUE},
     word_beside::{self, For, WordBeside},
 };
-use crate::service::caseless;
+use crate::service::{caseless, IN_TYPE};
 use clap::{Args, Subcommand};
 use serde_json::{json, Map, Value};
 
@@ -1144,6 +1144,13 @@ impl Change {
         };
         let thing = first(&datum, "subject").unwrap_or_default().to_owned();
         let field = first(&datum, "field").unwrap_or_default().to_owned();
+        if field == offers::TYPE {
+            let value = &links::settled(names, &[value.to_owned()], Reads::Value(&field))?[0];
+            let refused = json!({ "cause": "takes-no-fact", "message": IN_TYPE });
+            // It is offered as what the thing is said to be with `type`, as every such command is.
+            let offered = self.typed(verb, &[target, &as_value(value)]);
+            return Err(Stop::offered(refused, Told::Commands(vec![offered], Some(view))));
+        }
         let stands = |value: &str| {
             still_holds(cli, names, &id, &datum, &|other| {
                 self.typed(verb, &[other, &as_value(value)])
@@ -1597,7 +1604,11 @@ impl Remove {
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.view.as_deref());
-        let beside = self.words.get(1).and_then(|text| WordBeside::of(text, None));
+        let thing = || names.changed(&self.words[0]).ok();
+        let beside = self
+            .words
+            .get(1)
+            .and_then(|text| WordBeside::of_thing(text, &names, thing));
         let beside: Vec<WordBeside> = beside.into_iter().collect();
         self.remove(cli, &names, &beside).map_err(|stop| {
             let thing = names.changed(&self.words[0]).ok();

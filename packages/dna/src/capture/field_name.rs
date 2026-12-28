@@ -46,7 +46,10 @@ pub(super) fn check<N: Network + ?Sized>(network: &N, next: Id, datums: &[Datum]
             _ => None,
         })
     };
-    for datum in datums {
+    for (at, datum) in datums.iter().enumerate() {
+        if datum.connects(Some(v::FIELD), v::TYPE) {
+            return Err(CaptureRefusal::InType(at));
+        }
         for alias in datum.all(v::ALIAS) {
             let Some(alias) = text_of(alias)? else { continue };
             let Some((name, why)) = field_named_by(&alias).and_then(|name| Some((name, why_no_field_name(name)?)))

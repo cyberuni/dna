@@ -255,7 +255,8 @@ impl Erase {
         let mut empty: Vec<(WordBeside, &String)> = vec![];
         let mut instead = self.fields.clone();
         for (at, text) in self.fields.iter().enumerate() {
-            let Some(beside) = WordBeside::of(text, None) else {
+            let has_one = |one: &WordBeside| ids.iter().any(|id| one.is_of(names, Some(id)));
+            let Some(beside) = WordBeside::of_any(text, None).filter(has_one) else {
                 fields.push(names.field(text)?);
                 continue;
             };
@@ -330,7 +331,8 @@ impl Erase {
         let beside: Vec<WordBeside> = self
             .fields
             .iter()
-            .filter_map(|text| WordBeside::of(text, None))
+            .filter_map(|text| WordBeside::of_any(text, None))
+            .filter(|one| ids.iter().any(|id| one.is_of(&names, Some(id))))
             .collect();
         // Afterwards nothing knows how they were called.
         let ids_of = |ids: &[String]| -> Vec<Value> { ids.iter().map(|id| id.as_str().into()).collect() };

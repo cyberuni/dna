@@ -3,15 +3,18 @@
 //! DNA is offered there (reach#R1281).
 
 use super::{
-    facts::{also_about, command, holding, pair, written},
+    facts::{also_about, command, fact, holding, pair, show::first, written},
     links::{settled, Reads},
     names::{is_identity, Names},
     run::{Stop, Told},
     steps::{unwritten, Word},
     word_beside::WordBeside,
 };
-use crate::service::{is_named_so, why_no_field_name, Client};
+use crate::service::{is_named_so, why_no_field_name, Client, IN_TYPE};
 use serde_json::{json, Value};
+
+/// The word of DNA that takes no new fact (store#R1294).
+pub const TYPE: &str = "dna:type";
 
 /// The name that a text has as a new field: the text itself, or with one `_` for each space within it. `None` when that
 /// does not fit either.
@@ -23,17 +26,24 @@ fn fitted(text: &str) -> Option<String> {
     }
 }
 
-/// What is wrong with the fields of some `field=value` that nobody made yet, or `None` when all can be made. A field that
-/// is there keeps its name, whatever that is.
+/// What is wrong with the fields of some `field=value`, or `None` when each can take a value: a field that nobody made
+/// yet needs a name that fits, and `dna:type` takes nothing. A field that is there keeps its name, whatever that is.
 pub fn misnamed(names: &Names<'_>, pairs: &[String]) -> Result<Option<Value>, Stop> {
     let mut why = vec![];
+    let mut in_type = false;
     for (text, _) in pairs.iter().filter_map(|word| pair(word)) {
-        if is_identity(text) || names.field_if_any(text)?.is_some() {
+        if is_identity(text) {
             continue;
         }
-        why.extend(why_no_field_name(text).filter(|said| !why.contains(said)));
+        match names.field_if_any(text)?.as_deref() {
+            Some(TYPE) => in_type = true,
+            Some(_) => {}
+            None => why.extend(why_no_field_name(text).filter(|said| !why.contains(said))),
+        }
     }
-    Ok((!why.is_empty()).then(|| json!({ "cause": "not-a-name", "message": why.join(". ") })))
+    let cause = if why.is_empty() { "takes-no-fact" } else { "not-a-name" };
+    why.extend(in_type.then(|| IN_TYPE.to_owned()));
+    Ok((!why.is_empty()).then(|| json!({ "cause": cause, "message": why.join(". ") })))
 }
 
 /// Refuses such fields. `typed` gives the command with other words, which is then offered with names that fit.
@@ -70,6 +80,10 @@ fn meant(names: Option<&Names<'_>>, typed: &str) -> Result<Option<Meant>, Stop> 
         Some(names) => names.field_if_any(text)?,
         None => is_named_so(text).then(|| text.to_owned()),
     };
+    // What a thing is goes into the field of the person (store#R1294).
+    if field.as_deref() == Some(TYPE) {
+        return meant(names, &format!("type={value}"));
+    }
     if let Some(beside) = WordBeside::of(text, Some(value)) {
         let word = format!("{}={}", beside.word(), after_a_space(text, value));
         return Ok(Some(Meant {
@@ -165,8 +179,34 @@ fn offer_of(words: &[Word]) -> Option<Offer<'_>> {
     all_pairs.then_some(Offer { head, pairs, rest })
 }
 
+/// A command that gives one fact in `dna:type` a new value, as one that says it of the thing with `type`.
+fn of_type(names: &Names<'_>, words: &[Word]) -> Result<Option<Vec<Word>>, Stop> {
+    let start: Vec<&str> = words.iter().take(2).map(Word::as_ref).collect();
+    let (["fact", "change" | "correct"], Some(target), Some(value)) = (
+        start.as_slice(),
+        words.get(2).and_then(|word| unwritten(word)),
+        words.get(3).and_then(|word| unwritten(word)),
+    ) else {
+        return Ok(None);
+    };
+    if pair(value).is_some() {
+        return Ok(None);
+    }
+    let Some(datum) = fact(names, &names.changed(target)?)? else {
+        return Ok(None);
+    };
+    let (Some(thing), Some(TYPE)) = (first(&datum, "subject"), first(&datum, "field")) else {
+        return Ok(None);
+    };
+    let value = value.strip_prefix('=').unwrap_or(value);
+    let said = written(&[thing, &format!("type={value}")]);
+    Ok(Some([&words[..2], &said, &words[4..]].concat()))
+}
+
 /// A command as it is offered: itself, or in several where its fields need different ones.
 fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Vec<Vec<Word>>, Stop> {
+    let of_type = names.map(|names| of_type(names, words)).transpose()?.flatten();
+    let words = of_type.as_deref().unwrap_or(words);
     let Some(Offer { head, pairs, rest }) = offer_of(words) else {
         return Ok(vec![words.to_vec()]);
     };

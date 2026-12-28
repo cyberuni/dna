@@ -127,6 +127,8 @@ pub enum CaptureRefusal {
     },
     /// A new name for a field that does not fit, and why (store#R1293).
     NoFieldName(String),
+    /// This datum says something in the field `dna:type`, which takes no new fact (store#R1294).
+    InType(usize),
     /// Only DNA writes recordings and the records of erasing, dropping and copying.
     OnlyDnaWrites(usize),
     /// Neither the actor nor the schema says whether something happened or was recorded wrongly.

@@ -834,13 +834,15 @@ impl<'a> Names<'a> {
     /// What DNA has for each field that was typed by the name of one of its words without the prefix (reach#R1281).
     pub fn words_beside(&self, thing: Option<&str>) -> Result<Option<String>, Stop> {
         let typed = self.beside.borrow().clone();
-        let notes = typed.iter().filter_map(|text| WordBeside::of(text, None));
+        let notes = typed
+            .iter()
+            .filter_map(|text| WordBeside::of_thing(text, self, || thing.map(Into::into)));
         let notes: Vec<String> = notes.map(|one| one.note(self, thing)).collect::<Result<_, _>>()?;
         Ok((!notes.is_empty()).then(|| notes.join(". ")))
     }
 
     fn field_led(&self, text: &str) -> Result<Option<String>, Stop> {
-        if WordBeside::of(text, None).is_some() && !self.beside.borrow().iter().any(|known| known == text) {
+        if WordBeside::of_any(text, None).is_some() && !self.beside.borrow().iter().any(|known| known == text) {
             self.beside.borrow_mut().push(text.into());
         }
         let alias = format!("field:{text}");

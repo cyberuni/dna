@@ -4,7 +4,7 @@
 use super::{
     facts::{self, command, pair, written},
     names::Names,
-    offers,
+    offers::{self, TYPE},
     run::{Stop, Told},
     steps::Word,
 };
@@ -28,7 +28,13 @@ pub enum For {
 }
 
 impl WordBeside {
+    /// None for `type`, because its word takes no new fact (store#R1294).
     pub fn of(text: &str, value: Option<&str>) -> Option<Self> {
+        Self::of_any(text, value).filter(|one| one.word != TYPE)
+    }
+
+    /// The same, also for `type`. What is said of that one goes by whether it is of a thing (see `is_of`).
+    pub fn of_any(text: &str, value: Option<&str>) -> Option<Self> {
         Some(WordBeside {
             word: word_without_prefix(text)?,
             text: text.into(),
@@ -36,11 +42,23 @@ impl WordBeside {
         })
     }
 
+    /// The same for a text that is typed for a thing.
+    pub fn of_thing(text: &str, names: &Names<'_>, thing: impl FnOnce() -> Option<String>) -> Option<Self> {
+        Self::of_any(text, None).filter(|one| one.word != TYPE || one.is_of(names, thing().as_deref()))
+    }
+
+    /// Whether anything is said of it for this thing. Of `type` only when the thing has a fact in `dna:type`, from an
+    /// older DNA.
+    pub fn is_of(&self, names: &Names<'_>, thing: Option<&str>) -> bool {
+        let has_one = |thing| facts::holding(names, thing, TYPE).is_ok_and(|held| !held.is_empty());
+        self.word != TYPE || thing.is_some_and(has_one)
+    }
+
     /// Those of some `field=value`, each text once.
     pub fn all_of(pairs: &[String]) -> Vec<Self> {
         let mut found: Vec<Self> = vec![];
         for (text, value) in pairs.iter().filter_map(|word| pair(word)) {
-            if let Some(one) = WordBeside::of(text, Some(value)) {
+            if let Some(one) = WordBeside::of_any(text, Some(value)) {
                 if !found.iter().any(|known| known.text == one.text) {
                     found.push(one);
                 }
@@ -52,6 +70,11 @@ impl WordBeside {
     /// What DNA has for this text. With a thing, also what it is called.
     pub fn note(&self, names: &Names<'_>, thing: Option<&str>) -> Result<String, Stop> {
         let (text, word) = (&self.text, self.word);
+        if word == TYPE {
+            return Ok(format!(
+                "{text:?} is a field of a person. This thing also has a fact in {word:?}, from an older DNA"
+            ));
+        }
         let mut note = format!("{text:?} is a field of a person, and DNA has a word of its own, {word:?}");
         if let ("dna:name", Some(thing)) = (word, thing) {
             let (held, _, _) = facts::held_in(names, thing, word, &Value::Null)?;
@@ -90,7 +113,7 @@ impl WordBeside {
         ends: &dyn Fn(Vec<Word>) -> Vec<Word>,
     ) -> Result<Vec<Word>, Stop> {
         let shows = || [command(&["fact", "show"]), written(&[thing, self.word])].concat();
-        let (For::Value(verb), Some(value)) = (what, &self.value) else {
+        let (For::Value(verb), Some(value), true) = (what, &self.value, self.word != TYPE) else {
             return Ok(shows());
         };
         let verb = match offers::verb_for(names, thing, (Some(self.word), true), verb)? {
@@ -110,6 +133,7 @@ pub fn told(
     what: For,
     ends: &dyn Fn(Vec<Word>) -> Vec<Word>,
 ) -> Result<(Vec<String>, Vec<Vec<Word>>), Stop> {
+    let all: Vec<&WordBeside> = all.iter().filter(|one| one.is_of(names, Some(thing))).collect();
     let notes = all
         .iter()
         .map(|one| one.note(names, Some(thing)))
@@ -125,7 +149,8 @@ pub fn told(
 pub fn refused(all: &[WordBeside], names: &Names<'_>, thing: Option<&str>, stop: Stop) -> Stop {
     let say = |mut refused: Value| {
         let mut message = refused["message"].as_str().unwrap_or_default().to_owned();
-        for one in all.iter().filter(|one| !message.contains(one.word)).collect::<Vec<_>>() {
+        let is_said = |one: &&WordBeside, message: &str| !message.contains(one.word) && one.is_of(names, thing);
+        for one in all.iter().filter(|one| is_said(one, &message)).collect::<Vec<_>>() {
             // What the thing is called is only a help. The refusal stands without it.
             let note = one.note(names, thing).or_else(|_| one.note(names, None));
             message += &note.map_or_else(|_| String::new(), |note| format!(". {note}"));
@@ -146,7 +171,7 @@ pub fn with_words(words: &[String]) -> Option<Vec<String>> {
     let mut is_other = false;
     let all = words.iter().map(|typed| {
         let (text, rest) = pair(typed).map_or((typed.as_str(), None), |(text, value)| (text, Some(value)));
-        match (word_without_prefix(text), rest) {
+        match (WordBeside::of(text, None).map(|one| one.word), rest) {
             (Some(word), Some(value)) => {
                 is_other = true;
                 format!("{word}={value}")
@@ -183,7 +208,7 @@ pub fn again(stop: Stop, typed: &[String], options: &[&str], names: &Names<'_>) 
                 continue;
             }
         };
-        let with = word_without_prefix(text);
+        let with = WordBeside::of(text, None).map(|one| one.word);
         is_other |= with.is_some();
         words.push(format!("{before}{}", with.unwrap_or(text)));
     }

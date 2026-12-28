@@ -208,6 +208,27 @@ fn a_view_is_shown() {
     }
 }
 
+/// R883: some commands need no view in use, and only those that read names in one are refused for a wrong `DNA_VIEW`.
+#[test]
+fn some_commands_need_no_view_in_use() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "work"]);
+    let changed = |name| ["view", "change", "work", "--include", name, "--by", "Ada"];
+    for (typed, in_a_wrong_one) in [
+        (&["view", "list"][..], &["view", "list"][..]),
+        (&changed("Bo"), &changed("Cleo")),
+        (&["init", "--by", "Ada"], &["init", "--by", "Ada"]),
+        (&["change"], &["change"]),
+    ] {
+        ada.place.run(typed).done();
+        ada.place.run_in("nothing", in_a_wrong_one).done();
+    }
+    for typed in [["change", "list"], ["change", "recent"]] {
+        ada.place.run(&typed).done();
+        refused(&ada.place.run_in("nothing", &typed), "not-a-view");
+    }
+}
+
 /// R1181, ask#R1147: a removed view is listed no more, and comes back.
 #[test]
 fn a_view_is_removed_and_brought_back() {

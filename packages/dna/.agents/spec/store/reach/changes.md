@@ -1060,6 +1060,8 @@ Cold judge, 2026-12-27, fifth round: J2. The sentence about the commands of `vie
 
 Cold judge, 2026-12-27, sixth round: J2. Updated: text.
 
+The coordinating agent asked for it after round 6, 2026-12-27: no statement said which of these commands need a view in use, and what a wrong `DNA_VIEW` does there. The text says what DNA does. Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.

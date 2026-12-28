@@ -78,8 +78,8 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#{D35, D37} -->
 - **K25** (assumed) Recorded order: the order in which DNA recorded captures and, within one capture, the order in which the actor gave its datums.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D37 -->
-- **K26** (directed) Suggesting program: a program that suggests connections. It is a datum that a view can include, so its connections count only in a question that counts it.
-  <!-- ail sdd.decided-by: Council 2026-12-22, decisions#D42 -->
+- **K26** (directed) Suggesting program: a program that suggests connections. How it records a suggestion is up to the application. For a guess that two datums are the same, a weak connection fits, a fact such as "may be the same as", and not a merge. A merge holds in the whole store, whoever recorded it (R1203).
+  <!-- ail sdd.decided-by: Council 2026-12-22, Council 2026-12-28, decisions#{D42, D231} -->
 - **K27** (induced) Service: the one process on a machine that has the files of a store open and answers every request to it.
   <!-- ail sdd.from: UC1; sdd.decided-by: decisions#D32 -->
 - **K28** (assumed) Key: a secret that a service makes when it starts, and that a request must carry to be answered.
@@ -535,7 +535,7 @@ flowchart TD
   <!-- ail sdd.from: UC2; sdd.decided-by: decisions#{D166, D221} -->
 - **R1202** (assumed) A question that asks for history takes as brought in (K64) what every entry recorded by the moment, and every datum recorded by then that replaced it, is about in the end by what it says, also when it was corrected or removed, or only withdraws or removes something. So when the only fact about Tom in a view was removed, Tom, the fact, and the removal are given in the answer to such a question, and in no other as of the same moment, unless something else brings Tom in, such as an inclusion of the removal (R1209). It is so in each view that this one includes as well. What is on a list, and which views are included, stays as at the moment, so of a removed list that this view includes, only the list is given, as of a removed view (R1212). What the view includes, and what is on its own list or on an included one, is an entry for this, and of a view only the view itself. What a view takes out by its last word (K72) does not come from it here either. A question asks for history when it also takes what was corrected or removed (ask#R261, ask#R1033, ask#R1067), asks what is removed (ask#R1150), or names a removed datum by its identity (ask#R1142) (E9).
   <!-- ail sdd.from: UC2; sdd.decided-by: decisions#{D166, D167, D221} -->
-- **R1203** (assumed) A merge that is not corrected makes its datums one in every view, whoever recorded it, also when it was removed (ask#R1032). When two views are merged, each has what was recorded in either, and of all that both said of a thing, the last decides for both. A fact that only suggests a merge, such as one in a field "may be the same as", makes nothing one, and so a program that suggests connections records that and no merge (E9).
+- **R1203** (assumed) A merge that is not corrected makes its datums one in every view, whoever recorded it, also when it was removed (ask#R1032). When two views are merged, each has what was recorded in either, and of all that both said of a thing, the last decides for both. A fact that only suggests a merge, such as one in a field "may be the same as", makes nothing one (K26) (E9).
   <!-- ail sdd.from: UC2; sdd.decided-by: decisions#{D166, D221} -->
 - **R1204** (assumed) Who recorded a datum does not decide whether it is seen in a view, or whether a correction, a removal, a merge, a membership, or what a view says has effect. Which facts end each other, and who waits or has read something, still goes by the author, as K19, K36, and K37 say (E9).
   <!-- ail sdd.from: UC2; sdd.decided-by: decisions#{D165, D221} -->

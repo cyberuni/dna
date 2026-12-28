@@ -412,6 +412,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
+The owner answered Q200, 2026-12-28 (decisions#D231): "It is up to the application. But on your specific example, I agree that the connection should be weak and not a strong equality." That its connections count only in a question that counts it goes, because a merge holds in the whole store (R1203). Updated: text.
+
 ## N17
 
 D36: asked to confirm that drafts are not captured and that a replaced fact nothing depends on may be dropped, the owner answered on 2026-12-22 "ok. record as needed. Sure". It restates the earlier decision that a value may be overwritten until something depends on it.
@@ -1611,6 +1613,8 @@ The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is an
 The rethink after two rounds of the judge, 2026-12-27: K65 says what a way is and what closes it, in place of what goes by exceptions. Updated through the command: text.
 
 The switch, 2026-12-27 (decisions#D221): The definition is in force, so the words `In the new views` go. Updated: text.
+
+The owner answered Q200, 2026-12-28 (decisions#D231): how a program records a suggestion is up to the application. Updated: text.
 
 ## R1204
 

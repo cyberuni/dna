@@ -268,7 +268,7 @@ recommendations". The owner did not say they had read the record itself. The ans
 - DNA refreshes what it saw in other stores itself, as a later capability. Until then it reports staleness.
 - It uses the access the person running it already has, and stores no token.
 - A connection is readable only by someone who may read everything it connects.
-- A program that suggests connections is a datum that a view can include.
+- What a program that suggests connections records is now D231.
 - A store belongs to one machine for now. Sharing between machines is designed before anyone relies on two.
 
 **D43. Two gaps in the specification are closed.** Agent, from the same review. A datum may live in several contexts, because an
@@ -1065,7 +1065,7 @@ The definition is in the code as pure functions, and in the tests as a small mod
 Alternatives: a list of authors, as before, where a person who leaves takes along what they recorded; and to give each view its own truth, where a removal could take away itself.
 What would change it: a view in which people miss something that they recorded there, or one that fills with things that nobody wanted.
 
-**D166. What the design of the new views left open.** Agent, on 2026-12-27, all assumed. The owner has answered none of them. They are G1 to G10 of the plan on [dna#161](https://github.com/cyberuni/dna/issues/161).
+**D166. What the design of the new views left open.** Agent, on 2026-12-27, all assumed. The owner has answered none of them but G10 (D231). They are G1 to G10 of the plan on [dna#161](https://github.com/cyberuni/dna/issues/161).
 
 - G1. Ada corrects in `main` what Ben recorded in a mission. The mission goes on having Tom, as long as the correction holds (K64, R1193). Else a correction elsewhere would hide what was corrected. When the correction is about somebody else, such as "Ben is on the crew" in place of "Tom is on the crew", it brings in Ben, and Tom no longer (R1205). Else the mission would keep Tom by an entry that nobody holds to be right.
 - G2. A task is moved from one list to another. The new membership is about the new list and the task, and not about the old membership (K62, R1194). Else it would show only where the old list is inside too.
@@ -1076,7 +1076,7 @@ What would change it: a view in which people miss something that they recorded t
 - G7. A single saying cannot be taken out (R1199). It would need a second way to hide something, beside removing it.
 - G8. A capture that names no view is refused when the store has one (D176), and that of a program is in no view when it has none (R1200). One that sets up a view is another matter (D175).
 - G9. Sayings that lead only to each other are not seen, and bring nothing in (K63, R1201).
-- G10. Only a merge makes two datums one, and it does so in the whole store. So a program that is not sure records a plain fact, such as "may be the same as" (R1203). K26 still says that a view can leave out such a program (D221). This is the price of deciding for the whole store what holds.
+- G10. Only a merge makes two datums one, and it does so in the whole store (R1203). A plain fact, such as "may be the same as", makes nothing one, and fits a program that is not sure (D231). This is the price of deciding for the whole store what holds.
 
 What would change it: somebody who is surprised by one of them in a real view.
 
@@ -1213,14 +1213,13 @@ What would change it: a view through about 1,000 others, or one with a list of f
 Before, a view was a list of authors, and that list answered two questions at once: does this hold, and is it shown. Now every datum counts, unless the question names whose datums count (K18), and one rule says what a view does to an answer (R12 of the [store spec](../.agents/spec/store/README.md)): only what is seen there is given, and what is not seen still corrects, removes, merges, ends, and answers. So no statement of asking needs an exception of its own.
 
 - A message that is answered in another view is answered. The wait is over in each view, and a list of what is left says the same as the inbox.
-- `--only Hanna` gives what Hanna said that is seen in the view asked, also after somebody else corrected it. The owner wanted the second (Q140). The first is the proposal of Q146, which the owner has not answered.
+- `--only Hanna` gives what Hanna said that is seen in the view asked, also after somebody else corrected it. The owner wanted the second (Q140). The first is the proposal of Q146, assumed (Q207 of the ask spec).
 - `--all` asks for the whole store.
 - What an answer or a text rests on is judged by the whole store. A text goes stale by a correction in another view, and an edit that names a source that ended there is refused. The rule in two steps for sources that a view did not count is gone.
 - A datum that is named by its identity counts as in the view for that one question, so what is said about it is found, and the answer says that it is not in the view (D230).
 - `set move` records a replacement. A withdrawal brings nothing into a view (D167), so a task that was in the mission only by its place on a list would leave it when somebody moved it.
 - A list can be in the view without its tasks, or be of another view. An answer of 0 members would say that nothing is left to do. So the answer says that there are members outside of the view, and where to ask (ask#R1286, reach#R899). The dashboard says it too (browse#R1287).
 - A drop deletes for good, so it takes only what is corrected both in the whole store and when only what its author recorded counts (forget#R418). Hanna says one value and then another, and Ada withdraws the second. Then the first holds again, and a drop leaves it.
-- K26 stands as it was. It says that the connections of a suggesting program count only for a question that counts it. That holds now only for a question that names whose datums count. The owner directed it, so the words wait for the owner.
 
 The price is known: a program that anybody runs can correct or remove what a person sees in every view. The owner chose that for corrections and removals (Q131). It can be undone, and belongs in the notes of the release.
 Alternative: to say in each statement of asking whether it means what holds or what is seen. That was the first plan, with some forty statements to change.
@@ -1317,6 +1316,10 @@ Reading, and adding, still fall back to the whole store, because a mistake there
 T is on `todo` by a membership that was recorded in `main`, and the mission has `todo` and not T. `set add todo T --view mission` is refused, because the whole store says what holds (D221), and a second membership would put T on the list twice. It offers to include T in the mission (reach#R903).
 Alternatives: only the view for every text, by which a fact about somebody of another view needs an identity; or to ask before each command that falls back, which a program cannot answer.
 What would change it: people who change things of another view all the time, and are tired of naming it.
+
+**D231. How a program records a suggestion is up to the application.** Owner, on 2026-12-28 (Q200 of [dna#161](https://github.com/cyberuni/dna/issues/161)). A program thinks that two datums are the same person. Asked whether it should record a fact such as "may be the same as" (O55), or merge them, with the merge counting only in views that include the program (O56), the owner: "It is up to the application. But on your specific example, I agree that the connection should be weak and not a strong equality."
+So DNA sets no rule on it, and refuses no merge for who recorded it (K26, R1203). O56 falls away, because a merge holds in the whole store (D221). Before, K26 said that the connections of such a program count only in a question that counts it.
+What would change it: programs that merge on a guess, and people who have to take that back often.
 
 ## Known tensions
 

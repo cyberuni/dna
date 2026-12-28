@@ -1138,6 +1138,10 @@ The second round of the new judge (J4) and the owner, 2026-12-27 (Q179, decision
 
 A new judge, 2026-12-27, round 3 of 6 (Q180) (J1): the function and the model have it so. Updated through the command: text.
 
+The owner, 2026-12-27 (Q181, decisions#D175): a new view is recorded in itself (R1213). Updated through the command: text.
+
+The owner, 2026-12-27 (https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804, decisions#D176): the only view is not taken by itself any more. R1214 is new. Updated through the command: text.
+
 ## K62
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The table of kinds there, with G2 and G4 of the plan.
@@ -1468,6 +1472,16 @@ A new judge, 2026-12-27, round 1 of 6 (Q180) (J1): the function refuses it, and 
 
 The rethink after round 2 of 6, 2026-12-27 (J3, Q180): one rule for a capture that sets up a view, and which view a command names is left to reach. Updated through the command: text.
 
+The owner, 2026-12-27 (Q181, decisions#D175): a new view is recorded in itself (R1213). Updated through the command: text.
+
+The rethink after round 5 of 6 and the review of it, 2026-12-27 (J1 to J3, F352 to F355, decisions#D175): one ordered list in place of rules with exceptions. Updated through the command: text.
+
+The owner, 2026-12-27 (Q182, https://github.com/cyberuni/dna/issues/161): a new view that is made with a view named is an empty part of that one, and nothing is copied. The words of line 2 are of the coordinating agent, assumed. Updated through the command: text.
+
+The owner, 2026-12-27 (https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804, decisions#D176): the only view is not taken by itself any more. The refusal is of the owner. What a capture does in a store with no view stays assumed. Updated through the command: text.
+
+The coordinating agent, 2026-12-27, assumed (decisions#D175): a new view that is a part of another one takes two recordings, so that it is empty, as the owner expects. Updated through the command: text.
+
 ## R1201
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G9 of the plan.
@@ -1620,6 +1634,16 @@ The judge after R1212, 2026-12-27, (J1): a removed person of whom something was 
 
 The owner, 2026-12-27 (Q179, decisions#D174, https://github.com/cyberuni/dna/issues/161#issuecomment-8135390357). Proposed by the agent as O22. The owner: "Agree with o22."
 
+## R1213
+
+The owner, 2026-12-27 (Q181, decisions#D175, https://github.com/cyberuni/dna/issues/161#issuecomment-8136504773). Proposed by the agent as O24. The owner: "yes, always record a new view in itself". The exception is of the coordinating agent, assumed (R1200).
+
+The rethink after round 5 of 6 and the review of it, 2026-12-27 (J1 to J3, F352 to F355, decisions#D175): what is not of the owner stands in R1200. Updated through the command: text.
+
+## R1214
+
+The owner, 2026-12-27 (decisions#D176, https://github.com/cyberuni/dna/issues/161#issuecomment-8137103804): "For `main`, Don't use it as a default view. Meaning if user make the command without the view option or `ENV_VIEW`, the command should fail and let user knows."
+
 ## R1255
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -1637,3 +1661,5 @@ Cold judge, 2026-12-27, second round: J13. Updated: text.
 Cold judge, 2026-12-27, third round: J16. Updated: text.
 
 The ordered list of R1200, 2026-12-27: after the switch an older program that names no view is refused where there are several. Decided by the coordinating agent. Updated: text.
+
+The owner, 2026-12-27 (decisions#D176): a view is not used by default, also when there is only one. So an older program is refused there too. Updated: text.

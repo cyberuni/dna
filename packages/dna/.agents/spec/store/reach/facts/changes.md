@@ -376,6 +376,8 @@ The review of the names of fields, 2026-12-28 (decisions#D253): `voice` and `ins
 
 Round 5 of the judge on the names of fields, 2026-12-28 (decisions#D253): J235, J236: the text said when a command speaks of the word, and not what holds when it is quiet. Then the text is as any other. Updated: text.
 
+The second review of the names of fields, 2026-12-28 (decisions#D253): F39: a person who had a value in a field `name` of their own was offered to rename the thing. The field that holds a value is the one that was meant. Updated: text.
+
 ## R1291
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): `--only` gives nothing that was corrected, and a reader has to see how to get it. It takes the place of R1290, which marked what no longer holds. Added.

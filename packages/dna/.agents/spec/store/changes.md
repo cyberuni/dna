@@ -1238,6 +1238,8 @@ A reader who saw only K24 and K60 to K73 answered 16 cases, 2026-12-27: the sent
 
 The switch, 2026-12-27 (decisions#D224): It is said now what older entries bring in. Updated: text.
 
+The owner answered Q205, 2026-12-28 (decisions#D224): an old entry can be one at some moments and not at others. Updated: text.
+
 ## K65
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). With G6 of the plan.
@@ -1815,6 +1817,12 @@ The switch, 2026-12-27 (decisions#D227): No new word can meet a name that somebo
 The switch, 2026-12-27 (decisions#D224): an earlier moment of an older store gets the new rule too, which ask#R231 would else deny. Updated: text.
 
 Review of the switch, 2026-12-27: The exception is named here. Updated: text.
+
+The owner answered Q205, 2026-12-28 (decisions#D224): an old entry is in a view while the view included its author at the moment that is asked about. It was an entry for good of each view that had included its author. Updated: text.
+
+## R1288
+
+The owner answered Q205, 2026-12-28 (decisions#D224): it says which part of an old answer can differ. Added.
 
 ## R1256
 

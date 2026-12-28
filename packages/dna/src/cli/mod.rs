@@ -104,7 +104,7 @@ impl Only {
         let mut written = written.iter();
         let condition = |text: &String| match text.starts_with('{') {
             true => Ok(written.next().cloned().unwrap_or_default()),
-            false => Ok(json!({ "role": names.datum(text)? })),
+            false => Ok(json!({ "role": names.role(text)? })),
         };
         request["without"] = self
             .without
@@ -122,7 +122,7 @@ enum What {
     /// Things and notes: add one with its facts, and see all about it. Alone, it lists the newest
     #[command(args_conflicts_with_subcommands = true)]
     Datum {
-        /// The view in use, by name or identity. The only view of a store needs no name
+        /// The view in use, by name or identity
         #[arg(long, env = "DNA_VIEW")]
         view: Option<String>,
         /// Go on before this datum, to see the ones recorded earlier

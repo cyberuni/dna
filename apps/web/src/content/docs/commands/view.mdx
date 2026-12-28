@@ -65,8 +65,8 @@ Only somebody whom the view includes can change it. When you include and exclude
 
 | Option | What it does |
 | --- | --- |
-| `--include <person>` | Include what this one records: a name, an alias, or an identity. A name that nobody in the store has makes a new person. Give it again for each one |
-| `--exclude <person>` | From now on, leave out what this one recorded. It stays in the store. Give it again for each one. Everything that is given happens, or nothing |
+| `--include <datum>` | Include this datum, such as a person, a list, or another view: a name, an alias, or an identity. What is in it, or on it, comes along. A name that nothing in the store has makes a new datum. Give it again for each one |
+| `--exclude <datum>` | Take this datum out, with what came only through it. It stays in the store. Give it again for each one. Everything that is given happens, or nothing |
 
 It needs `--by`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
 
@@ -98,7 +98,7 @@ Without `--history` you see only who is included now.
 
 | Option | What it does |
 | --- | --- |
-| `--history` | Show also who was excluded, by whom and when |
+| `--history` | Show also what it included or took out before, by whom and when |
 
 {/* end of options */}
 
@@ -154,7 +154,7 @@ The only view of a store needs no name. From the second one on, say which view t
 
 | Option | What it does |
 | --- | --- |
-| `--include <person>` | Start with only this one, and not from the view in use: a name, an alias, or an identity. A name that nobody in the store has makes a new person. Give it again for each one |
+| `--include <datum>` | Include this datum, such as a person, a list, or another view: a name, an alias, or an identity. A name that nothing in the store has makes a new datum. Give it again for each one. Without it, the new view includes nothing |
 
 It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-who-counts) do.
 

@@ -23,7 +23,6 @@ impl Dice {
 #[derive(Clone, Debug, Default)]
 struct Plain {
     id: String,
-    by: usize,
     text: Option<String>,
     links: Vec<(&'static str, usize)>,
     /// The field of a fact.
@@ -162,7 +161,6 @@ impl World {
             datums.push(datum);
             self.all.push(Plain {
                 id: String::new(),
-                by,
                 text,
                 links,
                 field,
@@ -200,7 +198,7 @@ impl World {
             0 => self.some(dice, |one| one.links.is_empty() || one.has("answers")),
             _ => None,
         };
-        let field = ["text", "name"][dice.roll(2)];
+        let field = ["dna:text", "dna:name"][dice.roll(2)];
         let thing = match self.all.len() {
             0..4 => None,
             _ => self.some(dice, is_thing),
@@ -224,7 +222,7 @@ impl World {
             // A remark about whatever there is.
             5 | 6 => {
                 if let Some(of) = self.some(dice, |one| !one.links.is_empty()) {
-                    self.add(by, why, true, vec![("subject", of)], Some("text"));
+                    self.add(by, why, true, vec![("subject", of)], Some("dna:text"));
                 }
             }
             7 | 8 => {
@@ -271,7 +269,7 @@ impl World {
             14 => {
                 let words = vec![("subject", self.all.len())];
                 let message = (false, vec![("answers", thing)], None);
-                self.add_all(by, why, vec![message, (true, words, Some("text"))]);
+                self.add_all(by, why, vec![message, (true, words, Some("dna:text"))]);
             }
             // A fact that links to whatever there is, such as the text of an alias.
             15 => {
@@ -327,7 +325,7 @@ impl World {
             _ => (0..self.all.len())
                 .filter(|at| {
                     let one = &self.all[*at];
-                    one.field == Some("text")
+                    one.field == Some("dna:text")
                         && one.to("subject").any(|thing| named.contains(&thing))
                         && one
                             .to("subject")
@@ -399,7 +397,7 @@ impl World {
             "whole" => request["what"] = what.into(),
             "only-fields" => {
                 request["what"] = what.into();
-                request["fields"] = json!(["text"]);
+                request["fields"] = json!(["dna:text"]);
             }
             _ => {}
         }

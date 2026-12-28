@@ -1,6 +1,6 @@
 ---
 metadata:
-  ail: "1.0"
+  ail: "0.1"
   ail.imports.store: ../README.md
   ail.imports.reach: ../reach/README.md
   ail.imports.client-issue: https://github.com/cyberuni/dna/issues/38

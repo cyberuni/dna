@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 1, 1 | J1, R883 and R1180: no statement says whether view show needs a view in use, and what a DNA_VIEW does there that the store does not hold (undecided) | claude-sonnet-5-6 |  |  |  | 190ee8da6ae8 | 2026-12-27 | f2eadaa4 |
+| README.md | 3 | J1, R883 and R1184: datum, alias and thread alone with a wrong DNA_VIEW in a store without a view (contradiction); J2, R574, R881 and R882: what thread post takes, and what it does when no thread has the name (undecided); J3, R899 and R574: how a condition is typed after --without, and the point of change list (undecided) | claude-sonnet-5-6 |  |  | https://github.com/cyberuni/dna/pull/179 | d9928726fdb2 | 2026-12-27 | 20e02aec |

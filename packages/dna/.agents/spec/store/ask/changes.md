@@ -1028,6 +1028,8 @@ A third independent review found that an ended value came back after a change fr
 
 A judge of the text found a sentence unclear, 2026-12-25 (decisions#D147). The meaning is the same. Updated: text.
 
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
+
 ## R1020
 
 The owner approved that several values are not called a disagreement, 2026-12-25 (decisions#D147). The field of the answer is the agent's choice. Added.
@@ -1281,6 +1283,8 @@ The commands followed a long chain of replacements with one request for each, 20
 An independent review, 2026-12-26 (decisions#D153). Each fact repeated the thousands of sources or scopes that it took over, and an answer grew with the square of what was recorded. It is given when the question names the roles. Updated: text.
 
 Cold judge, 2026-12-26. It did not say what goes when a datum replaced several, or names the role itself. Updated: text.
+
+The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
 
 ## R1111
 

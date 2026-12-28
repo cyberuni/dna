@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 2, 1 | J1, R1179 and R1185: what is offered when the name is that of a view that was erased. No such name is left, because the name is the content of the view and goes with it. The text did not say so | claude-sonnet-5-6 |  |  |  | e2f269759c9c | 2026-12-27 | fb8edffc |
+| README.md | 2, 1, 2, 0 |  | claude-sonnet-5-6 | A rule can be said for every case, because a reader finds the exception in the statement that makes it | Readers took each such pair for a contradiction: a view that includes nobody, the name of an erased view, and init. So the exception is named where the rule stands |  | c0857abb10fb | 2026-12-27 | 4e24e21b |

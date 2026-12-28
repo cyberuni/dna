@@ -1054,6 +1054,8 @@ Cold judge, 2026-12-27, first round after the merge of the final definition: J5.
 
 Cold judge, 2026-12-27, third round: J2. Updated: text.
 
+Cold judge, 2026-12-27, fourth round: passed, with wording left (J2). Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -1653,6 +1655,8 @@ The brief of the work moved the search and the kept answers to other commands, 2
 The rethink after round 2 of the judge, 2026-12-27: what came first in the world says what became of a fact that changed or ended and was removed too, as DNA does it. Updated: text.
 
 Cold judge, 2026-12-27, third round: J1. Updated: text.
+
+Cold judge, 2026-12-27, fourth round: passed, with wording left (J1). Updated: text.
 
 ## R1027
 

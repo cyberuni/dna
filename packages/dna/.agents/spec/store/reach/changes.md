@@ -2340,6 +2340,8 @@ The owner, 2026-12-27 (Q181): "yes, always record a new view in itself". Updated
 
 The owner's answer to Q181 made R1200 of the store one ordered list, 2026-12-27. It is the one home of where something is recorded, so this links to it. The record of a copy and an erasure that names no view are in none. The order is of the coordinating agent. Updated: text.
 
+The final text of R1200 of the store, 2026-12-27: `view add --view` does not name a view for the recording. Asked for by the coordinating agent. Updated: text.
+
 ## R1258
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.

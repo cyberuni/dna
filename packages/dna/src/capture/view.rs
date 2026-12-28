@@ -290,8 +290,8 @@ pub fn view_replaced_by<N: Network + ?Sized>(network: &N, id: Id) -> Result<Opti
 }
 
 /// The view in which DNA records something for a request that names this one (R1250, R1252): that one, or else the only one
-/// that is there. With none or several there it is `None`, and the new views will refuse that when there are several
-/// (`ask::inside::view_of_capture`). What sets up a view and names none is recorded in that one (R1251).
+/// that is there. With none or several there it is `None`. This holds until the new views take effect. They take no view by
+/// default, and refuse what names none where there is one (`ask::inside::view_of_capture`).
 pub fn view_to_record_in<N: Network + ?Sized>(network: &N, named: Option<Id>) -> Result<Option<Id>, Refusal> {
     if let Some(named) = named {
         return match view_replaced_by(network, named)? {

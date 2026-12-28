@@ -339,13 +339,16 @@ pub fn to_copy(store: &dyn Store, asked: &AskedCopy) -> Result<copy::Request, Fa
 
 /// What an erasure is asked to take.
 fn to_erasure(names: &Names<'_>, asked: &AskedErase) -> Result<forget::Request, Failure> {
+    // What is fixed is looked up also when the request names another view, as for a capture (capture#R1252).
+    let named = names.view(asked.view.as_deref())?;
+    let fixed = names.view(asked.fixed_view.as_deref())?;
     Ok(forget::Request {
         datums: asked.datums.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
         fields: asked.fields.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
         by: names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?,
         why: asked.why.as_deref().map(|why| names.id(why)).transpose()?,
-        view: names.view(asked.view.as_deref().or(asked.fixed_view.as_deref()))?,
-        recorded_in: names.view(asked.view.as_deref())?,
+        view: named.or(fixed),
+        recorded_in: named,
         what: match asked.what {
             None => What::Content,
             Some(AskedWhat::OnlyFields) => What::OnlyFields,

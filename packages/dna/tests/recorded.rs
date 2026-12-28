@@ -545,6 +545,30 @@ fn the_identity_of_a_view_is_told_alone() {
     assert_eq!(both.refused(asked), "removed-view");
 }
 
+/// F324 (R1252): a fixed view that is not there is refused also when the request names another one, and nothing is done.
+#[test]
+fn a_fixed_view_that_is_not_there_is_refused_beside_a_named_one() {
+    let (mut both, _, mission, ada) = Both::two();
+    let made = both.ask(json!({ "do": "capture", "by": ada, "view": "main", "datums": [{ "content": "a note" }] }));
+    let note = made["ids"][0].clone();
+    both.ask(json!({ "do": "remove", "datum": mission, "by": ada, "view": "main" }));
+    for (fixed, cause) in [("nothing", "not-a-view"), ("mission", "removed-view")] {
+        let capture = json!({ "do": "capture", "datums": [{ "content": "x" }] });
+        let erase = json!({ "do": "erase", "datums": [note] });
+        let tell = json!({ "do": "erase", "datums": [note], "only_tell": true });
+        for mut request in [capture, erase, tell] {
+            request["by"] = json!(ada);
+            request["view"] = json!("main");
+            request["fixed_view"] = json!(fixed);
+            assert_eq!(both.refused(request.clone()), cause, "{request}");
+        }
+    }
+    let held = both.ask(json!({ "do": "get", "ids": [note] }));
+    assert_eq!(held["datums"][0]["content"], "a note");
+    let erase = json!({ "do": "erase", "datums": [note], "by": ada, "view": "main", "fixed_view": "main" });
+    assert_eq!(both.ask(erase)["erased"], json!([note]));
+}
+
 #[test]
 fn every_request_that_records_says_where() {
     let (mut both, main, mission, ada) = Both::two();

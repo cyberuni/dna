@@ -1,0 +1,99 @@
+# Changes
+
+The record of the statements of `README.md`.
+
+## R892
+
+Agent's choice, 2026-12-24 (decisions#D123). Only the dashboard showed what waits for a person. The rule is that of its inbox (browse#{R669, R674, R675}).
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
+The switch, 2026-12-27 (decisions#D221): Everybody counts. Updated: text.
+
+## R894
+
+Agent's choice, 2026-12-24 (decisions#D123). Reading a thread was a command about sets.
+
+Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
+
+## R899
+
+Agent's choice, 2026-12-24 (decisions#D123). `set` is the model's word, and a list is read with a command about sets. It replaces `datum members`.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+Cold judge, 2026-12-26, third round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+Cold judge, 2026-12-27, seventh round: J3. The owner accepted the spec with this left open until step 6 ([dna#179](https://github.com/cyberuni/dna/pull/179#issuecomment-8140973613)). Q203 holds it, and the statement is as it was.
+
+Second review of the switch, 2026-12-28 (decisions#D221): F16: a person read that nothing is left to do. Updated: text.
+
+The switch, 2026-12-28 (decisions#D232): The offer took the view that was set up first of several. Updated: text.
+
+## R900
+
+Agent's choice, 2026-12-24 (decisions#D123). What is left on a list is asked for often, and the condition had to be written as JSON.
+
+## R901
+
+Agent's choice, 2026-12-24 (decisions#D123). A mind map and a todo list with parts are read as an outline.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's third round. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). A fresh spec judge showed that a member within the depth could be lost without a word, so each set is now gone into at its least depth. Text changed, in the words of that judge for its last sentence.
+
+## R902
+
+Agent's choice, 2026-12-24 (decisions#D123). Putting something on a list needed hand-written JSON.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
+## R903
+
+Agent's choice, 2026-12-24 (decisions#D123). A datum is listed once.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
+The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
+
+Review of the switch, 2026-12-27 (decisions#D230): F10: a task that is on the list by another view. Updated: text.
+
+## R904
+
+Agent's choice, 2026-12-24 (decisions#D123). A card moves between lists, and must not be left in both or in neither.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). From an independent review of the built command line: moving one of two datums that one membership listed dropped the other too. Updated through the command: text.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge: what was listed again cannot stay as it was: it is a new datum, said by the author of the move. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
+The switch, 2026-12-27 (decisions#D221): A withdrawal brings nothing into a view (store#K64). So a task that was in a mission only by its place on a list would leave the mission when somebody moved it from `main`. A replacement of an entry is an entry of that view too. Updated: text.
+
+## R905
+
+Agent's choice, 2026-12-24 (decisions#D123). A move of what was moved meanwhile would leave the datum in two lists.
+
+Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round. Updated through the command: text.
+
+The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
+
+The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
+
+Review of the switch, 2026-12-27 (decisions#D230): F10: as R903. Updated: text.

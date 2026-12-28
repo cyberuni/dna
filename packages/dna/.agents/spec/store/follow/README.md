@@ -7,6 +7,7 @@ metadata:
   ail.imports.store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
   ail.imports.issue: https://github.com/cyberuni/dna/issues/18
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
+  ail.imports.commands: ../reach/commands/README.md
 ---
 
 # Follow
@@ -77,7 +78,7 @@ flowchart TD
   <!-- ail sdd.from: UC12, store-fit; sdd.decided-by: decisions#D37 -->
 - **R301** (induced) Following from a point gives every change recorded after that point, each exactly once, and none recorded before it (E300).
   <!-- ail sdd.from: UC12, store-fit; sdd.decided-by: decisions#D37 -->
-- **R980** (assumed) A request for the changes after a point gives at most as many as it asks for, or 1,000 when it names no number, the earliest first, and the point from which to go on. The command line can show fewer (reach#R581). One that names no point starts from the beginning (E300).
+- **R980** (assumed) A request for the changes after a point gives at most as many as it asks for, or 1,000 when it names no number, the earliest first, and the point from which to go on. The command line can show fewer (commands#R581). One that names no point starts from the beginning (E300).
   <!-- ail sdd.from: UC12 -->
 - **R302** (induced) While 32 processes capture at once, an application that follows is given every capture recorded after the point it follows from, each exactly once (E300).
   <!-- ail sdd.from: UC12, store-fit, store#K12 -->
@@ -110,7 +111,7 @@ flowchart TD
 
 - **R314** (induced) Asking for the newest changes gives the changes recorded last, the latest first, as many as were asked for or as many as there are (E304).
   <!-- ail sdd.from: UC16, issue -->
-- **R982** (assumed) Asking for the newest changes with a point gives the changes recorded last before that point, the latest first, as many as were asked for or as many as there are. With or without a point, a request that names no number asks for 100, and the command line can show fewer (reach#R581) (E304, E305).
+- **R982** (assumed) Asking for the newest changes with a point gives the changes recorded last before that point, the latest first, as many as were asked for or as many as there are. With or without a point, a request that names no number asks for 100, and the command line can show fewer (commands#R581) (E304, E305).
   <!-- ail sdd.from: UC16 -->
 - **R315** (assumed) Reading back part by part, each time from the point of the earliest change of the part before, gives every change the store held when the first part was read, each exactly once and none recorded later, also while others capture (E305, E306).
   <!-- ail sdd.from: UC16 -->

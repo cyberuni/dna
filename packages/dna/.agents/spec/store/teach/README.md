@@ -6,6 +6,7 @@ metadata:
   ail.imports.docs-issue: https://github.com/cyberuni/dna/issues/41
   ail.imports.plugin-issue: https://github.com/cyberuni/dna/issues/42
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
+  ail.imports.commands: ../reach/commands/README.md
 ---
 
 # Teach
@@ -115,7 +116,7 @@ flowchart TD
   <!-- ail sdd.from: UC43; sdd.decided-by: decisions#D126 -->
 - **R928** (assumed) What `dna docs` and `dna skill` show is made from the pages and the instructions at the commit that the program is built from, so after an update it is that of the new version, with nothing else to do (E865).
   <!-- ail sdd.from: UC43; sdd.decided-by: decisions#D126 -->
-- **R929** (assumed) In the pages that the program holds and in the instructions, a command is code that starts with `dna` and a space: a whole piece of code within a sentence, or, in a block, what starts a line after any spaces, or follows ` -- `, up to where a shell ends the command. Each is either only the name of a command or a group of reach#R574, or one that this program understands, read as a shell reads it, once its placeholders and variables are replaced by values of the kind they name, and with `DNA_BY` and `DNA_VIEW` set (E865).
+- **R929** (assumed) In the pages that the program holds and in the instructions, a command is code that starts with `dna` and a space: a whole piece of code within a sentence, or, in a block, what starts a line after any spaces, or follows ` -- `, up to where a shell ends the command. Each is either only the name of a command or a group of commands#R574, or one that this program understands, read as a shell reads it, once its placeholders and variables are replaced by values of the kind they name, and with `DNA_BY` and `DNA_VIEW` set (E865).
   <!-- ail sdd.from: UC43; sdd.decided-by: decisions#D126 -->
 - **R930** (assumed) No program is built, and whoever builds it is told the page and what is wrong, when a page that the program should hold has a part that it cannot show as the criteria of UC41 say, such as a value outside a drawing that the website works out from data; when a link in such a page names a page of the website that is not there; when a command `dna docs` in such a page or in the instructions names a topic, not a placeholder, that no page the program holds has; or when the instructions are longer than their limit (E866).
   <!-- ail sdd.from: UC43; sdd.decided-by: decisions#D126 -->

@@ -30,6 +30,8 @@ The switch, 2026-12-27 (decisions#D221): A view includes and takes out any thing
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
+The commands on views, 2026-12-28 (decisions#D269): The name of a removed view made a new datum, tried on 2026-12-28. The kind of each. Updated: text.
+
 ## R896
 
 Agent's choice, 2026-12-24 (decisions#D123). An addition by someone who does not count has no effect (store#R18), and a second person with the name of a voice could not be told from the first.
@@ -114,6 +116,8 @@ Round 1 of the judge on the switch, 2026-12-28: J208: a removed view is passed o
 
 The switch, 2026-12-28 (decisions#D232): `init` took the view that was set up first when there were several. Updated: text.
 
+The commands on views, 2026-12-28 (decisions#D265): The name of the first view. Updated: text.
+
 ## R1179
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -131,6 +135,8 @@ The rethink after round 2 of the judge, 2026-12-27: `view change` was offered fo
 Cold judge, 2026-12-27, second round after the merge: J1. The name of an erased view is free, so no such refusal comes. Said here. Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): The owner, 2026-12-27: a new view starts empty (decisions#D175), `--view` and `DNA_VIEW` make it a part of that view (Q182 of dna#161), and without them it stands beside the others (Q184). Updated: text.
+
+The commands on views, 2026-12-28 (decisions#D261): The word is `included_in` everywhere. Updated: text.
 
 ## R1180
 
@@ -165,6 +171,8 @@ After the first reading of the switch, 2026-12-27 (decisions#D229): No other vie
 Review of the switch, 2026-12-27 (decisions#D228): F11: nobody set up the view of erasures. Updated: text.
 
 Round 1 of the judge on the switch, 2026-12-28: J206: a removed view is shown by its name too. Updated: text.
+
+The commands on views, 2026-12-28 (decisions#D261): The kind of each, what includes it, the end that an inclusion has, and that the first view is built in. Updated: text.
 
 ## R1181
 
@@ -201,6 +209,8 @@ The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. That a view i
 After the first reading of the switch, 2026-12-27 (decisions#D229): Without a named view, the command took the view that was set up first, which is a view by default (store#R1214). It is recorded in the removed view now, needs no view in use, and is not refused as `no-view`. Updated: text.
 
 Second review of the switch, 2026-12-28 (decisions#D230): F14: what guards against taking another view is said. Updated: text.
+
+The commands on views, 2026-12-28 (decisions#D263): R883 says what is told of a wrong `DNA_VIEW`. Updated: text.
 
 ## R1185
 
@@ -291,3 +301,19 @@ Independent review, 2026-12-27, F290: a store of 0.1.0 can have a field `recorde
 The switch, 2026-12-27 (decisions#D227): The word has a shorter name. Updated: text.
 
 The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
+
+## R1310
+
+The commands on views, 2026-12-28 (decisions#D261): One statement for what four commands show. Added.
+
+## R1311
+
+The commands on views, 2026-12-28 (decisions#D261): The list as a tree, and the view of erasures in it. Added.
+
+## R1312
+
+The commands on views, 2026-12-28 (decisions#D262): One statement for each command that shows or records something. Added.
+
+## Q230
+
+The commands on views, 2026-12-28 (decisions#D269): Two things that the owner said speak against each other here. Added.

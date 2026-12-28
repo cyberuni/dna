@@ -26,7 +26,7 @@ The commands are specified in parts, by what they are about. Each statement keep
 | [commands](commands/README.md) | A person or a script uses a store by typing a command, and sees which one to type next. | UC19 and UC40, and what holds for every command |
 | [datums](datums/README.md) | Whoever types commands records a thing or a note, finds it again, and has it leave. | `datum` and `alias` |
 | [facts](facts/README.md) | Whoever types commands says what holds for a thing, and sees what holds and what held. | `fact`, and how a field and a value are typed |
-| [lists](lists/README.md) | Whoever types commands puts things on a list, reads it in order, and sees what waits for them. | `set`, `thread`, and `inbox` |
+| [lists](lists/README.md) | Whoever types commands puts things on a list, reads it in order, and sees what waits for them. | `set` and `inbox` |
 | [views](views/README.md) | Whoever types commands decides what is in a view, and sees it. | `view` and `init` |
 
 ### **UC17** (induced) — Reach a store with nothing to look after (A9.1)

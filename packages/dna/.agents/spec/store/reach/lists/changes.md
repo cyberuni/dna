@@ -18,6 +18,8 @@ Agent's choice, 2026-12-24 (decisions#D123). Reading a thread was a command abou
 
 Agent's choice, 2026-12-24 (decisions#D123). The set commands and `fact withdraw`, from trying a todo list, linked notes and a mind map. Updated through the command: text.
 
+The commands on views, 2026-12-28 (decisions#D267): The group is not understood any more. It is said as R1083 does it for `answer`. Updated: text.
+
 ## R899
 
 Agent's choice, 2026-12-24 (decisions#D123). `set` is the model's word, and a list is read with a command about sets. It replaces `datum members`.
@@ -32,9 +34,13 @@ Second review of the switch, 2026-12-28 (decisions#D221): F16: a person read tha
 
 The switch, 2026-12-28 (decisions#D232): The offer took the view that was set up first of several. Updated: text.
 
+The commands on views, 2026-12-28 (decisions#D266): `thread read` goes, and the line for the views that include the set. Updated: text.
+
 ## R900
 
 Agent's choice, 2026-12-24 (decisions#D123). What is left on a list is asked for often, and the condition had to be written as JSON.
+
+The commands on views, 2026-12-28 (decisions#D266): A value can be named, and one option takes the place of two. Updated: text.
 
 ## R901
 
@@ -97,3 +103,15 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
 
 Review of the switch, 2026-12-27 (decisions#D230): F10: as R903. Updated: text.
+
+## R1313
+
+The commands on views, 2026-12-28 (decisions#D266): [dna#207](https://github.com/cyberuni/dna/issues/207): what Ada took off a list was found nowhere. Added.
+
+## Q202
+
+The commands on views, 2026-12-28 (decisions#D267): `thread post` goes. Removed.
+
+## Q203
+
+The commands on views, 2026-12-28 (decisions#D266): Answered by R900 and commands#R574. Removed.

@@ -554,8 +554,8 @@ flowchart TD
 
 ### UC31
 
-- **R294** (assumed) A question for the members of a set, or for what connects a datum, can name conditions. A condition names a role and, when wanted, other datums, each with a role or with any role. It leaves a member or a match out when the question for what connects that member or match in that role, and those other datums so (R260), finds something at the same moment and in the same scope, whoever recorded it, and also when it is not seen in the view (store#R12). One condition that does so is enough (E237, E239).
-  <!-- ail sdd.from: UC31; sdd.decided-by: decisions#{D87, D221, D233} -->
+- **R294** (assumed) A question for the members of a set, or for what connects a datum, can name conditions. A condition names a role and, when wanted, other datums, each with a role or with any role, and a content. It leaves a member or a match out when the question for what connects that member or match in that role, and those other datums so (R260), finds something, with exactly that content when one is named, at the same moment and in the same scope, whoever recorded it, and also when it is not seen in the view (store#R12). One condition that does so is enough (E237, E239).
+  <!-- ail sdd.from: UC31; sdd.decided-by: decisions#{D87, D221, D233, D266} -->
 - **R295** (assumed) A condition can name a step, which is a role. It then looks at the datums that the member or the match itself connects in that role, in place of the member or the match, and leaves it out when it finds something for one of them. A member or a match that connects none in that role is not left out by it (E237, E239).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 - **R296** (assumed) A condition can name the recording: with the role recorded, and an author in the role by, it leaves out what that author captured, whether or not that author counts, and in every scope the question asks about (E237, E239).

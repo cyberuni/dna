@@ -10,6 +10,7 @@ metadata:
   ail.imports.forget: ../forget/README.md
   ail.imports.issue: https://github.com/cyberuni/dna/issues/18
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
+  ail.imports.views: ../reach/views/README.md
 ---
 
 # Browse
@@ -222,6 +223,8 @@ flowchart TD
   <!-- ail sdd.from: UC24, ask#UC10, issue -->
 - **R609** (induced) A datum is shown with its identity, its content, each datum it connects with the role, and its recording: the author, the time, and, when given, the source and the reason (E604).
   <!-- ail sdd.from: UC24, issue, dna-spec -->
+- **R1315** (assumed) The page of a datum, of a list, and of a view names the views that include it, as views#R1310 has it, each as a way to its page. When the view in use takes the datum out, the page says who did so and when (views#R1312) (E604).
+  <!-- ail sdd.from: UC24; sdd.decided-by: decisions#{D261, D262} -->
 - **R610** (induced) Each role, field, author, source, recording, correction, and membership that the dashboard shows can be browsed as a datum itself (E604).
   <!-- ail sdd.from: UC24, dna-spec; sdd.decided-by: decisions#D1 -->
 - **R611** (induced) A datum is shown with every datum that connects it and that the settings of the page let through, grouped by role (E608).

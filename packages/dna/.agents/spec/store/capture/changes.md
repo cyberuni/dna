@@ -528,6 +528,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 the owner answered Q103 on 2026-12-26: the view `main` can never be removed or erased, in place of the check for the last view (dna#147, decisions#D162). The words are the agent's.
 
+The commands on views, 2026-12-28 (decisions#D265): The owner chose the name `general` (Q185 of dna#161). What is kept is the same view. Updated: text.
+
 ## R1141
 
 the coordinator of dna#147 added this to the owner's rule on 2026-12-26 (decisions#D162). The words are the agent's.

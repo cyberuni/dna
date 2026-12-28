@@ -642,6 +642,8 @@ Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J12, J13, J17: 
 
 Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): J18: Such a question only filters, so nothing is to be said of it here. Updated: text.
 
+The commands on views, 2026-12-28 (decisions#D261): Which views include a thing is told also when they are not seen. Updated: text.
+
 ## R13
 
 The specification, "Instances", and D23.
@@ -1169,6 +1171,8 @@ Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163)
 The switch, 2026-12-27 (decisions#D221): A view tells what it includes and takes out, and nobody is allowed to erase by it. Updated: text.
 
 Review of the switch, 2026-12-27 (decisions#D228): F11: nobody set up the view of erasures. Updated: text.
+
+The commands on views, 2026-12-28 (decisions#D261): The kind of each, the views that include it, and an end that an inclusion has. Updated: text.
 
 ## K61
 
@@ -1812,6 +1816,8 @@ The switch, 2026-12-27 (decisions#D221): The definition is in force, so the word
 
 Round 1 of the judge on the switch, 2026-12-28: J7: the owner spoke of a command. R1256 says it of a program. Updated: text.
 
+The commands on views, 2026-12-28 (decisions#D265): The first view of a new store has another name. The rule stays as the owner approved it. Updated: text.
+
 ## R1270
 
 Step 3 of the plan for the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The goal is that of the other questions, and the bench `views` measures it.
@@ -1940,6 +1946,8 @@ The switch, 2026-12-27 (decisions#D228): The owner answered Q197 of dna#161 with
 
 The switch, 2026-12-28 (decisions#D228): The owner chose the name (Q210): `dna:` is for what comes with the program and is only read, and the erasures of a store are the record of that one store. Updated: text.
 
+The commands on views, 2026-12-28 (decisions#D261): `view list` shows it. No rule counts it, as before. Updated: text.
+
 ## R1278
 
 The switch, 2026-12-27 (decisions#D228): What is seen there follows from the definition and needs no change of it. That a view can include it is the agent's. Added.
@@ -1999,3 +2007,5 @@ Round 3 of the judge on the names of fields, 2026-12-28: J136: letter case makes
 ## R1294
 
 The names of fields, 2026-12-28 (decisions#D254): The first of the [three refusals](https://github.com/cyberuni/dna/issues/161#issuecomment-8145884102) for the types of fields. Added.
+
+The commands on views, 2026-12-28 (decisions#D268): `may_erase` has no effect any more (F28 of the review of the switch). The same rule as for `dna:type`, so no new statement. Updated: text.

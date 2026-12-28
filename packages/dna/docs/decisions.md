@@ -1034,7 +1034,7 @@ Two persons whom an older DNA made of one name stay two. Only a person can say w
 Several changes of one view are one capture, checked and kept by the service in one step. A question about yesterday still has the view as it was.
 `view show` leaves out what was included before unless `--history` is given, because the settled page gives `--history` that meaning on every `show`. An earlier example on the same issue showed them always. When there is one, the answer offers it.
 Who may remove a view was a rule here, and is none any more (D222). The name of a removed view stays taken, as D151 has it, so making a view of that name is refused and offers the command that brings the old one back.
-The view `main` can never be removed or erased, by nobody and in no way. Before, the last view could not be removed. The review of [dna#147](https://github.com/cyberuni/dna/pull/147) found ways around that check: a view that was removed could still be named by its identity as the one in use, two removals at once could take away both views, and a raw capture or an erasure was not checked at all. On 2026-12-26 the owner asked "what about deny deleting `main`?". Asked whether `main` should be impossible to remove or erase, in place of the check for the last view, the owner answered "q103 agree." So a store that was begun always has a view, and there is nothing to count. What is kept is the view itself, by its identity. If it went by the name, somebody could give the name away and then remove the view. In a store of 0.1.0 whose first view is removed, it is the first set up of those that are left. The coordinator of the work added both. The check is made where a capture is accepted, so that no request goes around it. The refusal first said "main is the first view of this store, and always stays". On 2026-12-27 the owner asked "How about \"main is a built-in view and cannot be removed.\"?", and it says that now. For an erasure it says "cannot be erased". The coordinator of the work added that, and that the sentence is the same with the name of another view in such an older store. The facts of the view can still be erased, such as a description with a password in it. What holds for the view in use is now D229.
+The first view of a store can never be removed or erased, by nobody and in no way. It is called `general` in a new store (D265). Before, the last view could not be removed. The review of [dna#147](https://github.com/cyberuni/dna/pull/147) found ways around that check: a view that was removed could still be named by its identity as the one in use, two removals at once could take away both views, and a raw capture or an erasure was not checked at all. On 2026-12-26 the owner asked "what about deny deleting `main`?". Asked whether `main` should be impossible to remove or erase, in place of the check for the last view, the owner answered "q103 agree." So a store that was begun always has a view, and there is nothing to count. What is kept is the view itself, by its identity. If it went by the name, somebody could give the name away and then remove the view. In a store of 0.1.0 whose first view is removed, it is the first set up of those that are left. The coordinator of the work added both. The check is made where a capture is accepted, so that no request goes around it. The refusal first said "main is the first view of this store, and always stays". On 2026-12-27 the owner asked "How about \"main is a built-in view and cannot be removed.\"?", and it says that now. For an erasure it says "cannot be erased". The coordinator of the work added that, and that the sentence is the same with the name of another view in such an older store. The facts of the view can still be erased, such as a description with a password in it. What holds for the view in use is now D229.
 `init` in a store that has views makes nothing.
 The number of the service protocol rises to 11, because the commands send the requests `view` and `change-view`. A request that 0.1.0 understands goes on working.
 Alternatives: make the second person and warn, which leaves the split; merge those with one name, which guesses; and a request for each inclusion, which can stop halfway.
@@ -1120,7 +1120,7 @@ Alternative: allow it, and refuse a word that closes a circle. Then a word in on
 What would change it: a real view that needs "all but what is in X", and that no list of names can serve.
 
 **D174. History shows a removed view, and not what came through it.** The owner, on 2026-12-27, agreed to a proposal of the coordinating agent ([Q179](https://github.com/cyberuni/dna/issues/161#issuecomment-8135390357)).
-The mission includes the crew, and the crew is removed. The history of the mission shows the crew, and one can look into the crew from there (R1212). That it is the same for a list is assumed (R1202).
+The mission includes the crew, and the crew is removed. The history of the mission shows the crew, and one can look into the crew from there (R1212), with a command that the answer offers (D266). That it is the same for a list is assumed (R1202).
 Alternative: the history shows what came through the crew as well. The owner: "I think o23 can be valuable, and it can be added as another `--deep` or `--resursive` option. but the usage is likely limited. When user look at the history, we can provide ways, or the user will just use the GUI to drill down to the individual facts. So we don't really need those options, and those options could also lead to performance issues."
 What would change it: people who often look into removed views one by one to understand a history.
 
@@ -1226,7 +1226,7 @@ Alternative: to say in each statement of asking whether it means what holds or w
 What would change it: people who are hurt by a correction from a view that they never look at.
 
 **D222. Who says something gives no permission.** Owner, on 2026-12-27 (Q144 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8117984562)), asked whether only who created a view, or runs the store, may allow others to erase: "don't couple `--by` with authorization. In fact, with the updated model, do we still need the by field?" And on `--by` (Q148): "Most likely it still need to stay, because for most of application you do need to say who creates what."
-What follows is the agent's, assumed. Nobody checks what `--by` says, so a rule on it protects nobody. Who may erase, drop, include, take out, and remove a view goes, and the runner of a store with it, who had no other part. The word `may_erase` stays in stores that have it, without effect. `may_drop` stays, because it says which fields a view drops, and not who may.
+What follows is the agent's, assumed. Nobody checks what `--by` says, so a rule on it protects nobody. Who may erase, drop, include, take out, and remove a view goes, and the runner of a store with it, who had no other part. The word `may_erase` stays in stores that have it, without effect, and nothing new is recorded with it (D268). `may_drop` stays, because it says which fields a view drops, and not who may.
 What guards against a mistake stays: `--yes` before an erasure, the built-in view, which is not removed, and the view that is fixed for the way into DNA, which is not removed without naming a view (D229), a removal that can be undone, and the refusals to include what is included and to take out what is not there.
 An agent erased in one call. Now that anybody may erase, its tool asks to be told so, as the command does with `--yes` (reach#R1283). A request of a program stays as it is, because a program is written by somebody who knows what it sends. The tool that drops asks for the same, because a drop deletes for good too.
 What would change it: permissions that rest on something that is checked ([dna#156](https://github.com/cyberuni/dna/issues/156)).
@@ -1253,7 +1253,7 @@ What would change it: an app that has to turn a list into a view.
 
 **D226. A name is looked for in the view, and then in the whole store.** Agent, on 2026-12-27, assumed.
 A name was looked for among those whom the view includes, and for a new view among those of every view. No view is a list of people now. So each text is read in the view in use first, also without regard to letter case, and only when nothing there has it in the whole store. It is one rule for things, people, fields, and views, and the refusal `not-included` goes. What is changed or removed is read in the view alone (D230). A person who types `--by ada` in the mission is the Ada of the mission, also when another view has an `ada` of its own.
-A name after `--include` that leads to nothing still makes a new datum. Whether that should be refused is for step 6, with the one error for what does not exist.
+A name after `--include` that leads to nothing still makes a new datum. That is kept, and asked (D269).
 Alternatives: only the view, by which a fact about somebody of another view needs an identity; or the whole store at once, by which a second Tom elsewhere has every command refused.
 What would change it: people who write about somebody of another view without knowing it.
 
@@ -1292,7 +1292,7 @@ The rest is the agent's, assumed (R1277, R1278 of the store spec):
 - The view is a word of the starting vocabulary, though its records belong to one store. So it is in every store at once, nobody made it, and the rules on who makes a view and where that is recorded need no exception. An ordinary view would need a recording with an author, and an old store could have its name already.
 - It holds the record, who asked, when, and why. That needs no change of the definition: a record names what was erased in a role that is no key, so what was erased is not brought in. Its identity is told, and it has no content any more.
 - Records of an older DNA are in it too, by the same tables as D224, and in no other view.
-- It is not in the list of views, and no rule counts it. Else a store without a view would have one, and `no-view` would offer it. The answer of an erasure names it.
+- No rule counts it among the views. `view list` shows it beside them (D261). Else a store without a view would have one, and `no-view` would offer it. The answer of an erasure names it.
 - A view can include it. A word cannot be taken out (D167), so taking it out again withdraws what includes it.
 
 Alternative: no view, as before. Then only somebody who knows the identity finds that something was erased.
@@ -1335,7 +1335,7 @@ So the question is answered as without `--only`, and then only what these people
 - Hanna says nurse, and Ada corrects it to doctor. `fact show Tom job --only Hanna` gives nothing, says so, and offers `--history`, which shows nurse and what became of it (reach#R1291).
 - `--all --only Hanna` filters the whole store. It was refused, because the names were read in a view, and that is so no more.
 
-What is missing: `set show`, `thread read`, and `thread list` have no `--history`. So that Hanna put a task on a list, and Ada took it off, is not found by them.
+That Hanna put a task on a list, and Ada took it off, is found with `set show --history` (D266).
 A question that follows several connections, the request `steps`, refuses names (ask#R1292, O62). That is a limit, and not an exception to what `--only` means, to be lifted when a real program needs it ([dna#207](https://github.com/cyberuni/dna/issues/207)). The owner, on 2026-12-28 (Q215 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8145349260)), asked whether to refuse it: "Yes, and we haven't really designed query anyway." Not taken: two more sentences in the rule (O63), on which of several shortest ways counts and whether a way is shown whole.
 Alternatives to the filter, both written first. In one, a question for only Hanna was a store of its own, in which only Hanna counts (Q140). In the other, it picked what Hanna said and did not take back, and marked what became of it in the whole store (O60). Each made a rule of its own on what holds, so merges, totals, removals, and searches each needed a case for it, and three rounds of the judge found gaps between them.
 What would change it: people who take the silence of `--only Hanna` to mean that Hanna never said it.
@@ -1446,6 +1446,71 @@ A value with exactly two dots in a row, such as `due=..2026`, is refused in a se
 Nothing else is taken that a type will need: no option `--type` or `--sort`, no other meaning of a group `field`, no order of the values in a field without a type, and no kind of content for dates.
 Alternative: to allow them and to tell in the notes of the release that they will change, which nobody reads at the time.
 What would change it: the types of fields, which take their place.
+
+**D260. The spec of reach is divided by what a command is about.** Agent, on 2026-12-28, assumed. It was announced on [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8140936822): "The spec of `reach` is divided by groups of commands, so that a judge reads less at once."
+The parts are `commands`, for what holds for every command, and `datums`, `facts`, `lists`, and `views`. The service, the endpoint for agents, and the client stay in reach. Every ID is kept, because the code and this log name statements by them, so an older `reach#R880` here is R880 of the part that has it.
+It is no division by entry point, which N2 of the store spec rules out. All of it is one way in, and what is divided is what a person does there.
+Alternatives: new IDs in each part, as the tool for specs gives them, by which each comment in the code would have to change; or a part for each command, by which a rule such as how a name is read has no home.
+What would change it: `set` and `change` becoming `list` and `log`, after which the parts may be cut anew.
+
+**D261. Each answer names the views that include a thing, and `view list` is a tree.** Owner, on 2026-12-27 (Q187 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8137622022)): "yes, show "included_by" on everything, same word for views." Asked whether the word should be `included_in` (Q188), the owner: "ok". Asked about `mission` being brought into `scratch`, the owner had said "as the parent view, right? I think that is reasonable" ([dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8137426019)). From this the agent took that a view tells of which views it is a part.
+The rest is the agent's, assumed (views#R1310, views#R1311). Only the views that include it themselves are named, by what they say now. So it does not matter whether the view was made as a part or included later, and what was in a view that is removed is at the top. The owner expects that of `scratch` when `mission` is removed ([dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8138974520)).
+It is told also when the view in use does not have the other view. Else nobody who works in `scratch` could see that it is a part of `mission`.
+Text is for a person and has the tree. TOON is for an agent and has a row for each view with `included_in`, because spaces at the beginning of a name are easy to lose. A view that two views include stands under both, and is gone into once, as `set show --depth` does it.
+What each view includes is no longer in the list, because one view can include thousands. `view show` tells it, with the kind of each, because a list and a view bring in more than themselves. The kinds are the words of the store spec: view, list, saying, thing. A list on which nobody is yet looks like any other thing, and nothing tells them apart today.
+The view of erasures is shown last, as built in, and no rule counts it. `dna` alone shows the same list and the view in use, so who looks only into `general` sees that there are others.
+Alternatives: the whole way up to the top for each thing, which a program can follow itself; the type that somebody gave as the kind, such as `person`, which does not say what comes along.
+What would change it: stores with so many views that the tree says nothing.
+
+**D262. An answer says that the view takes a thing out.** Agent, on 2026-12-27, written down on [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8137622022), assumed.
+Ben is taken out of the mission, and then somebody records a job of Ben there. Ben stays out (store#R1198), and nobody was told. Now the answer says so and offers what includes Ben again, and `datum show` names who took Ben out and when (views#R1312). It is one rule for each command that records something, and not a note for `fact add`.
+It is said only when the view in use says it itself. When Ben is out because an included view took Ben out, the answer says that Ben is not in the view, as before.
+Alternative: a new fact brings the thing back, by which nobody could keep out what others write about.
+What would change it: people who take the note for a refusal.
+
+**D263. One rule for a `DNA_VIEW` that the store does not hold.** Agent, on 2026-12-28, proposed on [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8139831391), assumed.
+`datum` alone refused it, and `fact` alone passed over it. Now a command that would use the view refuses, and each other one works and says it in a note (commands#R883). Otherwise a person finds the mistake only at the next command. `store copy` is one of those that work, because a copy is of the whole store.
+What never asks the store for a view, such as `update`, says nothing, because it would have to start a service for the note. `do` says nothing, because it sends what was written.
+It answers Q201: `dna datum` in a new store with `DNA_VIEW=work` is refused, and offers `init`. The view that was named is not there, whatever else is.
+Alternative: every command refuses, by which `view list` could not help to find the right name.
+What would change it: scripts that read the note as a failure.
+
+**D264. What is not there is told in one way.** Owner and agent, on 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8140936822)): "`dna <anythin> <command> not-exist` should fail with doesn't exist error."
+The words are the agent's, assumed: `"nope" does not exist`, and `"Tom" does not exist in mission` when the thing is only elsewhere (commands#R881). There were at least four ways to say it. The causes for programs stay as they are, because a missing view and a missing alias are still two outcomes.
+A text that leads to something of another kind is told as that, because `"Tom" does not exist` would be wrong while Tom is there.
+A search still takes a field that nobody made and finds nothing, because looking for something is no mistake. `set show --without` takes none.
+What would change it: a program that has to tell them apart by the words.
+
+**D265. The view of a new store is called `general`.** Owner, on 2026-12-27 (Q185 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8137285713)): "let's go with `general`".
+A store that is there keeps the name of its first view, and that view is built in as before, by its identity and not by its name (capture#R1141). So a store can have a view `general` that is not the built-in one, and that one can be removed.
+What would change it: nothing that is known.
+
+**D266. `set show` leaves out by a value, and shows what was taken off.** Agent, on 2026-12-28, assumed. The first was proposed on [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8140936822), and the second is [dna#207](https://github.com/cyberuni/dna/issues/207).
+`--without state=done` was refused, though it is what somebody would type. So `--without` takes a field, or a field and a value, as `fact add` writes them, and `--without-field` goes. The condition as JSON is for programs. One can now name a content too (ask#R294), or a command would have to filter by itself, and a part of a long list would have holes.
+With `--history` the list has a second table with who put a thing there and who took it off, in the form that `view show --history` has. No question is new for that, because `connecting` gives these memberships already. A history of a past moment, and one of an outline, are left out.
+A history that shows a removed view or list offers the command that shows what was in it (commands#R1314), as was agreed with D174.
+Q203 is answered by this and by commands#R574: the point of `change list` goes after `--after`.
+Not done: `datum show --history` does not add former lists to `member_of`.
+Alternatives: former members between the others with a mark, by which a program that counts rows counts wrong.
+What would change it: people who ask for the list as it was on a day, together with its history.
+
+**D267. `thread` goes, and `inbox` stays for now.** The owner approved on 2026-12-25 that both leave the commands ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8061800896)). The notes for this step name only `thread` ([dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8140936822)). That it goes now, and `inbox` with the other new names, is the agent's, assumed.
+`thread read` did what `set show` does. `thread post` is `datum add` and `set add`, and `thread list` is a request. What was recorded, the requests, the tools for agents, and the dashboard stay. So Q202, on what `thread post` takes, falls away.
+Against it speaks that no command says any more that a message answers another. That takes a request through `do`, until something replaces it.
+Alternative: to leave `thread` until `inbox` goes, which keeps an old group in 0.2.0 for longer and changes the pages once in place of twice.
+What would change it: the playbooks, if they get worse without it.
+
+**D268. Nothing new is recorded with `may_erase`, and an inclusion can have an end.** Agent, on 2026-12-28, assumed.
+Anybody may erase since D222, so a view that says `may_erase` promises a guard that is not there. It is refused in a new capture, and goes from the table of `spec.md`. DNA still knows the word, because an older store can hold it (store#R1294).
+An inclusion with `ends_at` was reported to have no effect. Since the switch it has one, by the rule for all that a view says (store#K61, store#K72). It was tried on 2026-12-28: one with an end in 2020 includes nothing, and one with an end in 2999 does. So it is not refused, and `view show` tells the end as `until`. No command sets one.
+Alternative: to refuse the end, which would be an exception to how everything else ends.
+What would change it: nothing that is known.
+
+**D269. `--include` with a name that nobody has goes on making a new datum.** Settled with the owner on 2026-12-25 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8063767321)): "`--include` with a name that nobody has makes a new datum, and the answer says that it is new." These are the words of the record. That it stays so is the agent's, assumed.
+Against it speaks what the owner said later (D264), and that a mistyped name makes a second thing. The new views need it less: `datum add Ben --view mission` puts Ben in the mission. It was settled when a view included people who record, and the owner has not said that the later word is meant for it.
+The name of a view includes the view and makes nothing new. The name of a removed view is refused, where `view change` made a new datum of it.
+Alternative: to refuse it with `"Tomm" does not exist` and to offer `datum add`, which the agent recommends.
+What would change it: the answer of the owner to Q230 of the spec of views.
 
 ## Known tensions
 

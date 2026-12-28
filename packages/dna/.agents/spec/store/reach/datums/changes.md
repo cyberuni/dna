@@ -174,6 +174,8 @@ The switch, 2026-12-27 (decisions#D227): The word has a shorter name. Updated: t
 
 The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
 
+The commands on views, 2026-12-28 (decisions#D261): Two lines more. Updated: text.
+
 ## R1047
 
 The brief of the work asked that a long list stops at 30 with the total, 2026-12-25 (decisions#D148). The limits of the count and of JSON are the agent's choice. Added.

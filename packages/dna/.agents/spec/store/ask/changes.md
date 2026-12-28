@@ -822,6 +822,8 @@ The switch, 2026-12-27 (decisions#D221): A message that was answered in another 
 
 Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J13: The same settings had the condition count only the people that the question names, and store#R12 the whole store. Updated: text.
 
+The commands on views, 2026-12-28 (decisions#D266): A condition can name a content, so that a list can leave out what has a value. Updated: text.
+
 ## R295
 
 decisions#D87

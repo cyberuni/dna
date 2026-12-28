@@ -128,6 +128,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 Cold judge, 2026-12-27, seventh round: J2. The owner accepted the spec with this left open until step 6 ([dna#179](https://github.com/cyberuni/dna/pull/179#issuecomment-8140973613)). Q202 holds it, and the statement is as it was.
 
+The commands on views, 2026-12-28 (decisions#D267): `thread` goes. How the point of `change list` is typed answers a part of Q203. Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -166,11 +168,15 @@ The brief of the work moved the search and the kept answers to other commands, 2
 
 The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
 
+The commands on views, 2026-12-28 (decisions#D263): The new notes and parts are in JSON too. Updated: text.
+
 ## R577
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 
 Agent's choice, 2026-12-24 (decisions#D126). A page is a text of its own, which TOON would escape. Updated through the command: text; added sdd.decided-by decisions#D126.
+
+The commands on views, 2026-12-28 (decisions#D261): The views are a tree in text. Updated: text.
 
 ## R578
 
@@ -211,6 +217,8 @@ Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163)
 The switch, 2026-12-27 (decisions#D221): A view includes things. Updated: text.
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. A field `name` of a person stands apart from the name of the thing. Updated: text.
+
+The commands on views, 2026-12-28 (decisions#D261): What an item of the views shows has one home, and threads have no list. Updated: text.
 
 ## R579
 
@@ -257,6 +265,8 @@ Revised on 2026-12-25 after the second round of a cold judge of the spec (decisi
 The owner asked on 2026-12-26 what a refusal says in a store with 50 views (decisions#D163). It has to stay as short as with two. Updated: text. Updated through the command: text.
 
 Cold judge, 2026-12-26 (decisions#D163): two people could build it in two ways. Updated: text. Updated through the command: text.
+
+The commands on views, 2026-12-28 (decisions#D261): Threads have no list, and rows and views are not the same number in a tree. Updated: text.
 
 ## R582
 
@@ -322,6 +332,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
+The commands on views, 2026-12-28 (decisions#D267): `thread` goes. Updated: text.
+
 ## R585
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -343,6 +355,8 @@ Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163).
 The switch, 2026-12-27 (decisions#D176): No view is used by default, also when there is only one. Updated: text.
 
 Round 2 of the judge on the switch, 2026-12-28 (decisions#D232): J209: DNA picks no view in an offer, here neither. Updated: text.
+
+The commands on views, 2026-12-28 (decisions#D267): `thread` goes, and it was about nothing else. Removed.
 
 ## R586
 
@@ -371,6 +385,8 @@ The key 32 was changed through the command to cli-issue (.agents/spec/store/reac
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
+
+The commands on views, 2026-12-28 (decisions#D261): Who works in one view sees that there are others. Updated: text.
 
 ## R880
 
@@ -404,6 +420,8 @@ Review of the switch, 2026-12-27 (decisions#D230): F1, F2: R1282 says which text
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
+The commands on views, 2026-12-28 (decisions#D262): A thing that the view takes out does not come in. Updated: text.
+
 ## R1282
 
 Review of the switch, 2026-12-27 (decisions#D230): F1, F2: a name fell back to the whole store, so a command that was typed twice erased another Tom. Added.
@@ -413,6 +431,8 @@ After the review of the switch, 2026-12-27 (decisions#D230): F12: as R1241. Upda
 Second review of the switch, 2026-12-28 (decisions#D230): F14: as R1285. Updated: text.
 
 The switch, 2026-12-28 (decisions#D232): The offer took the view that was set up first when several have what the text leads to. Updated: text.
+
+The commands on views, 2026-12-28 (decisions#D264): The words are those of R881. Updated: text.
 
 ## R881
 
@@ -429,6 +449,8 @@ A name is now read wherever a datum is taken, so a text can lead to none or to s
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Updated: text. Updated through the command: text; added sdd.decided-by decisions#D162.
 
 Cold judge, 2026-12-26, first round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
+
+The commands on views, 2026-12-28 (decisions#D264): One way to say it for everything that a text can stand for, and not only for a datum. Updated: text.
 
 ## R882
 
@@ -503,6 +525,8 @@ Cold judge, 2026-12-27, seventh round: J1. The owner accepted the spec with this
 The switch, 2026-12-27 (decisions#D176): No view is used by default, also when there is only one. Updated: text.
 
 After the first reading of the switch, 2026-12-27 (decisions#D229): R1181 says it of what removes a view or brings it back. Updated: text.
+
+The commands on views, 2026-12-28 (decisions#D263): One rule in place of a list of the commands that pass over it. Updated: text.
 
 ## R884
 
@@ -626,6 +650,8 @@ The judge's round of 2026-12-27 (J51), tried by hand: the folder is made only wh
 
 The judge's round of 2026-12-27 (J50): a fourth case in which `init` is offered and is then refused. It is kept open as Q148, for [dna#172](https://github.com/cyberuni/dna/issues/172). No behavior changed. The words are the agent's. Updated through the command: text.
 
+The commands on views, 2026-12-28 (decisions#D263): `thread` goes, and Q201 is answered: a wrong `DNA_VIEW` is refused here too. Updated: text.
+
 ## R1182
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D163). The form is the agent's choice. Added.
@@ -651,6 +677,8 @@ The switch, 2026-12-27 (decisions#D176): No view is used by default, also when t
 Round 1 of the judge on the switch, 2026-12-28 (decisions#D230): J201: an offer erased a Tom of a view that nobody had named. Updated: text.
 
 Round 2 of the judge on the switch, 2026-12-28 (decisions#D232): J209, J210: The offer picked the view that was set up first, also for `fact remove`, `alias remove`, and `set move`, and for `DNA_VIEW`. A person who follows it changes something in a view that nobody chose. One rule for each command takes the place of the one for two of them. Updated: text.
+
+The commands on views, 2026-12-28 (decisions#D267): It has the edge that R585 had. Updated: text.
 
 ## R1240
 
@@ -701,3 +729,11 @@ Agent's choice, 2026-12-27 (decisions#D172). An independent review of 8dacf042 f
 Cold judge, 2026-12-27, a new judge, first round (F5): two hints of datum add were left out. Updated through the command: text.
 
 Cold judge, 2026-12-27, a new judge, second round (F9): the hint of R999 was cited and not named. Updated through the command: text.
+
+## R1314
+
+The commands on views, 2026-12-28 (decisions#D266): Agreed with Q179 of dna#161, and left for this step. Added.
+
+## Q201
+
+The commands on views, 2026-12-28 (decisions#D263): Answered by R883 and R1184. Removed.

@@ -27,7 +27,9 @@ impl Schema {
         for part in reader.attached(view, v::VIEW)? {
             let part = reader.held(part)?;
             // Of a view that includes thousands, only these parts are asked whether they still hold.
-            let is_of_schema = [v::READS, v::EDITS_AS, v::MAY_DROP].iter().any(|role| part.one(*role).is_some());
+            let is_of_schema = [v::READS, v::EDITS_AS, v::MAY_DROP]
+                .iter()
+                .any(|role| part.one(*role).is_some());
             if !is_of_schema || part.one(v::VIEW) != Some(view) || !reader.stands(part.id)? {
                 continue;
             }

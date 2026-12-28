@@ -30,7 +30,7 @@ const ENOUGH: Duration = Duration::from_secs(8);
 const AT_MOST: Duration = Duration::from_secs(60);
 
 /// The capture with this number. Each of its datums says so, and says how many there are.
-fn numbered(number: usize, me: Id) -> Capture {
+fn numbered(number: usize, me: Id, view: Option<Id>) -> Capture {
     let count = 1 + number * 7 % 12;
     // Some are longer than a page. So the log is soon folded into the file, and children die during that too.
     let filling = "x".repeat(number * 997 % 6000);
@@ -41,6 +41,7 @@ fn numbered(number: usize, me: Id) -> Capture {
     Capture {
         datums: datums.collect(),
         by: Some(me.into()),
+        view,
         ..Default::default()
     }
 }
@@ -54,7 +55,7 @@ fn whole(store: &Sqlite, change: &Change) -> Result<usize, String> {
         _ => None,
     };
     let number = number.ok_or_else(wrong)?;
-    let asked = numbered(number, change.recording.by);
+    let asked = numbered(number, change.recording.by, change.recording.view);
     let content = change.datums.iter().map(|datum| datum.content());
     if !content.eq(asked.datums.iter().map(|datum| datum.content.as_ref())) {
         return Err(wrong());
@@ -84,9 +85,9 @@ fn held(store: &Sqlite, after: Id) -> Vec<(usize, Id)> {
         .collect()
 }
 
-fn new_view(store: &mut Sqlite) -> Id {
-    if let Some(me) = runner(store).unwrap() {
-        return me;
+fn new_view(store: &mut Sqlite) -> (Id, Option<Id>) {
+    if let Some(view) = views(store).unwrap().first() {
+        return (store.recording(*view).unwrap().unwrap().by, Some(*view));
     }
     let me = Who::Named("me".into());
     let view = NewView {
@@ -96,7 +97,8 @@ fn new_view(store: &mut Sqlite) -> Id {
         ..Default::default()
     };
     let capture = view.capture(store).unwrap();
-    store.capture(&capture, NOW).unwrap().recording.by
+    let recording = store.capture(&capture, NOW).unwrap().recording;
+    (recording.by, recording.view)
 }
 
 /// Not a test by itself. The test below runs it as a child, and kills it.
@@ -104,11 +106,13 @@ fn new_view(store: &mut Sqlite) -> Id {
 fn child_that_captures_until_it_is_killed() {
     let Some(place) = env::var_os(PLACE) else { return };
     let mut store = Sqlite::open(Path::new(&place)).unwrap();
-    let me = new_view(&mut store);
+    let (me, view) = new_view(&mut store);
     let mut next = held(&store, BEGINNING).len();
     let mut out = std::io::stdout();
     loop {
-        let group: Vec<Capture> = (next..next + 1 + next % 5).map(|number| numbered(number, me)).collect();
+        let group: Vec<Capture> = (next..next + 1 + next % 5)
+            .map(|number| numbered(number, me, view))
+            .collect();
         // The test runner may have begun a line.
         let mut told = String::from("\n");
         for written in store.capture_all(&group, NOW) {

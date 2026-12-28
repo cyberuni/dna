@@ -19,6 +19,7 @@ mod state;
 pub mod within;
 pub mod words;
 
+pub use before::{Before, Inclusion};
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
@@ -26,7 +27,6 @@ pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};
 pub use removed::{Removal, TELLS_OF};
 pub use replaced::TAKEN_OVER;
-pub use before::{Before, Inclusion};
 pub use says::{said_by_view, Said as SaidByView};
 pub use schema::{is_view, name_of_view, view_made_by, Schema};
 pub use search::{Found, FoundIn, Is, Kept, Search, MOST_SCOPES};
@@ -311,6 +311,9 @@ pub trait Network {
     /// The datums that are for themselves by their own words (`newest::is_for_itself`), the newest first, beginning before
     /// one. Gives none only when there are no more.
     fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// What a list of the newest can give though no entry brings it into a view by itself (`newest::listed_apart`), the newest
+    /// first, before one. Gives fewer than `most` only when there are no more.
+    fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
     /// The last recording of an older DNA, for which a view was a list of authors (R1255). `None` when there is none.
     fn last_before_views(&self) -> Result<Option<Id>, Refusal> {
         Ok(None)
@@ -331,7 +334,8 @@ pub trait Network {
     /// the way to the thing has it there only `for_history` (R1202), so it is given only then. Gives fewer than `most` only
     /// when there are no more. That a recording is in its own view is told by the recording, and a word is in every view, so
     /// nothing is told of these.
-    fn sources(&self, of: EntriesOf, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    fn sources(&self, of: EntriesOf, thing: Id, for_history: bool, before: Id, most: usize)
+        -> Result<Vec<Id>, Refusal>;
     /// Under what the entries are found that can bring a thing into a view, in any order. Gives fewer than `most` only when there are no more.
     fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<EntriesOf>, Refusal>;
     /// The things that can be in a view by these entries, each once, the newest thing first, before one, by the same rules.

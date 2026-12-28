@@ -26,6 +26,26 @@ pub struct Dropped {
     pub dropped: Vec<Id>,
 }
 
+/// Whether who recorded a fact also recorded a correction of it, and did not take that back (R418). So what somebody said is
+/// still found when only others replaced it.
+fn is_corrected_by_its_author<N: Network + ?Sized>(reader: &Reader<'_, N>, fact: Id) -> Result<bool, Refusal> {
+    let author = |id: Id| Ok::<_, Refusal>(reader.recording(id)?.map(|recording| recording.by));
+    let by = author(fact)?;
+    for correction in reader.correctors(fact)? {
+        if author(correction)? != by {
+            continue;
+        }
+        let mut is_taken_back = false;
+        for (_, back) in reader.network().attached(correction, Some(v::WITHDRAWS))? {
+            is_taken_back |= author(back)? == by && reader.stands(back)?;
+        }
+        if !is_taken_back {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// Finds the replaced facts that nothing depends on, and writes the record of dropping them.
 pub fn plan_drop<N: Network + ?Sized>(
     network: &N,
@@ -54,7 +74,7 @@ pub fn plan_drop<N: Network + ?Sized>(
             {
                 continue;
             }
-            if reader.is_corrected(id)? {
+            if reader.is_corrected(id)? && is_corrected_by_its_author(&reader, id)? {
                 dropped.insert(id);
             }
         }

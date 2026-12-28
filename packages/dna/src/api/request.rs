@@ -374,6 +374,11 @@ pub struct AskedView {
     pub may_drop: Vec<String>,
     /// The view in use, which has to be there. It changes nothing: a new view is recorded in itself.
     pub view: Option<String>,
+    /// The view that the new one becomes a part of. That is a second recording, in this one, and both are kept or none.
+    pub part_of: Option<String>,
+    /// Gives each new datum its name in the field `name` too, by a recording of its own in the new view.
+    #[serde(default)]
+    pub name_new: bool,
     /// A name that nobody has exactly is looked for again without regard to letter case.
     #[serde(default)]
     pub any_case: bool,

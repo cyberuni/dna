@@ -357,6 +357,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// The aliases that lead somewhere now: all of them, those with one text, or those of one datum. With no text, the
     /// aliases of a datum are those of all that are merged with it. Ordered by the text.
     pub fn aliased(&self, alias: Option<&str>, of: Option<Id>, any_case: bool) -> Result<Vec<Aliased>, Refusal> {
+        if let Some(of) = of.filter(|of| !of.is_vocabulary()) {
+            if self.datum(of)?.is_some() {
+                self.named(of)?;
+            }
+        }
         let things = match of {
             Some(of) if alias.is_none() => Some(self.all_merged(of)?.iter().copied().collect()),
             of => of.map(|of| HashSet::from([of])),

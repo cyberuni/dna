@@ -11,7 +11,9 @@ use super::{
 use crate::{
     ask::{
         inside::{brought_by, replaced_in, EntriesOf, Keys, Said},
-        moment, Before, Network, Place, Refusal,
+        moment,
+        newest::{can_list_apart, listed_apart},
+        Before, Network, Place, Refusal,
     },
     check::{Checked, MOST_PROBLEMS},
     datum::{vocabulary as v, Id, Kind, Link},
@@ -23,7 +25,7 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-const TABLES_IN_WORDS: [(&str, &str); 21] = [
+const TABLES_IN_WORDS: [(&str, &str); 22] = [
     ("datum", "the table of the datums"),
     ("recording", "the table of the recordings"),
     ("attached", "the table of what connects each datum"),
@@ -33,10 +35,20 @@ const TABLES_IN_WORDS: [(&str, &str); 21] = [
     ("brought_other", "the table of the views of each datum"),
     ("view_name", "the table of the names of the views"),
     ("before", "the mark of the last recording of an older DNA"),
-    ("brought_before", "the table of what older recordings bring into each view"),
-    ("brought_before_other", "the table of the authors who brought in each datum"),
-    ("included_before", "the table of whom each view included in an older DNA"),
+    (
+        "brought_before",
+        "the table of what older recordings bring into each view",
+    ),
+    (
+        "brought_before_other",
+        "the table of the authors who brought in each datum",
+    ),
+    (
+        "included_before",
+        "the table of whom each view included in an older DNA",
+    ),
     ("without_effect", "the table of what has no effect in a view"),
+    ("apart", "the table of what is listed apart from what is brought in"),
     ("handle", "the table of the aliases"),
     ("erasing", "the table of what is being erased"),
     ("copying", "the table of the copies that are being made"),
@@ -172,6 +184,7 @@ struct Expected {
     newest: HashMap<Id, (Id, bool)>,
     saying: Marked,
     keyed: Keyed,
+    apart: HashSet<Id>,
     /// The datums up to this number are not in the index of the words yet.
     upto: i64,
     words: Rows,
@@ -424,6 +437,9 @@ impl Sqlite {
             expected.attach(id, &links);
             links.retain(|link| held.has(link.to));
             expected.keyed.note(id, &links);
+            if can_list_apart(&links) {
+                expected.apart.extend(self.find(id)?.iter().flat_map(listed_apart));
+            }
             if links.iter().any(|link| link.role == v::SET) {
                 let position = match (row.get::<_, i64>(1)?, row.get_ref(2)?) {
                     (WHOLE, ValueRef::Integer(number)) => Some(number as f64),
@@ -489,7 +505,19 @@ impl Sqlite {
                 checked.note(what_back, &[]);
             }
         }
-        self.check_before(checked)
+        self.check_before(checked)?;
+        let mut find = self.file.prepare("select datum from apart")?;
+        let kept: HashSet<Id> = find.query_map([], |row| number(row, 0))?.collect::<Result<_, _>>()?;
+        // One that lost its content since is no note any more, and stays in the table.
+        let is_gone = |id: &Id| Ok::<_, Refusal>(self.find(*id)?.is_some_and(|datum| datum.is_gone()));
+        let mut agrees = expected.apart.is_subset(&kept);
+        for more in kept.difference(&expected.apart) {
+            agrees &= is_gone(more)?;
+        }
+        if !agrees {
+            checked.note("the table of what is listed apart does not agree with the datums", &[]);
+        }
+        Ok(())
     }
 
     /// What the views were in the older DNA, worked out again.
@@ -524,7 +552,10 @@ impl Sqlite {
             );
         }
         if self.rows_of("select view, datum from without_effect", 2)? != without_effect {
-            checked.note("the table of what has no effect in a view does not agree with the datums", &[]);
+            checked.note(
+                "the table of what has no effect in a view does not agree with the datums",
+                &[],
+            );
         }
         Ok(())
     }

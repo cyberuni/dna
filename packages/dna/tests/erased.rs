@@ -74,6 +74,8 @@ struct World {
     store: Box<dyn Store>,
     now: i64,
     view: String,
+    /// A part of the view, where some of the datums are recorded.
+    inner: String,
     people: Vec<String>,
     all: Vec<Plain>,
 }
@@ -93,16 +95,17 @@ impl World {
             store,
             now,
             view: String::new(),
+            inner: String::new(),
             people: vec![],
             all: vec![],
         };
         let made = world.change(&json!({ "do": "new-view", "name": "all", "by": "ann", "include": ["ann"] }));
         (world.people, world.view) = (vec![text(&made["by"])], text(&made["view"]));
+        let inner = json!({ "do": "new-view", "name": "inner", "by": world.people[0], "view": world.view });
+        world.inner = text(&world.change(&inner)["view"]);
         for name in ["bob", "eve"] {
             let made = world.change(&json!({
-                "do": "capture", "by": world.people[0], "datums": [
-                    { "key": "who", "content": name }, { "connects": { "view": world.view, "includes": "#who" } },
-                ],
+                "do": "capture", "by": world.people[0], "view": world.view, "datums": [{ "content": name }],
             }));
             world.people.push(text(&made["ids"][0]));
         }
@@ -169,6 +172,12 @@ impl World {
             });
         }
         let mut request = json!({ "do": "capture", "by": self.people[by], "datums": datums });
+        let view = if first.is_multiple_of(3) {
+            &self.inner
+        } else {
+            &self.view
+        };
+        request["view"] = view.clone().into();
         if let Some(why) = why {
             request["why"] = self.all[why].id.clone().into();
         }
@@ -310,8 +319,7 @@ impl World {
     }
 
     /// Everything that a request names in the end, by the words of R1160, R1161, R1163 and R431.
-    fn takes(&self, named: &BTreeSet<usize>, what: &str, by: usize) -> BTreeSet<usize> {
-        let may = |at: &usize| by == 0 || self.all[*at].by == by;
+    fn takes(&self, named: &BTreeSet<usize>, what: &str) -> BTreeSet<usize> {
         let mut takes: BTreeSet<usize> = match what {
             "whole" => (0..self.all.len())
                 .filter(|at| !self.all[*at].has("set") && self.is_only_of(*at, named) && self.is_also_of(*at, named))
@@ -330,7 +338,6 @@ impl World {
         if what != "whole" && what != "only-fields" {
             takes.clear();
         }
-        takes.retain(may);
         if what != "only-fields" {
             takes.extend(named);
         }
@@ -359,7 +366,7 @@ impl World {
                 || self.connecting(text, "value").any(is_value)
                 || self.all.iter().any(|one| one.why == Some(text))
                 || !self.all[text].links.is_empty();
-            if is_free && !is_needed && may(&text) {
+            if is_free && !is_needed {
                 takes.insert(text);
             }
         }
@@ -380,14 +387,11 @@ impl World {
     fn erase(&mut self, dice: &mut Dice) -> Value {
         let what = ["whole", "whole", "whole", "only-fields", "content"][dice.roll(5)];
         let first = dice.roll(self.all.len());
-        // The first person may erase everything, and anybody else what they recorded.
-        let by = match dice.roll(2) {
-            0 => 0,
-            _ => self.all[first].by,
-        };
+        // Anybody may erase whatever anybody recorded (R409).
+        let by = dice.roll(3);
         let mut named = BTreeSet::from([first]);
         if dice.roll(3) == 0 {
-            named.extend(self.some(dice, |one| by == 0 || one.by == by));
+            named.extend(self.some(dice, |_| true));
         }
         let ids: Vec<&String> = named.iter().map(|at| &self.all[*at].id).collect();
         let mut request = json!({ "do": "erase", "datums": ids, "by": self.people[by], "view": self.view });
@@ -413,7 +417,7 @@ impl World {
         }
         assert_eq!(first, same, "R1164: {seen}");
 
-        let takes = self.takes(&named, what, by);
+        let takes = self.takes(&named, what);
         let new: BTreeSet<String> = takes
             .iter()
             .filter(|at| !self.all[**at].is_erased)

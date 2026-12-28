@@ -34,7 +34,10 @@ impl Before {
             times = Times::of_author(&set_up);
         }
         for id in removing(network, view, last)? {
-            if network.recording(id)?.is_some_and(|recording| !times.counts(&recording)) {
+            if network
+                .recording(id)?
+                .is_some_and(|recording| !times.counts(&recording))
+            {
                 before.without_effect.insert(id);
             }
         }

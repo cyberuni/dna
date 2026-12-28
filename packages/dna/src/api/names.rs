@@ -134,6 +134,10 @@ impl<'s> Names<'s> {
     /// The view in which a request only records something, by its identity or its name (capture#R1252).
     pub fn view_to_record_in(&self, text: Option<&str>) -> Result<Option<Id>, Failure> {
         let Some(text) = text else { return Ok(None) };
+        // As every word it is read before a view of the same name.
+        if text == v::named_as(v::ERASURES) {
+            return Ok(Some(v::ERASURES));
+        }
         if let Some(id) = self.given(text) {
             if view_replaced_by(self.store, id)?.is_some() {
                 return Ok(Some(id));

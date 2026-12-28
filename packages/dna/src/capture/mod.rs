@@ -226,6 +226,10 @@ pub fn prepare<N: Network + ?Sized>(
             if [v::RECORDED, v::ERASED, v::DROPPED, v::COPIED].contains(&link.role) {
                 return Err(CaptureRefusal::OnlyDnaWrites(at));
             }
+            let changes = [v::VIEW, v::REPLACES, v::WITHDRAWS, v::REMOVES, v::DUPLICATE, v::OF];
+            if link.to == v::ERASURES && changes.contains(&link.role) {
+                return Err(Refusal::NotAView(v::ERASURES).into());
+            }
             if [v::REPLACES, v::WITHDRAWS, v::REMOVES].contains(&link.role) && link.to >= next {
                 return Err(CaptureRefusal::CorrectsItsOwnCapture(at));
             }

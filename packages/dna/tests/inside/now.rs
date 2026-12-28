@@ -87,11 +87,7 @@ impl Then {
 /// A list or a view, with Tom on it or in it.
 fn with_tom(world: &mut World, main: usize, is_view: bool) -> (usize, usize) {
     let tom = world.thing(Some(main));
-    let what = if is_view {
-        world.view()
-    } else {
-        world.thing(Some(main))
-    };
+    let what = if is_view { world.view() } else { world.thing(Some(main)) };
     match is_view {
         true => world.include(what, tom),
         false => world.say(Some(main), &[(v::SET, what), (v::MEMBER, tom)]),

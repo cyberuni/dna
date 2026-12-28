@@ -165,6 +165,9 @@ struct Work {
 impl<N: Network + ?Sized> Reader<'_, N> {
     /// The things and notes that fit, in each scope that the question is about.
     pub fn search(&self, search: &Search<'_>) -> Result<Vec<FoundIn>, Refusal> {
+        if search.history_too {
+            self.for_history();
+        }
         self.scopes.iter().map(|scope| self.search_in(search, *scope)).collect()
     }
 

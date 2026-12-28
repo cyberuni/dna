@@ -1,6 +1,6 @@
 //! The newest things and notes: what somebody recorded for itself, and not to say something of another datum.
 
-use super::{Network, Reader, Refusal, Toward};
+use super::{inside::Keys, Network, Reader, Refusal, Toward};
 use crate::datum::{vocabulary as v, Body, Content, Datum, Id, Link};
 
 /// What a datum that connects others is, told by its own connections.
@@ -60,7 +60,7 @@ impl Which {
 }
 
 fn is_of_a_view(has: &impl Fn(Id) -> bool) -> bool {
-    let parts = [v::INCLUDES, v::READS, v::FIELD, v::MAY_DROP, v::MAY_ERASE];
+    let parts = [v::INCLUDES, v::EXCLUDES, v::READS, v::FIELD, v::MAY_DROP, v::MAY_ERASE];
     has(v::VIEW) && parts.into_iter().any(has)
 }
 
@@ -74,6 +74,26 @@ pub fn is_for_itself(datum: &Datum) -> bool {
     datum.links.is_empty()
         || Made::of_datum(datum) == Made::Other
             && (matches!(datum.content(), Some(Content::Text(_))) || datum.one(v::ANSWERS).is_some())
+}
+
+/// What a datum makes a list of the newest give though no entry brings it into a view by itself: whatever it merges, because
+/// such a one can be in a view by another, and itself, when it is a note that says something of others.
+pub fn listed_apart(datum: &Datum) -> Vec<Id> {
+    let mut all = vec![];
+    if datum.one(v::DUPLICATE).is_some() {
+        all.extend(datum.all(v::DUPLICATE).chain(datum.all(v::OF)));
+    }
+    if is_for_itself(datum) && Keys::of(datum).is_saying() {
+        all.push(datum.id);
+    }
+    all.retain(|id| !id.is_vocabulary());
+    all
+}
+
+/// Whether a datum with these connections could do so, whatever it holds.
+pub fn can_list_apart(links: &[Link]) -> bool {
+    links.iter().any(|link| link.role == v::DUPLICATE)
+        || Made::of(links, false) == Made::Other && Keys::among(links).is_saying()
 }
 
 /// Whether a datum was recorded only as a part of what was recorded together with it. What others say of it later changes
@@ -133,8 +153,17 @@ fn newest_that<N: Network + ?Sized>(
 
 impl<N: Network + ?Sized> Reader<'_, N> {
     /// The things and notes that count and were not corrected, removed, erased or dropped, the newest first. They are given
-    /// whatever scope they belong to. Those that were merged are one.
+    /// whatever scope they belong to. Those that were merged are one. A view with the erasures gives their records too.
     pub fn newest(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+        if let Some(inside) = self.sees()? {
+            return inside.newest_that(before, most, |id| {
+                let datum = self.held(id)?;
+                Ok(self.is_wanted(id)?
+                    && (datum.one(v::ERASED).is_some() || is_for_itself(&datum) && !is_a_part(self.network, id)?)
+                    && self.is_there(id)?
+                    && self.stands_for_all(id)?)
+            });
+        }
         newest_that(self.network, before, most, |id| {
             Ok(self.is_wanted(id)? && self.is_there(id)? && self.stands_for_all(id)?)
         })

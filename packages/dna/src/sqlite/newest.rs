@@ -2,7 +2,10 @@
 
 use super::{linking::Entries, number, packed, stored::stored, Sqlite, NO_FIELD};
 use crate::{
-    ask::{newest::is_for_itself, Network, Refusal},
+    ask::{
+        newest::{is_for_itself, listed_apart},
+        Network, Refusal,
+    },
     datum::{vocabulary as v, Datum, Id, Link},
 };
 use rusqlite::{params, types::Value, CachedStatement, OptionalExtension};
@@ -85,6 +88,24 @@ fn is_longer() -> String {
 }
 
 impl Sqlite {
+    /// Notes what a datum makes a list of the newest give, though no entry brings it into a view by itself.
+    pub(super) fn keep_apart(&self, id: Id) -> Result<(), Refusal> {
+        let mut keep = self.file.prepare_cached("insert or ignore into apart values (?)")?;
+        for one in self.find(id)?.iter().flat_map(listed_apart) {
+            keep.execute([stored(one)])?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn find_newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        let mut find = self
+            .file
+            .prepare_cached("select datum from apart where datum < ? order by datum desc limit ?")?;
+        let most = i64::try_from(most).unwrap_or(i64::MAX);
+        let found = find.query_map([stored(before), most], |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
     pub(super) fn find_newest(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
         let before = before.map_or(i64::MAX, stored);
         let mut things = self

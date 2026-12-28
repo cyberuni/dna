@@ -8,7 +8,9 @@ use super::{
 };
 use crate::{
     ask::{moment, said_by_view, words::caseless, Reader, Refusal, Settings, Toward, Words},
-    capture::{is_removed_view, views_there, Capture, CaptureRefusal, ChangeView, NewView, Who, Written},
+    capture::{
+        is_removed_view, views_there, Capture, CaptureRefusal, ChangeView, NewDatum, NewView, Ref, Who, Written,
+    },
     datum::{vocabulary as v, Content, Id},
     store::Store,
 };
@@ -84,7 +86,11 @@ impl<'a> Looking<'a> {
             found.extend(self.store.view_called(text)?);
         } else if self.any_case {
             for view in views_there(self.store)? {
-                if self.names.said(view)?.is_some_and(|name| caseless(&name) == caseless(text)) {
+                if self
+                    .names
+                    .said(view)?
+                    .is_some_and(|name| caseless(&name) == caseless(text))
+                {
                     found.push(view);
                 }
             }
@@ -174,7 +180,9 @@ fn things_saying(
     text: &str,
     any_case: bool,
 ) -> Result<Vec<Id>, Failure> {
-    let Some(words) = Words::of(text) else { return Ok(vec![]) };
+    let Some(words) = Words::of(text) else {
+        return Ok(vec![]);
+    };
     let (folded, mut after, mut found) = (caseless(text), None, vec![]);
     loop {
         let part = store.holding(&words, after, Toward::End, AT_ONCE)?;
@@ -208,7 +216,7 @@ fn things_saying(
 const MOST_TOLD: usize = 5;
 
 /// A new view, with each person that a name stands for.
-pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<NewView, Failure> {
+pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<Vec<Capture>, Failure> {
     if asked.name.trim().is_empty() {
         return Err(Failure::new(
             "not-a-name",
@@ -237,7 +245,51 @@ pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<New
     }
     let may_drop = asked.may_drop.iter().map(|field| names.id(field));
     new.may_drop = may_drop.collect::<Result<_, _>>()?;
-    Ok(new)
+    let part_of = names.view_to_record_in(asked.part_of.as_deref())?;
+    let new = new.capture(store).map_err(|refusal| name_taken(store, refusal))?;
+    let beside = beside_new_view(store, asked, &new, part_of)?;
+    Ok([vec![new], beside].concat())
+}
+
+/// The names of what a new view made, said in it, and that another view includes it.
+fn beside_new_view(
+    store: &dyn Store,
+    asked: &AskedView,
+    new: &Capture,
+    part_of: Option<Id>,
+) -> Result<Vec<Capture>, Failure> {
+    let first = store.last()?.map_or(Id::FIRST_MINTED, |last| last.id.later(1));
+    let held = |of: Ref| match of {
+        Ref::New(at) => Ref::Held(first.later(at)),
+        held => held,
+    };
+    let by = new.by.map(held);
+    let mut all = vec![];
+    let named = |(at, datum): (usize, &NewDatum)| match &datum.content {
+        Some(name) if at > 0 => Some(NewDatum {
+            content: Some(name.clone()),
+            ..NewDatum::fact(first.later(at), v::NAME)
+        }),
+        _ => None,
+    };
+    let datums: Vec<NewDatum> = new.datums.iter().enumerate().filter_map(named).collect();
+    if asked.name_new && !datums.is_empty() {
+        all.push(Capture {
+            datums,
+            by,
+            view: Some(first),
+            ..Default::default()
+        });
+    }
+    if let Some(whole) = part_of {
+        all.push(Capture {
+            datums: vec![NewDatum::new().link(v::VIEW, whole).link(v::INCLUDES, first)],
+            by,
+            view: Some(whole),
+            ..Default::default()
+        });
+    }
+    Ok(all)
 }
 
 /// Why a view was not set up. A name that a removed view keeps is told apart, because that view can come back.

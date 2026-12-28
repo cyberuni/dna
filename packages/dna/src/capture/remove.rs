@@ -59,6 +59,11 @@ impl Removing {
         if id.is_vocabulary() {
             return Err(RemoveRefusal::OfDna(id));
         }
+        // What is said of a view says itself where it belongs, so it needs no view in use (store#R1200).
+        let settings = &Settings {
+            is_whole: settings.is_whole || settings.view.is_none(),
+            ..settings.clone()
+        };
         let reader = Reader::new(network, settings)?;
         let datum = reader.named(id)?;
         let about = match datum.is_removal() {
@@ -69,6 +74,7 @@ impl Removing {
         let of_views: Vec<Id> = about.into_iter().filter(|one| all.contains(one)).collect();
         let reader = match of_views.first() {
             Some(view) => Reader::of_view_itself(network, *view, settings.now)?,
+            None if settings.view.is_none() => return Err(Refusal::NoView.into()),
             None => reader,
         };
         let removes = match datum.is_removal() {
@@ -89,6 +95,7 @@ impl Removing {
             datums: vec![removal.link(v::STARTS_AT, Ref::Recording)],
             by: Some(by.into()),
             why: why.map(Ref::Held),
+            view: settings.view,
             changes: of_views.iter().min().copied(),
             ..Capture::default()
         };

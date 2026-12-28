@@ -22,7 +22,10 @@ use self::{
     stored::{restored, stored},
 };
 use crate::{
-    ask::{inside::EntriesOf, words::caseless, Is, Linking, Network, Place, Proposed, Refusal, Telling, Toward, Which, Words},
+    ask::{
+        inside::EntriesOf, words::caseless, Is, Linking, Network, Place, Proposed, Refusal, Telling, Toward, Which,
+        Words,
+    },
     capture::{as_datum, prepare, Capture, CaptureRefusal, Written},
     check::Checked,
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
@@ -1268,6 +1271,10 @@ impl Network for Sqlite {
         self.find_newest(before, most)
     }
 
+    fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_newest_apart(before, most)
+    }
+
     fn last_before_views(&self) -> Result<Option<Id>, Refusal> {
         self.find_last_before()
     }
@@ -1293,7 +1300,14 @@ impl Network for Sqlite {
         }))
     }
 
-    fn sources(&self, of: EntriesOf, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+    fn sources(
+        &self,
+        of: EntriesOf,
+        thing: Id,
+        for_history: bool,
+        before: Id,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
         self.find_sources(of, thing, for_history, before, most)
     }
 

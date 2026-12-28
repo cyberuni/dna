@@ -6,10 +6,7 @@ use crate::{
     datum::{vocabulary as v, Content, Id},
     derive::{in_its_place, sources_of, Cause, Gone, Judge, State, Why},
 };
-use std::{
-    collections::HashSet,
-    hash::Hash,
-};
+use std::{collections::HashSet, hash::Hash};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Meaning {

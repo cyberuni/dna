@@ -9,7 +9,7 @@ use super::{
     Sqlite,
 };
 use crate::{
-    ask::{Before, Network, Refusal},
+    ask::{newest::can_list_apart, Before, Network, Refusal},
     datum::{vocabulary as v, Id, Recording},
 };
 use rusqlite::{params, OptionalExtension};
@@ -17,13 +17,15 @@ use std::collections::BTreeSet;
 
 /// Since form 8. `before` has the last recording of the older DNA. `brought_before` says of the entries up to it what `brought`
 /// says of later ones, by who recorded them. `included_before` has whom a view included, from the recording `since` on and no
-/// more with the recording `until`. `without_effect` has what was said of a view and does nothing there (R1273).
+/// more with the recording `until`. `without_effect` has what was said of a view and does nothing there (R1273). `apart` has
+/// what a list of the newest can give though no entry brings it in by itself.
 pub(super) const TABLES: &str = "
 create table before (last integer not null);
 create table brought_before (author integer, datum integer, source integer, history integer not null, primary key (author, datum, source)) without rowid;
 create table brought_before_other (datum integer, author integer, primary key (datum, author)) without rowid;
 create table included_before (view integer, author integer, since integer, until integer, primary key (view, author, since)) without rowid;
 create table without_effect (view integer, datum integer, primary key (view, datum)) without rowid;
+create table apart (datum integer primary key);
 ";
 
 impl Sqlite {
@@ -87,7 +89,11 @@ impl Sqlite {
         while let Some(row) = rows.next()? {
             let id = number(row, 0)?;
             let links = packed::unpack(row.get_ref(1)?.as_blob().unwrap_or_default());
-            keyed.note(id, &links.ok_or_else(|| Refusal::Damaged(format!("datum {id} cannot be read")))?);
+            let links = links.ok_or_else(|| Refusal::Damaged(format!("datum {id} cannot be read")))?;
+            keyed.note(id, &links);
+            if can_list_apart(&links) {
+                self.keep_apart(id)?;
+            }
         }
         Ok(keyed)
     }
@@ -129,7 +135,9 @@ impl Sqlite {
         let crate::datum::Kind::Minted(number) = recording.id.kind() else {
             return Ok(false);
         };
-        let Some(record) = Id::minted(number - 1) else { return Ok(false) };
+        let Some(record) = Id::minted(number - 1) else {
+            return Ok(false);
+        };
         Ok(self
             .links(record)?
             .is_some_and(|links| links.iter().any(|link| link.role == v::ERASED)))

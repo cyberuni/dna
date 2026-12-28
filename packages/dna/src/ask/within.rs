@@ -7,8 +7,8 @@
 
 use super::{
     before::judge_of_views,
-    schema::is_view,
     inside::{any, as_it_is_now, brings_in, changes_by, is_seen_by, key, reached_from, EntriesOf, Keys, Looked, Whole},
+    schema::is_view,
     Network, Reader, Refusal,
 };
 use crate::datum::{vocabulary as v, Datum, Id, Kind};
@@ -903,6 +903,27 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         Ok(newest)
     }
 
+    /// The first of the things that this fits, the newest first, before one. It is asked of each thing that the view leads to
+    /// itself, and of each one that can be seen in it though the view does not lead to it. Each is asked once.
+    pub(super) fn newest_that(
+        &self,
+        before: Option<Id>,
+        most: usize,
+        fits: impl Fn(Id) -> Result<bool, Refusal>,
+    ) -> Result<Vec<Id>, Refusal> {
+        let end = self.whole.dates.end();
+        let end = before.map_or(end, |before| before.min(end));
+        let mut walk = Walk::with(self, end, most, true)?;
+        let mut found = vec![];
+        while found.len() < most {
+            let Some(id) = walk.next()? else { break };
+            if fits(id)? {
+                found.push(id);
+            }
+        }
+        Ok(found)
+    }
+
     /// Whether the view leads to this thing itself, and to no newer one that it was merged with.
     fn is_the_one_given(&self, id: Id) -> Result<bool, Refusal> {
         let one = self.whole.dates.all_merged(id)?;
@@ -932,10 +953,18 @@ struct Walk<'i, 'n, N: Network + ?Sized> {
     last: Option<Id>,
 }
 
-/// The things of one view, read in parts.
+/// Where the things of a stream are read.
+#[derive(Clone, Copy)]
+enum Origin {
+    Entries(EntriesOf),
+    /// What no entry brings in by itself.
+    Apart,
+}
+
+/// The things of one view, or of another place, read in parts.
 struct Stream {
     /// `None` for what is all read.
-    view: Option<EntriesOf>,
+    from: Option<Origin>,
     /// The newest last.
     read: Vec<Id>,
     before: Id,
@@ -944,6 +973,11 @@ struct Stream {
 
 impl<'i, 'n, N: Network + ?Sized> Walk<'i, 'n, N> {
     fn new(inside: &'i Inside<'n, N>, end: Id, most: usize) -> Result<Self, Refusal> {
+        Walk::with(inside, end, most, false)
+    }
+
+    /// The same, also with what no entry brings in by itself.
+    fn with(inside: &'i Inside<'n, N>, end: Id, most: usize, with_apart: bool) -> Result<Self, Refusal> {
         let on_lists = inside.on_lists()?;
         let told = inside.leads[0].parts.iter().chain(inside.given.keys());
         let told = told.chain(on_lists.ever.keys()).chain(on_lists.by_others.keys());
@@ -952,13 +986,14 @@ impl<'i, 'n, N: Network + ?Sized> Walk<'i, 'n, N> {
         // Few of the first ones of many views are among the newest of all.
         let at_once = (most / inside.views.len()).clamp(1, 32);
         let mut streams = vec![Stream {
-            view: None,
+            from: None,
             read: told,
             before: end,
             at_once,
         }];
-        streams.extend(inside.views.keys().map(|view| Stream {
-            view: Some(*view),
+        let from = inside.views.keys().map(|view| Origin::Entries(*view));
+        streams.extend(from.chain(with_apart.then_some(Origin::Apart)).map(|from| Stream {
+            from: Some(from),
             read: vec![],
             before: end,
             at_once,
@@ -978,13 +1013,18 @@ impl<'i, 'n, N: Network + ?Sized> Walk<'i, 'n, N> {
     /// Takes the next one of a stream, if there is one.
     fn go_on(&mut self, at: usize) -> Result<(), Refusal> {
         let stream = &mut self.streams[at];
-        if let (true, Some(view)) = (stream.read.is_empty(), stream.view) {
+        if let (true, Some(from)) = (stream.read.is_empty(), stream.from) {
             let network = self.inside.whole.dates.network();
-            stream.read = network.newest_in(view, self.inside.at.for_history, stream.before, stream.at_once)?;
+            stream.read = match from {
+                Origin::Entries(of) => {
+                    network.newest_in(of, self.inside.at.for_history, stream.before, stream.at_once)?
+                }
+                Origin::Apart => network.newest_apart(stream.before, stream.at_once)?,
+            };
             stream.read.reverse();
             match stream.read.first() {
                 Some(last) if stream.read.len() == stream.at_once => stream.before = *last,
-                _ => stream.view = None,
+                _ => stream.from = None,
             }
             stream.at_once = (stream.at_once * 4).min(AT_ONCE);
         }

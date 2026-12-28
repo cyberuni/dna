@@ -7,7 +7,9 @@ use super::{number, packed, stored::stored, Sqlite};
 use crate::{
     ask::{
         inside::{brought_by, replaced_in, rests, EntriesOf, Keys, KeysOf, Said},
-        name_of_view, view_made_by, Network, Refusal,
+        name_of_view,
+        newest::can_list_apart,
+        view_made_by, Network, Refusal,
     },
     capture::Written,
     datum::{vocabulary as v, Datum, Id, Link},
@@ -97,7 +99,11 @@ impl Sqlite {
         for one in found.keys().copied().collect::<BTreeSet<Id>>() {
             let own = match one.is_vocabulary() {
                 true => None,
-                false => self.recording(one)?.map(|recording| self.entries_of(&recording)).transpose()?.flatten(),
+                false => self
+                    .recording(one)?
+                    .map(|recording| self.entries_of(&recording))
+                    .transpose()?
+                    .flatten(),
             };
             let links = &found[&one];
             let before: Vec<&Said> = replaced_in(links).filter_map(|old| known.get(&old)).collect();
@@ -122,6 +128,9 @@ impl Sqlite {
 
     /// Notes what the entries of a capture bring in. All its datums have to be written, because one can name a later one.
     pub(super) fn bring(&self, written: &Written) -> Result<(), Refusal> {
+        for datum in written.datums.iter().filter(|datum| can_list_apart(&datum.links)) {
+            self.keep_apart(datum.id)?;
+        }
         // Facts of one capture are mostly about the same few things.
         let mut known: HashMap<Id, Option<Keys>> = HashMap::new();
         let mut keys_of = |id: Id| {
@@ -159,13 +168,7 @@ impl Sqlite {
         Ok(())
     }
 
-    pub(super) fn keep_row(
-        &self,
-        of: EntriesOf,
-        thing: Id,
-        entry: Id,
-        only_for_history: bool,
-    ) -> Result<(), Refusal> {
+    pub(super) fn keep_row(&self, of: EntriesOf, thing: Id, entry: Id, only_for_history: bool) -> Result<(), Refusal> {
         let (keep, way_back) = match of {
             EntriesOf::View(_) => (
                 "insert into brought values (?, ?, ?, ?)",

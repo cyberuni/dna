@@ -2,7 +2,13 @@
 
 mod bringing;
 
-use crate::ask::{inside::EntriesOf, newest::is_for_itself, search::is_equal, words::caseless, Made};
+use crate::ask::{
+    inside::EntriesOf,
+    newest::{is_for_itself, listed_apart},
+    search::is_equal,
+    words::caseless,
+    Made,
+};
 use crate::{
     ask::{Network, Proposed, Refusal, Toward, Words},
     capture::{prepare, Capture, CaptureRefusal, Written},
@@ -342,7 +348,19 @@ impl Network for Memory {
         Ok(found)
     }
 
-    fn sources(&self, of: EntriesOf, thing: Id, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+    fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        let all: BTreeSet<Id> = self.datums.values().flat_map(listed_apart).collect();
+        Ok(all.range(..before).rev().take(most).copied().collect())
+    }
+
+    fn sources(
+        &self,
+        of: EntriesOf,
+        thing: Id,
+        for_history: bool,
+        before: Id,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
         self.held(|held| held.sources(of, thing, for_history, before, most))
     }
 

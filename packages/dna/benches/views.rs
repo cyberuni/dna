@@ -384,7 +384,8 @@ fn settings(asked: Asked) -> Settings {
         recorded_by: asked.recorded_by,
         world_time: asked.world_time,
         scopes: vec![asked.scope],
-        whose: Whose::Every,
+        is_whole: true,
+        only: None,
         now: START + 1_000_000_000,
     }
 }

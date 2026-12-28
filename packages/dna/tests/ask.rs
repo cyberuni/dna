@@ -40,6 +40,7 @@ impl World {
         let capture = Capture {
             datums,
             by: Some(who.into()),
+            view: Some(self.view),
             ..Default::default()
         };
         self.store.capture(&capture, self.now).unwrap().ids()
@@ -235,7 +236,7 @@ fn a_later_fact_ends_an_earlier_one_from_the_same_source() {
 }
 
 #[test]
-fn only_the_included_count_and_nobody_includes_themselves() {
+fn whoever_recorded_it_an_answer_gives_what_holds_and_names_only_leave_out() {
     let mut w = World::new();
     let (ann, age, eve) = (w.named("ann"), w.named("age"), w.named("eve"));
     let fact = w.put(NewDatum::fact(ann, age).with(31));
@@ -246,20 +247,15 @@ fn only_the_included_count_and_nobody_includes_themselves() {
             NewDatum::new().link(v::WITHDRAWS, fact),
         ],
     )[0];
-    let view = w.view;
-    let admit = NewDatum::new().link(v::VIEW, view).link(v::INCLUDES, eve);
-    w.by(eve, vec![admit.clone()]);
-    assert_eq!(one(&w.ask(), ann, age), [fact], "R208, R18");
-    let every = w.with(|s| s.whose = Whose::Every).unwrap();
+    assert_eq!(one(&w.ask(), ann, age), [lie], "R208: nobody included her");
+    let every = w.with(|s| s.is_whole = true).unwrap();
     assert_eq!(one(&every, ann, age), [lie], "R240");
-    let only = w.with(|s| s.whose = Whose::Only(vec![eve])).unwrap();
+    let only = w.with(|s| s.only = Some(vec![eve])).unwrap();
     assert_eq!(one(&only, ann, age), [lie], "R239");
-    let added = w.put(admit);
-    assert_eq!(one(&w.ask(), ann, age), [lie], "R241: her earlier datums count too");
-    let before = w.with(|s| s.recorded_by = Some(RecordedBy::Datum(lie))).unwrap();
-    assert_eq!(one(&before, ann, age), [fact], "R231, R286: she was not included then");
-    w.put(NewDatum::new().link(v::WITHDRAWS, added));
-    assert_eq!(one(&w.ask(), ann, age), [fact], "R241");
+    let only = w.with(|s| s.only = Some(vec![w.me])).unwrap();
+    assert_eq!(one(&only, ann, age), [], "R239: what she replaced does not come back");
+    let before = w.with(|s| s.recorded_by = Some(RecordedBy::Datum(fact))).unwrap();
+    assert_eq!(one(&before, ann, age), [fact], "R231, R286");
 }
 
 #[test]
@@ -472,6 +468,7 @@ fn what_is_refused() {
                 &Capture {
                     datums,
                     by,
+                    view: Some(w.view),
                     ..Default::default()
                 },
                 NOW,
@@ -504,7 +501,6 @@ fn what_is_refused() {
         ..Default::default()
     };
     assert_eq!(again.capture(&w.store), Err(CaptureRefusal::NameInUse(w.view)), "R15");
-    assert_eq!(runner(&w.store).unwrap(), Some(w.me), "R20");
 }
 
 #[test]
@@ -973,6 +969,7 @@ fn a_replacement_may_name_its_own_source() {
             datums: vec![datum],
             by: Some(w.me.into()),
             from: Some(source.into()),
+            view: Some(w.view),
             ..Default::default()
         };
         w.store.capture(&capture, w.now).unwrap().ids()[0]
@@ -1028,13 +1025,10 @@ fn each_view_reads_with_its_own_schema() {
     assert_eq!(one(&w.ask(), ann, job), [jobs[1]], "R13, R17");
     let in_log = w.with(|s| s.view = Some(log)).unwrap();
     assert_eq!(one(&in_log, ann, job), jobs, "R13");
-    // Bob is not included, so his change of the schema is kept and has no effect.
+    // Whoever changes the schema, it has its effect.
     let change = NewDatum::new().link(v::READS, job).link(v::BY_RULE, v::EVERY);
     let change = change.link(v::VIEW, w.view);
-    let kept = w.by(bob, vec![change.clone()])[0];
-    assert!(w.store.find(kept).unwrap().is_some(), "R18");
-    assert_eq!(one(&w.ask(), ann, job), [jobs[1]], "R18");
-    w.put(change);
+    w.by(bob, vec![change]);
     assert_eq!(one(&w.ask(), ann, job), jobs, "R18");
     // Every part of a schema is a datum with its recording.
     let parts = w.store.attached(log, Some(v::VIEW)).unwrap();
@@ -1042,13 +1036,8 @@ fn each_view_reads_with_its_own_schema() {
     for (_, part) in parts {
         assert_eq!(w.store.recording(part).unwrap().unwrap().by, w.me, "R19");
     }
-    w.part(NewDatum::new().link(v::INCLUDES, bob));
     let his = w.by(bob, vec![NewDatum::fact(ann, job).with("king")])[0];
-    assert_eq!(
-        one(&w.ask(), ann, job),
-        [jobs[0], jobs[1], his],
-        "R12: one included since"
-    );
+    assert_eq!(one(&w.ask(), ann, job), [jobs[0], jobs[1], his], "R12");
 }
 
 #[test]
@@ -1474,17 +1463,15 @@ fn a_removal_ends_a_fact_from_its_start_on() {
 }
 
 #[test]
-fn a_removal_counts_by_who_captured_it_and_stays_through_a_correction() {
+fn a_removal_counts_whoever_captured_it_and_stays_through_a_correction() {
     let mut w = World::new();
     let [ann, job, ..] = people(&mut w);
     let bob = w.named("bob");
     let nurse = w.put(beside(ann, job, "nurse"));
     w.by(bob, vec![removes(nurse)]);
-    assert_eq!(one(&w.ask(), ann, job), [nurse], "R1032");
-    let every = w.with(|s| s.whose = Whose::Every).unwrap();
-    assert_eq!(one(&every, ann, job), [], "R1032");
-    w.part(NewDatum::new().link(v::INCLUDES, bob));
     assert_eq!(one(&w.ask(), ann, job), [], "R1032");
+    let every = w.with(|s| s.is_whole = true).unwrap();
+    assert_eq!(one(&every, ann, job), [], "R1032");
     // The right words of a fact that is gone do not bring it back.
     let fixed = w.put(NewDatum::fact(ann, job).with("a nurse").link(v::REPLACES, nurse));
     assert_eq!(one(&w.ask(), ann, job), [], "R1032");
@@ -1502,6 +1489,7 @@ fn a_removal_counts_by_who_captured_it_and_stays_through_a_correction() {
     let capture = Capture {
         datums: vec![beside(ann, job, "x"), NewDatum::new().link(v::REMOVES, Ref::New(0))],
         by: Some(w.me.into()),
+        view: Some(w.view),
         ..Default::default()
     };
     let refused = w.store.capture(&capture, w.now);

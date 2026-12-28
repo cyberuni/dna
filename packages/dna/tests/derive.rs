@@ -54,6 +54,7 @@ impl World {
         let capture = Capture {
             datums,
             by: Some(who.into()),
+            view: Some(self.view),
             ..Default::default()
         };
         self.now += 1_000_000;
@@ -130,7 +131,6 @@ impl World {
             why: None,
             what: Default::default(),
             view: None,
-            recorded_in: None,
         };
         self.now += 1_000_000;
         self.store.erase(&request, self.now).unwrap();
@@ -558,26 +558,35 @@ fn what_an_answer_rests_on_passes_on_its_state() {
 }
 
 #[test]
-fn only_authors_that_count_change_a_report() {
+fn whoever_recorded_it_changes_a_report() {
     let mut w = World::new();
     let (ann, age, stranger) = (w.named("ann"), w.named("age"), w.named("stranger"));
     let fact = w.fact(ann, age, 30);
     let answers = [w.answer(&[fact]), w.answer(&[ann])];
     w.by(stranger, vec![NewDatum::new().link(v::WITHDRAWS, fact)]);
-    assert_eq!(answers.map(|answer| w.state(answer)), [Fresh, Fresh], "R813");
-    let every = w.report_with(answers[0], |s| s.whose = Whose::Every).unwrap();
+    assert_eq!(answers.map(|answer| w.state(answer)), [Stale, Stale], "R813");
+    let every = w.report_with(answers[0], |s| s.is_whole = true).unwrap();
     assert_eq!(every.state, Stale, "R813");
 
     let claim = w.by(stranger, vec![NewDatum::fact(ann, age).with(99)])[0];
     let on_claim = w.answer(&[claim]);
-    assert_eq!(w.why(on_claim), Cause::CannotTell(Why::NotCounted), "R816");
-    let later = w.answer(&[ann]);
-    w.put(NewDatum::new().link(v::VIEW, w.view).link(v::INCLUDES, stranger));
-    assert_eq!(
-        w.state(later),
-        Stale,
-        "R813: what the newly included one said before counts now"
-    );
+    assert_eq!(w.state(on_claim), Fresh, "R816");
+    // It is stale also by what was recorded in another view.
+    let other = NewView {
+        name: "other".into(),
+        by: Some(Who::Held(stranger)),
+        ..Default::default()
+    };
+    let other = other.capture(&w.store).unwrap();
+    let other = w.store.capture(&other, w.now).unwrap().recording.view;
+    let capture = Capture {
+        datums: vec![NewDatum::fact(ann, age).with(98).link(v::REPLACES, claim)],
+        by: Some(stranger.into()),
+        view: other,
+        ..Default::default()
+    };
+    w.store.capture(&capture, w.now).unwrap();
+    assert_eq!(w.state(on_claim), Stale, "R813");
 }
 
 #[test]
@@ -587,9 +596,7 @@ fn a_reading_is_looked_at_and_not_only_what_it_reads() {
     w.fact(ann, home, 1);
     let theirs = w.by(bot, vec![read(ann).link(v::PART, home)])[0];
     let on_theirs = w.answer(&[theirs]);
-    assert_eq!(w.why(on_theirs), Cause::CannotTell(Why::NotCounted), "R816");
-    let heard = w.report_with(on_theirs, |asked| asked.whose = Whose::Every).unwrap();
-    assert_eq!(heard.state, Fresh, "R816: its author counts for this question");
+    assert_eq!(w.state(on_theirs), Fresh, "R816");
 
     let mine = w.put(read(ann).link(v::PART, home).with("what I read"));
     let on_mine = w.answer(&[mine]);
@@ -597,18 +604,18 @@ fn a_reading_is_looked_at_and_not_only_what_it_reads() {
     w.erase(mine);
     assert_eq!(w.why(on_mine), Cause::Erased, "R803: a reading is a source");
 
-    // What it gives makes the answer stale also when nobody asked about counts its author.
+    // What it gives makes the answer stale, whoever read it.
     w.fact(ann, home, 2);
     assert_eq!(w.state(on_theirs), Stale, "R805, R816");
 }
 
 #[test]
-fn an_erased_source_is_named_also_when_its_author_does_not_count() {
+fn an_erased_source_is_named_whoever_recorded_it() {
     let mut w = World::new();
     let (ann, home, bot) = (w.named("Ann"), w.named("home"), w.named("bot"));
     let claim = w.by(bot, vec![NewDatum::fact(ann, home).with(1)])[0];
     let answer = w.answer(&[claim]);
-    assert_eq!(w.why(answer), Cause::CannotTell(Why::NotCounted), "R816");
+    assert_eq!(w.state(answer), Fresh, "R816");
     w.erase(claim);
     assert_eq!(w.why(answer), Cause::Erased, "R803, R816: something makes it stale");
 }

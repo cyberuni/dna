@@ -120,7 +120,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         self.whoever_matches(id, named, corrected_too, scope, found)
     }
 
-    /// The same whoever recorded it, and also when it is not seen.
+    /// The same whoever recorded it by the moment, and also when it is not seen.
     pub(super) fn whoever_matches(
         &self,
         id: Id,
@@ -129,6 +129,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         scope: Option<Id>,
         found: &mut Vec<Match>,
     ) -> Result<bool, Refusal> {
+        if !self.is_recorded(id)? {
+            return Ok(false);
+        }
         let corrected = self.is_corrected(id)?;
         if (corrected && !corrected_too) || !self.is_about(id, scope)? {
             return Ok(false);

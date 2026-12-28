@@ -1,14 +1,14 @@
 //! Which datums count, which are corrected, and which hold. Everything else asked is built on these.
 
 use super::{
+    before::judge_of_views,
     inside::Looked,
     line::{Beside, Lines},
     moment,
     replaced::Taken,
+    schema::is_view,
     state::{FieldState, Left, Other},
     within::{AsOf, Inside},
-    before::judge_of_views,
-    schema::is_view,
     Network, Only, RecordedBy, Refusal, Schema, Settings, WorldTime,
 };
 use crate::datum::{vocabulary as v, Content, Datum, Id, Recording};
@@ -398,7 +398,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     pub fn sees(&self) -> Result<Option<&Inside<'n, N>>, Refusal> {
         let Some(view) = self.seeing.view else { return Ok(None) };
         let for_history = self.seeing.is_for_history.get();
-        let place = if for_history { &self.seeing.history } else { &self.seeing.now };
+        let place = if for_history {
+            &self.seeing.history
+        } else {
+            &self.seeing.now
+        };
         let inside = match place.get() {
             Some(inside) => inside,
             None => {
@@ -415,7 +419,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     /// Whether the question names nobody whose records it wants, or this was recorded by one of them (ask#R239).
     pub fn is_wanted(&self, id: Id) -> Result<bool, Refusal> {
         let Some(only) = &self.seeing.only else { return Ok(true) };
-        Ok(self.recording(id)?.is_some_and(|recording| only.contains(&recording.by)))
+        Ok(self
+            .recording(id)?
+            .is_some_and(|recording| only.contains(&recording.by)))
     }
 
     /// Whether an answer gives this for itself: it is shown, and one of those whom the question names recorded it. `by` tells

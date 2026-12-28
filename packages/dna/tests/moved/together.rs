@@ -314,7 +314,6 @@ fn questions_do_not_wait_for_a_slow_one() {
             why: None,
             fields: vec![],
             view: None,
-            recorded_in: None,
             what: What::Content,
         };
         assert!(

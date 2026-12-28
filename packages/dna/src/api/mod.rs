@@ -16,8 +16,8 @@ pub use request::Request;
 use crate::{
     ask::{
         moment, newest, person, Aliased, Condition, FoundIn, Is, Listing, Made, Match, Member, Network, Only, Others,
-        Place, Reader, Reading, Refusal, Said, Search, Settings, Toward, Way, Which, Words, WorldTime,
-        MOST_SCOPES, TAKEN_OVER,
+        Place, Reader, Reading, Refusal, Said, Search, Settings, Toward, Way, Which, Words, WorldTime, MOST_SCOPES,
+        TAKEN_OVER,
     },
     capture::{
         is_removed_view, views, views_there, Capture, Edit, Edited, Meaning, NewDatum, Question, Ref, RemoveRefusal,
@@ -172,15 +172,18 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
         }
         Request::Remove(asked) if !asked.only_tell => remove(store, asked, now),
         Request::NewView(asked) => {
-            let capture = people::to_new_view(store, asked, now)?;
-            let capture = capture
-                .capture(store)
-                .map_err(|refusal| people::name_taken(store, refusal))?;
-            let written = store.capture(&capture, now)?;
+            let captures = people::to_new_view(store, asked, now)?;
+            // Nothing comes between these, so what the first one is written as is known, and the others name it.
+            let mut done = store.capture_all(&captures, now).into_iter();
+            let written = done.next().ok_or_else(Failure::no_author)??;
+            for more in done {
+                more?;
+            }
+            let capture = &captures[0];
             let names = Names::of(store)?;
             let (view, by) = (names.text(written.ids()[0]), names.text(written.recording.by));
             let mut told = json!({ "view": view, "by": by, "point": names.text(written.recording.id) });
-            let made = people::new_ones(&written, &capture);
+            let made = people::new_ones(&written, capture);
             if !made.is_empty() {
                 told["new"] = names.texts(&made).into();
             }
@@ -275,6 +278,10 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
     let (removing, settings) = planned?;
     let written = store.capture(&removing.capture, now)?;
     let names = Names::of(store)?;
+    let settings = Settings {
+        is_whole: settings.view.is_none(),
+        ..settings
+    };
     let reader = Reader::new(&*store, &settings)?;
     let removal = written.ids()[0];
     let (mut gone, mut back, mut still, mut leads) = (vec![], vec![], Map::new(), vec![]);
@@ -348,9 +355,9 @@ pub fn to_copy(store: &dyn Store, asked: &AskedCopy) -> Result<copy::Request, Fa
 
 /// What an erasure is asked to take.
 fn to_erasure(names: &Names<'_>, asked: &AskedErase) -> Result<forget::Request, Failure> {
-    // What is fixed is looked up also when the request names another view, as for a capture (capture#R1252).
     let named = names.view(asked.view.as_deref())?;
-    let fixed = names.view(asked.fixed_view.as_deref())?;
+    // The fixed one decides nothing here, so it need not be a view (capture#R1253).
+    let fixed = names.view(asked.fixed_view.as_deref()).ok().flatten();
     Ok(forget::Request {
         datums: asked.datums.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
         fields: asked.fields.iter().map(|id| names.id(id)).collect::<Result<_, _>>()?,
@@ -930,11 +937,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             }
             told
         }
-        Request::Named {
-            name,
-            any_case,
-            asked,
-        } => {
+        Request::Named { name, any_case, asked } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
             let found = reader.by_name_as(name, *any_case)?;
             let told = json!({ "datums": names.texts(&found) });

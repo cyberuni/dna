@@ -279,11 +279,7 @@ impl Maker {
                     0 => self.some_view(),
                     _ => self.anything(count),
                 };
-                let role = if self.dice.chance(3) {
-                    v::EXCLUDES
-                } else {
-                    v::INCLUDES
-                };
+                let role = if self.dice.chance(3) { v::EXCLUDES } else { v::INCLUDES };
                 let mut said = vec![(v::VIEW, self.some_view()), (role, what)];
                 if self.dice.chance(5) {
                     said.push((v::VIEW, self.some_view()));
@@ -425,11 +421,7 @@ impl Maker {
         };
         let picked = if is_view { self.some_view() } else { self.some_thing() };
         let To::There(what) = picked else { return };
-        let role = if self.dice.chance(4) {
-            v::EXCLUDES
-        } else {
-            v::INCLUDES
-        };
+        let role = if self.dice.chance(4) { v::EXCLUDES } else { v::INCLUDES };
         say(self, None, &[(v::VIEW, view), (role, what)]);
         let joins = |to: At| match is_view {
             true => [(v::VIEW, to), (v::INCLUDES, who)],

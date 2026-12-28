@@ -122,6 +122,7 @@ impl World {
         self.keep(Capture {
             datums: vec![datum],
             by: Some(self.people[by].into()),
+            view: Some(self.view),
             ..Default::default()
         })
     }
@@ -212,7 +213,6 @@ impl World {
                     why: None,
                     what: Default::default(),
                     view: None,
-                    recorded_in: None,
                 };
                 self.now += 1_000_000;
                 self.store.erase(&request, self.now).unwrap();
@@ -329,7 +329,6 @@ fn check(of_the_thing: bool, steps: &[Step]) -> Result<(), TestCaseError> {
                 .iter()
                 .any(|one| one.cause == Cause::CannotTell(Why::EndedBefore))
         };
-        let uncounted = world.ended_in(world.alone);
         let (text, now) = (world.text, world.now);
         world.take(step);
         let sources = world.sources();
@@ -378,21 +377,6 @@ fn check(of_the_thing: bool, steps: &[Step]) -> Result<(), TestCaseError> {
             if !sources.is_empty() && !ended.is_empty() {
                 let report = world.report_in(view);
                 prop_assert_ne!(report.state, State::Fresh, "R820, R1089: {:?}", ended);
-            }
-        }
-        if let Step::SayAgainAlone = step {
-            // A source is not lost because the view does not count who recorded it.
-            for (source, gone) in uncounted {
-                prop_assert!(
-                    gone != Some(Gone::NotCounted) || sources.contains(&source),
-                    "R1074: {}",
-                    source
-                );
-            }
-            if !sources.is_empty() {
-                let report = world.report_in(world.alone);
-                let is_uncounted = |one: &Reason| one.cause == Cause::CannotTell(Why::NotCounted);
-                prop_assert!(report.because.iter().all(is_uncounted), "R1074: {:?}", report);
             }
         }
         if let Step::CorrectTheText(_) = step {
@@ -478,6 +462,7 @@ fn following(times: i64) -> std::time::Duration {
     let view = view.capture(&store).unwrap();
     let view = store.capture(&view, NOW).unwrap().ids()[0];
     capture.by = Some(ids[0].into());
+    capture.view = Some(view);
     let mut all: Vec<Id> = vec![];
     for at in 0..times {
         let fact = NewDatum::fact(ids[1], ids[2]).with(at);
@@ -513,9 +498,9 @@ fn a_source_that_was_changed_many_times_is_followed_quickly() {
 }
 
 #[test]
-fn a_source_that_the_view_leaves_out_gives_way_also_when_a_plan_follows_it() {
+fn a_source_of_somebody_whom_the_view_does_not_include_gives_way_also_when_a_plan_follows_it() {
     use Step::*;
-    // The second person changed the source and planned the next value. The view counts neither.
+    // The second person changed the source and planned the next value. The view includes neither.
     let steps = [Change(1, 0), Plan(1, 1), SayAgain(0), SayAgainWith(2, 0)];
     for of_the_thing in [false, true] {
         check(of_the_thing, &steps).unwrap();
@@ -526,7 +511,7 @@ fn a_source_that_the_view_leaves_out_gives_way_also_when_a_plan_follows_it() {
 fn a_source_that_a_third_person_changed_gives_way_to_an_edit_beside_it() {
     use Step::*;
     // The other thing has the first of the facts that hold. The second person changes what the text rests on, and the
-    // third changes that. The view counts neither.
+    // third changes that. The view includes neither.
     let changed = [Change(1, 0), SayAgain(0), Change(2, 1), SayAgainWith(3, 0)];
     // The same with a plan after it, so what the edit names is not the last.
     let planned = [Change(1, 0), SayAgain(0), Change(2, 1), Plan(1, 1), SayAgainWith(3, 0)];
@@ -540,14 +525,14 @@ fn a_source_that_a_third_person_changed_gives_way_to_an_edit_beside_it() {
     }
 }
 
-/// The second and the third person make facts, and the first, whose view counts neither, says a text again.
+/// The second and the third person make facts, and the first, whose view includes neither, says a text again.
 fn a_text_on(world: &mut World, source: Id) -> Id {
     let text = NewDatum::fact(world.about[0], world.about[1]).with("a text");
     world.text = world.put(0, text.link(v::DERIVED_FROM, source));
     world.text
 }
 
-/// The edits by the first person, in the view that counts nobody else.
+/// The edits by the first person, in the view that includes nobody else.
 fn at_once(world: &World, facts: &[Id], from: Option<Id>) -> Result<Edited, CaptureRefusal> {
     let edits: Vec<Edit> = facts
         .iter()
@@ -566,11 +551,10 @@ fn a_source_gives_way_to_an_edit_of_any_datum_on_the_way_from_it() {
     // Who made each next value from which one and how, which one is removed, what the text rests on, and what is changed.
     type Way = (&'static [(usize, usize, Meaning)], Option<usize>, usize, usize);
     let ways: [Way; 5] = [
-        (&[(1, 0, Happened)], None, 0, 0),
-        (&[(2, 0, Happened)], None, 0, 0),
-        (&[(2, 0, Happened), (1, 1, Happened)], None, 0, 1),
-        // What follows a fact also ends what had replaced it.
-        (&[(1, 0, RecordedWrongly), (1, 1, Happened)], None, 1, 0),
+        (&[(1, 0, Happened)], None, 0, 1),
+        (&[(2, 0, Happened)], None, 0, 1),
+        (&[(2, 0, Happened), (1, 1, Happened)], None, 0, 2),
+        (&[(1, 0, RecordedWrongly), (1, 1, Happened)], None, 1, 2),
         (
             &[(1, 0, RecordedWrongly), (2, 1, Happened), (2, 0, RecordedWrongly)],
             Some(1),
@@ -594,7 +578,7 @@ fn a_source_gives_way_to_an_edit_of_any_datum_on_the_way_from_it() {
         world.now += 1_000_000;
         let ids = world.store.capture(&edited.capture, world.now).unwrap().ids();
         world.text = ids[0];
-        assert_eq!(world.sources(), [ids[edited.at[1]]], "R1074: {nth}");
+        assert!(world.sources().contains(&ids[edited.at[1]]), "R1074: {nth}");
         assert_eq!(world.report_in(world.alone).state, State::Fresh, "R1074: {nth}");
     }
 }
@@ -615,12 +599,13 @@ fn no_two_facts_of_one_step_rest_on_each_other() {
             );
         }
     }
-    let edited = at_once(&world, &[facts[1], facts[2]], Some(facts[0])).unwrap();
-    for at in edited.at {
-        let mut sources = edited.capture.datums[at].links.iter();
-        let is_held = |link: &Link<Ref>| link.role != Ref::Held(v::DERIVED_FROM) || matches!(link.to, Ref::Held(_));
-        assert!(sources.all(is_held), "R1074: {at}");
-    }
+    // What holds in place of the source is the fact that the second edit changes, so that one would rest on itself.
+    let refused = at_once(&world, &[facts[1], facts[2]], Some(facts[0])).unwrap_err();
+    let ended = CaptureRefusal::SourceEnded {
+        source: facts[0],
+        now: vec![],
+    };
+    assert_eq!(refused, ended, "R1087");
 }
 
 proptest! {

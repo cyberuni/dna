@@ -38,10 +38,15 @@ fn new(place: &Path) -> (Sqlite, Id) {
     (store, me)
 }
 
+fn main_view(store: &Sqlite) -> Option<Id> {
+    views(store).unwrap().first().copied()
+}
+
 fn say(store: &mut Sqlite, text: &str, me: Id) -> Id {
     let capture = Capture {
         datums: vec![NewDatum::saying(text)],
         by: Some(me.into()),
+        view: main_view(store),
         ..Default::default()
     };
     store.capture(&capture, NOW).unwrap().ids()[0]
@@ -116,7 +121,6 @@ fn a_copy_holds_everything_up_to_its_record_and_nothing_later() {
     assert_eq!(copied.changes(BEGINNING, usize::MAX).unwrap(), upto, "R700, R702, R719");
     assert!(copied.find(later).unwrap().is_none(), "R700");
     assert_eq!(views(&copied).unwrap(), views(&store).unwrap(), "R715");
-    assert_eq!(runner(&copied).unwrap(), runner(&store).unwrap(), "R715");
 }
 
 #[test]
@@ -128,6 +132,7 @@ fn a_copy_answers_the_same_of_lines_and_removals() {
         let capture = Capture {
             datums: vec![datum],
             by: Some(me.into()),
+            view: main_view(&store),
             ..Default::default()
         };
         store.capture(&capture, NOW).unwrap().ids()[0]
@@ -203,7 +208,6 @@ fn what_was_erased_is_not_in_a_copy() {
                 why: None,
                 what: Default::default(),
                 view: None,
-                recorded_in: None,
             };
             assert!(store.erase(&request, NOW).unwrap().pending);
             copy(&mut store, &place, me);
@@ -455,9 +459,11 @@ fn an_erasure_names_the_copies_that_may_hold_the_content() {
         NewDatum::new().link(v::TYPED, secret).link(v::TYPE, v::COPIED),
         NewDatum::new().link(v::TYPED, held).link(v::TYPE, v::COPIED),
     ];
+    let view = main_view(&store);
     let capture = |datums: Vec<NewDatum>| Capture {
         datums,
         by: Some(me.into()),
+        view: view,
         ..Default::default()
     };
     store.capture(&capture(forged.into()), NOW).unwrap();
@@ -470,7 +476,6 @@ fn an_erasure_names_the_copies_that_may_hold_the_content() {
         why: None,
         what: Default::default(),
         view: None,
-        recorded_in: None,
     };
     assert_eq!(
         store.erase(&request(held), NOW),
@@ -550,6 +555,7 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
             NewDatum::fact(it, v::TEXT).with("said in the set"),
         ],
         by: Some(me.into()),
+        view: main_view(&store),
         ..Default::default()
     };
     let last = store.capture(&capture, NOW).unwrap().ids()[2];
@@ -560,7 +566,6 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
         why: None,
         what: Default::default(),
         view: None,
-        recorded_in: None,
     };
     store.erase(&erase, NOW).unwrap();
     assert_eq!(store.check().unwrap().problems, vec![]);

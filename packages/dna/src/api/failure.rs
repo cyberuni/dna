@@ -157,6 +157,11 @@ impl From<Refusal> for Failure {
                 "no-view",
                 "no view is named: give `view`, or on the command line --view or DNA_VIEW",
             ),
+            Refusal::NotAView(view) if view == v::ERASURES => Failure::about(
+                "built-in-view",
+                "the view of erasures, {}, is built in and only read. DNA records each erasure there, and nothing else is",
+                &[view],
+            ),
             Refusal::NotAView(id) => Failure::about("not-a-view", "{} is not a view", &[id]),
             Refusal::NotYetAView(id) => Failure::about("not-a-view-yet", "{} was not set up yet at that moment", &[id]),
             Refusal::NotAMember(id) => Failure::about("not-a-member", "{} never was a member of this set", &[id]),
@@ -376,7 +381,9 @@ impl From<FreshRefusal> for Failure {
 impl From<EraseRefusal> for Failure {
     fn from(refusal: EraseRefusal) -> Self {
         match refusal {
-            EraseRefusal::NotAllowed(id) => Failure::about("not-allowed", "nobody may erase {}, because DNA wrote it", &[id]),
+            EraseRefusal::NotAllowed(id) => {
+                Failure::about("not-allowed", "nobody may erase {}, because DNA wrote it", &[id])
+            }
             EraseRefusal::NotHeld(id) => Failure::not_held(id),
             EraseRefusal::Stays(view) => Failure::stays(view, "erased"),
             EraseRefusal::ViewInUse(id) => Failure::about(

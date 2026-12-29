@@ -49,8 +49,13 @@ const ACTIONS: &[&str] = &[
 ];
 
 /// Whether a tool takes content away for good.
-pub fn cannot_be_undone(action: &str) -> bool {
+fn cannot_be_undone(action: &str) -> bool {
     matches!(action, "erase" | "drop")
+}
+
+/// Whether a call only tells what it would do until it says that it is meant (reach#R1283).
+pub fn asks_first(action: &str, request: &Value) -> bool {
+    cannot_be_undone(action) || action == "remove" && !request["recorded_by"].is_null()
 }
 
 pub fn has_author(action: &str) -> bool {
@@ -599,10 +604,15 @@ pub fn all() -> Vec<Value> {
             "Take a thing, a note, a fact, a list or a view away from now on. Nothing is deleted: it is in no search and no \
              list any more, no alias or name leads to it, and its identity still shows it. What links to it stays. The \
              answer has the identity of the removal under `removal`. Give that as `datum` to bring back what it took away. \
-             The first view of a store, such as `general`, is a built-in view and cannot be removed.",
-            &["datum"],
+             The first view of a store, such as `general`, is a built-in view and cannot be removed. With `recorded_by` in \
+             place of `datum`, take back all that one person recorded in the view, but for what somebody else built on. Do so \
+             only when a person asks for it. Without `yes`, nothing is removed then, and the answer tells what would go, what \
+             stays, and what else would change: tell the person that first.",
+            &[],
             json!({
                 "datum": text("The identity of what to remove, or of the removal to take back"),
+                "recorded_by": text("In place of `datum`: the identity of the person whose recordings in the view to take back"),
+                "yes": { "type": "boolean", "description": "With `recorded_by`: remove it. Without this, the answer only tells what would be removed" },
                 "only_tell": { "type": "boolean", "description": "Remove nothing, and answer what would be removed" },
                 "by": by(),
                 "why": text("Why: an identity"),

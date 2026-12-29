@@ -16,6 +16,9 @@ export async function right(error: DnaError) {
 	const [match] = (await ask({ do: 'connecting', connects: [{ to: 'a/1' }], corrected_too: true })).answers
 	const would = await ask({ do: 'remove', datum: 'a/1', only_tell: true, by: 'a/1' })
 	const { removal } = await ask({ do: 'remove', datum: 'a/1', by: 'a/1' })
+	const back = await ask({ do: 'remove', recorded_by: 'a/2', view: 'x', only_tell: true, by: 'a/1' })
+	const taken = await ask({ do: 'remove', recorded_by: 'a/2', view: 'x', by: 'a/1' })
+	if (back.changes[0]?.kind === 'rule') return [taken.removal, back.changes_count, back.goes[0]?.says]
 	if (would.only_told) return [removal, ...would.removes]
 	if (error.cause === 'removed') return match?.datums[0]?.removed_by
 	for await (const change of follow({ after: 'beginning' })) if (change.kind === 'erased') return change.gone
@@ -45,6 +48,8 @@ export async function wrong(error: DnaError) {
 	await ask({ do: 'capture', datums: [] })
 	// @ts-expect-error: what only tells makes no removal
 	;(await ask({ do: 'remove', datum: 'a/1', only_tell: true, by: 'a/1' })).removal
+	// @ts-expect-error: what was removed does not tell what changed
+	;(await ask({ do: 'remove', recorded_by: 'a/2', view: 'x', by: 'a/1' })).changes
 	const { state } = await ask({ do: 'state', thing: 'a/1' })
 	// @ts-expect-error: a part of the answer is misspelled
 	state[0]?.fact

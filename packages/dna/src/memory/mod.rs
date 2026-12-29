@@ -250,6 +250,16 @@ impl Network for Memory {
             .map(|(_, recording)| recording.clone()))
     }
 
+    fn recordings_by(&self, by: &[Id], before: Option<Id>, most: usize) -> Result<Vec<(Recording, Id)>, Refusal> {
+        let earlier = self.recordings.range(..before.unwrap_or(Id::AFTER_ALL)).rev();
+        let found = earlier.filter(|(_, recording)| by.contains(&recording.by)).take(most);
+        let first = |id: Id| {
+            let before = self.recordings.range(..id).next_back();
+            before.map_or(Id::FIRST_MINTED, |(last, _)| last.later(1))
+        };
+        Ok(found.map(|(id, recording)| (recording.clone(), first(*id))).collect())
+    }
+
     fn last(&self) -> Result<Option<Recording>, Refusal> {
         Ok(self.recordings.last_key_value().map(|(_, recording)| recording.clone()))
     }

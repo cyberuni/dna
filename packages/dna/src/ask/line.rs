@@ -224,7 +224,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         for (by, _) in self.followers(id, scope, span.starts, usize::MAX)? {
             for one in self.chain_where(by, |taken| taken.beside)? {
                 let mut is_so = false;
-                for beside in self.held(one)?.all(v::ADDED_BESIDE) {
+                let beside: Vec<Id> = self.held(one)?.all(v::ADDED_BESIDE).collect();
+                for beside in self.with_passed_over(&beside)? {
                     is_so = is_so || self.has_replaced(id, beside)?;
                 }
                 if is_so {
@@ -253,7 +254,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         }
         let (mut beside, mut seen) = (Beside::new(), HashSet::new());
         for one in self.chain_where(from, |taken| taken.beside)? {
-            for to in self.held(one)?.all(v::ADDED_BESIDE) {
+            let all: Vec<Id> = self.held(one)?.all(v::ADDED_BESIDE).collect();
+            for to in self.with_passed_over(&all)? {
                 if seen.insert(to) {
                     beside.entry(self.taken(to)?.first).or_default().push(to);
                 }

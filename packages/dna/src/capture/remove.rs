@@ -1,6 +1,9 @@
 //! Taking away what was recorded, and bringing it back (R1130 to R1139). Nothing is deleted.
 
-use super::{is_removed_view, lasting_among, views, would_be_removed, Capture, CaptureRefusal, NewDatum, Ref};
+use super::{
+    is_removed_view, lasting_among, taking_back::takes_back, views, would_be_removed, Capture, CaptureRefusal,
+    NewDatum, Ref,
+};
 use crate::{
     ask::{Made, Network, Reader, Refusal, Settings, Toward},
     datum::{vocabulary as v, Datum, Id},
@@ -96,8 +99,13 @@ impl Removing {
             false => removes.clone(),
         };
         let mut removal = NewDatum::new();
+        // What was taken back as if it had never been said comes back in the same way (R1339).
+        let is_whole = datum.is_removal() && takes_back(&datum);
         for one in removes {
             removal = removal.link(v::REMOVES, one);
+            if is_whole {
+                removal = removal.link(v::WITHDRAWS, one);
+            }
         }
         let capture = Capture {
             datums: vec![removal.link(v::STARTS_AT, Ref::Recording)],

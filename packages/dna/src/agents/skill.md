@@ -35,7 +35,7 @@ dna field list
 
 `datum search` finds each thing and note that fits all that you give. A word also finds longer words that begin with it. `field=value` finds by a fact: `dna datum search ship owner=@ann`. `--history` also finds what held before.
 
-`dna datum show <thing>` shows all about it. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `dna:name` holds. Letter case matters only when several fit. When a name leads to several, give one an alias with `dna alias add <identity> <alias>`.
+`dna datum show <thing>` shows all about it. A command takes an identity, such as `7f3k9m2q/1042`, an alias, or a name. A name is what the field `dna:name` holds. When a name leads to several, give one an alias with `dna alias add <identity> <alias>`.
 
 ### Record a thing and facts about it
 
@@ -69,7 +69,7 @@ dna datum remove server:web
 dna datum remove <removal>
 ```
 
-It is then in no search and no list, but not deleted. The answer gives the removal: remove that to bring it back. `dna datum erase` deletes for good: only when a person asks. Without `--yes` it says what would go.
+No search or list has it then, but nothing is deleted: remove the removal to bring it back. `--recorded-by <person>` removes all that they recorded in the view, and `dna datum erase` deletes for good: both only when a person asks. Without `--yes` both only tell.
 
 ### Ask about the past
 
@@ -91,7 +91,7 @@ dna fact add item:milk done=true
 dna set show list:groceries --without done=true
 ```
 
-`--without done` leaves out any value. `--history` adds what was on the list before.
+`--without done` leaves out any value.
 
 ### Leave a message
 

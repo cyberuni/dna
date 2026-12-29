@@ -1258,6 +1258,50 @@ fn one_of_the_merged_that_is_seen_only_as_it_is_named_is_not_given() {
     }
 }
 
+/// R1069: the text of an alias of what was removed is a thing in the story in which something is said of it, and there it is found.
+#[test]
+fn a_story_is_named_in_which_the_text_of_an_alias_is_a_thing() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        let world = new_world(store.as_mut());
+        let story = world.stories[0];
+        let mut put = |datum: NewDatum| {
+            let capture = Capture {
+                datums: vec![datum],
+                by: Some(world.people[0].into()),
+                view: Some(world.view),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().ids()[0]
+        };
+        let zeta = put(NewDatum::saying("zeta"));
+        put(NewDatum::new().link(v::ALIAS, zeta).link(v::OF, world.things[0]));
+        put(NewDatum::new().link(v::REMOVES, world.things[0]));
+        // The search begins with the rarest word, which is then zeta. Nothing outside of the story fits it.
+        for thing in [world.things[1], world.things[2]] {
+            put(NewDatum::fact(thing, world.fields[0]).with("cook"));
+        }
+        put(NewDatum::fact(zeta, world.fields[0])
+            .with("cook")
+            .link(v::CLAIMED_IN, story));
+        for (scope, given, also_in) in [(None, vec![], vec![story]), (Some(story), vec![zeta], vec![])] {
+            let mut settings = Settings::of(world.view, NOW);
+            settings.scopes = vec![scope];
+            let asked = Asked {
+                words: Some("zeta cook"),
+                ..Default::default()
+            };
+            let (found, ..) = searched(store.as_ref(), &settings, &asked, Limits::default());
+            let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+            assert_eq!((things, &found[0].also_in), (given, &also_in), "R1069: {scope:?}");
+        }
+    }
+}
+
 /// Nothing in a search may need more room for each step of a chain, or a service would stop.
 #[test]
 fn a_remark_at_the_end_of_a_long_chain_tells_of_its_thing() {

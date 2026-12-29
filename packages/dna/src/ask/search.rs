@@ -639,7 +639,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     fn tells_of(
         &self,
         datum: &Datum,
-        work: &Work,
+        work: &mut Work,
         seen: &mut HashSet<Id>,
         told: &mut Vec<Told>,
     ) -> Result<(), Refusal> {
@@ -699,7 +699,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     fn tells_of_itself(
         &self,
         datum: &Datum,
-        work: &Work,
+        work: &mut Work,
         seen: &mut HashSet<Id>,
         told: &mut Vec<Told>,
     ) -> Result<(), Refusal> {
@@ -722,6 +722,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             }));
         }
         if was_alias && datum.links.is_empty() && !self.is_used_otherwise(id, work.scope)? {
+            for role in self.network.roles(id)?.into_iter().filter(|role| *role != v::ALIAS) {
+                self.note_scopes(&self.attached(id, role)?, work)?;
+            }
             return Ok(());
         }
         if !is_for_itself(datum) {
@@ -747,6 +750,16 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 alias: None,
                 holds: true,
             });
+        } else {
+            self.note_scopes(&self.attached(id, v::SUBJECT)?, work)?;
+        }
+        Ok(())
+    }
+
+    /// Notes the scopes of what is said of a text that is no thing here. In one of these it can be a thing (R1069).
+    fn note_scopes(&self, those: &[Id], work: &mut Work) -> Result<(), Refusal> {
+        for one in those {
+            work.elsewhere.extend(self.scopes_of(*one)?);
         }
         Ok(())
     }

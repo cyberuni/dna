@@ -678,6 +678,46 @@ fn path_of(line: &str) -> Vec<String> {
     steps::read(line, &|_| Some("x".into())).map_or_else(Vec::new, |words| node(&words))
 }
 
+/// The view that a command is done in: the one it names, or that of the environment. A request names its own.
+fn view_of(words: &[String]) -> Option<String> {
+    if node(words).first().is_some_and(|group| group == "do") {
+        let request: Value = words.iter().find_map(|word| serde_json::from_str(word).ok())?;
+        let named = request["view"].as_str().or_else(|| request["asked"]["view"].as_str());
+        return named.map(Into::into);
+    }
+    let mut before = words.iter().take_while(|word| *word != "--");
+    let mut found = None;
+    while let Some(word) = before.next() {
+        match word.strip_prefix("--view") {
+            Some("") => found = before.next().cloned(),
+            Some(value) if value.starts_with('=') => found = Some(value[1..].into()),
+            _ => {}
+        }
+    }
+    found.or_else(setting::named)
+}
+
+/// Whether an offered command names another view than the typed one is done in. What is wrong there is not told, whatever
+/// made the offer (reach#R1318).
+fn is_in_another_view(line: &str, typed: &[String]) -> bool {
+    let words = steps::read(line, &|_| Some("x".into())).unwrap_or_default();
+    let Some(there) = view_of(&words) else { return false };
+    let Some(here) = view_of(typed) else { return true };
+    if there == here {
+        return false;
+    }
+    let store = typed_store(typed).map(PathBuf::from).or_else(|| usual_place().ok());
+    let client = store.and_then(|store| Client::of(&store).ok());
+    let client = client.map(|client| client.on_trial(Trial::within(TRIED_FOR)));
+    let id = |view: &str| {
+        let view = client
+            .as_ref()?
+            .ask(&json!({ "do": "view", "view": view }), Duration::ZERO);
+        view.ok()?["view"].as_str().map(str::to_owned)
+    };
+    id(&there).is_none_or(|there| id(&here) != Some(there))
+}
+
 /// Adds to a refusal what else is wrong: why the typed command was not offered in a mended form (reach#R1318).
 fn tells_the_rest(refused: &mut Value, dropped: &[(String, Value)]) {
     let said = refused["message"].as_str().unwrap_or_default().to_owned();
@@ -717,12 +757,8 @@ fn tells_the_rest(refused: &mut Value, dropped: &[(String, Value)]) {
             all = of_text;
         }
     }
-    for why in &mut all {
-        // It is a sentence of its own here.
-        if let Some(first) = why.get_mut(..1) {
-            first.make_ascii_uppercase();
-        }
-    }
+    // Each stands as it is, since it can begin with an identity or a word of DNA.
+    let all: Vec<String> = all.iter().map(|why| format!("Besides, {why}")).collect();
     if !all.is_empty() {
         refused["message"] = [vec![said], all].concat().join(". ").into();
     }
@@ -870,19 +906,20 @@ fn refuse(
             (refused, ExitCode::FAILURE, steps)
         }
         Stop::Offered(mut refused, next) => {
-            // What is wrong with it in another view is told there.
-            let is_elsewhere = matches!(*next, Told::Elsewhere(..));
             let (steps, mut dropped) = next_steps_that_can_be(*next, words, store, is_wrong);
-            dropped.retain(|(line, _)| path_of(line) == path);
-            if !is_elsewhere && !steps.iter().any(|line| path_of(line) == path) {
+            offers::say_of_offers(&mut refused, !steps.is_empty());
+            dropped.retain(|(line, _)| path_of(line) == path && !is_in_another_view(line, words));
+            if !steps.iter().any(|line| path_of(line) == path) {
                 tells_the_rest(&mut refused, &dropped);
             }
             (refused, ExitCode::FAILURE, steps)
         }
         Stop::Misread(mut refused, next) => {
             let (steps, dropped) = next_steps_that_can_be(*next, words, store, is_wrong);
+            offers::say_of_offers(&mut refused, !steps.is_empty());
             if steps.is_empty() {
-                tells_the_rest(&mut refused, &dropped);
+                let here = dropped.iter().filter(|(line, _)| !is_in_another_view(line, words));
+                tells_the_rest(&mut refused, &here.cloned().collect::<Vec<_>>());
             }
             let steps = match steps.is_empty() && refused["cause"] == "not-understood" {
                 true => help(&dropped),

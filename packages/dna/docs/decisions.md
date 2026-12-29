@@ -1592,6 +1592,11 @@ A question about an earlier day answers afterwards as if Bot had not said it, an
 Alternatives: to leave the fields empty and to count them, which was the first form; to record the earlier values again, which would be said by whoever removes and not by Ada, and would not be undone in one step; to keep what Ben's change follows, which needs no new rule for reading and leaves the cook in the past.
 What would change it: people who want to keep some of what the person changed.
 
+**D285. What was said beside something that was taken back stands beside what that had replaced or followed.** Agent, on 2026-12-28, assumed.
+ask#R1344 says it of what follows such a datum. A change can also be recorded as beside a value that holds then (D147), and when that value was a correction by Bot, the value of Ada comes back without a word that the two stand beside each other. The later one would end it. capture#R1341 says that it is as it was before, so both hold.
+Alternative: only what follows is passed on, as the words of ask#R1344 have it, and a value of Ada that Bot had corrected ends by something that never took its place.
+What would change it: the spec saying otherwise.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

@@ -2050,6 +2050,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Upda
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
 
+The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J305: in which scope a membership makes a list. Updated: text.
+
 ## K87
 
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.

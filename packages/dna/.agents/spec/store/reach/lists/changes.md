@@ -50,6 +50,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Upda
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
 
+The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D294): J273: more is offered as by any other list, also with `--without`. Updated: text.
+
 ## R900
 
 Agent's choice, 2026-12-24 (decisions#D123). What is left on a list is asked for often, and the condition had to be written as JSON.
@@ -99,6 +101,8 @@ The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text
 Review of the switch, 2026-12-27 (decisions#D230): F10: a task that is on the list by another view. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
+The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J270: a place was typed, and nothing was offered for it. Updated: text.
 
 ## R904
 
@@ -176,6 +180,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
 
+The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J272: whether a place beside an item that the view does not show is told. Updated: text.
+
 ## R1366
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
@@ -183,6 +189,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 ## R1367
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J271: `--add` of a name of several, of which one is on the list. Updated: text.
 
 ## R1368
 

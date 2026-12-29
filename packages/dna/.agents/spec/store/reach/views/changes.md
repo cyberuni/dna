@@ -184,6 +184,8 @@ The commands on views, 2026-12-28 (decisions#D261): The kind of each, what inclu
 
 The commands on views, round 1 of the judge, 2026-12-28 (decisions#D266): J231: commands#R1314 says what is offered for a removed view, and commands#R583 which view an offer names. Updated: text.
 
+The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J304: a list with nothing on it is a list too. Updated: text.
+
 ## R1181
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.

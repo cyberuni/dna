@@ -294,6 +294,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Upda
 
 The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
+The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D294): J273: whether `--cursor` is offered with `--without`. Updated: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
@@ -845,3 +847,5 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form with
 ## R1369
 
 The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule for all that is gone, in place of one for each. Added.
+
+The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D291): J274: a verb that a gone group never had; J275: a new name for something that is not there yet. Updated: text.

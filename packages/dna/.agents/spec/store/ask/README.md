@@ -488,7 +488,7 @@ flowchart TD
 
 ### UC54
 
-- **R1360** (assumed) The request `lists` gives each list (store#K86) that is seen in the view, is not removed, and is not corrected, the one recorded last first (K25), and of those that are merged one, as R1039 says for the newest things. Without a view it looks at the whole store. Each comes with its name, who recorded it and when, and `items`, how many things a question for its members in no scope would give (R243, R248), counted to 1,000. When there are more, the answer says that it did not count them all. The lists are given in parts, 100 when no number is asked for. R270 to R274 hold for these parts, in this order and with lists in place of matches (E932, E933, E234).
+- **R1360** (assumed) The request `lists` gives each list (store#K86) that is seen in the view, is not removed, and is not corrected, the one recorded last first (K25), and of those that are merged one, the one that R1039 would give, also when only another of them is a list. Without a view it looks at the whole store. Each comes with its name, who recorded it and when, and `items`, how many things a question for its members in no scope would give (R243, R248), counted to 1,000. When there are more, the answer says that it did not count them all. The lists are given in parts, 100 when no number is asked for. R270 to R274 hold for these parts, in this order and with lists in place of matches (E932, E933, E234).
   <!-- ail sdd.from: UC54; sdd.decided-by: decisions#D292 -->
 
 ### UC10

@@ -1107,6 +1107,9 @@ fn a_service_whose_store_was_deleted_goes_on_and_leaves_the_log() {
         place.dna("a/x.dna", &["service", "stop"]).unwrap();
         ends(service);
         assert_eq!(place.log("a/x.dna"), log);
+        let shown = place.shown("a/x.dna", &["service"]);
+        assert_eq!(shown.contains("but its log is"), holds_captures, "R1373: {shown}");
+        assert_eq!(shown.contains("service start"), !holds_captures, "R1373: {shown}");
         let begins = place.dna("a/x.dna", &["view", "add", "home", "--by", "Ada"]);
         if holds_captures {
             assert!(log > 0);
@@ -1169,6 +1172,11 @@ fn a_store_that_was_deleted_after_its_service_stopped_can_be_new() {
     place.dna("a/x.dna", &["service", "stop"]).unwrap();
     fs::remove_file(place.at("a/x.dna")).unwrap();
     assert!(place.at("a/x.dna.lock").exists());
+    let shown = place.shown("a/x.dna", &["service"]);
+    assert!(
+        shown.contains("service start") && !shown.contains("trouble"),
+        "R1373: {shown}"
+    );
     let told = place.dna("a/x.dna", &["datum", "add", "x"]).unwrap_err();
     assert!(message(&told).contains("has no view yet"), "R1184: {told}");
     assert!(!place.at("a/x.dna").exists(), "R1184: it makes no file");

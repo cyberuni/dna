@@ -8,7 +8,7 @@ use super::{
     init,
     names::{is_identity, Names},
     offers,
-    paging::{not_its_cursor, Limit, Page, Paged, Texts, EVERY},
+    paging::{Limit, Page, Paged, Texts, EVERY},
     sets,
     setting::{self, Setting, UNSET},
     shown::{self, who, How, Shown},
@@ -1454,7 +1454,7 @@ impl<'a> Cli<'a> {
         &self,
         request: Value,
         names: &Names<'_>,
-        page: Option<&Page>,
+        page: Option<Page>,
         before: Option<Before>,
     ) -> Result<(), Stop> {
         answer(self.client, self.out, request, false, Some(names), page, before)
@@ -1656,19 +1656,18 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo) -> Result<(), Stop> {
 /// `dna datum` alone: the things and notes that were recorded last (reach#R1049).
 fn newest_datums(cli: &Cli<'_>, view: Option<&str>, paged: &Paged) -> Result<(), Stop> {
     let names = cli.names(view);
-    let mut page = paged.page();
-    let (from, oldest_first) = page.goes_on_from(&names, paged.reverse, || not_its_cursor(cli.out, view))?;
+    let page = paged.page_of_datums(&names, cli.out)?;
     let most = match cli.out.limit {
         None if cli.out.is_json() => LISTED,
         _ => cli.out.rows(),
     };
     let mut request =
-        json!({ "do": "newest", "before": from, "oldest_first": oldest_first, "most": most, "asked": {} });
+        json!({ "do": "newest", "before": page.from(), "oldest_first": page.is_reversed(), "most": most, "asked": {} });
     if let Some(view) = view {
         request["fields"] = json!(["dna:name", "dna:text"]);
         request["asked"] = json!({ "view": view });
     }
-    let answer = page.ask(&names, &mut request, &[])?;
+    let answer = page.ask(&names, cli.out, &mut request, &[])?;
     if cli.out.is_json() {
         cli.out.json(&answer);
         return Ok(());
@@ -1812,7 +1811,7 @@ fn answer(
     mut request: Value,
     as_written: bool,
     names: Option<&Names<'_>>,
-    page: Option<&Page>,
+    page: Option<Page>,
     before: Option<Before>,
 ) -> Result<(), Stop> {
     let shows = out.format != Format::Json;
@@ -1826,7 +1825,7 @@ fn answer(
         }
     }
     let mut answer = match (names, page) {
-        (Some(names), Some(page)) => page.ask(names, &mut request, &["sets"])?,
+        (Some(names), Some(page)) => page.ask(names, out, &mut request, &["sets"])?,
         _ => client.ask(&request, Duration::ZERO)?,
     };
     // What a thing holds is shown with its aliases, which are no facts.

@@ -4,7 +4,7 @@ use super::{
     names::{is_identity, Names},
     run::{Out, Stop, Told, SHOWN},
 };
-use crate::service::{date_time, date_time_text};
+use crate::service::{date_time, date_time_text, is_named_so};
 use clap::Args;
 use serde_json::{json, Value};
 use std::{
@@ -76,22 +76,129 @@ impl Texts {
     }
 }
 
-/// What the pages of one list are read as of, so that they are pages of one list also when others record between them:
-/// the last that was recorded, and the time in the world, when the first page was read (commands#R581).
-///
-/// A cursor is these two and then the `next` of the service, which guards that it goes on with its own question.
-#[derive(Clone, Default)]
+/// Where a list goes on, as a cursor says it.
+#[derive(Clone, Debug, PartialEq)]
+enum Place {
+    /// The `next` of the service for a list that it gives in parts. It guards itself that its question is the same.
+    Part { next: String, is_from_the_end: bool },
+    /// The last datum of a page of `datum`, with the view, empty for none, and the direction, because the `next` of the
+    /// service is only a datum there.
+    Datum {
+        from: String,
+        view: String,
+        oldest_first: bool,
+    },
+}
+
+/// What a text that was typed as `--cursor` is. Nothing else in the command line says so (commands#R581).
+#[derive(Clone, Debug, PartialEq)]
+enum Cursor {
+    /// The place, and what the pages of that list are read as of: the last that was recorded, and the time in the world,
+    /// when the first page was read. Each is left out when the question itself says it.
+    Of {
+        point: Option<String>,
+        at: Option<String>,
+        place: Place,
+    },
+    /// In no form that DNA gives.
+    None,
+}
+
+impl Cursor {
+    fn read(text: &str) -> Self {
+        // The `next` that a request got stands alone.
+        if let Some(place @ Place::Part { .. }) = Place::read(text) {
+            return Cursor::Of {
+                point: None,
+                at: None,
+                place,
+            };
+        }
+        let mut parts = text.splitn(3, '_');
+        let (Some(point), Some(at), Some(place)) = (parts.next(), parts.next(), parts.next()) else {
+            return Cursor::None;
+        };
+        let is_time = at.bytes().all(|one| one.is_ascii_digit());
+        let time = (!at.is_empty()).then(|| at.parse().ok());
+        let is_point = point.is_empty() || is_identity(point);
+        // Where the question itself says the point or the time, the cursor has none. `datum` takes no such question.
+        let is_whole = !point.is_empty() && !at.is_empty();
+        let place = Place::read(place).filter(|place| is_whole || matches!(place, Place::Part { .. }));
+        match (place, time) {
+            (Some(place), None | Some(Some(_))) if is_time && is_point => Cursor::Of {
+                point: (!point.is_empty()).then(|| point.to_owned()),
+                at: time.flatten().map(date_time_text),
+                place,
+            },
+            _ => Cursor::None,
+        }
+    }
+}
+
+impl Place {
+    fn read(text: &str) -> Option<Self> {
+        let parts: Vec<&str> = text.split('.').collect();
+        let is_number = |text: &str| {
+            let is_digit = |one: u8| one.is_ascii_digit() || (b'a'..=b'f').contains(&one);
+            !text.is_empty() && text.bytes().all(is_digit)
+        };
+        let is_datum = |text: &str| is_number(text) || text.strip_prefix('-').is_some_and(|word| !word.is_empty());
+        match parts[..] {
+            // The end from which it goes, the scope, the position, the membership, the datum, and the check.
+            [end @ ("e" | "s"), scope, position, membership, datum, check] => {
+                let fits = (scope.is_empty() || is_datum(scope))
+                    && (position.is_empty() || is_number(position))
+                    && is_datum(membership)
+                    && is_datum(datum)
+                    && is_number(check);
+                fits.then(|| Place::Part {
+                    next: text.to_owned(),
+                    is_from_the_end: end == "s",
+                })
+            }
+            [way @ (NEWEST | OLDEST), view, from] => {
+                let is_view = view.is_empty() || is_identity(view) || is_named_so(view);
+                let fits = is_view && is_identity(from);
+                fits.then(|| Place::Datum {
+                    from: from.to_owned(),
+                    view: view.to_owned(),
+                    oldest_first: way == OLDEST,
+                })
+            }
+            _ => None,
+        }
+    }
+
+    /// The direction, which a cursor keeps.
+    fn is_reversed(&self) -> bool {
+        match self {
+            Place::Part { is_from_the_end, .. } => *is_from_the_end,
+            Place::Datum { oldest_first, .. } => *oldest_first,
+        }
+    }
+}
+
+const NEWEST: &str = "newest";
+const OLDEST: &str = "oldest";
+
+/// The lists that go page by page.
+enum List {
+    /// The service gives it in parts.
+    Parts,
+    /// `datum`, in this view, or in none when that is empty.
+    Datums { view: String },
+}
+
+/// The page of a list that was asked for.
 pub struct Page {
     point: Option<String>,
     at: Option<String>,
-    next: Option<String>,
-    /// What stands before the `next` of a list that the service gives no direction and no view with, as `datum` has it.
-    mark: String,
-}
-
-/// Whether a text looks like a `next` of the service: from the start, or from the end.
-fn is_of_the_service(next: &str) -> bool {
-    next.starts_with("e.") || next.starts_with("s.")
+    /// Where the service goes on.
+    from: Option<String>,
+    is_reversed: bool,
+    /// It goes on from an earlier page, and not only from a datum.
+    is_later: bool,
+    list: List,
 }
 
 fn now() -> i64 {
@@ -100,95 +207,17 @@ fn now() -> i64 {
 }
 
 impl Page {
-    /// What was typed as `--cursor`. A text that is no cursor of the command line is given on as it is.
-    pub fn read(cursor: Option<&str>) -> Self {
-        let Some(cursor) = cursor else {
-            return Page::default();
-        };
-        let mut parts = cursor.splitn(3, '_');
-        let (point, at, next) = (parts.next(), parts.next(), parts.next());
-        let some = |text: Option<&str>| text.filter(|text| !text.is_empty()).map(str::to_owned);
-        let time = match at {
-            Some("") => Some(None),
-            Some(at) => at.parse().ok().map(|at| Some(date_time_text(at))),
-            None => None,
-        };
-        // An alias can have a `_` too.
-        let is_point = point.is_some_and(|point| match point.is_empty() {
-            true => next.is_some_and(is_of_the_service),
-            false => is_identity(point),
-        });
-        match (time.filter(|_| is_point), next) {
-            (Some(at), Some(next)) => Page {
-                point: some(point),
-                at,
-                next: some(Some(next)),
-                mark: String::new(),
-            },
-            _ => Page {
-                next: Some(cursor.into()),
-                ..Page::default()
-            },
-        }
+    /// Where the service goes on. It is a datum for `datum`.
+    pub fn from(&self) -> Option<&str> {
+        self.from.as_deref()
     }
 
-    /// The page after the first one, of a question that is asked now.
-    fn held(names: &Names<'_>, asked: &Value) -> Result<Self, Stop> {
-        let mut page = Page::default();
-        if asked["recorded_by"].is_null() {
-            let about = names.ask(&json!({ "do": "about" }))?;
-            page.point = about["last"]["id"].as_str().map(Into::into);
-        }
-        if asked["at"].is_null() {
-            page.at = Some(date_time_text(now()));
-        }
-        Ok(page)
+    /// Whether the last comes first. A cursor goes on in the direction that it was given in.
+    pub fn is_reversed(&self) -> bool {
+        self.is_reversed
     }
 
-    pub fn next(&self) -> Option<&str> {
-        self.next.as_deref()
-    }
-
-    /// Whether what the service gave goes from the end.
-    pub fn is_from_the_end(&self) -> bool {
-        self.next().is_some_and(|next| next.starts_with("s."))
-    }
-
-    /// The datum from which `datum` goes on, and whether the one recorded first comes first. Its cursor says of which view
-    /// it is and in which direction, because the `next` of the service is only a datum there. Any other datum is one too,
-    /// and then the page is read as the first one is.
-    pub fn goes_on_from(
-        &mut self,
-        names: &Names<'_>,
-        reverse: bool,
-        not_its_cursor: impl Fn() -> Stop,
-    ) -> Result<(Option<String>, bool), Stop> {
-        let view = names.view_if_any().and_then(|_| names.entry().ok());
-        let view = view.as_ref().and_then(|view| view["id"].as_str()).unwrap_or_default();
-        let marked = |oldest_first: bool| format!("{}.{view}.", if oldest_first { "oldest" } else { "newest" });
-        let is_held = self.point.is_some();
-        let (from, oldest_first) = match self.next.as_deref() {
-            None => (None, reverse),
-            Some(next) if is_held => {
-                let of = |oldest_first| next.strip_prefix(&marked(oldest_first)).map(str::to_owned);
-                match (of(true), of(false)) {
-                    (Some(from), _) => (Some(from), true),
-                    (_, Some(from)) if !reverse => (Some(from), false),
-                    _ => return Err(not_its_cursor()),
-                }
-            }
-            Some(text) => match names.datum(text) {
-                Err(_) if is_of_the_service(text) => return Err(not_its_cursor()),
-                from => (Some(from?), reverse),
-            },
-        };
-        if !is_held {
-            self.next = None;
-        }
-        self.mark = marked(oldest_first);
-        Ok((from, oldest_first))
-    }
-
+    /// Has the question asked as of when the first page was read.
     fn hold(&self, asked: &mut Value) {
         for (name, value) in [("recorded_by", &self.point), ("at", &self.at)] {
             if let Some(value) = value {
@@ -200,28 +229,51 @@ impl Page {
     fn cursor(&self, next: &str) -> String {
         let at = self.at.as_deref().and_then(date_time);
         let at = at.map(|at| at.to_string()).unwrap_or_default();
-        let mark = &self.mark;
-        format!("{}_{at}_{mark}{next}", self.point.as_deref().unwrap_or_default())
+        let point = self.point.as_deref().unwrap_or_default();
+        match &self.list {
+            List::Parts => format!("{point}_{at}_{next}"),
+            List::Datums { view } => {
+                let way = if self.is_reversed { OLDEST } else { NEWEST };
+                format!("{point}_{at}_{way}.{view}.{next}")
+            }
+        }
     }
 
     /// Asks for a page, and gives the answer with a cursor in the place of each `next`. The first page is asked for again
     /// when there are more, as of a point that the pages after it can be read by.
-    pub fn ask(&self, names: &Names<'_>, request: &mut Value, lists: &[&str]) -> Result<Value, Stop> {
+    pub fn ask(mut self, names: &Names<'_>, out: &Out<'_>, request: &mut Value, lists: &[&str]) -> Result<Value, Stop> {
         self.hold(&mut request["asked"]);
-        let mut answer = names.ask(request)?;
-        let mut held = self.clone();
-        if self.next.is_none() && has_next(&answer, lists) {
-            held = Page::held(names, &request["asked"])?;
-            held.mark.clone_from(&self.mark);
-            held.hold(&mut request["asked"]);
+        let mut answer = names.ask(request).map_err(|stop| match self.is_later {
+            true => self.told(out, names, stop),
+            false => stop,
+        })?;
+        if !self.is_later && has_next(&answer, lists) {
+            if request["asked"]["recorded_by"].is_null() {
+                let about = names.ask(&json!({ "do": "about" }))?;
+                self.point = about["last"]["id"].as_str().map(Into::into);
+            }
+            if request["asked"]["at"].is_null() {
+                self.at = Some(date_time_text(now()));
+            }
+            self.hold(&mut request["asked"]);
             answer = names.ask(request)?;
         }
         for next in nexts(&mut answer, lists) {
             if let Some(text) = next.as_str() {
-                *next = held.cursor(text).into();
+                *next = self.cursor(text).into();
             }
         }
         Ok(answer)
+    }
+
+    /// Only the service knows whether a cursor in the right form is of this question, and of this store.
+    fn told(&self, out: &Out<'_>, names: &Names<'_>, stop: Stop) -> Stop {
+        stop.map_refused(|refused| match refused["cause"].as_str() {
+            Some("another-question" | "another-store" | "not-held" | "not-a-view-yet") => {
+                not_its_cursor(out, names.view_if_any())
+            }
+            _ => refused.into(),
+        })
     }
 }
 
@@ -249,14 +301,59 @@ fn has_next(answer: &Value, lists: &[&str]) -> bool {
 }
 
 impl Paged {
-    pub fn page(&self) -> Page {
-        Page::read(self.cursor.as_deref())
+    /// The page of a list that the service gives in parts. `asked` are the settings of its question.
+    pub fn page(&self, names: &Names<'_>, out: &Out<'_>, asked: &Value) -> Result<Page, Stop> {
+        self.page_of(List::Parts, names, out, asked)
+    }
+
+    /// The page of `datum`.
+    pub fn page_of_datums(&self, names: &Names<'_>, out: &Out<'_>) -> Result<Page, Stop> {
+        let view = names.view_if_any().and_then(|_| names.entry().ok());
+        let view = view.as_ref().and_then(|view| view["id"].as_str());
+        let view = view.unwrap_or_default().to_owned();
+        self.page_of(List::Datums { view }, names, out, &Value::Null)
+    }
+
+    fn page_of(&self, list: List, names: &Names<'_>, out: &Out<'_>, asked: &Value) -> Result<Page, Stop> {
+        let mut page = Page {
+            point: None,
+            at: None,
+            from: None,
+            is_reversed: self.reverse,
+            is_later: false,
+            list,
+        };
+        let Some(typed) = &self.cursor else {
+            return Ok(page);
+        };
+        let not_of_it = || Err(not_its_cursor(out, names.view_if_any()));
+        match (Cursor::read(typed), &page.list) {
+            (Cursor::Of { point, at, place }, list) => {
+                // The question said it itself for the page before, or it did not.
+                let is_said_twice =
+                    point.is_some() && !asked["recorded_by"].is_null() || at.is_some() && !asked["at"].is_null();
+                if is_said_twice || self.reverse && !place.is_reversed() {
+                    return not_of_it();
+                }
+                page.is_reversed = place.is_reversed();
+                page.from = Some(match (place, list) {
+                    (Place::Part { next, .. }, List::Parts) => next,
+                    (Place::Datum { from, view, .. }, List::Datums { view: here }) if view == *here => from,
+                    _ => return not_of_it(),
+                });
+                (page.point, page.at, page.is_later) = (point, at, true);
+            }
+            // Any datum can be gone on from there, also one that the list does not have.
+            (Cursor::None, List::Datums { .. }) => page.from = Some(names.datum(typed)?),
+            (Cursor::None, List::Parts) => return not_of_it(),
+        }
+        Ok(page)
     }
 
     /// The part that a request asks for, or null for the whole list.
     pub fn part(&self, out: &Out<'_>, page: &Page) -> Value {
         let most = out.rows();
-        let from = match (page.next(), self.reverse) {
+        let from = match (page.from(), self.reverse) {
             (Some(next), _) => Some(next),
             (None, true) => Some("last"),
             (None, false) => None,
@@ -265,27 +362,6 @@ impl Paged {
             true => Value::Null,
             false => json!({ "from": from, "most": most }),
         }
-    }
-
-    /// Whether the last comes first. A cursor goes on in the direction that it was given in.
-    pub fn is_reversed(&self, page: &Page) -> bool {
-        self.reverse || page.is_from_the_end()
-    }
-
-    /// Refuses a cursor of a list in the other direction.
-    pub fn agrees(&self, page: &Page) -> bool {
-        !(self.reverse && page.next().is_some() && !page.is_from_the_end())
-    }
-
-    /// A refusal of the cursor says so, and offers the list from its start.
-    pub fn told(&self, out: &Out<'_>, view: Option<&str>, stop: Stop) -> Stop {
-        stop.map_refused(|refused| {
-            let is_of_it = refused["cause"] == "another-question";
-            match is_of_it && self.cursor.is_some() {
-                true => not_its_cursor(out, view),
-                false => refused.into(),
-            }
-        })
     }
 
     /// The same options in a command that is offered.
@@ -299,7 +375,7 @@ impl Paged {
     }
 }
 
-pub fn not_its_cursor(out: &Out<'_>, view: Option<&str>) -> Stop {
+fn not_its_cursor(out: &Out<'_>, view: Option<&str>) -> Stop {
     let refused = json!({
         "cause": "another-question",
         "message": "the cursor is not of this list, asked for in this way. Each option has to be as it was for the page before",

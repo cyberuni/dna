@@ -3,7 +3,7 @@
 use super::{
     names::{listed, Names},
     new_datum::taken_already,
-    paging::{self, Paged},
+    paging::Paged,
     run::{Cli, Stop, Told},
     shown::{self, Shown},
     steps::{written, Steps, ALIAS, IDENTITY},
@@ -535,15 +535,11 @@ fn show(cli: &Cli<'_>, typed: &str, view: Option<&str>) -> Result<(), Stop> {
 fn list(cli: &Cli<'_>, paged: &Paged, view: Option<&str>) -> Result<(), Stop> {
     let names = cli.names(view);
     let mut request = json!({ "do": "aliases", "without_fields": true, "asked": names.now()? });
-    let page = paged.page();
-    if !paged.agrees(&page) {
-        return Err(paging::not_its_cursor(cli.out, view));
-    }
+    let page = paged.page(&names, cli.out, &request["asked"])?;
+    let is_reversed = page.is_reversed();
     request["part"] = paged.part(cli.out, &page);
-    let mut answer = page
-        .ask(&names, &mut request, &[])
-        .map_err(|stop| paged.told(cli.out, view, stop))?;
-    if paged.is_reversed(&page) {
+    let mut answer = page.ask(&names, cli.out, &mut request, &[])?;
+    if is_reversed {
         // DNA gives the last ones in the order of the list.
         answer["aliases"]
             .as_array_mut()

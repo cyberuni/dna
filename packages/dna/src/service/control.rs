@@ -50,7 +50,17 @@ impl Client {
         let current = Program::current(Instant::now() + SOON);
         let mut trouble: Vec<String> = vec![];
         let failed = current.as_ref().err();
-        let whys = lost.iter().chain(failed).filter_map(|why| why["message"].as_str());
+        // Something of a store can be left where its file was, and then no service would start.
+        let is_there = self.store.try_exists().unwrap_or(true);
+        let left = match lost.is_none() && door.is_none() && !is_there {
+            true => self.takes_no_new_store(),
+            false => None,
+        };
+        let whys = lost
+            .iter()
+            .chain(&left)
+            .chain(failed)
+            .filter_map(|why| why["message"].as_str());
         trouble.extend(whys.map(Into::into));
         let current = current.ok();
         let both = door.as_ref().map(|door| &door.program).zip(current.as_ref());

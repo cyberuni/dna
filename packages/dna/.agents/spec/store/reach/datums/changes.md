@@ -246,6 +246,8 @@ The cursor holds the moment of the first page, found while it was built, 2026-12
 
 The judge of the built paging, 2026-12-29 (decisions#D297): F1 and F3: a cursor of the other direction was taken, and it was not said what a text that is neither a datum nor a cursor of it gets. Updated: text.
 
+The second round of the judge of the built paging, 2026-12-29 (decisions#D297): F5 and F6: a cursor of another store, and a text that only begins like a cursor. Updated: text.
+
 ## R1050
 
 The owner approved that the old forms go, and that each is refused with the new one, 2026-12-25 (decisions#D148). Added.

@@ -310,6 +310,147 @@ fn a_cursor_of_the_newest_goes_on_only_with_its_own_question() {
     ada.refused(&["datum", "--cursor", "nonsense"], "not-named");
 }
 
+/// What a text is as a cursor, for every list and every kind of text: a cursor of this very question goes on, one of
+/// anything else is refused with the command offered without it, and `datum` reads all else as a datum.
+#[test]
+fn every_list_tells_what_a_cursor_is() {
+    const VIEW: [&str; 2] = ["--view", "chat"];
+    const OTHER: [&str; 2] = ["--view", "other"];
+    let lists: [Vec<&str>; 10] = [
+        vec!["datum"],
+        [&["datum"], &VIEW[..]].concat(),
+        [&["datum"], &OTHER[..]].concat(),
+        vec!["datum", "--view", "dna_log:erasures"],
+        [&["alias", "list"], &VIEW[..]].concat(),
+        [&["alias", "list"], &OTHER[..]].concat(),
+        [&["set", "show", "plans"], &VIEW[..]].concat(),
+        [&["set", "show", "later"], &VIEW[..]].concat(),
+        [&["set", "show", "plans", "--without", "hidden"], &VIEW[..]].concat(),
+        [&["set", "show", "plans", "--only", "Ada"], &VIEW[..]].concat(),
+    ];
+    let made = || {
+        let ada = Ada::new();
+        ada.done(&["view", "add", "other", "--include", "chat"]);
+        let items = plans(&ada, 4);
+        for one in &items[..3] {
+            ada.done(&["set", "add", "later", one]);
+        }
+        for name in ["Gone", "Away", "Lost"] {
+            let gone = ada.add(&[name]);
+            ada.done(&["datum", "erase", &gone, "--yes"]);
+        }
+        (ada, items)
+    };
+    let ask = |ada: &Ada, typed: &[&str]| -> Result<Value, Value> {
+        let told = ada.place.run(&[&["--format", "json"], typed].concat());
+        match told.status {
+            0 => Ok(serde_json::from_str(&told.out).unwrap()),
+            _ => Err(serde_json::from_str(&told.err).unwrap()),
+        }
+    };
+    let ((here, items), (there, foreign)) = (made(), made());
+    // Each cursor with the list and the direction that it is of. Those of the other store are of none.
+    let mut texts: Vec<(String, Option<(usize, bool)>)> = vec![];
+    for (ada, is_here) in [(&here, true), (&there, false)] {
+        for (at, list) in lists.iter().enumerate() {
+            for (is_reversed, reverse) in [(false, &[][..]), (true, &["--reverse"])] {
+                let first = ask(ada, &[&list[..], &["--limit", "1"], reverse].concat()).unwrap();
+                let next = end(&first).1.unwrap_or_else(|| panic!("{list:?}: {first}"));
+                texts.push((next, is_here.then_some((at, is_reversed))));
+            }
+        }
+        let served =
+            json!({ "do": "aliases", "without_fields": true, "asked": { "view": "chat" }, "part": { "most": 1 } });
+        let served = ask(ada, &["request", &served.to_string()]).unwrap();
+        texts.push((served["next"].as_str().unwrap().into(), is_here.then_some((4, false))));
+    }
+    let of_alias = texts[8].0.clone();
+    let (point, _) = of_alias.split_once('_').unwrap();
+    // In the form of a cursor, and of no question that was ever asked.
+    texts.push((format!("{}0", of_alias), None));
+    texts.push((format!("__{}", of_alias.rsplit('_').next().unwrap()), None));
+    // The same question as the request before, which said no point.
+    let served = texts.iter().find(|(text, _)| !text.contains('_')).unwrap().0.clone();
+    texts.push((format!("__{served}"), Some((4, false))));
+    texts.push((format!("{point}_1_newest.{point}.{point}"), None));
+    let cursors = texts.len();
+    let others = [
+        "",
+        "nonsense",
+        "e.foo",
+        "s.",
+        "e.1.2.3.4",
+        "e.1.2.3.4.5.6",
+        "e.1.2.3.4.xyz",
+        "a_1_b",
+        "_",
+        "__e.foo",
+        "first",
+        "last",
+        "item02",
+        &items[2],
+        &foreign[2],
+        &format!("newest..{}", items[2]),
+        &format!("{point}_1_newest.chat.{}", items[2]),
+        &format!("{point}_99999999999999999999_newest..{}", items[2]),
+    ];
+    texts.extend(others.map(|text| (text.to_owned(), None)));
+    for (at, list) in lists.iter().enumerate() {
+        for reverse in [&[][..], &["--reverse"]] {
+            let without = [&list[..], reverse].concat();
+            ask(&here, &without).unwrap();
+            for (nth, (text, of)) in texts.iter().enumerate() {
+                let told = ask(&here, &[&without[..], &["--cursor", text]].concat());
+                let goes_on = of.is_some_and(|(of, is_reversed)| of == at && (reverse.is_empty() || is_reversed));
+                let case = format!("R581: {without:?} --cursor {text:?} of {of:?}");
+                if nth >= cursors && list[0] == "datum" {
+                    // It is a datum, or what the same text is anywhere else.
+                    let shown = ask(&here, &[&["datum", "show", text], &list[1..]].concat());
+                    let cause = |told: Result<Value, Value>| told.err().map(|why| why["cause"].clone());
+                    assert_eq!(cause(told), cause(shown), "R1049: {case}");
+                    continue;
+                }
+                match told {
+                    Ok(_) => assert!(goes_on, "{case}"),
+                    Err(why) => {
+                        assert!(!goes_on, "{case}: {why}");
+                        assert_eq!(why["cause"], "another-question", "{case}: {why}");
+                        let offered = why["help"][0].as_str().unwrap_or_else(|| panic!("{case}: {why}"));
+                        let (_, offered) = offered.split_once("a.dna ").unwrap();
+                        let words = offered.replace(" --format json", "").replace("--format json ", "");
+                        let mut words: Vec<&str> = words.split(' ').collect();
+                        let mut typed = without.clone();
+                        words.sort_unstable();
+                        typed.sort_unstable();
+                        assert_eq!(words, typed, "{case}");
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A question that says its own point or time is another one than the same without it, also when both come to the same.
+#[test]
+fn a_cursor_is_not_of_a_question_that_says_its_point() {
+    let ada = Ada::new();
+    plans(&ada, 4);
+    let show = ["set", "show", "plans", "--limit", "1"];
+    let next = end(&ada.json(&show)).1.unwrap();
+    let point = next.split('_').next().unwrap();
+    for said in [["--recorded-by", point], ["--at", "2030-01-01"]] {
+        let typed = [&show[..], &said].concat();
+        ada.refused(&[&typed[..], &["--cursor", &next]].concat(), "another-question");
+        let of_it = end(&ada.json(&typed)).1.unwrap();
+        assert_eq!(
+            rows(&ada.json(&[&typed[..], &["--cursor", &of_it]].concat())).len(),
+            1,
+            "R581"
+        );
+        ada.refused(&[&show[..], &["--cursor", &of_it]].concat(), "another-question");
+    }
+}
+
 /// Without a view the whole store is listed, and its pages are of one moment too.
 #[test]
 fn the_newest_of_the_whole_store_are_of_one_moment() {

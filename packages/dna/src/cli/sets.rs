@@ -8,7 +8,7 @@ use super::{
     links::{all_lead, meant, Meant, Reads},
     names::Names,
     new_datum::{differing_by_case, hinted, name_is_alias_of, New},
-    paging::{self, Paged},
+    paging::Paged,
     run::{hides_members, tell_outside, Cli, Stop, Told},
     shown::{self, Shown},
     steps::{written, Word},
@@ -384,10 +384,7 @@ impl Show {
         let set = names.datum(&self.set)?;
         let instead = |stop| word_beside::again(stop, cli.out.words(), &["--field", "--without"], &names);
         let fields = names.fields(&self.fields).map_err(instead)?;
-        let page = self.paged.page();
-        if !self.paged.agrees(&page) {
-            return Err(paging::not_its_cursor(cli.out, names.view_if_any()));
-        }
+        let page = self.paged.page(&names, cli.out, &asked)?;
         let mut request = json!({
             "do": "members", "set": set, "fields": fields, "asked": asked,
             "after": names.optional(self.after.as_ref())?,
@@ -433,8 +430,7 @@ impl Show {
             Some(depth) => outline(cli, &names, &request, depth.get()),
             None => {
                 request["part"] = self.paged.part(cli.out, &page);
-                let done = cli.answer_with(request, &names, Some(&page), None);
-                done.map_err(|stop| self.paged.told(cli.out, names.view_if_any(), stop))
+                cli.answer_with(request, &names, Some(page), None)
             }
         }
     }

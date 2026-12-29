@@ -718,6 +718,10 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             if only.is_some() && !others_too {
                 return Err(Failure::new("not-understood", "`only` goes with `others_too`"));
             }
+            // Before anything is read, so that what holds is told of the same view as the others (store#R1202).
+            if *others_too {
+                reader.for_history();
+            }
             let count_to = count_to.map_or(usize::MAX, NonZeroUsize::get);
             let mut left = most.map_or(usize::MAX, NonZeroUsize::get);
             let (mut count, mut planned, mut counted_all, mut history_dropped) = (0, 0, true, false);

@@ -2224,3 +2224,38 @@ fn an_alias_that_looks_like_an_identity_that_is_not_held_is_listed() {
         assert!(told["names"].get(&text).is_none(), "{told}");
     }
 }
+
+/// store#R1202, ask#R1033: a question that asks for the others too sees all that ever had a place in the view, and also reads
+/// what holds so. This fact held in 2021. Its removal is in effect by now, so without the history the view has no `ben`, and
+/// not the fact about both.
+#[test]
+fn what_holds_is_not_told_as_one_of_the_others() {
+    let store = &mut Memory::default();
+    let me = ok(store, json!({ "do": "new-view", "name": "work", "by": "me" }))["by"].clone();
+    let made = ok(
+        store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "key": "ann", "content": "Ann" }, { "key": "ben", "content": "Ben" }, { "key": "met", "content": "met" },
+            { "key": "then", "content": "2021-01-01" }, { "key": "later", "content": "2026-01-01" },
+            { "key": "fact", "content": "in Rome", "connects": { "subject": ["#ann", "#ben"], "field": "#met" } },
+        ]}),
+    );
+    let keys = &made["keys"];
+    ok(
+        store,
+        json!({ "do": "capture", "by": me, "datums": [
+            { "connects": { "removes": keys["fact"], "starts_at": keys["later"] } },
+            { "connects": { "removes": keys["ben"] } },
+        ]}),
+    );
+    for at in [&keys["then"], &json!("2021-01-01")] {
+        let asked = json!({ "view": "work", "at": at });
+        for only in [Value::Null, json!([keys["fact"]])] {
+            let state =
+                json!({ "do": "state", "thing": keys["ann"], "others_too": true, "only": only, "asked": asked });
+            let state = ok(store, state)["state"][0].clone();
+            assert_eq!(state["facts"][0]["id"], keys["fact"], "{at}: {state}");
+            assert_eq!(state["others"], json!([]), "{at}: {state}");
+        }
+    }
+}

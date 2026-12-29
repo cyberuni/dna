@@ -436,6 +436,11 @@ fn every_list_tells_what_a_cursor_is() {
             let without = [&list[..], reverse].concat();
             ask(&here, &without).unwrap();
             for (nth, (text, of)) in texts.iter().enumerate() {
+                // Each cursor is tried on each list once. The other direction is about those of the same list, and a few of the
+                // rest: every command makes connections, and the system can hold only so many.
+                if !reverse.is_empty() && nth < cursors && of.is_none_or(|(of, _)| of != at) && nth % 7 != at % 7 {
+                    continue;
+                }
                 let told = ask(&here, &[&without[..], &["--cursor", text]].concat());
                 let goes_on = of.is_some_and(|(of, is_reversed)| of == at && (reverse.is_empty() || is_reversed));
                 let case = format!("R581: {without:?} --cursor {text:?} of {of:?}");

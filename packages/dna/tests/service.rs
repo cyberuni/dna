@@ -2447,7 +2447,8 @@ fn a_service_goes_on_when_it_cannot_work_with_a_program() {
     place.tell("oldest_program", &json!(0));
 
     // The service is too old, and so is the current program: one with a low number, and one that tells none.
-    place.tell("speaks", &json!(0));
+    // One from just before does not know `recorded_by` in a request to remove.
+    place.tell("speaks", &json!(SPEAKS - 1));
     home.lead_to("2");
     for does in [
         "speaks) echo '{\"version\":\"0.0.1\",\"speaks\":0}' ;;",

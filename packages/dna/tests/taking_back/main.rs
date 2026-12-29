@@ -466,3 +466,13 @@ fn what_was_erased_does_not_come_back() {
         assert!(!w.says(eve, w.job).contains(&"smith".to_owned()), "R1341");
     });
 }
+
+/// A DNA from before form 9 would still give what was taken back a place in the past (ask#R1344), so it may not open the store.
+#[test]
+fn an_older_dna_does_not_open_a_store_that_has_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("a.dna");
+    drop(dna::sqlite::Sqlite::open(&path).unwrap());
+    let form = dna::sqlite::form_of(&path).unwrap().unwrap();
+    assert!(form >= 9, "{form}");
+}

@@ -11,6 +11,7 @@ description: Add a person, a note or any other thing, look at it, find it again,
 | See all about one thing | [`dna datum show`](#show) |
 | Find things by words or by facts, or find what is stale | [`dna datum search`](#search) |
 | Take a thing away, and be able to bring it back | [`dna datum remove`](#remove-and-bring-back) |
+| Take back all that one person or agent recorded | [`dna datum remove --recorded-by`](#take-back-what-one-person-recorded) |
 | Delete it for good, such as a password | [`dna datum erase`](#erase-for-good) |
 | See the newest things | [`dna datum`](#the-newest) |
 | Change what is said about a thing | [`dna fact`](/dna/commands/fact/) |
@@ -180,9 +181,59 @@ When another datum took an alias of Ben meanwhile, bringing Ben back lists it un
 
 {/* options of dna datum remove */}
 
+| Option | What it does |
+| --- | --- |
+| `--recorded-by <person>` | Remove what this person recorded in the view, in place of a datum. What somebody else built on stays |
+| `--yes` | With `--recorded-by`: remove it. Without this, the command only says what would be removed |
+
 It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
 {/* end of options */}
+
+## Take back what one person recorded
+
+An agent, Bot, wrote down things that you do not want. Bot also changed the job of Ann. This tells what would go:
+
+```sh
+dna datum remove --recorded-by Bot
+```
+
+```text
+recorded_by: Bot (fejcb4jp/7)
+view: notebook (fejcb4jp/1)
+would_remove[2]{what,count}:
+  things and notes,1
+  facts,2
+also_changes[1]{kind,about,field,now,then,things}:
+  value,Ann (fejcb4jp/10),job,cook,nurse,""
+newest[2]{datum,what}:
+  job of Ann (fejcb4jp/10) is cook (fejcb4jp/23),fact
+  Milk (fejcb4jp/17),thing
+stays[1]{datum,by,why}:
+  Shopping (fejcb4jp/20),Ada (fejcb4jp/3),a fact by Ada links to it
+help[1]:
+  dna datum remove --recorded-by Bot --yes --by Ada --view notebook
+```
+
+Nothing is removed yet. The command under `help` has `--yes`, and removes it. It answers with one removal:
+
+```text
+removed[2]{what,count}:
+  things and notes,1
+  facts,2
+removal: fejcb4jp/33
+help[1]:
+  dna datum remove fejcb4jp/33 --by Ada --view notebook
+```
+
+To bring all of it back, remove that removal.
+
+- **Only what Bot recorded in this view goes.** What Bot recorded in another view stays there. When a thing that goes was in another view too, `also_gone_from` says in which.
+- **What others built on stays.** Ada's bread is on the list `Shopping`, so the list stays, and `stays` says why.
+- **What Bot had changed is as it was.** Ann is a nurse again, as if Bot had said nothing. When Ben changed the job after Bot did, what Ben said stays. `also_changes` says what holds again or no longer.
+- **`left_in_doubt`** is how many facts and texts rest on something that goes. Find them with `dna datum search --stale`.
+
+One removal takes back the 100,000 that were recorded last at most. The answer says when there is more: do it again for the rest.
 
 ## Erase for good
 

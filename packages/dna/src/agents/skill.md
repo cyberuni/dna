@@ -69,7 +69,7 @@ dna datum remove server:web
 dna datum remove <removal>
 ```
 
-It is then in no search and no list, but not deleted. The answer gives the removal: remove that to bring it back. `dna datum erase` deletes for good: only when a person asks. Without `--yes` it says what would go.
+No search or list has it then. Remove the removal to bring it back. `--recorded-by <person>` removes all they recorded, `dna datum erase` deletes for good: only when a person asks. Without `--yes` both only tell.
 
 ### Ask about the past
 

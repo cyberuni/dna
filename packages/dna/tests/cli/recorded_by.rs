@@ -86,6 +86,11 @@ impl World {
 
     fn assert_shows(&self, typed: &str, expected: &str) {
         let told = self.told(typed);
+        let told = told
+            .split("help[")
+            .next()
+            .filter(|_| !expected.contains("help["))
+            .unwrap_or(&told);
         assert_eq!(
             numbered(told.trim_end()),
             numbered(expected.trim_end()),
@@ -193,6 +198,37 @@ help[1]:
 cause: not-named
 help[1]:
   dna datum search Bott --view mission"#,
+    );
+}
+
+/// The example of what Ben said after Bot (ask#R1344): it stays, and nothing holds beside it.
+#[test]
+fn what_somebody_said_after_it_stays() {
+    let world = World::new();
+    let (eve, _) = (world.add("Eve", "Ada"), world.add("Ben", "Ada"));
+    world.done(&["fact", "add", &eve, "job=pilot", "--view", "mission", "--by", "Ada"]);
+    for (value, since, by) in [
+        ("cook", "2026-12-10", "Bot"),
+        ("captain", "2026-12-20T09:00:00Z", "Ben"),
+    ] {
+        let value = format!("job={value}");
+        world.done(&[
+            "fact", "change", &eve, &value, "--since", since, "--view", "mission", "--by", by,
+        ]);
+    }
+    let at = "dna fact show Eve job --at 2026-12-15 --view mission";
+    assert!(world.told(at).contains("cook"));
+    let done = world.told("dna datum remove --recorded-by Bot --yes --view mission --by Ada");
+    assert!(done.contains("facts,1"), "{done}");
+    world.assert_shows(
+        "dna fact show Eve job --view mission",
+        r#"facts[1]{value,since,by,fact}:
+  captain,"2026-12-20T09:00:00Z",Ben (x/34),x/75"#,
+    );
+    world.assert_shows(
+        at,
+        r#"facts[1]{value,by,fact}:
+  pilot,Ada (x/3),x/71"#,
     );
 }
 

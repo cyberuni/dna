@@ -242,7 +242,8 @@ pub fn notes_of_name(names: &Names<'_>, name: &str) -> Result<Vec<String>, Stop>
 
 #[derive(clap::Args)]
 pub struct Add {
-    /// What the datum is called, kept as a text exactly as typed. One with spaces needs quotes
+    /// What the datum is called, kept as a text exactly as typed. One with spaces needs quotes, and one that starts with a
+    /// dash goes after `--`, behind all options
     #[arg(allow_negative_numbers = true)]
     name: Option<String>,
     /// Facts about it. The first `=` parts the two. The name of a new field has letters from A to Z, digits, `_`, and

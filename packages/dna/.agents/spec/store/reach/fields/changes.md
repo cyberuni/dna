@@ -41,3 +41,5 @@ The judge on the mends of step 8, 2026-12-28 (decisions#D278), and the coordinat
 ## R1338
 
 The commands on fields, 2026-12-28 (decisions#D279): agent's choice. Added.
+
+The build of the new help, 2026-12-29 (decisions#D295): The instructions are gone, and the help of the commands says it. Updated: text.

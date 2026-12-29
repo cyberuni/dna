@@ -1,4 +1,4 @@
-//! `dna docs` and `dna skill`: how to use this version, answered from the program itself.
+//! `dna docs`: how to use this version, answered from the program itself.
 
 use super::{
     run::{Out, Stop, Told},
@@ -67,14 +67,6 @@ fn page(topic: &str, out: &Out<'_>) -> Result<(), Stop> {
     Ok(())
 }
 
-/// The whole of the instructions for an agent.
-pub fn skill(out: &Out<'_>) {
-    match out.is_json() {
-        true => out.json(&teach::INSTRUCTIONS.into()),
-        false => out.text(teach::INSTRUCTIONS),
-    }
-}
-
 /// How the build reads the commands of a page, which the test below reads the same way.
 #[cfg(test)]
 #[allow(dead_code)]
@@ -84,7 +76,11 @@ mod pages;
 #[cfg(test)]
 mod tests {
     use super::pages;
-    use crate::{cli::run::is_understood, teach};
+    use crate::{
+        cli::{examples, run::is_understood, Typed},
+        teach,
+    };
+    use clap::{Command, CommandFactory};
 
     /// Words as a shell reads them. A placeholder is one word, with whatever it holds.
     fn words(line: &str) -> Vec<String> {
@@ -148,7 +144,7 @@ mod tests {
 
     /// Whether this is the name of a command or a group, and nothing else.
     fn is_name(words: &[String]) -> bool {
-        let mut at = <crate::cli::Typed as clap::CommandFactory>::command();
+        let mut at = Typed::command();
         words[1..].iter().all(|word| match at.find_subcommand(word) {
             Some(next) if !next.is_hide_set() => {
                 at = next.clone();
@@ -178,13 +174,32 @@ mod tests {
         assert!(wrong(text).is_empty(), "R929: {:?}", wrong(text));
     }
 
+    /// The help of `dna`, and of every group and command that help lists, with its path.
+    fn helps() -> Vec<(String, String)> {
+        fn all(at: &mut Command, path: &str, found: &mut Vec<(String, String)>) {
+            found.push((path.to_owned(), at.render_long_help().to_string()));
+            for one in at.get_subcommands_mut().filter(|one| !one.is_hide_set()) {
+                let path = format!("{path} {}", one.get_name());
+                all(one, &path, found);
+            }
+        }
+        let mut dna = examples::shown(Typed::command());
+        dna.build();
+        let mut found = vec![];
+        all(&mut dna, "dna", &mut found);
+        found
+    }
+
     #[test]
-    fn every_command_in_the_pages_and_the_instructions_is_understood() {
-        let mut all = pages::commands(teach::INSTRUCTIONS).len();
-        let mut found: Vec<_> = wrong(teach::INSTRUCTIONS)
-            .into_iter()
-            .map(|command| format!("the instructions: {command}"))
-            .collect();
+    fn every_command_in_the_pages_and_the_help_is_understood() {
+        let topics: Vec<_> = teach::PAGES.iter().map(|page| page.topic).collect();
+        let (mut all, mut found) = (0, vec![]);
+        for (path, help) in helps() {
+            all += pages::commands(&help).len();
+            found.extend(wrong(&help).into_iter().map(|command| format!("{path}: {command}")));
+            found.extend(pages::unknown_topics(&path, &help, &topics));
+        }
+        assert!(all > 15, "R929: only {all} commands were read in the help");
         for page in teach::PAGES {
             all += pages::commands(page.text).len();
             let here = wrong(page.text).into_iter();
@@ -192,5 +207,15 @@ mod tests {
         }
         assert!(all > 150, "R929: only {all} commands were read");
         assert!(found.is_empty(), "R929:\n{}", found.join("\n"));
+    }
+
+    #[test]
+    fn a_help_is_short_enough_to_read() {
+        let helps = helps();
+        assert!(helps.len() > 40, "{}", helps.len());
+        for (path, help) in helps {
+            let long = help.chars().count();
+            assert!(long <= 4000, "R925: {path}: {long}");
+        }
     }
 }

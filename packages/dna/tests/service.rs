@@ -1215,8 +1215,8 @@ fn a_command_takes_its_view_from_the_environment() {
     in_chat(&["fact", "correct", &fact, "Anna", "--by", &me]).unwrap();
     let state = in_chat(&["datum", "show", &ann]).unwrap();
     assert_eq!(state["name"], "Anna");
-    let recent = in_chat(&["request", r#"{"do":"recent"}"#]).unwrap();
-    assert_eq!(recent["names"][&ann], "Anna");
+    let log = in_chat(&["log", &ann]).unwrap();
+    assert_eq!(log["names"][&ann], "Anna");
     // Dropping cannot be undone, so it wants the view named.
     let drop = json!({ "do": "drop", "by": me }).to_string();
     let dropped = place.command(&["request", &drop]).env("DNA_VIEW", "chat").output();
@@ -2120,6 +2120,10 @@ fn every_way_in_refuses_the_same_requests() {
         let told = agent.call(&format!("dna_{}", request.replace('-', "_")), &arguments);
         assert_eq!(told["structuredContent"]["cause"], cause, "R24: {whole}: {told}");
     }
+    // The tools call the time of a recording `recorded_at`, as the command line does. A request as JSON has the words of the
+    // service.
+    let held = held.to_string().replace("\"at\":", "\"recorded_at\":");
+    let held: Value = serde_json::from_str(&held).unwrap();
     let from_the_start = agent.call("dna_changes", &json!({}));
     assert_eq!(from_the_start["structuredContent"], held, "R24");
     for typed in [

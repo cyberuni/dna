@@ -171,7 +171,6 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         &[
             "dna log --view <view>",
             "dna log <thing> --since 2026-12-01 --view <view>",
-            "dna log --only <you> --all",
             "dna log --follow --view <view>",
         ],
     ),
@@ -189,16 +188,22 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "docs",
         &["dna docs", "dna docs concepts/datum", "dna docs --find <words>"],
     ),
-    ("skill", &["dna skill"]),
 ];
 
-/// The commands with their examples after their help.
-pub fn shown(mut command: Command) -> Command {
+/// The commands with their examples after their help, which is the same whatever the environment holds (teach#R925).
+pub fn shown(command: Command) -> Command {
+    let mut command = without_environment(command);
     for (path, examples) in EXAMPLES {
         let words: Vec<_> = path.split(' ').collect();
         command = with(command, &words, examples);
     }
     command
+}
+
+fn without_environment(command: Command) -> Command {
+    command
+        .mut_args(|arg| arg.hide_env_values(true))
+        .mut_subcommands(without_environment)
 }
 
 fn with(command: Command, words: &[&str], examples: &[&str]) -> Command {

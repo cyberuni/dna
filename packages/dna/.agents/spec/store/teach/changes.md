@@ -114,6 +114,8 @@ Round 3 of the judge on the switch, 2026-12-28 (decisions#D227): J121: Roles, re
 
 The commands of 0.2.0, 2026-12-28 (decisions#D295): The help takes the place of the instructions. Updated: text.
 
+The build of the new help, 2026-12-29 (decisions#D295): Written out from what only the instructions said: who is not in the store yet, how to name a datum, the words of `became`, how to end a wait, how to say a stale text again, and how a message is put on a thread. "Once" is gone, because naming one fact of several is about two commands. Updated: text.
+
 ## R925
 
 Agent's choice, 2026-12-24 (decisions#D126). About 2,000 tokens, which an agent can read whole each time.
@@ -121,6 +123,8 @@ Agent's choice, 2026-12-24 (decisions#D126). About 2,000 tokens, which an agent 
 Renumbered through the command from R13 to R925.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D295): The help takes the place of the instructions. Updated: text.
+
+The build of the new help, 2026-12-29 (decisions#D295): The help printed the values of `DNA_BY`, `DNA_VIEW`, and `DNA_STORE`, which broke R922 and made its length depend on them. Updated: text.
 
 ## R927
 
@@ -136,6 +140,8 @@ Renumbered through the command from R16 to R928.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D295): The help takes the place of the instructions. Updated: text.
 
+The build of the new help, 2026-12-29 (decisions#D295): The help is a part of the commands themselves, so nothing is built in for it. Updated: text.
+
 ## R929
 
 Agent's choice, 2026-12-24 (decisions#D126). A command that was renamed must not stay in a page that the program prints.
@@ -148,6 +154,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 The commands of 0.2.0, 2026-12-28 (decisions#D295): The help takes the place of the instructions. Updated: text.
 
+The build of the new help, 2026-12-29 (decisions#D295): What R930 said of topics in the help is here, because the help is not there yet when the pages are built in. Updated: text.
+
 ## R930
 
 Agent's choice, 2026-12-24 (decisions#D126). What cannot be turned into text must not drop out unseen.
@@ -157,6 +165,8 @@ Renumbered through the command from R18 to R930.
 Agent's choice, 2026-12-24 (decisions#D126). From the spec judge's findings. A drawing's data is left out, not refused; a left out page has no topic; and a build with no page was not a case worth a rule. Updated through the command: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D295): The help takes the place of the instructions. Updated: text.
+
+The build of the new help, 2026-12-29 (decisions#D295): Only about pages. The help is code, which the build cannot read before it is compiled, so R925 and R929 say what holds for it. Updated: text.
 
 ## Section: Teach
 

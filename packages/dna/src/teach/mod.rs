@@ -1,5 +1,5 @@
-//! What the installed program knows about its own use: the pages of the website, and the instructions for an agent.
-//! The build script writes both into the program from their sources (D126).
+//! What the installed program knows about its own use: the pages of the website. The build script writes them into the
+//! program from their sources (D126). The help is with the commands, in `cli`.
 
 include!(concat!(env!("OUT_DIR"), "/teach.rs"));
 

@@ -28,6 +28,12 @@ pub enum ListDo {
     /// List what is on a list, in order
     Show(Box<Show>),
     /// Put items on a list, and take items off
+    ///
+    /// Name an item that is there already by its alias, identity or name. A name that nobody has makes a new item.
+    ///
+    /// A thread is a list of messages. To post, add the message with its text, as in
+    /// `dna datum add 'Ship it?' dna:text='Shall we ship?' --alias ask:ship`, and put it on the list:
+    /// `dna list change <list> --add ask:ship`.
     Change(Change),
     /// Move an item from one list to another, or to another place on its list
     Move(Move),
@@ -50,6 +56,7 @@ pub struct Listed {
 
 #[derive(Args)]
 pub struct Show {
+    /// The list, by name, alias, or identity
     list: String,
     /// Show this field of each item
     #[arg(long = "field")]
@@ -109,6 +116,7 @@ pub struct Spot {
 
 #[derive(Args)]
 pub struct Change {
+    /// The list, by name, alias, or identity
     list: String,
     /// Put this on the list. A name that leads to nothing makes a thing of that name
     #[arg(long = "add", value_name = "ITEM")]
@@ -128,6 +136,7 @@ pub struct Change {
 
 #[derive(Args)]
 pub struct Move {
+    /// What to move, by name, alias, or identity
     item: String,
     /// The list whose order it changes, with --first, --last, --before, or --after
     #[arg(long = "in", value_name = "LIST")]
@@ -150,6 +159,7 @@ pub struct Move {
 
 #[derive(Args)]
 pub struct Remove {
+    /// The list, by name, alias, or identity
     list: String,
     #[arg(hide = true)]
     more: Vec<String>,

@@ -2223,10 +2223,6 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
     // These are answered from the program itself.
     match &typed.what {
         Some(What::Docs { topic, find }) => return teach::docs(topic.as_deref(), find, out),
-        Some(What::Skill) => {
-            teach::skill(out);
-            return Ok(());
-        }
         _ => {}
     }
     let store = store_of(typed)?;

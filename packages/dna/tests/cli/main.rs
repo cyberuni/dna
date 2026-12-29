@@ -833,7 +833,7 @@ fn help_lists_what_is_used_every_day_first_and_keeps_erase_short() {
     let help = place.run(&["--help"]).done();
     let at = |name: &str| help.find(&format!("\n  {name} ")).unwrap_or_else(|| panic!("{help}"));
     let listed = [
-        "datum", "fact", "list", "log", "gui", "view", "store", "mcp", "request", "service", "update",
+        "datum", "fact", "list", "log", "view", "gui", "store", "update", "service", "mcp", "request",
     ]
     .map(at);
     assert!(listed.is_sorted(), "{help}");

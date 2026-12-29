@@ -875,7 +875,7 @@ export interface Answers {
 		not_in_view: number
 		looked_at?: number
 		since?: Id | 'beginning'
-	} & Named
+	} & Omit<Named, 'not_in_view'>
 	changes: { changes: Change[]; point: Id | 'beginning' } & Named
 	/** `next` goes into `before` for what was removed earlier. */
 	removed: {

@@ -2,17 +2,11 @@
 //!
 //! The build script uses it, and the tests of the build. It needs nothing but the standard library.
 
-use std::{
-    collections::HashMap,
-    fs,
-    path::{Path, PathBuf},
-};
+use std::{collections::HashMap, fs, path::Path};
 
 /// Where the website serves its pages.
 const BASE: &str = "/dna/";
 const SITE: &str = "https://cyberuni.github.io/dna/";
-/// The most characters of the instructions for an agent (R925).
-const LIMIT: usize = 8000;
 
 /// A page as the program holds it.
 pub struct Page {
@@ -60,43 +54,24 @@ fn sources(folder: &Path, within: &str, found: &mut Vec<Source>) -> std::io::Res
     Ok(())
 }
 
-/// What the build writes into the program.
-pub struct Built {
-    pub pages: Vec<Page>,
-    pub instructions: String,
-}
-
-/// Everything that goes into the program, the instructions joined from their parts. When one thing cannot go in, this is
-/// what cargo is told instead: errors, so that no program is built (R930).
-pub fn build(content: &Path, public: &Path, parts: &[PathBuf]) -> Result<Built, Vec<String>> {
-    let (held, mut wrong) = match pages(content, public) {
-        Ok(held) => (held, vec![]),
-        Err(wrong) => (vec![], wrong),
+/// What the build writes into the program. When one page cannot go in, this is what cargo is told instead: errors, so
+/// that no program is built (R930).
+pub fn build(content: &Path, public: &Path) -> Result<Vec<Page>, Vec<String>> {
+    let wrong = match pages(content, public) {
+        Ok(held) => {
+            let topics: Vec<_> = held.iter().map(|page| page.topic.as_str()).collect();
+            let unknown = held
+                .iter()
+                .flat_map(|page| unknown_topics(&page.topic, &page.text, &topics));
+            let wrong: Vec<_> = unknown.collect();
+            if wrong.is_empty() {
+                return Ok(held);
+            }
+            wrong
+        }
+        Err(wrong) => wrong,
     };
-    let mut instructions = vec![];
-    for part in parts {
-        match fs::read_to_string(part) {
-            Ok(text) => instructions.push(text.trim().to_owned()),
-            Err(error) => wrong.push(format!("{}: {error}", part.display())),
-        }
-    }
-    let instructions = instructions.join("\n\n");
-    wrong.extend(too_long(&instructions));
-    // With a page that was not read, every topic would look unknown.
-    if wrong.is_empty() {
-        let topics: Vec<_> = held.iter().map(|page| page.topic.as_str()).collect();
-        for page in &held {
-            wrong.extend(unknown_topics(&page.topic, &page.text, &topics));
-        }
-        wrong.extend(unknown_topics("the instructions", &instructions, &topics));
-    }
-    match wrong.is_empty() {
-        true => Ok(Built {
-            pages: held,
-            instructions,
-        }),
-        false => Err(wrong.iter().map(|why| format!("cargo::error={why}")).collect()),
-    }
+    Err(wrong.iter().map(|why| format!("cargo::error={why}")).collect())
 }
 
 /// Every page that the program holds, in the order of the topics, or what is wrong with each page that it cannot take.
@@ -958,10 +933,4 @@ pub fn unknown_topics(place: &str, markdown: &str, topics: &[&str]) -> Vec<Strin
         }
     }
     wrong
-}
-
-/// What is wrong with instructions that are longer than an agent is to read (R925).
-pub fn too_long(instructions: &str) -> Option<String> {
-    let long = instructions.chars().count();
-    (long > LIMIT).then(|| format!("the instructions are {long} characters, and may be {LIMIT} at most"))
 }

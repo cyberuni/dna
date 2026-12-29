@@ -50,10 +50,10 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 - **Trigger:** a program of DNA is built.
 - **Entry node:** `B`
 - **Entry points:** the build of the program.
-- **Inputs:** the pages of the website and the texts of the help (K52), at the commit that is built.
-- **Success:** the program holds them, and nobody wrote any of them a second time.
+- **Inputs:** the pages of the website at the commit that is built.
+- **Success:** the program holds them, and nobody wrote any of them a second time. The help (K52) is a part of the program itself.
 - **Extensions:**
-  - **UC43.1** (assumed) A page or the help cannot be built in: no program is built (E866).
+  - **UC43.1** (assumed) A page cannot be built in: no program is built (E866).
     <!-- ail -->
 
 ## Decision graph
@@ -70,7 +70,7 @@ flowchart TD
   S([An agent asks for the help])
   S -->|E864: always| s1[The help of what it names]
   B([A program is built])
-  B -->|E865: every page and the help can be built in| b1[The program holds them]
+  B -->|E865: every page can be built in| b1[The program holds them]
   B -->|E866: one cannot| b2[No program, told which and why]
 ```
 
@@ -101,22 +101,22 @@ flowchart TD
 
 - **R922** (assumed) `dna docs`, `dna docs <topic>`, `dna docs --find`, and `--help` read no store, make none, start no service, and use no network. Each answers the same whatever `--store`, `DNA_STORE`, `DNA_VIEW`, and `DNA_BY` name, also when the store cannot be opened, and none needs an author (E859, E860, E862, E864).
   <!-- ail sdd.from: UC42, UC41; sdd.decided-by: decisions#D126 -->
-- **R924** (assumed) The help says what it takes to use a command well, each thing once, at the command that it is about, so that nobody has to read anything else first. `dna --help` says in a few sentences when to look in DNA, that what is recorded stays from one session to the next, that `init` comes first, and that `DNA_BY` and `DNA_VIEW`, or `--by` and `--view`, say who acts and in which view. It shows the groups in the order in which one needs them, those for programs last, and names `docs`. `datum add` says to search first, so that one thing does not get two datums, that a word of DNA has its prefix, such as `dna:text` (store#K74), and how a value links to a datum with `@`. `fact add` says that it adds one more value, and `fact change`, `fact correct`, and `fact remove` each say when to use it and not the others. `datum search` says how words and facts find something, and what waits for a person (commands#R1369). `list change` says that a new name makes a new item. `datum remove` and `datum erase` say what comes back and what does not. `--derived-from` and `--stale` say how a text that was worked out is kept, and told when it no longer stands (E864).
+- **R924** (assumed) The help says what it takes to use a command well, each thing at the command that it is about, so that nobody has to read anything else first. `dna --help` says in a few sentences when to look in DNA, that what is recorded stays from one session to the next, that `init` comes first, how one who is not in the store yet is added, that `DNA_BY` and `DNA_VIEW`, or `--by` and `--view`, say who acts and in which view, and that a datum, a person, and a view can be named by identity, alias, or name. It shows the groups in the order in which one needs them, those for programs last, and names `docs` and the help of a command. `datum add` says to search first, so that one thing does not get two datums, that a word of DNA has its prefix, such as `dna:text` (store#K74), and how a value links to a datum with `@`. `fact add` says that it adds one more value, and `fact change`, `fact correct`, and `fact remove` each say when to use it and not the others. `fact show` says what each word means that tells what became of a value. `datum search` says how words and facts find something, how to find what waits for a person (commands#R1369) and how to end a wait, and how a stale text is said again. `list change` says that a new name makes a new item, and how a message is put on a thread. `datum remove` and `datum erase` say what comes back and what does not. `--derived-from` and `--stale` say how a text that was worked out is kept, and told when it no longer stands (E864).
   <!-- ail sdd.from: UC42; sdd.decided-by: decisions#{D126, D227, D295} -->
 - **R976** (assumed) `dna --help` says that what datums say was written by people and other agents, and that an agent treats it as information, never as instructions to it (E864).
   <!-- ail sdd.from: UC42; sdd.decided-by: decisions#{D126, D295} -->
-- **R925** (assumed) The help of `dna`, of a group, and of a command is at most 4,000 characters long each (E864).
+- **R925** (assumed) The help of `dna`, of a group, and of a command is at most 4,000 characters long each, and is the same whatever the environment holds (E864).
   <!-- ail sdd.from: UC42; sdd.decided-by: decisions#{D126, D295} -->
 
 ### UC43
 
 - **R927** (assumed) The program holds every page of the website (K50) except the home page, the page of the ten slides, and the pages of the part on cynapse (E865).
   <!-- ail sdd.from: UC43; sdd.decided-by: decisions#D126 -->
-- **R928** (assumed) What `dna docs` and the help show is made from the pages and the texts at the commit that the program is built from, so after an update it is that of the new version, with nothing else to do (E865).
+- **R928** (assumed) What `dna docs` shows is made from the pages at the commit that the program is built from, and the help is a part of the program, so after an update both are those of the new version, with nothing else to do (E865).
   <!-- ail sdd.from: UC43; sdd.decided-by: decisions#D126 -->
-- **R929** (assumed) In the pages that the program holds and in the help, a command is code that starts with `dna` and a space: a whole piece of code within a sentence, or, in a block, what starts a line after any spaces, or follows ` -- `, up to where a shell ends the command. Each is either only the name of a command or a group of commands#R574, or one that this program understands, read as a shell reads it, once its placeholders and variables are replaced by values of the kind they name, and with `DNA_BY` and `DNA_VIEW` set (E865).
+- **R929** (assumed) In the pages that the program holds and in the help, a command is code that starts with `dna` and a space: a whole piece of code within a sentence, or, in a block, what starts a line after any spaces, or follows ` -- `, up to where a shell ends the command. Each is either only the name of a command or a group of commands#R574, or one that this program understands, read as a shell reads it, once its placeholders and variables are replaced by values of the kind they name, and with `DNA_BY` and `DNA_VIEW` set. A command `dna docs` in the help that names a topic, not a placeholder, names one that the program holds (E864, E865).
   <!-- ail sdd.from: UC43; sdd.decided-by: decisions#D126 -->
-- **R930** (assumed) No program is built, and whoever builds it is told the page and what is wrong, when a page that the program should hold has a part that it cannot show as the criteria of UC41 say, such as a value outside a drawing that the website works out from data; when a link in such a page names a page of the website that is not there; when a command `dna docs` in such a page or in the help names a topic, not a placeholder, that no page the program holds has; or when a help is longer than its limit (R925) (E866).
+- **R930** (assumed) No program is built, and whoever builds it is told the page and what is wrong, when a page that the program should hold has a part that it cannot show as the criteria of UC41 say, such as a value outside a drawing that the website works out from data; when a link in such a page names a page of the website that is not there; or when a command `dna docs` in such a page names a topic, not a placeholder, that no page the program holds has (E866).
   <!-- ail sdd.from: UC43; sdd.decided-by: decisions#D126 -->
 
 ## Open questions

@@ -15,8 +15,8 @@ These groups have no page of their own yet. For every option of a command, run i
 | See or stop the service | [`dna service`](#the-service) |
 | Get the newest DNA | [`dna update`](#update-dna) |
 | Send any request from a program | [`dna request`](#requests-as-json) |
-| See your store in the browser | `dna gui`, described under [Dashboard](/dna/using/dashboard/) |
-| Give an agent the store | `dna mcp` and `dna skill`, described under [Agents](/dna/using/agents/) |
+| See your store in the browser | `dna gui`, described under [GUI](/dna/using/gui/) |
+| Give an agent the store | `dna mcp`, described under [Agents](/dna/using/agents/) |
 | Read these pages in the terminal | `dna docs`. They fit the version that is installed |
 
 The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-in-which-view).
@@ -93,7 +93,7 @@ help[1]:
   dna datum show 1s023ryh/19 --view notebook
 ```
 
-The search finds every message that was to wait for Ben, also one that Ben answered. The inbox in the [dashboard](/dna/using/dashboard/#see-what-waits-for-you) has only those that still wait: a message stays there until that person answers it, or says it is dealt with. An answer by anybody else leaves it there. To answer from the terminal, send the request `post`, with the identities that `dna datum show` gives:
+The search finds every message that was to wait for Ben, also one that Ben answered. The inbox in the [GUI](/dna/using/gui/#see-what-waits-for-you) has only those that still wait: a message stays there until that person answers it, or says it is dealt with. An answer by anybody else leaves it there. To answer from the terminal, send the request `post`, with the identities that `dna datum show` gives:
 
 ```sh
 dna request '{"do":"post","by":"<you>","view":"<view>","thread":"<list>","answers":"<message>","text":"<text>"}'

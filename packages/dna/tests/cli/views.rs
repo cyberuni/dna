@@ -255,7 +255,6 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
         &["request", r#"{"do":"views"}"#],
         &["gui", "--no-browser"],
         &["docs"],
-        &["skill"],
         &["store"],
         &["store", "show"],
         &["store", "check"],
@@ -264,7 +263,7 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
         let told = ada.place.run_in("nothing", typed).done();
         let looks_at_it = !typed
             .first()
-            .is_some_and(|one| ["request", "gui", "docs", "skill", "service"].contains(one));
+            .is_some_and(|one| ["request", "gui", "docs", "service"].contains(one));
         let says = told.contains("note: \"DNA_VIEW names \\\"nothing\\\", which is no view of this store\"");
         assert_eq!(says, looks_at_it, "{typed:?}: {told}");
         assert_eq!(

@@ -22,27 +22,52 @@ use serde_json::{json, Map, Value};
 #[derive(Subcommand)]
 pub enum FactDo {
     /// Say one more value of a field. What the field holds already stays. A field that is new is made
+    ///
+    /// When the new value takes the place of an old one, use `dna fact change` if the world changed, and
+    /// `dna fact correct` if the old one was never true. When the field then has several values, the answer has them all
+    /// under `holds`.
+    ///
+    /// Look at `dna field list` before you make a field, and say what a new one is for with `dna field add`.
     Add(Add),
     /// The world changed: give the one value that holds a new value from now on
     ///
-    /// A change that was a mistake is taken back with `fact correct` to the earlier value
+    /// Use it when the old value was true until now, or until `--since`. If it was never true, use `dna fact correct`. If
+    /// both are true, use `dna fact add`. If nothing takes its place, use `dna fact remove`.
+    ///
+    /// When the field has several values, name the one that you mean by its identity, which the refusal lists, and give
+    /// the new value without a field. A change that was a mistake is taken back with `dna fact correct` to the earlier
+    /// value.
     #[command(
         override_usage = "dna fact change <DATUM> <FIELD=VALUE>... --by <BY>\n       dna fact change <FACT> <VALUE> --by <BY>"
     )]
     Change(Change),
     /// A value was recorded wrongly: put the right one in its place
+    ///
+    /// Use it when the old value was never true. If it was true and is no more, use `dna fact change`. If it was wrong and
+    /// you do not know the right one, use `dna fact remove`.
+    ///
+    /// When the field has several values, name the one that you mean by its identity, which the refusal lists, and give
+    /// the right value without a field.
     #[command(
         override_usage = "dna fact correct <DATUM> <FIELD=VALUE>... --by <BY>\n       dna fact correct <FACT> <VALUE> --by <BY>"
     )]
     Correct(Change),
     /// No longer holds, and nothing takes its place. The old fact stays in the history; `datum erase` deletes for good
     ///
+    /// Use it when a value no longer holds and there is no new one. If there is a new one, use `dna fact change`.
+    ///
     /// What gave way to it, by `fact change` or `fact correct`, does not come back. To take a mistaken change back,
     /// say the earlier value again: `fact correct` when the change never happened, or `fact change` when the world has
-    /// changed back. A value that is planned for later is cancelled the same way
+    /// changed back. A value that is planned for later is cancelled the same way.
     #[command(override_usage = "dna fact remove <DATUM> <FIELD> --by <BY>\n       dna fact remove <FACT> --by <BY>")]
     Remove(Remove),
     /// Show the facts about a thing, those of one field, or one fact. `--history` adds what no longer holds
+    ///
+    /// `became` says what became of a value: `changed`, `corrected`, which means that it was never true, `removed`,
+    /// `ended`, or `never-held`. One that is planned is `not-yet`. `--at` asks what held in the world then, and
+    /// `--recorded-by` what had been recorded by then.
+    ///
+    /// `disagree` stands at a fact when sources differ about the one value of its field. Say so when you tell the value.
     #[command(override_usage = "dna fact show <DATUM> [FIELD] [--history]\n       dna fact show <FACT> [--history]")]
     Show(Show),
 }
@@ -83,7 +108,7 @@ pub struct Change {
     /// What the facts are about, followed by `field=value`; or one fact, by its identity or alias, followed by its new
     /// value. A value with spaces needs quotes, as in note='likes green tea'. A value of one fact that holds `=` is
     /// written '=a=b'. A number, `true`, or `false` is kept as one when written as DNA writes it back, and `'"12"'`
-    /// keeps a number as text
+    /// keeps a number as text. A text that starts with a dash goes after `--`, behind all options
     #[arg(value_name = "WORD", allow_negative_numbers = true)]
     words: Vec<String>,
     /// When it happened, or since when the right value holds: a date, or a point on a timeline

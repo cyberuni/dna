@@ -553,7 +553,7 @@ export const useCases: UseCase[] = [
 		},
 		mark: 'works',
 		finding:
-			'The dashboard has an inbox: what waits for a person first, answered in place, then what is not read. An answer that is a direction is given in the thread, one click away.',
+			'The GUI has an inbox: what waits for a person first, answered in place, then what is not read. An answer that is a direction is given in the thread, one click away.',
 		gaps: [],
 	},
 	{

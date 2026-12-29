@@ -231,40 +231,25 @@ fn a_command_is_what_starts_with_dna_up_to_where_a_shell_ends_it() {
 }
 
 #[test]
-fn a_topic_that_no_page_has_or_instructions_over_the_limit_end_the_build() {
+fn a_topic_that_no_page_has_ends_the_build() {
     let topics = ["start"];
     let fine = "`dna docs start`, `dna docs`, `dna docs <topic>`, `dna docs --find x`";
     assert!(pages::unknown_topics("a page", fine, &topics).is_empty(), "R930");
     let why = pages::unknown_topics("a page", "`dna docs gone`", &topics).join("\n");
     assert!(why.contains("a page") && why.contains("gone"), "R930: {why}");
-    assert!(pages::too_long(&"é".repeat(8000)).is_none(), "R925");
-    let why = pages::too_long(&"a".repeat(8001)).unwrap();
-    assert!(why.contains("8001") && why.contains("8000"), "R930: {why}");
 }
 
 #[test]
 fn the_build_gives_the_program_what_it_holds_or_tells_cargo_errors() {
-    let told = |body: &str, instructions: &str| {
+    let told = |body: &str| {
         let body = page(body);
         let site = site(&[("start.mdx", &body)]);
-        let parts = [site.path().join("rules.md"), site.path().join("skill.md")];
-        fs::write(&parts[0], "Rules.\n").unwrap();
-        fs::write(&parts[1], instructions).unwrap();
-        let content = site.path().join("src/content/docs");
-        pages::build(&content, &site.path().join("public"), &parts)
+        pages::build(&site.path().join("src/content/docs"), &site.path().join("public"))
     };
-    let built = told("Read `dna docs start`.", "\nSkill.\n").ok().unwrap();
-    assert_eq!(built.instructions, "Rules.\n\nSkill.", "R924");
-    assert_eq!(built.pages.len(), 1, "R928");
+    assert_eq!(told("Read `dna docs start`.").ok().unwrap().len(), 1, "R928");
 
-    let long = "a".repeat(8000);
-    for (body, instructions, why) in [
-        ("<Gone />", "Fine.", "Gone"),
-        ("Fine.", long.as_str(), "8000"),
-        ("`dna docs gone`", "Fine.", "gone"),
-        ("Fine.", "`dna docs lost`", "lost"),
-    ] {
-        let lines = told(body, instructions).err().expect(why);
+    for (body, why) in [("<Gone />", "Gone"), ("`dna docs gone`", "gone")] {
+        let lines = told(body).err().expect(why);
         assert!(
             lines.iter().all(|line| line.starts_with("cargo::error=")),
             "R930: {lines:?}"

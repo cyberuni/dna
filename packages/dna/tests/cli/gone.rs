@@ -33,6 +33,8 @@ fn each_command_that_is_gone_offers_what_takes_its_place() {
         (&["service", "status"], &["service"]),
         (&["service", "restart"], &["service stop"]),
         (&["service", "restart", "--now"], &["service stop --now"]),
+        (&["skill"], &["--help", "docs"]),
+        (&["skill", "--view", "general"], &["--help", "docs"]),
         (&["inbox", "--by", "Ben"], &["datum search dna:awaits=@Ben", "gui"]),
         (
             &["inbox", "--by", "Nob"],

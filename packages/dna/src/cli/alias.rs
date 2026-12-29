@@ -16,6 +16,8 @@ use serde_json::{json, Map, Value};
 #[derive(Subcommand)]
 pub enum AliasDo {
     /// Give a datum an alias
+    ///
+    /// An alias leads to one datum. Give one when a name leads to several, and to all that you will need later.
     Add {
         /// The datum, by identity, alias, or name
         datum: String,

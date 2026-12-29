@@ -39,6 +39,7 @@ pub struct Remove {
 
 #[derive(Args)]
 pub struct Erase {
+    /// What to erase, by identity, alias, or name
     #[arg(required = true, value_name = "DATUM")]
     ids: Vec<String>,
     /// Erase only the facts about the datums in this field, in every version, such as `--field dna:text` for the

@@ -423,27 +423,33 @@ fn a_field_that_is_not_there_is_told_before_its_value() {
     }
 }
 
-/// teach#R923: what the instructions say of a list of messages can be done in that order.
+/// teach#R924: what the help says of a message, of a wait, and of the end of it can be done as it stands.
 #[test]
-fn the_instructions_for_a_message_can_be_followed() {
+fn what_the_help_says_of_a_message_can_be_done() {
     let ada = Ada::new();
     ada.done(&["datum", "add", "Ben"]);
-    let skill = include_str!("../../src/agents/skill.md");
-    let (_, rest) = skill.split_once("A thread is a list of messages.").unwrap();
-    let block = rest.split("```").nth(1).unwrap();
-    let lines: Vec<&str> = block.lines().filter(|line| line.starts_with("dna ")).collect();
-    assert!(lines.len() > 3, "{block}");
-    for line in lines {
-        let store = format!("dna --store '{}' ", ada.place.store().display());
-        ada.follow(
-            &line
-                .replace("<person>", "Ben")
-                .replace("<you>", "Ben")
-                .replacen("dna ", &store, 1),
-        )
-        .done();
-    }
-    assert!(ada.done(&["datum", "search", "dna:awaits=@Ben"]).contains("Ship it?"));
+    ada.done(&["list", "add", "plans"]);
+    // The commands of a help that are written with what they are given.
+    let said = |path: &[&str], holds: &str| -> String {
+        let help = ada.done(&[path, &["--help"]].concat());
+        let help = help.split_whitespace().collect::<Vec<_>>().join(" ");
+        let found = help
+            .split('`')
+            .find(|code| code.starts_with("dna ") && code.contains(holds));
+        found.unwrap_or_else(|| panic!("{holds}: {help}")).to_owned()
+    };
+    let store = format!("dna --store '{}' ", ada.place.store().display());
+    let follow = |line: String| ada.follow(&line.replacen("dna ", &store, 1)).done();
+    let add = said(&["list", "change"], "datum add");
+    follow(format!("{add} dna:awaits=@Ben"));
+    follow(said(&["list", "change"], "--add").replace("<list>", "plans"));
+    assert!(ada.done(&["list", "show", "plans"]).contains("Shall we ship?"));
+
+    let waits = said(&["datum", "search"], "awaits").replace("<person>", "Ben");
+    assert!(follow(waits).contains("Ship it?"));
+    let state = ada.json(&["fact", "show", "ask:ship", "dna:awaits"])["facts"][0]["fact"].clone();
+    let fact = state.as_str().unwrap().to_owned();
+    follow(said(&["datum", "search"], "dealt_with").replace("<fact>", &fact));
 }
 
 /// lists#R894, commands#R583: one text for two is no part of an offer, and a removed view neither.

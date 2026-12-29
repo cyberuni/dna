@@ -28,6 +28,8 @@ pub enum FieldDo {
     /// Show one field: what it is for, who made it, how it is read, and the newest facts in it
     Show(Show),
     /// Make a field, and say what it is for, before anything is said in it
+    ///
+    /// Look at `dna field list` first. Two fields for the same thing split what is known of it.
     Add(Add),
     /// Give a field another name, or say what it is for. It stays the same field, so no fact is lost
     Change(Change),

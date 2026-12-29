@@ -73,6 +73,7 @@ pub enum Gone {
     Do {
         json: Option<String>,
     },
+    Skill,
     Open {
         page: Option<String>,
         #[arg(long)]
@@ -383,6 +384,12 @@ impl Gone {
                     None => command(&["request", "--help"]),
                 };
                 gone("`do` is now `request`", vec![offered], None)
+            }
+            Gone::Skill => {
+                let message =
+                    "`skill` is gone: the help of `dna` says how to begin, and that of each command how to use \
+                               it well";
+                gone(message, vec![command(&["--help"]), command(&["docs"])], None)
             }
             Gone::Open { page, no_browser } => {
                 let mut words = command(&["gui"]);

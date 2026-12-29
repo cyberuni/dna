@@ -1982,6 +1982,24 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     assert_eq!(would["structuredContent"]["removes"], json!([note]), "{would}");
     let removed = agent.call("dna_removed", &json!({}));
     assert_eq!(removed["structuredContent"]["removals"], json!([]), "{removed}");
+    // What takes back all that one person recorded is told first.
+    let taken = json!({ "recorded_by": keeper, "view": "chat" });
+    let told = agent.call("dna_remove", &taken)["structuredContent"].clone();
+    assert_eq!(told["only_told"], true, "R1283: {told}");
+    assert_eq!(
+        told["note"], "Nothing was removed. Call dna_remove again with `yes` as true to do it",
+        "R1283"
+    );
+    assert!(told["goes_count"].as_u64() > Some(0), "{told}");
+    let refused = agent.call("dna_remove", &json!({}));
+    assert_eq!(refused["structuredContent"]["cause"], "not-understood", "{refused}");
+    let removed = agent.call("dna_removed", &json!({}));
+    assert_eq!(removed["structuredContent"]["removals"], json!([]), "R1283: {removed}");
+    let sure = json!({ "recorded_by": keeper, "view": "chat", "yes": true });
+    let done = agent.call("dna_remove", &sure)["structuredContent"].clone();
+    assert!(done["removal"].is_string() && done["note"].is_null(), "R1283: {done}");
+    let undone = agent.call("dna_remove", &json!({ "datum": done["removal"] }))["structuredContent"].clone();
+    assert_eq!(undone["brought_back_count"], done["goes_count"], "R1132: {undone}");
     // A message goes with its words (forget#R431), and what is left is told (forget#R432).
     let thread = place.note("a thread", keeper).unwrap()["ids"][0].clone();
     let post = json!({ "thread": thread, "text": "a secret" });

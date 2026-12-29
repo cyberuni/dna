@@ -33,6 +33,31 @@ after(() => {
 	rmSync(folder, { recursive: true, force: true, maxRetries: 5 })
 })
 
+/** The answers of a removal of what one person recorded, for their types. */
+const takenBack = {}
+
+/** Bot adds a thing, and says another name of Ann. Then all of that is taken back, and comes back. */
+async function takeBack(ask, by, ann) {
+	const [bot] = (await ask({ do: 'capture', by, view: 'x', datums: [{ content: 'Bot' }] })).ids
+	const name = { subject: ann, field: 'dna:name' }
+	const datums = [{ content: 'Milk' }, { content: 'Anne', connects: name }]
+	const [milk, anne] = (await ask({ do: 'capture', by: bot, view: 'x', datums })).ids
+	const request = { do: 'remove', recorded_by: bot, by, view: 'x' }
+	takenBack.WouldTakeBack = await ask({ ...request, only_tell: true })
+	const { goes, changes } = takenBack.WouldTakeBack
+	assert.deepEqual(
+		goes.map((one) => one.datum),
+		[anne, milk],
+		'capture#R1342',
+	)
+	assert.deepEqual([changes[0].kind, changes[0].about, changes[0].now[0].content], ['value', ann, 'Anne'])
+	takenBack.TakenBack = await ask(request)
+	const { removal } = takenBack.TakenBack
+	const back = await ask({ do: 'remove', datum: removal, by, view: 'x' })
+	assert.deepEqual([back.brought_back, back.brought_back_count], [[milk, anne], 2], 'R1132')
+	await ask({ do: 'remove', datum: back.removal, by, view: 'x' })
+}
+
 /** Sends every request there is, and gives each answer. */
 async function everything({ ask }) {
 	const answers = {}
@@ -149,6 +174,7 @@ async function everything({ ask }) {
 	assert.deepEqual([removed.removals[0].removal, removed.removed[keys.ann]], [removal, [removal]], 'R1145, R1150')
 	const back = await ask({ do: 'remove', datum: removal, by, view: 'x' })
 	assert.deepEqual(back.brought_back, [keys.ann], 'R1132')
+	await takeBack(ask, by, keys.ann)
 	const only_told = await ask({ do: 'erase', datums: [keys.ann], what: 'whole', only_tell: true, by, view: 'x' })
 	assert.equal(only_told.parts.names, 1, 'R1164, R1175')
 	await keep({ do: 'erase', datums: [keys.gone], by })
@@ -176,6 +202,9 @@ test('it sends every request, starts the service, and its types are what DNA say
 	const lines = Object.entries(answers).map(
 		([name, answer]) => `export const ${wordOf(name)}: Answers['${name}'] = ${JSON.stringify(answer)}`,
 	)
+	for (const [type, answer] of Object.entries(takenBack)) {
+		lines.push(`export const of_${type}: import('./index.js').${type} = ${JSON.stringify(answer)}`)
+	}
 	const every = `type Left = Exclude<keyof Requests, ${Object.keys(answers)
 		.map((name) => `'${name}'`)
 		.join(' | ')}>\nexport const left: [Left] extends [never] ? true : Left = true`

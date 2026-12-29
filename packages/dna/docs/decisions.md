@@ -1697,14 +1697,14 @@ A test holds the help to this and to commands that are understood, not the build
 Alternative: a page in `docs` with the old text, which an agent would have to know of, as with `skill`.
 What would change it: a plugin for agents, of which `dna --help` then says how to install it.
 
-**D296. A library tells the time by the clock of the machine.** Agent, on 2026-12-28, assumed. Text shows a time as the clock there has it (commands#R577), and the standard library of Rust knows no time zones. `jiff` does. It reads the zone of the machine, and brings the table of zones along for a machine that has none, such as Windows.
+**D296. A library tells the time by the clock of the machine.** Agent, on 2026-12-28, assumed. Text shows a time as the clock there has it (commands#R577), and the standard library of Rust knows no time zones. `jiff` does. The form that text shows is read by the same clock where a time is typed, so that a person can copy it. A time with a `T` and no zone stays in UTC, because programs write it so. `jiff` reads the zone of the machine, and brings the table of zones along for a machine that has none, such as Windows.
 Alternatives: ask the program `date`, which Windows does not have; or show UTC with a note, which leaves the counting to the person.
 What would change it: the standard library learns time zones, or the program becomes too large by it.
 
 **D297. A cursor carries the moment of the first page.** Agent, on 2026-12-28, assumed.
 R581 promises that the pages of a list leave nothing out and repeat nothing. DNA keeps that only for a question of a fixed moment (ask#{R272, R273}). A cursor that says just where to go on breaks it: an item that is moved behind the place is missing, and one that is moved ahead of it comes twice. In `dna datum` a corrected note was missing, because the new one stands at the start.
 So the cursor says the moment, and the service keeps nothing between two pages. In `dna datum` the place is only a datum, so there the cursor also has to say the view and the direction.
-The cost: a later page does not show what is new, and the first page is read twice when it is cut. A request, and the GUI, choose for themselves whether to fix the moment.
+The cost: a later page does not show what is new, and the first page is read twice when it is cut. That of `list show` is read once, as of a moment from the beginning, because DNA looks at every item of a list to tell what the view leaves out: with 20,000 items the second reading took 150 ms. A request, and the GUI, choose for themselves whether to fix the moment.
 Alternatives: say that a list can change between two pages, which makes a program compare them; or a cursor that the service keeps, which has to end some time.
 What would change it: people who page through a list for so long that they miss what is new.
 
@@ -1722,6 +1722,7 @@ What would change it: large removals that become routine, or a user to whom such
 - A text after `--add` that leads to something, also in another letter case, means that thing. So nothing is made whose name is somebody's alias, and the notes that `datum add` gives of such a name are given by `list add` alone.
 - `--add owner=ann` makes a thing of that name, as `datum add` does, and says how to state a fact. To refuse it would keep titles with an `=` off a list.
 - An item that went to another list and came back was away in between, so `list show --history` tells of it. A new place on the same list is no end.
+- A list that was merged with others is shown with its own items, as before, and says how many items the others have. Else somebody reads `0 items` as all. Whether it should show the items of all is for the owner, who has not seen this yet.
 
 Alternative for the first: each of the merged things an item of its own, as the memberships have it. Then a search and a list would tell a different number of things.
 What would change it: people who use a list to review what was merged.
@@ -1731,6 +1732,8 @@ What would change it: people who use a list to review what was merged.
 - Every change has at least one step. One that fits no word is `recorded`, so nobody reads that nothing happened.
 - Each datum that a removal, an erasure, or a drop names is a step of its own, judged by itself. So the steps of Ann have her part of a removal of several, and not the others.
 - What stops being in a view because its inclusion was taken back is `excluded`, since that is what somebody sees. The same goes for `included`.
+- A merge that is taken back is `parted`. `removed` would say that a thing went.
+- A step says whether it ends its change, so that whoever follows knows from which point to go on. A line of its own after each change would do the same, and each reader would have to pass over it.
 - An alias that moves to another datum is two steps, `removed` and `added`, as an item that moves to another list is.
 - When something is placed on a list, others can get a number only to keep their place. These are no steps. Where it cannot be told from the numbers which one was meant, it is the reading with the fewest moves.
 - What was done to something that was erased since is in no view. A view cannot say any more whether it had it.

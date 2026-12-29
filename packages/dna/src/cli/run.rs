@@ -1942,11 +1942,11 @@ fn answer(
     });
     let outside: Vec<Value> = outside.iter().map(|id| shown::who(&answer, id)).collect();
     // What `--without` leaves out is not counted apart.
-    if let (Some(names), Some(set), true) = (names, request["set"].as_str(), action == "members" && !as_written) {
+    if action == "members" && !as_written {
         let mut scopes = answer["sets"].as_array().into_iter().flatten();
-        let is_whole = request["without"].as_array().is_none_or(Vec::is_empty);
-        if is_whole && scopes.any(|scope| scope["more"] == true) {
-            shown.put("items_count", lists::count(names, set, &request["asked"])?);
+        let count: u64 = scopes.clone().filter_map(|scope| scope["count"].as_u64()).sum();
+        if count > 0 && scopes.any(|scope| scope["more"] == true) {
+            shown.put("items_count", count);
         }
     }
     shown::show(&action, answer, &how, &mut shown);

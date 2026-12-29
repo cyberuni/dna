@@ -558,6 +558,9 @@ fn a_very_long_list_is_counted_and_numbered_only_so_far() {
         (&json!(1000), &json!(false)),
         "R1360: {row}"
     );
+    let asked = json!({ "view": own.view });
+    let part = json!({ "do": "members", "set": list, "asked": asked, "part": { "most": 2 }, "count": true });
+    assert_eq!(own.both.ask(part)["sets"][0]["count"], 1001, "R1360: of one membership");
     assert_eq!(own.refused(after(999)), "too-many-to-number", "R1365");
     let tell = own.whole(json!({ "list": list, "add": [ada], "place": { "after": made[998] }, "only_tell": true }));
     assert_eq!(own.both.ask(tell)["only_told"], true, "R1365: 1,000 are given");

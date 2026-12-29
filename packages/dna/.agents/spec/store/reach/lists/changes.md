@@ -52,7 +52,7 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D294): J273: more is offered as by any other list, also with `--without`. Updated: text.
 
-The review of the lists, 2026-12-29 (decisions#D299): M3: items of a merged list were lost from sight. Updated: text.
+The review of the lists, 2026-12-29 (decisions#D299): M3: items of a merged list were lost from sight; M8: the count read the whole list a second time, and took several items of one membership for one. Updated: text.
 
 ## R900
 

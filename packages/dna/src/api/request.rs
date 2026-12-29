@@ -81,6 +81,9 @@ pub enum Request {
         /// Begin after this member.
         after: Option<String>,
         part: Option<AskedPart>,
+        /// Also say how many there are in all, whatever the part and `after`.
+        #[serde(default)]
+        count: bool,
         #[serde(default)]
         asked: Asked,
     },

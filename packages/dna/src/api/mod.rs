@@ -885,6 +885,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             without,
             after,
             part,
+            count,
             asked,
         } => {
             let settings = to_settings(&names, asked, now)?;
@@ -904,12 +905,17 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 for member in &members {
                     shown.push(shape::member(&names, &reader, member, scope, &fields)?);
                 }
-                sets.push(json!({
+                let (hides, in_all) = reader.members_in_all(set, scope, *count)?;
+                let mut told = json!({
                     "scope": scope.map(|id| names.text(id)),
                     "members": shown,
                     // Whether the view leaves some out only because it does not have them, or what says that they are members.
-                    "members_outside": reader.hides_members(set, scope)?,
-                }));
+                    "members_outside": hides,
+                });
+                if *count {
+                    told["count"] = in_all.into();
+                }
+                sets.push(told);
                 Ok(())
             };
             if let Some(part) = part {

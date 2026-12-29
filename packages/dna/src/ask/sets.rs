@@ -204,11 +204,13 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     /// Whether the set has members in a scope that an answer leaves out only because they, or their memberships, are not seen
-    /// in the view (R1286).
-    pub fn hides_members(&self, set: Id, scope: Option<Id>) -> Result<bool, Refusal> {
-        let Some(inside) = self.sees()? else { return Ok(false) };
-        if scope.is_none() && inside.has_all_on(set) {
-            return Ok(false);
+    /// in the view (R1286). When it `counts`, also how many it has in all that an answer gives. Both look at every
+    /// membership, so they do it together.
+    pub fn members_in_all(&self, set: Id, scope: Option<Id>, counts: bool) -> Result<(bool, usize), Refusal> {
+        let sees = self.sees()?;
+        let has_all = sees.is_none_or(|inside| scope.is_none() && inside.has_all_on(set));
+        if has_all && !counts {
+            return Ok((false, 0));
         }
         // A member can have one membership that is seen, and another that is not.
         let (mut hidden, mut given) = (HashSet::new(), HashSet::new());
@@ -224,12 +226,18 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 };
             }
         }
+        let is_there = |member: Id| -> Result<bool, Refusal> {
+            Ok((member == set || !self.is_away(member)?) && !self.is_left_out(member, scope)?)
+        };
+        let mut hides = false;
         for member in hidden.difference(&given) {
-            if (*member == set || !self.is_away(*member)?) && !self.is_left_out(*member, scope)? {
-                return Ok(true);
-            }
+            hides = hides || !has_all && is_there(*member)?;
         }
-        Ok(false)
+        let mut count = 0;
+        for member in given.iter().filter(|_| counts) {
+            count += usize::from(is_there(*member)?);
+        }
+        Ok((hides, count))
     }
 
     /// The threads in one scope, the one that gained a member last first, and whether there are more.

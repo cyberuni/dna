@@ -371,7 +371,7 @@ fn what_programs_run_keeps_its_form() {
         let told = place.run(&[&["log", "--all", "--follow"], wrong].concat());
         assert!(told.status == 2 && told.out.is_empty(), "R1371: {}", told.out);
         let refused = serde_json::from_str::<Value>(&told.err).unwrap();
-        assert!(refused["help"].is_null(), "R1371: {refused}");
+        assert_eq!(refused["help"][0], "dna log --help", "R1371: {refused}");
     }
 }
 

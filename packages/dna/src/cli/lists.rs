@@ -3,7 +3,6 @@
 
 use super::{
     alias::tell_also_name_of,
-    datum_show::COUNTED,
     facts::{command, pair, with_by, written},
     included::{add_note, Placed},
     links::{all_lead, meant, Meant, Reads, MOST_OFFERED},
@@ -411,20 +410,6 @@ impl Show {
             }
         }
     }
-}
-
-/// How many are on a list, counted as `datum show` counts them (reach#R899).
-pub fn count(names: &Names<'_>, list: &str, asked: &Value) -> Result<Value, Stop> {
-    let answer = names.ask(&json!({
-        "do": "connecting", "connects": [{ "role": "set", "to": list }], "kind": "membership", "asked": asked,
-        "part": { "from": "last", "most": 1 }, "count_to": COUNTED, "merged_too": true,
-    }))?;
-    let scopes: Vec<&Value> = answer["answers"].as_array().into_iter().flatten().collect();
-    let count: u64 = scopes.iter().filter_map(|scope| scope["count"].as_u64()).sum();
-    Ok(match scopes.iter().all(|scope| scope["counted_all"] == true) {
-        true => count.into(),
-        false => format!("at least {count}").into(),
-    })
 }
 
 /// What is said of a thing that is no list (lists#R899), with the command that does the same for any datum.

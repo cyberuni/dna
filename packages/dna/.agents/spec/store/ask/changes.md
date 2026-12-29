@@ -1426,7 +1426,7 @@ The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J306: 
 
 The review of the built commands on lists, 2026-12-28 (decisions#D299): the answer for the members of a set said whether it is a list, and no statement said so. Updated: text.
 
-The review of the lists, 2026-12-29 (decisions#D299): M3 and M6: what a merged list, and merged items, are counted as. Updated: text.
+The review of the lists, 2026-12-29 (decisions#D299): M3 and M6: what a merged list, and merged items, are counted as; M8: `count`, so that a page and the number of all are one reading. Updated: text.
 
 ## R1330
 

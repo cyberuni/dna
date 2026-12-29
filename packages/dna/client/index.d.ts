@@ -208,7 +208,8 @@ export interface Requests {
 		scopes_too?: boolean
 		asked?: Asked
 	}
-	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; asked?: Asked }
+	/** With `count`, each scope also has how many members there are in all, whatever the part and `after`. */
+	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; count?: boolean; asked?: Asked }
 	/** The lists, the one recorded last first, 100 at a time without `part`. */
 	lists: { part?: Part; asked?: Asked }
 	/**
@@ -751,7 +752,7 @@ export interface Answers {
 	} & Named
 	/** `members_outside` says that the set has members that the view does not have, which are left out. */
 	members: {
-		sets: ({ scope: Id | null; members: Member[]; members_outside: boolean } & Further)[]
+		sets: ({ scope: Id | null; members: Member[]; members_outside: boolean; count?: number } & Further)[]
 		is_list: boolean
 		/** Lists that were merged with this one, each with how many items it has that are not on this one, in no scope. */
 		merged?: { id: Id; items: number }[]

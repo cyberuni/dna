@@ -241,25 +241,56 @@ impl Page {
         }
     }
 
+    /// Has the question asked as of what is recorded and holds now, where it does not say another moment itself.
+    fn as_of_now(&mut self, names: &Names<'_>, request: &mut Value) -> Result<(), Stop> {
+        let asked = &request["asked"];
+        let (is_by, is_at) = (!asked["recorded_by"].is_null(), !asked["at"].is_null());
+        if !is_by || !is_at {
+            let last = &names.ask(&json!({ "do": "about" }))?["last"];
+            if !is_by {
+                self.point = last["id"].as_str().map(Into::into);
+            }
+            if !is_at {
+                // The last recording can have a time a little after now, and what it says holds.
+                let last = last["at"].as_str().and_then(date_time);
+                self.at = Some(date_time_text(last.map_or_else(now, |last| last.max(now()))));
+            }
+        }
+        self.hold(&mut request["asked"]);
+        Ok(())
+    }
+
     /// Asks for a page, and gives the answer with a cursor in the place of each `next`. The first page is asked for again
     /// when there are more, as of a point that the pages after it can be read by.
     pub fn ask(mut self, names: &Names<'_>, out: &Out<'_>, request: &mut Value, lists: &[&str]) -> Result<Value, Stop> {
         self.hold(&mut request["asked"]);
+        let as_typed = request["asked"].clone();
+        // To tell whether the view leaves members out, DNA looks at every membership. So this one is read once, as of a
+        // point from the beginning, and is counted along.
+        let is_of_a_list = request["do"] == "members";
+        if is_of_a_list {
+            if !self.is_later {
+                self.as_of_now(names, request)?;
+            }
+            if request["without"].as_array().is_none_or(Vec::is_empty) {
+                request["count"] = true.into();
+            }
+        }
         let is_gone_on = self.is_later || matches!(self.list, List::Steps) && self.from.is_some();
         let mut answer = names.ask(request).map_err(|stop| match is_gone_on {
             true => self.told(out, names, stop),
             false => stop,
         })?;
-        if !self.is_later && has_next(&answer, lists) {
-            if request["asked"]["recorded_by"].is_null() {
-                let about = names.ask(&json!({ "do": "about" }))?;
-                self.point = about["last"]["id"].as_str().map(Into::into);
+        if !self.is_later {
+            match has_next(&answer, lists) {
+                true if !is_of_a_list => {
+                    self.as_of_now(names, request)?;
+                    answer = names.ask(request)?;
+                }
+                true => {}
+                // It is all there is, so it is told as it was asked for.
+                false => request["asked"] = as_typed,
             }
-            if request["asked"]["at"].is_null() {
-                self.at = Some(date_time_text(now()));
-            }
-            self.hold(&mut request["asked"]);
-            answer = names.ask(request)?;
         }
         for next in nexts(&mut answer, lists) {
             if let Some(text) = next.as_str() {

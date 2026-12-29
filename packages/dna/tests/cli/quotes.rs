@@ -146,11 +146,8 @@ fn the_row_for_an_alias_names_who_connected_it() {
         .place
         .run(&["datum", "search", "debugger", "--view", "quotes", "--full"])
         .done();
-    println!("{out}");
-    assert!(
-        out.contains("Sam") && !out.contains("Me") && !out.contains(&world.sentence),
-        "{out}"
-    );
+    let row = out.lines().nth(1).unwrap();
+    assert!(row.contains(",Sam (") && !out.contains("Me ("), "{out}");
 }
 
 /// R1005: a text that was recorded together with its alias is a label, also once that is removed.

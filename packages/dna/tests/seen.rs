@@ -1179,7 +1179,7 @@ fn a_question_at_a_chapter_is_answered_where_a_text_is_an_alias() {
         .remove(0);
     let sam = quoted.sam.clone();
     let asked = json!({ "scopes": [story], "at": chapter });
-    let mut told = |quoted: &mut Quoted, what: &str, words: &str| -> Vec<Value> {
+    let told = |quoted: &mut Quoted, what: &str, words: &str| -> Vec<Value> {
         let told = quoted.asked(&json!({ "do": what, "words": words, "asked": asked }));
         told["answers"][0]["datums"].as_array().unwrap().clone()
     };

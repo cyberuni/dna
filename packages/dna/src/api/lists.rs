@@ -133,8 +133,8 @@ struct Here<'a> {
     reader: Whole<'a>,
     /// The same question of the whole store. What is on a list is on it whether the view shows that or not (store#R12).
     everybody: Whole<'a>,
-    /// The same question as `reader`, which names nothing that the request names. What is named counts as seen, and with
-    /// something removed among it, so does all that the view had once (ask#R1142). This one tells what the view shows.
+    /// The same question as `reader`, which names only the list. What is named counts as seen, and with something removed
+    /// among it, so does all that the view had once (ask#R1142). This one tells what the view shows.
     unnamed: Whole<'a>,
 }
 
@@ -173,7 +173,14 @@ impl<'a> Here<'a> {
 
     /// What is on a list as the view shows it, in order.
     fn order(&self, list: Id) -> Result<Vec<(Place, Member)>, Failure> {
-        Ok(self.unnamed.members_part(list, None, None, Toward::End, EVERY)?.members)
+        let mut shown = vec![];
+        // The list itself can be a removed one.
+        for (place, member) in self.unnamed.members_part(list, None, None, Toward::End, EVERY)?.members {
+            if self.unnamed.is_shown_now(member.membership)? && self.unnamed.is_shown_now(member.datum)? {
+                shown.push((place, member));
+            }
+        }
+        Ok(shown)
     }
 
     /// The places at which a list gets items that the view did not show, when this one takes these off it, or off another
@@ -696,7 +703,7 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
         .concat()
         .into_iter()
         .collect();
-    let comes_in = |id: Id| -> Result<bool, Failure> { Ok(!named.contains(&id) && !here.unnamed.is_shown(id)?) };
+    let comes_in = |id: Id| -> Result<bool, Failure> { Ok(!named.contains(&id) && !here.unnamed.is_shown_now(id)?) };
     let mut gone = vec![];
     for ((membership, on), items) in &taken {
         let others = here.others(*membership, items, *on)?;

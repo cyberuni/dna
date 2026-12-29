@@ -668,6 +668,28 @@ fn naming_what_was_removed_shows_nothing_that_the_view_does_not() {
     }
 }
 
+/// lists#R1365: also when the list itself was removed.
+#[test]
+fn a_removed_list_shows_nothing_that_the_view_does_not() {
+    let mut own = Lists::new();
+    let ((list, on), other) = (own.with("L", &["u1"]), own.list("K"));
+    let main = own.second_view("w2", &[&list]);
+    let made = own.change(json!({ "list": list, "add": [{ "new": "hid" }] }));
+    let hidden = ids(&made["added"], "item").remove(0);
+    own.view = main;
+    let added = own.change(json!({ "list": list, "add": [{ "new": "u2" }] }));
+    let last = ids(&added["added"], "item").remove(0);
+    let put = own.change(json!({ "list": other, "add": [hidden] }));
+    own.remove(&put["added"][0]["membership"]);
+    own.remove(&json!(list));
+    let change = |place: Value| json!({ "list": list, "add": [{ "new": "n" }], "place": place });
+    assert_eq!(own.refused(change(json!({ "after": hidden }))), "not-a-member", "R1365");
+    let changed = own.change(change(json!({ "before": last })));
+    assert!(!own.is_seen(&hidden), "R1365: {changed}");
+    let both = [own.place_of(&list, &on[0]), own.place_of(&list, &last)];
+    assert!(both.iter().all(|place| place["content"].is_number()), "R1365: {both:?}");
+}
+
 /// lists#{R904, R1365}: whatever a change names, nothing comes into the view untold.
 #[test]
 fn nothing_comes_into_the_view_untold_whatever_is_named() {
@@ -712,7 +734,8 @@ fn nothing_comes_into_the_view_untold_whatever_is_named() {
                 }
                 5 => {
                     // It can be removed already.
-                    let request = json!({ "do": "remove", "datum": one, "by": own.ada, "view": own.view });
+                    let gone = if below(4) == 0 { on } else { &one };
+                    let request = json!({ "do": "remove", "datum": gone, "by": own.ada, "view": own.view });
                     let _ = own.both.try_ask(&request);
                     continue;
                 }

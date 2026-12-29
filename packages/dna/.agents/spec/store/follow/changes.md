@@ -221,6 +221,8 @@ The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D293): J300: 
 
 The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D293): J307: a single fact that was erased, and a dropped one. Updated: text.
 
+The review of `log`, 2026-12-29 (decisions#D293): L1: a removal, or a membership with several members, told in one view of things that only another one has; L3: a thing that was named took the place of the number. Updated: text.
+
 ## R1379
 
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.

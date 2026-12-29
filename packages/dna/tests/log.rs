@@ -531,3 +531,254 @@ fn it_is_read_as_of_a_point() {
     let asked = json!({ "asked": { "view": world.view, "recorded_by": point } });
     assert_eq!(world.all(&asked), before);
 }
+
+/// Two views: `main`, where all is recorded, and `side`, which includes only Plan.
+struct Two {
+    world: World,
+    side: String,
+    plan: String,
+    hidden: String,
+}
+
+impl Two {
+    fn new() -> Two {
+        let mut world = World::new();
+        let (plan, hidden) = (world.thing("Plan", &[]), world.thing("Hidden", &[]));
+        let ada = world.ada.clone();
+        let made = world.ask(json!({ "do": "new-view", "name": "side", "by": ada, "include": [plan] }));
+        let side = world.call(&text(&made["view"]), "side");
+        Two {
+            world,
+            side,
+            plan,
+            hidden,
+        }
+    }
+
+    /// What the last change did as `side` shows it, and how many of its steps it says that it passed over.
+    fn last(&mut self) -> (Vec<String>, u64) {
+        let point = self.world.both.last()["id"].clone();
+        let answer = self
+            .world
+            .log(&json!({ "about": point, "asked": { "view": self.side } }));
+        let mut lines = self.world.lines(&answer);
+        lines.reverse();
+        (lines, answer["not_in_view"].as_u64().unwrap())
+    }
+
+    fn remove(&mut self, all: &[&str]) -> String {
+        let datums = json!([{ "connects": { "removes": all } }]);
+        self.world.capture(datums)[0].clone()
+    }
+}
+
+/// follow#R1378, store#K66: one datum that names several is several steps, and a view shows only those of what is seen there.
+#[test]
+fn a_view_shows_no_step_of_what_only_another_view_has() {
+    let mut two = Two::new();
+    let (plan, hidden) = (two.plan.clone(), two.hidden.clone());
+    let said = two.world.say(&plan, "dna:text", "the plan");
+    let secret = two.world.say(&hidden, "dna:text", "my secret");
+    assert_eq!(two.last(), (vec![], 1), "a fact");
+
+    let removal = two.remove(&[&said, &hidden, &secret]);
+    assert_eq!(
+        two.last(),
+        (vec!["removed Plan dna:text was \"the plan\"".into()], 2),
+        "a removal"
+    );
+    two.world.remove(&removal);
+    let back = vec!["brought-back Plan dna:text \"the plan\"".to_owned()];
+    assert_eq!(two.last(), (back, 2), "what is there again");
+
+    let ada = two.world.ada.clone();
+    let (list, items) = two.world.list("groceries", &["Milk", "Salt"]);
+    let side = two.side.clone();
+    for part in [json!({ "include": [list] }), json!({ "exclude": [items[1]] })] {
+        let change = json!({ "do": "change-view", "view": side, "by": ada });
+        two.world.ask(merged(change, &part));
+    }
+    let [milk, salt] = &items[..] else { panic!() };
+    let on = two
+        .world
+        .capture(json!([{ "connects": { "member": [milk, salt], "set": list } }]))[0]
+        .clone();
+    assert_eq!(
+        two.last(),
+        (vec!["added groceries Milk".into()], 1),
+        "a membership of several"
+    );
+    let other = two.world.list("elsewhere", &[]).0;
+    two.world
+        .capture(json!([{ "connects": { "member": milk, "set": [list, other] } }]));
+    assert_eq!(
+        two.last().0,
+        Vec::<String>::new(),
+        "on two lists, of which one is not seen"
+    );
+    two.remove(&[&on]);
+    assert_eq!(
+        two.last(),
+        (vec!["removed groceries Milk".into()], 1),
+        "taken off, of several"
+    );
+
+    two.world
+        .capture(json!([{ "content": "so it is", "connects": { "confirms": [said, secret] } }]));
+    let (lines, _) = two.last();
+    assert!(!format!("{lines:?}").contains(&secret), "{lines:?}");
+
+    // What was said of one thing can be said of another in its place.
+    let fact = json!([{ "content": "now of the plan", "connects": { "subject": plan, "field": "dna:text", "follows": secret } }]);
+    two.world.capture(fact);
+    let (lines, _) = two.last();
+    assert!(
+        !format!("{lines:?}").contains("my secret") && format!("{lines:?}").contains("now of the plan"),
+        "{lines:?}"
+    );
+    // A value is shown wherever the fact is.
+    two.world
+        .capture(json!([{ "connects": { "subject": plan, "field": "dna:text", "value": hidden } }]));
+    assert_eq!(two.last().0.len(), 1);
+}
+
+/// Numbers that look like chance and are the same each time.
+struct Chance(u64);
+
+impl Chance {
+    fn below(&mut self, most: usize) -> usize {
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        usize::try_from(self.0 >> 33).unwrap() % most
+    }
+
+    fn some<'a>(&mut self, of: &'a [String], many: usize) -> Vec<&'a String> {
+        let mut found: Vec<&String> = (0..many).map(|_| &of[self.below(of.len())]).collect();
+        found.sort_unstable();
+        found.dedup();
+        found
+    }
+}
+
+/// Every text and identity in an answer.
+fn strings(value: &Value, found: &mut Vec<String>) {
+    match value {
+        Value::String(text) => found.push(text.clone()),
+        Value::Array(all) => all.iter().for_each(|one| strings(one, found)),
+        Value::Object(all) => all.values().for_each(|one| strings(one, found)),
+        _ => {}
+    }
+}
+
+/// follow#R1378: whatever was done, `log` in a view names nothing and says nothing that the view does not have.
+#[test]
+fn a_view_tells_nothing_of_another_in_any_step() {
+    let most: u64 = std::env::var("LOG_CASES").map_or(12, |cases| cases.parse().unwrap());
+    let mut hidden_steps = 0;
+    for seed in 0..most {
+        let mut chance = Chance(seed);
+        let mut two = Two::new();
+        two.world.both.stores.truncate(1);
+        let ada = two.world.ada.clone();
+        let side = two.side.clone();
+        let mut things = vec![two.plan.clone(), two.hidden.clone()];
+        let mut said: Vec<String> = vec![things[0].clone()];
+        for step in 0..45 {
+            let word = format!("word{step}");
+            let datums = match chance.below(11) {
+                0 | 1 => {
+                    things.push(two.world.thing(&word, &[]));
+                    continue;
+                }
+                2 => {
+                    json!([{ "content": word, "connects": { "subject": chance.some(&things, 1), "field": "dna:text" } }])
+                }
+                3 => json!([{ "connects": {
+                    "subject": chance.some(&things, 1), "field": "dna:text", "value": chance.some(&things, 1),
+                } }]),
+                4 => json!([{ "connects": { "removes": chance.some(&said, 3) } }]),
+                5 | 6 => {
+                    json!([{ "connects": { "member": chance.some(&things, 3), "set": chance.some(&things, 2) } }])
+                }
+                7 => json!([{ "key": "text", "content": word },
+                    { "connects": { "alias": "#text", "of": chance.some(&things, 1) } }]),
+                8 => json!([{ "content": word, "connects": {
+                    "subject": chance.some(&things, 1), "field": "dna:text", "replaces": chance.some(&said, 1),
+                } }]),
+                9 => json!([{ "connects": { "duplicate": chance.some(&things, 1), "of": chance.some(&things, 1) } }]),
+                _ => {
+                    let part = ["include", "exclude"][chance.below(2)];
+                    let change = json!({ "do": "change-view", "view": side, "by": ada, part: chance.some(&things, 2) });
+                    let _ = two.world.both.try_ask(&change);
+                    continue;
+                }
+            };
+            let made = json!({ "do": "capture", "by": ada, "view": two.world.view, "datums": datums });
+            // Some of these are refused, such as what replaces a thing by a fact.
+            if let Ok(made) = two.world.both.try_ask(&made) {
+                said.extend(made["ids"].as_array().unwrap().iter().map(text));
+            }
+        }
+        let here = json!({ "do": "log", "asked": { "view": side }, "part": { "most": 1000 } });
+        let answer = two.world.ask(here);
+        hidden_steps += answer["not_in_view"].as_u64().unwrap();
+        let all = two.world.ask(json!({ "do": "recent", "most": 1000 }));
+        let mut datums: Vec<Value> = vec![];
+        for change in all["changes"].as_array().unwrap() {
+            datums.extend(change["datums"].as_array().unwrap().iter().cloned());
+        }
+        let ids: Vec<&Value> = datums.iter().map(|one| &one["id"]).collect();
+        let asked = two.world.ask(json!({ "do": "get", "ids": ids, "view": side }));
+        let outside = &asked["not_in_view"];
+        let is_out = |id: &Value| outside.as_array().is_some_and(|all| all.contains(id));
+        // What the view has, what a saying there names in a role that is no key, and who recorded it (store#K66).
+        let (mut may, mut may_not) = (vec![ada.clone(), side.clone()], vec![]);
+        for datum in &datums {
+            match is_out(&datum["id"]) {
+                true => strings(&json!([datum["id"], datum["content"]]), &mut may_not),
+                false => {
+                    let open = json!([
+                        datum["id"],
+                        datum["content"],
+                        datum["connects"]["value"],
+                        datum["connects"]["includes"],
+                        datum["connects"]["excludes"],
+                        datum["connects"]["alias"]
+                    ]);
+                    strings(&open, &mut may);
+                }
+            }
+        }
+        // The texts of what may be named: its name.
+        let named: Vec<Value> = datums
+            .iter()
+            .filter(|one| one["connects"]["field"][0] == "dna:name" || one["content"].is_string())
+            .filter(|one| {
+                let of = &one["connects"]["subject"][0];
+                may.iter().any(|id| *of == **id || one["id"] == **id)
+            })
+            .map(|one| one["content"].clone())
+            .collect();
+        named.iter().for_each(|one| strings(one, &mut may));
+        assert!(ids.len() > 30, "{}", ids.len());
+        for step in answer["steps"].as_array().unwrap() {
+            let mut told = vec![];
+            strings(
+                &json!([step["about"], step["field"], step["value"], step["was"]]),
+                &mut told,
+            );
+            for one in told {
+                assert!(
+                    may.contains(&one) || !may_not.contains(&one),
+                    "seed {seed}: {one} in {step}"
+                );
+            }
+        }
+        for (id, name) in answer["names"].as_object().unwrap() {
+            assert!(may.contains(id) || !may_not.contains(id), "seed {seed}: {id} is {name}");
+        }
+    }
+    assert!(hidden_steps > most * 10, "{hidden_steps}");
+}

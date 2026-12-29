@@ -210,7 +210,7 @@ pub fn log<N: Network + ?Sized>(
                         return Ok(part);
                     }
                     part.not_in_view += std::mem::take(&mut hidden);
-                    part.steps.push(taken.told(at, datum, &act)?);
+                    part.steps.push(taken.told(seen, at, datum, &act)?);
                 }
             }
             last = Some(At {
@@ -790,37 +790,55 @@ impl<'c, 'r, 'n, N: Network + ?Sized> Taking<'c, 'r, 'n, N> {
     }
 
     /// Whether the view shows a step. What was done to what was erased or dropped since is shown in no view (follow#R1378).
+    /// One datum that names several is several steps, and is seen when one of these is, so each step is judged by what it
+    /// names itself (store#K66). A value, and what a view includes or takes out, is shown wherever what says it is.
     fn is_seen(&self, seen: &Reader<'_, N>, datum: &Datum, act: &Act) -> Result<bool, Refusal> {
-        if datum.is_gone() || !seen.is_shown_whenever_recorded(datum.id)? {
+        if datum.is_gone() || !seen.is_shown(datum.id)? {
             return Ok(false);
         }
-        let touched = match act {
-            Act::Gone(..) => vec![],
-            Act::Taken(of) | Act::Back(_, of) => {
-                let mut all = vec![of.id];
-                match of.pair {
-                    Some((list, item)) => all.extend([list, item]),
-                    None => all.extend(names(&*self.whole.held(of.id)?)),
-                }
-                all
-            }
-            Act::Put(list, item) | Act::Off(list, item) | Act::Placed(list, item) => vec![*list, *item],
-            Act::View(_, view, thing) => vec![*view, *thing],
-            Act::Still(id) => vec![*id],
-            _ => [v::SUBJECT, v::OF, v::DUPLICATE, v::TYPED]
-                .into_iter()
-                .flat_map(|role| datum.all(role))
-                .collect(),
+        let (keys, beside) = match act {
+            // Only the view of erasures shows these, and it tells of all of them.
+            Act::Gone(..) => return Ok(true),
+            Act::Taken(of) | Act::Back(_, of) => match of.pair {
+                Some((list, item)) => (vec![list, item], vec![of.id]),
+                None => (vec![of.id], names(&*self.whole.held(of.id)?).collect()),
+            },
+            Act::Put(list, item) | Act::Off(list, item) | Act::Placed(list, item) => (vec![*list, *item], vec![]),
+            Act::View(_, view, thing) => (vec![*view], vec![*thing]),
+            Act::Still(id) => (vec![*id], vec![]),
+            Act::Merge => (
+                [v::OF, v::DUPLICATE]
+                    .iter()
+                    .filter_map(|role| datum.one(*role))
+                    .collect(),
+                vec![],
+            ),
+            Act::Other => (self.told_first(datum).into_iter().collect(), vec![]),
+            Act::Copied | Act::Fact | Act::Alias | Act::Thing => (
+                vec![],
+                [v::SUBJECT, v::OF].iter().flat_map(|role| datum.all(*role)).collect(),
+            ),
         };
-        for id in touched {
-            if self.whole.held(id)?.is_gone() {
+        for id in keys.iter().chain(&beside) {
+            if self.whole.held(*id)?.is_gone() {
+                return Ok(false);
+            }
+        }
+        for id in keys {
+            if !seen.is_shown(id)? {
                 return Ok(false);
             }
         }
         Ok(true)
     }
 
-    fn told(&self, at: At, datum: &Datum, act: &Act) -> Result<Step, Refusal> {
+    /// What a step without a word of its own is about, when what was recorded names something.
+    fn told_first(&self, datum: &Datum) -> Option<Id> {
+        let mut keys = names(datum).filter(|id| Some(*id) != datum.one(v::FIELD));
+        keys.next().or(datum.one(v::FIELD))
+    }
+
+    fn told(&self, seen: &Reader<'_, N>, at: At, datum: &Datum, act: &Act) -> Result<Step, Refusal> {
         let mut step = Step {
             at,
             recording: self.change.recording.clone(),
@@ -861,12 +879,15 @@ impl<'c, 'r, 'n, N: Network + ?Sized> Taking<'c, 'r, 'n, N> {
             Act::Fact => {
                 self.tell_of(datum, Did::Added, &mut step)?;
                 if let Some((did, old)) = self.took_the_place(datum)? {
-                    (step.did, step.was) = (did, value_of(&*self.whole.held(old)?));
+                    step.did = did;
+                    // A correction can say of one thing what was said of another, which the view need not have.
+                    if seen.is_shown(old)? {
+                        step.was = value_of(&*self.whole.held(old)?);
+                    }
                 }
             }
             Act::Other => {
-                let keys = || names(datum).filter(|id| Some(*id) != datum.one(v::FIELD));
-                step.about = keys().next().or(datum.one(v::FIELD)).or(step.about);
+                step.about = self.told_first(datum).or(step.about);
                 let field = datum.one(v::FIELD).or(datum.one(v::READS));
                 step.field = field.filter(|field| step.about != Some(*field));
                 let is_said = |link: &&Link| link.role != v::READS && !LEADING.contains(&link.role);

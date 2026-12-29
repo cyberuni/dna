@@ -811,6 +811,8 @@ fn counted<N: dna::ask::Network + ?Sized>(settings: &Settings, reader: &Reader<'
                 ..Default::default()
             };
             let some = Reader::new(reader.network(), settings).unwrap().only(only).unwrap();
+            let asks = Reader::new(reader.network(), settings).unwrap();
+            asks.named(thing).unwrap();
             let things = match merged_too {
                 true => reader.merged(thing).unwrap(),
                 false => vec![thing],
@@ -825,6 +827,9 @@ fn counted<N: dna::ask::Network + ?Sized>(settings: &Settings, reader: &Reader<'
                 left.sort_unstable();
                 left.dedup();
                 left.retain(|id| which.is_none_or(|which| which.takes(made(&find(*id)))));
+                // Each look above names one of those that were merged. The question names only the thing, so it gives what is
+                // seen by that (R1054, store#R12). To name another one that was removed would ask for the history (R1142).
+                left.retain(|id| asks.is_shown(*id).unwrap());
                 let of = format!("{which:?} {merged_too} {thing:?} {role:?} {scope:?}");
                 let count = some.count(role, thing, *scope, 1000).unwrap();
                 assert_eq!(count, (left.len(), true), "{of}");

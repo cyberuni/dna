@@ -31,6 +31,7 @@ These pages describe DNA 0.1.0. An installed `dna` can be another version: `dna 
 - [Overview](https://cyberuni.github.io/dna/using/command-line/): Which command to use, and what all commands share. How to name a thing, write a fact, say who speaks, and read an answer.
 - [dna datum](https://cyberuni.github.io/dna/commands/datum/): Add a person, a note or any other thing, look at it, find it again, take it away, or erase it for good.
 - [dna fact](https://cyberuni.github.io/dna/commands/fact/): Say something about a thing, change it when the world changes, correct a mistake, and see how it was before.
+- [dna field](https://cyberuni.github.io/dna/commands/field/): See which fields there are and what each is for, make one, and give one another name.
 - [dna alias](https://cyberuni.github.io/dna/commands/alias/): Give a thing a short text that finds it again, change or remove that text, and see which ones there are.
 - [dna view](https://cyberuni.github.io/dna/commands/view/): Say what you see. Make a view, include people, lists and other views, see what is in it, and take it away.
 - [The others](https://cyberuni.github.io/dna/commands/others/): Beginning a store, lists, messages, changes, the store and its service, requests as JSON, and updates.

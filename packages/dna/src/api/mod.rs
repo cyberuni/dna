@@ -617,7 +617,18 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             // One more than was asked for shows whether there is more.
             let mut found = match &used {
                 Some(reader) => reader.newest(before, way, most.saturating_add(1))?,
-                None => newest::newest(store, before, way, most.saturating_add(1))?,
+                None => {
+                    // What was recorded by a point is the same in every view, and in none.
+                    let whole = Settings {
+                        is_whole: true,
+                        ..settings.clone()
+                    };
+                    let until = match settings.recorded_by {
+                        Some(_) => Reader::new(store, &whole)?.moment_cut(),
+                        None => Id::AFTER_ALL,
+                    };
+                    newest::newest(store, before, way, most.saturating_add(1), until)?
+                }
             };
             let more = found.len() > most;
             found.truncate(most);

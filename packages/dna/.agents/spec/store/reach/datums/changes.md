@@ -244,6 +244,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and 
 
 The cursor holds the moment of the first page, found while it was built, 2026-12-28 (decisions#D297): a thing that somebody moved, corrected, or merged between two pages was missing or came twice. Updated: text.
 
+The judge of the built paging, 2026-12-29 (decisions#D297): F1 and F3: a cursor of the other direction was taken, and it was not said what a text that is neither a datum nor a cursor of it gets. Updated: text.
+
 ## R1050
 
 The owner approved that the old forms go, and that each is refused with the new one, 2026-12-25 (decisions#D148). Added.

@@ -302,6 +302,8 @@ The commands of 0.2.0, round 3 of the judge, 2026-12-28 (decisions#D294): J280: 
 
 The cursor holds the moment of the first page, found while it was built, 2026-12-28 (decisions#D297): a thing that somebody moved, corrected, or merged between two pages was missing or came twice. Updated: text.
 
+The judge of the built paging, 2026-12-29 (decisions#D297): F3: it did not say what a text that is no cursor gets. Updated: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
@@ -853,6 +855,8 @@ Part 1 of the build, 2026-12-28 (decisions#D290): `--view` with no datum changed
 The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Added.
 
 The review of the commands of 0.2.0, 2026-12-29 (decisions#D290): F152: other commands offered `service stop` for a store whose file is gone, and who followed it lost the data. Updated: text.
+
+The judge of the built paging, 2026-12-29 (decisions#D290): F4: `service start` is offered only when nothing is wrong, as the program has it. Updated: text.
 
 ## R1369
 

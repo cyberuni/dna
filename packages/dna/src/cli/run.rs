@@ -8,7 +8,7 @@ use super::{
     init,
     names::{is_identity, Names},
     offers,
-    paging::{Limit, Page, Paged, Texts, EVERY},
+    paging::{not_its_cursor, Limit, Page, Paged, Texts, EVERY},
     sets,
     setting::{self, Setting, UNSET},
     shown::{self, who, How, Shown},
@@ -1656,23 +1656,19 @@ fn datum_command(cli: &Cli<'_>, what: &DatumDo) -> Result<(), Stop> {
 /// `dna datum` alone: the things and notes that were recorded last (reach#R1049).
 fn newest_datums(cli: &Cli<'_>, view: Option<&str>, paged: &Paged) -> Result<(), Stop> {
     let names = cli.names(view);
-    let page = paged.page();
-    // Any datum can be gone on from, also one that the list does not have.
-    let from = page.next().map(|from| names.datum(from)).transpose()?;
+    let mut page = paged.page();
+    let (from, oldest_first) = page.goes_on_from(&names, paged.reverse, || not_its_cursor(cli.out, view))?;
     let most = match cli.out.limit {
         None if cli.out.is_json() => LISTED,
         _ => cli.out.rows(),
     };
-    let mut request = json!({ "do": "newest", "before": from, "oldest_first": paged.reverse, "most": most });
-    let answer = match view {
-        Some(view) => {
-            request["fields"] = json!(["dna:name", "dna:text"]);
-            request["asked"] = json!({ "view": view });
-            page.ask(&names, &mut request, &[])?
-        }
-        // What was captured stays as it is, so nothing has to be held.
-        None => names.ask(&request)?,
-    };
+    let mut request =
+        json!({ "do": "newest", "before": from, "oldest_first": oldest_first, "most": most, "asked": {} });
+    if let Some(view) = view {
+        request["fields"] = json!(["dna:name", "dna:text"]);
+        request["asked"] = json!({ "view": view });
+    }
+    let answer = page.ask(&names, &mut request, &[])?;
     if cli.out.is_json() {
         cli.out.json(&answer);
         return Ok(());

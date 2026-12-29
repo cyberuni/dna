@@ -125,16 +125,27 @@ pub(super) fn is_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool
 }
 
 /// The things and notes that a store holds, whether or not they count or hold: the newest first, or toward the end, beginning
-/// after one.
+/// after one. Only what was recorded by `until` is given.
 pub fn newest<N: Network + ?Sized>(
     network: &N,
     from: Option<Id>,
     way: Toward,
     most: usize,
+    until: Id,
 ) -> Result<Vec<Id>, Refusal> {
-    newest_that(network, from, way, most, |datum| {
-        Ok(network.find(datum)?.is_some_and(|datum| !datum.is_gone()))
-    })
+    // Toward the start it begins at that point, and toward the end it stops there.
+    let from = match (from, way) {
+        (from, Toward::End) => from,
+        (Some(from), Toward::Start) if from <= until => Some(from),
+        _ if until == Id::AFTER_ALL => from,
+        _ => Some(until),
+    };
+    let mut found = newest_that(network, from, way, most, |datum| {
+        // Later ones fill the part, so that the search ends there.
+        Ok(datum > until || network.find(datum)?.is_some_and(|datum| !datum.is_gone()))
+    })?;
+    found.retain(|datum| *datum <= until);
+    Ok(found)
 }
 
 fn newest_that<N: Network + ?Sized>(

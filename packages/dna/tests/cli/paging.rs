@@ -250,6 +250,89 @@ fn a_cursor_goes_on_only_with_its_own_question() {
     );
 }
 
+/// The `next` of `datum` is only a datum for the service, so its cursor says itself of which question it is.
+#[test]
+fn a_cursor_of_the_newest_goes_on_only_with_its_own_question() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "other"]);
+    let items = plans(&ada, 5);
+    let whole = rows(&ada.json(&["datum", "--limit", "all", "--reverse"]));
+    let quoted = |all: &[usize]| all.iter().map(|at| format!("\"{}\"", items[*at])).collect::<Vec<_>>();
+    let newest = ada.json(&["datum", "--limit", "2"]);
+    assert_eq!(rows(&newest), quoted(&[4, 3]));
+    let newest = end(&newest).1.unwrap();
+    let oldest = end(&ada.json(&["datum", "--limit", "5", "--reverse"])).1.unwrap();
+    let list = end(&ada.json(&["set", "show", "plans", "--limit", "2"])).1.unwrap();
+    let aliases = end(&ada.json(&["alias", "list", "--limit", "2"])).1.unwrap();
+    let served = json!({ "do": "aliases", "asked": { "view": "chat" }, "part": { "most": 2 } });
+    let served = ada.json(&["request", &served.to_string()])["next"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for typed in [
+        &["datum", "--reverse", "--cursor", &newest][..],
+        &["datum", "--view", "other", "--cursor", &newest],
+        &["datum", "--view", "other", "--cursor", &oldest],
+        &["datum", "--cursor", &aliases],
+        &["datum", "--cursor", &aliases, "--reverse"],
+        &["datum", "--cursor", &list],
+        &["datum", "--cursor", &served],
+        &["alias", "list", "--cursor", &newest],
+        &["set", "show", "plans", "--cursor", &newest],
+    ] {
+        let told = ada.refused(typed, "another-question");
+        let offered = told["help"][0].as_str().unwrap().to_owned();
+        assert!(!offered.contains("--cursor"), "R581: {typed:?}: {offered}");
+        ada.follow(&offered).done();
+    }
+    // Without a view it is another question too.
+    let told = ada.place.run(&["datum", "--cursor", &newest]);
+    assert!(told.out.contains("cause: another-question"), "R581: {}", told.out);
+    // The direction comes with the cursor.
+    let rest = rows(&ada.json(&["datum", "--limit", "3", "--cursor", &newest]));
+    assert_eq!(rest, quoted(&[2, 1, 0]), "R581");
+    let on = rows(&ada.json(&["datum", "--cursor", &oldest]));
+    let again = rows(&ada.json(&["datum", "--cursor", &oldest, "--reverse"]));
+    assert_eq!(on, again, "R581");
+    assert_eq!(on, whole[5..], "R581: it goes on from the oldest");
+    // From any datum, and then on page by page.
+    for (reverse, whole) in [(&[][..], [3, 2, 1, 0]), (&["--reverse"], [1, 2, 3, 4])] {
+        let from = if reverse.is_empty() { &items[4] } else { &items[0] };
+        let first = ada.json(&[&["datum", "--limit", "2", "--cursor", from], reverse].concat());
+        assert_eq!(rows(&first), quoted(&whole[..2]), "R1049");
+        ada.add(&["Late"]);
+        let next = end(&first).1.unwrap();
+        let second = ada.json(&["datum", "--limit", "2", "--cursor", &next]);
+        assert_eq!(rows(&second), quoted(&whole[2..]), "R1049");
+        ada.done(&["datum", "remove", "Late"]);
+    }
+    // What is no cursor is read as a datum, as anywhere else.
+    ada.refused(&["datum", "--cursor", "nonsense"], "not-named");
+}
+
+/// Without a view the whole store is listed, and its pages are of one moment too.
+#[test]
+fn the_newest_of_the_whole_store_are_of_one_moment() {
+    let ada = Ada::new();
+    plans(&ada, 5);
+    let json = |typed: &[&str]| -> Value {
+        serde_json::from_str(&ada.place.run(&[&["--format", "json"], typed].concat()).done()).unwrap()
+    };
+    for reverse in [&[][..], &["--reverse"]] {
+        let whole = rows(&json(&[&["datum", "--limit", "all"], reverse].concat()));
+        let first = json(&[&["datum", "--limit", "2"], reverse].concat());
+        let (mut all, mut next) = (rows(&first), end(&first).1);
+        while let Some(cursor) = next {
+            ada.add(&[&format!("Late {}", all.len())]);
+            let page = json(&["datum", "--limit", "2", "--cursor", &cursor]);
+            all.extend(rows(&page));
+            next = end(&page).1;
+            assert!(all.len() < 40, "R581: it never ends");
+        }
+        assert_eq!(all, whole, "R581: {reverse:?}");
+    }
+}
+
 #[test]
 fn a_limit_is_a_whole_number_or_all() {
     let ada = Ada::new();

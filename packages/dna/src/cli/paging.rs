@@ -85,6 +85,8 @@ pub struct Page {
     point: Option<String>,
     at: Option<String>,
     next: Option<String>,
+    /// What stands before the `next` of a list that the service gives no direction and no view with, as `datum` has it.
+    mark: String,
 }
 
 /// Whether a text looks like a `next` of the service: from the start, or from the end.
@@ -121,6 +123,7 @@ impl Page {
                 point: some(point),
                 at,
                 next: some(Some(next)),
+                mark: String::new(),
             },
             _ => Page {
                 next: Some(cursor.into()),
@@ -151,6 +154,41 @@ impl Page {
         self.next().is_some_and(|next| next.starts_with("s."))
     }
 
+    /// The datum from which `datum` goes on, and whether the one recorded first comes first. Its cursor says of which view
+    /// it is and in which direction, because the `next` of the service is only a datum there. Any other datum is one too,
+    /// and then the page is read as the first one is.
+    pub fn goes_on_from(
+        &mut self,
+        names: &Names<'_>,
+        reverse: bool,
+        not_its_cursor: impl Fn() -> Stop,
+    ) -> Result<(Option<String>, bool), Stop> {
+        let view = names.view_if_any().and_then(|_| names.entry().ok());
+        let view = view.as_ref().and_then(|view| view["id"].as_str()).unwrap_or_default();
+        let marked = |oldest_first: bool| format!("{}.{view}.", if oldest_first { "oldest" } else { "newest" });
+        let is_held = self.point.is_some();
+        let (from, oldest_first) = match self.next.as_deref() {
+            None => (None, reverse),
+            Some(next) if is_held => {
+                let of = |oldest_first| next.strip_prefix(&marked(oldest_first)).map(str::to_owned);
+                match (of(true), of(false)) {
+                    (Some(from), _) => (Some(from), true),
+                    (_, Some(from)) if !reverse => (Some(from), false),
+                    _ => return Err(not_its_cursor()),
+                }
+            }
+            Some(text) => match names.datum(text) {
+                Err(_) if is_of_the_service(text) => return Err(not_its_cursor()),
+                from => (Some(from?), reverse),
+            },
+        };
+        if !is_held {
+            self.next = None;
+        }
+        self.mark = marked(oldest_first);
+        Ok((from, oldest_first))
+    }
+
     fn hold(&self, asked: &mut Value) {
         for (name, value) in [("recorded_by", &self.point), ("at", &self.at)] {
             if let Some(value) = value {
@@ -162,7 +200,8 @@ impl Page {
     fn cursor(&self, next: &str) -> String {
         let at = self.at.as_deref().and_then(date_time);
         let at = at.map(|at| at.to_string()).unwrap_or_default();
-        format!("{}_{at}_{next}", self.point.as_deref().unwrap_or_default())
+        let mark = &self.mark;
+        format!("{}_{at}_{mark}{next}", self.point.as_deref().unwrap_or_default())
     }
 
     /// Asks for a page, and gives the answer with a cursor in the place of each `next`. The first page is asked for again
@@ -173,6 +212,7 @@ impl Page {
         let mut held = self.clone();
         if self.next.is_none() && has_next(&answer, lists) {
             held = Page::held(names, &request["asked"])?;
+            held.mark.clone_from(&self.mark);
             held.hold(&mut request["asked"]);
             answer = names.ask(request)?;
         }

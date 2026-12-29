@@ -1090,6 +1090,8 @@ The switch, 2026-12-27 (decisions#D228): Such a record is `held`, so without thi
 
 Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a new thing outside of the view was given by store#R12 and not by this. Updated: text.
 
+The judge of the built paging, 2026-12-29 (decisions#D297): F2: a point was not looked at without a view, so a page showed what was recorded after the first one. Updated: text.
+
 ## R1052
 
 `dna datum` alone listed every datum that was stored, such as the text of an alias, and the owner approved that it shows the newest things and notes, 2026-12-25 (decisions#D148). What counts as one is the agent's choice. Added.

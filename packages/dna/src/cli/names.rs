@@ -973,7 +973,7 @@ impl<'a> Names<'a> {
     }
 
     /// The same, also when it was removed.
-    fn entry(&self) -> Result<Value, Stop> {
+    pub fn entry(&self) -> Result<Value, Stop> {
         if let Some(entry) = &*self.entry.borrow() {
             return Ok(entry.clone());
         }

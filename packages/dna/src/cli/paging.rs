@@ -4,7 +4,7 @@ use super::{
     names::{is_identity, Names},
     run::{Out, Stop, Told, SHOWN},
 };
-use crate::ask::moment;
+use crate::service::{date_time, date_time_text};
 use clap::Args;
 use serde_json::{json, Value};
 use std::{
@@ -108,7 +108,7 @@ impl Page {
         let some = |text: Option<&str>| text.filter(|text| !text.is_empty()).map(str::to_owned);
         let time = match at {
             Some("") => Some(None),
-            Some(at) => at.parse().ok().map(|at| Some(moment::format(at))),
+            Some(at) => at.parse().ok().map(|at| Some(date_time_text(at))),
             None => None,
         };
         // An alias can have a `_` too.
@@ -137,7 +137,7 @@ impl Page {
             page.point = about["last"]["id"].as_str().map(Into::into);
         }
         if asked["at"].is_null() {
-            page.at = Some(moment::format(now()));
+            page.at = Some(date_time_text(now()));
         }
         Ok(page)
     }
@@ -160,7 +160,7 @@ impl Page {
     }
 
     fn cursor(&self, next: &str) -> String {
-        let at = self.at.as_deref().and_then(moment::parse);
+        let at = self.at.as_deref().and_then(date_time);
         let at = at.map(|at| at.to_string()).unwrap_or_default();
         format!("{}_{at}_{next}", self.point.as_deref().unwrap_or_default())
     }

@@ -22,6 +22,8 @@ The commands on views, 2026-12-28 (decisions#D267): The group is not understood 
 
 The review of step 6, 2026-12-28 (decisions#D267): F44: the offer for `x=1` recorded `=x=1`, and the one for `@Ada` was refused. F49: a list that is not there was offered. F54: `thread zork` offered the help of a group that is gone. Updated: text.
 
+The review of step 6, round 2, 2026-12-28 (decisions#D271): F58: a text of several, somebody who is not there after `--by`, `--awaits`, `--only`, or `--after`, and a view that is not there or was removed were still part of what was offered. Updated: text.
+
 ## R899
 
 Agent's choice, 2026-12-24 (decisions#D123). `set` is the model's word, and a list is read with a command about sets. It replaces `datum members`.
@@ -113,6 +115,8 @@ The commands on views, 2026-12-28 (decisions#D266): [dna#207](https://github.com
 The review of step 6, 2026-12-28 (decisions#D266): F43: the answer said that nothing else was on the set, when something was on it and was then removed, was erased, or was not in the view. The text told only of a place that was taken back. It now says what ends a row, whatever did it, and what is said of the rows that the view does not show. Updated: text.
 
 The judge on the review of step 6, 2026-12-28 (decisions#D266): J260: it was not said whether an end that was undone still ends a place. `before` tells who was on the set and is there no longer, so it does not. Updated: text.
+
+The review of step 6, round 2, 2026-12-28 (decisions#D271): F62: what was removed and then put on the set by its identity had a row that ended before it began. F63: what was removed and then merged with something that is there was shown both on the set and in `before`. Updated: text.
 
 ## Q202
 

@@ -5,6 +5,7 @@ use super::{
     run::{Cli, Stop},
     shown::who,
 };
+use crate::service::date_time;
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 
@@ -128,11 +129,32 @@ impl Known<'_, '_> {
         ids.map(|id| self.get(id)).collect()
     }
 
+    /// What removed or erased a thing, which is on no list any more. Those that were merged are gone only when each is
+    /// (store#K60), with the last of them.
+    fn end_of(&mut self, id: &str) -> Result<Option<Value>, Stop> {
+        let thing = self.get(id)?;
+        let mut last: Option<Value> = None;
+        let merged = thing["merged_with"].as_array().into_iter().flatten();
+        for one in merged.filter_map(Value::as_str).chain([id]) {
+            let removed_by = json!({ "removed_by": self.get(one)?["removed_by"] });
+            let first = self
+                .enders(&removed_by)?
+                .into_iter()
+                .min_by_key(|by| recorded_at(by).to_string());
+            let Some(first) = first else { return Ok(None) };
+            let is_later = |last: &Value| recorded_at(&first).as_str() > recorded_at(last).as_str();
+            if last.as_ref().is_none_or(is_later) {
+                last = Some(first);
+            }
+        }
+        Ok(last)
+    }
+
     fn get(&mut self, id: &str) -> Result<Value, Stop> {
         if let Some(known) = self.all.get(id) {
             return Ok(known.clone());
         }
-        let got = self.names.ask(&json!({ "do": "get", "ids": [id] }))?;
+        let got = self.names.ask(&json!({ "do": "get", "ids": [id], "only": "every" }))?;
         let got = got["datums"][0].clone();
         self.all.insert(id.into(), got.clone());
         Ok(got)
@@ -161,8 +183,7 @@ fn rows(names: &Names<'_>, set: &str, asked: &Value, said: &mut Value) -> Result
             if enders.iter().any(|by| has(by, "member", id) && has(by, "set", set)) {
                 continue;
             }
-            // A thing that was removed or erased is on no list any more.
-            let of_member = ended.enders(&json!({ "removed_by": said["removed"][id] }))?;
+            let of_member = ended.end_of(id)?;
             let all_enders = enders.iter().chain(&of_member);
             let first = all_enders.min_by_key(|by| recorded_at(by).to_string());
             // An end that is still to come is none yet.
@@ -178,6 +199,14 @@ fn rows(names: &Names<'_>, set: &str, asked: &Value, said: &mut Value) -> Result
                 Some(start) => start.into(),
                 None => since(&all, one, id),
             };
+            // What was gone before its place began was never on the list.
+            let is_before = |until: &Value, since: &Value| {
+                let at = |one: &Value| one.as_str().and_then(date_time);
+                at(until).zip(at(since)).is_some_and(|(until, since)| until < since)
+            };
+            if is_before(&until, &since) {
+                continue;
+            }
             let mut row = json!({ "membership": one["id"], "datum": id, "since": since, "by": by, "until": until });
             if !ended_by.is_null() {
                 row["ended_by"] = ended_by;

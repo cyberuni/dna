@@ -184,8 +184,8 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                 targets.extend(self.held(connection)?.all(v::OF));
             }
         }
-        // A text that is an alias, and connects nothing that counts, only holds that text.
-        let only_alias = was_alias && held.links.is_empty() && !self.is_shown_in_other_use(id, scope)?;
+        // A text that is an alias, and that nothing else uses, only holds that text.
+        let only_alias = was_alias && held.links.is_empty() && !self.is_used_otherwise(id, scope)?;
         if !only_alias {
             let subjects: Vec<Id> = held.all(v::SUBJECT).collect();
             let is_name = held.all(v::FIELD).any(|field| field == v::NAME) && subjects.len() == 1;
@@ -221,28 +221,15 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         Ok((!plain).then_some(leads))
     }
 
-    /// Whether a datum that holds connects this one in another role than `alias`, also one that is not shown.
+    /// Whether a datum that holds connects this one in another role than `alias`, also one that is not shown. What a text
+    /// counts as is so in the whole store (R1005). It does not make the text or that datum shown.
     pub(super) fn is_used_otherwise(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
-        self.is_used_by(id, scope, |_| Ok(true))
-    }
-
-    /// The same, by a datum that is shown too.
-    pub(super) fn is_shown_in_other_use(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
-        self.is_used_by(id, scope, |one| self.is_shown(one))
-    }
-
-    fn is_used_by(
-        &self,
-        id: Id,
-        scope: Option<Id>,
-        fits: impl Fn(Id) -> Result<bool, Refusal>,
-    ) -> Result<bool, Refusal> {
         for role in self.network.roles(id)? {
             if role == v::ALIAS {
                 continue;
             }
             for one in self.attached(id, role)? {
-                if fits(one)? && self.stands(one)? && self.holds_in_time(one, scope)? {
+                if self.stands(one)? && self.holds_in_time(one, scope)? {
                     return Ok(true);
                 }
             }

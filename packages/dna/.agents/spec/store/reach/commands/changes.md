@@ -322,6 +322,10 @@ The commands on views, round 1 of the judge, 2026-12-28 (decisions#D270): J230 a
 
 The commands on views, round 2 of the judge, 2026-12-28 (decisions#D270): J234: `--view` makes a new view a part of that one, so a wrong setting must not bring it into an offer. Updated: text.
 
+The review of step 6, round 2, 2026-12-28 (decisions#D271): F59: what a refusal offered could be refused for another part of the same command. Updated: text.
+
+The judge and the review of the offers that are tried, 2026-12-28 (decisions#D271): J265: the clause on one part of what is wrong is about the typed command, and not about a step that does something by itself. F90: a service that stopped answering held the refusal up, and good offers were left out. Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -765,6 +769,12 @@ The commands on views, 2026-12-28 (decisions#D266): Agreed with Q179 of dna#161,
 The commands on views, round 1 of the judge, 2026-12-28 (decisions#D266): J231: both commands are offered, and it is said here only. Updated: text.
 
 The review of step 6, 2026-12-28 (decisions#D266): F48: each change of a view offered to bring back all that it includes and that was removed, whatever the change was about. Updated: text.
+
+## R1318
+
+The review of the offers that are tried, 2026-12-28 (decisions#D271): F91: when every mended form of a command was left out for a second fault, that fault was not told, so whoever mended the first was refused again. Added.
+
+The judge on the offers that are tried, 2026-12-28 (decisions#D271): J266: it could be read as a promise to tell every fault. Updated: text.
 
 ## Q201
 

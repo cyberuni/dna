@@ -287,7 +287,7 @@ pub fn found<N: Network + ?Sized>(
             became(&mut shown, fit.alias.unwrap_or(fit.datum), scope)?;
         } else if let Some(judge) = judge {
             if derive::is_kept(reader, fit.datum)? {
-                let report = judge.borrow_mut().report(fit.datum)?;
+                let report = judge.borrow_mut().report_on_found(fit.datum)?;
                 (shown["state"], shown["because"]) = judged(names, &report);
             }
         }

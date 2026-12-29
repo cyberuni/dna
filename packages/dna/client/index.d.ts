@@ -125,12 +125,21 @@ export interface Requests {
 		part_of?: string
 		/** Gives each new person the name in the field `dna:name` too, in the new view. */
 		name_new?: boolean
+		/** Records nothing, and is refused where the same request without it would be. */
+		only_tell?: boolean
 	}
 	/**
 	 * Changes what a view includes, all or nothing: people, things, sets, and other views. Each has to exist, so record
 	 * somebody new in the view with `capture`.
 	 */
-	'change-view': { view: string; by: string; include?: string[]; exclude?: string[]; any_case?: boolean }
+	'change-view': {
+		view: string
+		by: string
+		include?: string[]
+		exclude?: string[]
+		any_case?: boolean
+		only_tell?: boolean
+	}
 	/**
 	 * `view` is the one in which it is recorded, by name or identity. Without it, that is a view that it sets up, or else
 	 * `fixed_view`, the one that your program always works in. In a store that has a view, one of these is needed.

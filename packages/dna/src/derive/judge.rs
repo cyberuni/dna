@@ -73,6 +73,11 @@ impl<'n, N: Network + ?Sized> Judge<'n, N> {
 
     pub fn report(&mut self, answer: Id) -> Result<Report, FreshRefusal> {
         self.asked.named(answer)?;
+        self.report_on_found(answer)
+    }
+
+    /// The same about an answer that the question finds and does not name, so it does not count as in the view for that.
+    pub fn report_on_found(&mut self, answer: Id) -> Result<Report, FreshRefusal> {
         if sources(&self.now, answer)?.is_none() {
             return Err(FreshRefusal::NotDerived(answer));
         }

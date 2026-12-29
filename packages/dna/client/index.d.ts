@@ -494,6 +494,13 @@ export interface Fit extends Datum, BecameOf {
 	holds: boolean
 	/** What connects this text as an alias. */
 	alias?: Id
+	/** Of `alias`: who said it, and when. */
+	alias_recording?: Recording | null
+	/**
+	 * The text does not stand as itself for this question, so only the alias is told, and no reason. `connects` is empty and
+	 * `recording` is null, whatever the text has.
+	 */
+	only_as_alias?: true
 	/** Of a kept answer, unless the search asked about a moment in the world. */
 	state?: Freshness
 	because?: Reason[]
@@ -515,11 +522,20 @@ export interface Said extends Datum {
 	/**
 	 * Given when the match is an alias or a name of datums, or has aliases that hold the words: each such datum, those
 	 * aliases, and `listed`, which is true on one match of that datum. The aliases are given where `listed` is true.
-	 * A text that is only an alias connects nothing.
+	 * A text that was recorded together with its alias is only an alias. Any other text is also of itself.
 	 */
 	leads_to?: { datum: Id; aliases: string[]; listed: boolean }[]
-	corrected: boolean
-	corrected_by: Id[]
+	/**
+	 * The text does not stand as itself for this question, so only the alias is told, and no reason. `connects` is empty and
+	 * `recording` is null, whatever the text has.
+	 */
+	only_as_alias?: true
+	/** Given with `only_as_alias`: what connects this text as an alias. */
+	connections?: Id[]
+	/** Not given with `only_as_alias`. */
+	corrected?: boolean
+	/** Not given with `only_as_alias`. */
+	corrected_by?: Id[]
 	/** What removed it. Given when it was removed and not corrected. */
 	removed_by?: Id[]
 	recording: Recording | null

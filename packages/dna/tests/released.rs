@@ -283,6 +283,24 @@ fn a_store_whose_recordings_name_no_view_answers_the_same() {
             // An older DNA did not say it.
             assert_eq!(answer.as_object_mut().unwrap().remove("is_list"), Some(true.into()));
         }
+        // A match by an alias now says who gave it (ask#R1066). Here the text was recorded together with it.
+        for thing in answer
+            .pointer_mut("/answers/0/datums")
+            .and_then(Value::as_array_mut)
+            .into_iter()
+            .flatten()
+        {
+            for fit in thing
+                .get_mut("fits")
+                .and_then(Value::as_array_mut)
+                .into_iter()
+                .flatten()
+            {
+                if let Some(by) = fit.as_object_mut().unwrap().remove("alias_recording") {
+                    assert_eq!(by, fit["recording"], "ask#R1066");
+                }
+            }
+        }
         assert_eq!(answer, before, "R28, R1255: {}", one["asked"]);
     }
 

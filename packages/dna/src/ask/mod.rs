@@ -26,7 +26,7 @@ pub use about_views::{Including, KindInView};
 pub use before::{Before, Inclusion};
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use fields::Used;
-pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
+pub use holding::{Lead, Listing, Old, Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
 pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};
@@ -320,6 +320,16 @@ pub trait Network {
                 if found.len() < most && self.recording(id)?.is_some_and(|recording| by.contains(&recording.by)) {
                     found.push(id);
                 }
+            }
+        }
+        Ok(found)
+    }
+    /// Those of these datums that some datum connects as an alias.
+    fn aliases_among(&self, datums: &[Proposed]) -> Result<HashSet<Id>, Refusal> {
+        let mut found = HashSet::new();
+        for one in datums {
+            if !self.attached(one.datum, Some(v::ALIAS))?.is_empty() {
+                found.insert(one.datum);
             }
         }
         Ok(found)

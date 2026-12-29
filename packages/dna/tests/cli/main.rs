@@ -30,6 +30,7 @@ mod nothing_lost;
 mod offered;
 mod paging;
 mod prefix;
+mod quotes;
 mod recorded;
 mod recorded_by;
 mod removed;

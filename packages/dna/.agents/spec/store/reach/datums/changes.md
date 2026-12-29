@@ -322,6 +322,10 @@ The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. 
 
 The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T2: `by` named who recorded the text. Updated: text.
+
+The merge of dna#240, 2026-12-29 (decisions#D301): who connected an alias is only in JSON, as who recorded a text is. Updated: text.
+
 ## R1077
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

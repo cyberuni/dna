@@ -432,6 +432,22 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 self.named(of)?;
             }
         }
+        self.aliases_that(Self::leads_somewhere, alias, of, any_case)
+    }
+
+    /// The aliases of a datum that something else led to, and of all that are merged with it. The question does not name it,
+    /// so that brings nothing into the view. The question can be of a time of a story.
+    pub(super) fn aliases_seen(&self, of: Id) -> Result<Vec<Aliased>, Refusal> {
+        self.aliases_that(Self::leads_somewhere_then, None, Some(of), false)
+    }
+
+    fn aliases_that(
+        &self,
+        leads: impl Fn(&Self, Id) -> Result<bool, Refusal>,
+        alias: Option<&str>,
+        of: Option<Id>,
+        any_case: bool,
+    ) -> Result<Vec<Aliased>, Refusal> {
         let things = match of {
             Some(of) if alias.is_none() => Some(self.all_merged(of)?.iter().copied().collect()),
             of => of.map(|of| HashSet::from([of])),
@@ -459,7 +475,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut found = vec![];
         let mut seen = HashSet::new();
         for connection in connections {
-            if !seen.insert(connection) || !self.leads_somewhere(connection)? {
+            if !seen.insert(connection) || !leads(self, connection)? {
                 continue;
             }
             let held = self.held(connection)?;
@@ -493,11 +509,20 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(found)
     }
 
-    /// Whether an alias is shown and holds. One that was erased leads nowhere, also when its text stays (forget#R1160).
-    pub(super) fn leads_somewhere(&self, alias: Id) -> Result<bool, Refusal> {
+    /// Whether an alias is shown and holds. One that was erased leads nowhere, also when its text stays (forget#R1160). It is
+    /// refused at a time of a story, as a question by alias is (R281).
+    fn leads_somewhere(&self, alias: Id) -> Result<bool, Refusal> {
         Ok(self.is_shown(alias)?
             && self.stands(alias)?
             && self.holds_in_time(alias, None)?
+            && !self.held(alias)?.is_erased())
+    }
+
+    /// The same at a time of a story too, on which an alias is not placed.
+    pub(super) fn leads_somewhere_then(&self, alias: Id) -> Result<bool, Refusal> {
+        Ok(self.is_shown(alias)?
+            && self.stands(alias)?
+            && self.holds_then(alias, None)?
             && !self.held(alias)?.is_erased())
     }
 
@@ -515,10 +540,24 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     /// The same. With `any_case`, letter case is not regarded (R1003).
     pub fn by_alias_as(&self, alias: &str, any_case: bool) -> Result<Vec<Id>, Refusal> {
+        self.by_alias_that(Self::leads_somewhere, alias, any_case)
+    }
+
+    /// The same without regard to letter case, for a question that can be of a time of a story.
+    pub(super) fn by_alias_then(&self, alias: &str) -> Result<Vec<Id>, Refusal> {
+        self.by_alias_that(Self::leads_somewhere_then, alias, true)
+    }
+
+    fn by_alias_that(
+        &self,
+        leads: impl Fn(&Self, Id) -> Result<bool, Refusal>,
+        alias: &str,
+        any_case: bool,
+    ) -> Result<Vec<Id>, Refusal> {
         let mut found = vec![];
         for alias in self.aliases_with(alias, any_case)? {
             for alias in self.attached(alias, v::ALIAS)? {
-                if self.leads_somewhere(alias)? {
+                if leads(self, alias)? {
                     for of in self.held(alias)?.all(v::OF) {
                         found.extend(self.there_for(of)?);
                     }

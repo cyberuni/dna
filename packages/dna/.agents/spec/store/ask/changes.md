@@ -434,6 +434,10 @@ Round 6 of the judge on the switch, 2026-12-28: J126: It did not say which of se
 
 Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: What the filter leaves of a question that follows connections is not settled, and R1292 refuses the two together. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T9: the question for words went by who recorded the text, and a search by who connected it. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): R1390 has the rule, and this links to it. Updated: text.
+
 ## R240
 
 The specification: a reader who asks can see it.
@@ -926,6 +930,8 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. Word
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): U3: R1390 has the rule, and this links to it. Updated: text.
+
 ## R936
 
 Agent's choice, 2026-12-24 (decisions#D127). Only the datum that says the words says who said them. A score counts words that the reader does not count and moves with each capture, so an earlier point would not give the same answer.
@@ -970,6 +976,10 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. The 
 
 The switch, 2026-12-27 (decisions#D221): The view leaves out what is not seen, and no author. Updated: text.
 
+The coordinating agent, 2026-12-29 (decisions#D301): what aliases are of is looked at now, where it was passed over before. The case that this makes slower is left out. Updated: text.
+
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T7: "thousands" was no limit. In a store of 2 million datums with other work on the machine, 750 such aliases took 30 ms at the 99th percentile, and 1,000 took 55 ms. Updated: text.
+
 ## R972
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. R211 and R258 said this of facts only. It says what the program did already.
@@ -1008,6 +1018,16 @@ The switch, 2026-12-27 (decisions#D221): An alias is seen where its datum is, wh
 
 The commands need the service to compare without case, and programs stay exact unless they ask (decisions#D146). The rule of comparison is the agent's choice. Added.
 
+## R1390
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): One rule for how a text is told in place of a case for each reason (U1, U2, N1). It stands before R1005, which had the case of a text that is not seen. The form is the agent's choice. Added.
+
+Review of 6e19c902 and the decision of the coordinating agent, 2026-12-29 (decisions#D301): P1: a label and its connection have one recording, so what is told of the connection is said. P2: a scope and a time were reasons not to stand, and a search told one label in two ways in a story. P3: with corrected datums an alias that was withdrawn counts too. Updated: text.
+
+Third round of the judge on dna#240, 2026-12-29 (A2): `words` with corrected datums and `search` with the history differ for an unseen text whose alias was withdrawn, and this says so. Updated: text.
+
+Fourth round of the judge on dna#240, 2026-12-29 (J31): the sentence named only a text that is not seen, and only an alias that was withdrawn or has ended. A seen text, and an alias that was removed, replaced, or starts later, count in the same way. Updated: text.
+
 ## R1005
 
 A search for an alias gave the text of the alias and not the datum (decisions#D146). The answer is added to, so that programs that read it go on. Added.
@@ -1017,6 +1037,14 @@ Independent review, 2026-12-25 (decisions#D146). A fact by one who is not counte
 Independent review, 2026-12-25 (decisions#D146). A datum merged into two was named as one that no match listed. Updated: text.
 
 The switch, 2026-12-27 (decisions#D221): F261 of dna#161: a text is only an alias by what holds in the whole store, and is found in a view by the datum that it leads to. Updated: text.
+
+What a text is stays as it was recorded, 2026-12-29 (decisions#D301): the owner decided it, with the example of a sentence from a talk that somebody else quotes as Homer's. Before, an alias given in any view could hide the text where it was recorded, and other uses of the text decided too. The test is that of R1039. A text was also no match where only its alias is seen. Updated: text.
+
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: a text of another view was given whole where it is only an alias. T4: a label of which something is said was no match of itself, and a search gave it. T6: a fact is never only an alias. T9: who recorded the text decided under `only`, and in a search who connected it. How it is told is the agent's choice. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): U1 to U3: R1390 has the rule, and this links to it. Updated: text.
+
+Review of 6e19c902 and the decision of the coordinating agent, 2026-12-29 (decisions#D301): P2, and the rest of T4: which facts make a label a match of itself. Updated: text.
 
 ## R1009
 
@@ -1214,6 +1242,8 @@ The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. 
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
+What a text is stays as it was recorded, 2026-12-29 (decisions#D301): a text of its own also tells of itself, whatever it is an alias of. The value of a fact can be an alias too, as the list of aliases has it (agent, assumed). Updated: text.
+
 ## R1064
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1223,6 +1253,12 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 The switch, 2026-12-27 (decisions#D221): F262 of dna#161: a reason, or any other text, leads only to what is in the view. Updated: text.
 
 Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a search gave a thing outside of the view by store#R12 and not by this. Updated: text.
+
+What a text is stays as it was recorded, 2026-12-29 (decisions#D301): the list of aliases gave an alias that no search found, because the text was not seen in the view. What connects an alias decides now, also about who said it (agent, assumed). A random test connected a word of DNA as an alias, which is the exception. Updated: text.
+
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: a kept answer of another view made its thing fit `stale`. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): R1390 has the rule, and this links to it. Updated: text.
 
 ## R1065
 
@@ -1243,6 +1279,10 @@ Revised on 2026-12-26 after an independent review of the work (decisions#D150). 
 Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
 
 Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T2: the row for an alias named who recorded the text. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): R1390 has the rule, and this links to it. Updated: text.
 
 ## R1067
 
@@ -1277,6 +1317,8 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 The review of step 8, 2026-12-28 (decisions#D275): who looks for a field should not wait (F85). Updated: text.
 
 The mends of step 8, 2026-12-28 (decisions#D277): a search in `dna:by` takes 140 ms at p50 and 196 at p99, and the coordinating agent gave it a limit of its own. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): N2: the exception of R942 holds for a search too. Updated: text.
 
 ## UC49.5
 
@@ -1340,9 +1382,19 @@ As UC52. Added.
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): R1390 has the rule, and this links to it. Updated: text.
+
+Third round of the judge on dna#240, 2026-12-29 (A1): the exception is for the results of a search too, as R1064 and R1390 have it. Updated: text.
+
 ## R1141
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+What a text is stays as it was recorded, 2026-12-29 (decisions#D301): a text of its own stays when what it is an alias of is removed. Updated: text.
+
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T3: a label that connects something itself stayed. T4: one of which something is said stays, as a search has it. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): R1390 has the rule, and this links to it. Updated: text.
 
 ## R1142
 

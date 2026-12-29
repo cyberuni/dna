@@ -171,6 +171,19 @@ fn a_name_goes_with_its_thing_and_that_of_somebody_elses_thing_is_as_before() {
     });
 }
 
+/// D301: a sentence is a thing of its own, also after its own author quoted it.
+#[test]
+fn a_sentence_that_its_author_made_an_alias_later_is_taken_back_as_itself() {
+    both(|mut w| {
+        let sentence = w.put(w.bot, NewDatum::saying("s"));
+        let milk = w.named(w.bot, "Milk");
+        w.put(w.bot, NewDatum::new().link(v::ALIAS, sentence).link(v::OF, milk));
+        assert_eq!(w.taking_back(w.bot).names, [sentence, milk], "R1339");
+        w.take_back(w.bot).unwrap();
+        assert!(w.reader(None).is_away(sentence).unwrap(), "R1339");
+    });
+}
+
 /// The example of datums#R1343.
 #[test]
 fn what_somebody_else_built_on_stays() {
@@ -311,6 +324,23 @@ fn whoever_recorded_something_stays_and_so_does_who_asks() {
         assert!(taking.names.is_empty(), "{taking:?}");
         let reasons: Vec<Why> = taking.stays.iter().map(|stay| stay.why).collect();
         assert_eq!(reasons, [Why::Request, Why::Request, Why::Recorded], "R1340");
+    });
+}
+
+/// R1342: a reason is no part of an alias, also when it is the text of one from the start.
+#[test]
+fn a_reason_that_is_an_alias_too_is_told_among_what_stays() {
+    both(|mut w| {
+        let (eve, milk) = (w.things[0], w.named(w.bot, "Milk"));
+        let text = w.send(Capture {
+            datums: alias(milk, "sigma"),
+            by: Some(w.bot.into()),
+            why: Some(Ref::New(0)),
+            view: Some(w.mission),
+            ..Capture::default()
+        })[0];
+        w.put(w.ada, NewDatum::new().link(v::ALIAS, text).link(v::OF, eve));
+        assert_eq!(stays(&w.taking_back(w.bot)), [text], "R1342");
     });
 }
 

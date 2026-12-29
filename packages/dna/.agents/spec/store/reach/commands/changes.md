@@ -316,6 +316,8 @@ The commands on views, round 1 of the judge, 2026-12-28 (decisions#D270): J230 a
 
 The commands on views, round 2 of the judge, 2026-12-28 (decisions#D270): J234: `--view` makes a new view a part of that one, so a wrong setting must not bring it into an offer. Updated: text.
 
+The review of step 6, round 2, 2026-12-28 (decisions#D271): F59: what a refusal offered could be refused for another part of the same command. Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).

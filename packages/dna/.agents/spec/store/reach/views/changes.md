@@ -332,6 +332,10 @@ The owner answered Q230, 2026-12-28 (decisions#D269): `--include` with a name th
 
 The commands on views, round 4 of the judge, 2026-12-28 (decisions#D269): J237, J238, and J239: a removed view gets only what R1242 offers, no step is offered that would be refused, and the search is in the whole store. Updated: text.
 
+## R1317
+
+The review of step 6, round 2, 2026-12-28 (decisions#D271): A refusal tries each command before it offers it, and some refusals of these requests were found only when they recorded. Added.
+
 ## Q230
 
 The commands on views, 2026-12-28 (decisions#D269): Two things that the owner said speak against each other here. Added.

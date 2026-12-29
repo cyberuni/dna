@@ -1393,6 +1393,69 @@ fn a_name_of_no_scope_makes_the_text_of_an_alias_a_thing_in_a_story() {
     }
 }
 
+/// A world in each kind of store, a second view beside its own, and what puts a datum into one of them.
+fn in_two_views(check: impl Fn(&World, Id, &mut dyn Store, &dyn Fn(&mut dyn Store, Id, NewDatum) -> Id)) {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        let world = new_world(store.as_mut());
+        let me = world.people[0];
+        let other = NewView {
+            name: "other".into(),
+            by: Some(Who::Held(me)),
+            ..Default::default()
+        };
+        let other = store.capture(&other.capture(&**store).unwrap(), NOW).unwrap().ids()[0];
+        let put = |store: &mut dyn Store, view: Id, datum: NewDatum| {
+            let capture = Capture {
+                datums: vec![datum],
+                by: Some(me.into()),
+                view: Some(view),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().ids()[0]
+        };
+        check(&world, other, store.as_mut(), &put);
+    }
+}
+
+/// R1064: a search gives the one of the merged that the newest things have, also in a story that was removed (R1142).
+#[test]
+fn a_search_in_a_removed_story_gives_what_the_newest_things_have() {
+    in_two_views(|world, other, store, put| {
+        let story = put(store, other, NewDatum::saying("story"));
+        let gone = put(
+            store,
+            world.view,
+            NewDatum::fact(world.things[1], world.fields[0]).with("cook"),
+        );
+        // Only a question for history has this one in the view, since it is of what was removed there.
+        let theirs = put(store, other, NewDatum::saying("zeta").link(v::MEMBER, world.things[1]));
+        let ours = put(store, world.view, NewDatum::saying("zeta"));
+        put(store, world.view, NewDatum::new().link(v::REMOVES, gone));
+        put(
+            store,
+            other,
+            NewDatum::new().link(v::DUPLICATE, ours).link(v::OF, theirs),
+        );
+        put(store, other, NewDatum::new().link(v::REMOVES, story));
+        let mut settings = Settings::of(world.view, NOW);
+        settings.scopes = vec![Some(story)];
+        let newest = Reader::new(store, &settings).unwrap().newest(None, 99).unwrap();
+        let newest: Vec<Id> = newest.into_iter().filter(|id| [ours, theirs].contains(id)).collect();
+        let asked = Asked {
+            words: Some("zeta"),
+            ..Default::default()
+        };
+        let (found, ..) = searched(store, &settings, &asked, Limits::default());
+        let found: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+        assert_eq!((newest.len(), found), (1, newest.clone()), "R1064");
+    });
+}
+
 /// Nothing in a search may need more room for each step of a chain, or a service would stop.
 #[test]
 fn a_remark_at_the_end_of_a_long_chain_tells_of_its_thing() {

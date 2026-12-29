@@ -1583,12 +1583,16 @@ What would change it: a word that people read in another way, or a program that 
 **D294. `--limit`, `--cursor`, `--reverse`, and `--no-truncate` take the place of `--most`, `--part`, and `--full`.** Owner, on 2026-12-25 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8065351401)): "yes, drop `--full` and add `--no-truncate`". How it is laid out is the agent's, on 2026-12-28, assumed.
 
 - A command that gives one list takes all three. One that shows one thing with several tables takes only `--limit`, because a cursor would have to say of which table.
-- `datum search` takes only `--limit` too, to 1,000. It gives those found by name first and then the newest (D150), and one more word helps more than a second page. This is less than was agreed, which was every command that lists.
+- `datum search` takes only `--limit` too, to 1,000, in 0.2.0. Owner, on 2026-12-28 (Q233, [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8172284642)): "q233 ok. write down the reason". This changes what was settled before, which was `--cursor` for every command that lists. The reasons:
+  - One search can give several tables: `found`, `unsure`, and one for each scope. A cursor would have to say of which table.
+  - DNA stops looking when very much fits, and a cursor promises that nothing is left out.
+  - One more word helps sooner than another page. This is the agent's judgment.
+  - SQLite is not the reason, which the owner had asked. A cursor would be the place of the last row that was given.
 - `--limit all` still ends where DNA itself ends, and says so.
 - An item of `list show` always has its name. `--field due` left the name out, so the rows were numbers with dates.
 
 Alternative: a cursor for each table and for the search.
-What would change it: agents that page through what a search finds.
+What would change it: agents that page through what a search finds. A cursor for the search is [dna#217](https://github.com/cyberuni/dna/issues/217).
 
 **D295. The help says how to use DNA well, and `skill` goes.** Owner, on 2026-12-25 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8076468524)): an agent "would not likely" run it, and "It will just use the help or query the surface area". How the help is laid out is the agent's, on 2026-12-28, assumed.
 Each thing that only `skill` said is now in the help of the command that it is about, so whoever reads the help of `fact change` learns when it is `fact correct`. What an agent needs before any command is in `dna --help`. The help of one command is at most 4,000 characters, about 1,000 tokens, because an agent reads several. The guide that the tools for agents give stays.

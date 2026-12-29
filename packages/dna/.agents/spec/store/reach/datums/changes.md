@@ -292,6 +292,8 @@ The names of fields, 2026-12-28 (decisions#D254): A value that is always a text 
 
 The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
+The owner approved that `datum search` takes `--limit`, to 1,000, and no `--cursor` in 0.2.0, 2026-12-28 (decisions#D294). The text stays.
+
 ## R1076
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -333,6 +335,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and 
 The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D294): J278: `--limit all` was offered also where it shows no more. Updated: text.
 
 The commands of 0.2.0, round 3 of the judge, 2026-12-28 (decisions#D294): J280: when `--limit all` is offered is said in commands#R581 only. Updated: text.
+
+The owner approved that `datum search` takes `--limit`, to 1,000, and no `--cursor` in 0.2.0, 2026-12-28 (decisions#D294). The text stays.
 
 ## R1078
 

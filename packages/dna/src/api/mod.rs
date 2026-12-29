@@ -9,6 +9,7 @@ mod reading;
 pub mod renamed;
 mod request;
 mod shape;
+mod taking_back;
 
 pub use crate::capture::{field_named_by, why_no_field_name, A_FIELD_NAME};
 pub use failure::{do_not_exist, reserved, why_no_fact, Failure};
@@ -194,7 +195,10 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             }
             Ok(told)
         }
-        Request::Remove(asked) if !asked.only_tell => remove(store, asked, now),
+        Request::Remove(asked) if !asked.only_tell => match to_take_away(asked)? {
+            TakeAway::Datum(id) => remove(store, asked, id, now),
+            TakeAway::RecordedBy(person) => taking_back::take_back(store, asked, person, now),
+        },
         Request::NewView(asked) => {
             let captures = people::to_new_view(store, asked, now)?;
             // Nothing comes between these, so what the first one is written as is known, and the others name it.
@@ -245,24 +249,53 @@ fn told_of_drop(names: &Names<'_>, asked: &AskedDrop, dropped: &forget::Dropped)
 /// How many facts are looked at that link to what is removed.
 const MOST_LINKS: usize = 100_000;
 
-fn removed_by_capture(names: &Names<'_>, capture: &Capture) -> Vec<String> {
+fn removed_by_capture(capture: &Capture) -> Vec<Id> {
     let links = capture.datums.iter().flat_map(|datum| &datum.links);
     let removes = links.filter(|link| link.role == Ref::Held(v::REMOVES));
-    removes
-        .filter_map(|link| link.to.held())
-        .map(|id| names.text(id))
-        .collect()
+    removes.filter_map(|link| link.to.held()).collect()
+}
+
+/// Of what a removal took away or brought back, those recorded last, and how many there are (capture#R1342).
+fn named_at_most(names: &Names<'_>, mut all: Vec<Id>) -> (Vec<String>, usize) {
+    let count = all.len();
+    if count > taking_back::MOST_NAMED {
+        all.sort_unstable();
+        all.drain(..count - taking_back::MOST_NAMED);
+    }
+    (names.texts(&all), count)
+}
+
+/// What a request to remove names.
+enum TakeAway<'a> {
+    Datum(&'a str),
+    RecordedBy(&'a str),
+}
+
+fn to_take_away(asked: &request::AskedRemove) -> Result<TakeAway<'_>, Failure> {
+    match (&asked.datum, &asked.recorded_by) {
+        (Some(id), None) => Ok(TakeAway::Datum(id)),
+        (None, Some(person)) => Ok(TakeAway::RecordedBy(person)),
+        _ => Err(Failure::new(
+            "not-understood",
+            "a request to remove has either `datum` or `recorded_by`",
+        )),
+    }
 }
 
 /// What a removal is going to capture, or why it is refused. The store has to be in one state meanwhile.
-fn to_remove(store: &dyn Store, asked: &request::AskedRemove, now: i64) -> Result<(Removing, Settings), Failure> {
+fn to_remove(
+    store: &dyn Store,
+    asked: &request::AskedRemove,
+    datum: &str,
+    now: i64,
+) -> Result<(Removing, Settings), Failure> {
     let (id, by, why, settings, fixed) = {
         let names = Names::of(store)?;
         let by = person(names.id(asked.by.as_deref().ok_or_else(Failure::no_author)?)?)?;
         let why = asked.why.as_deref().map(|why| names.id(why)).transpose()?;
         let view = names.view(asked.view.as_deref())?;
         (
-            names.id(&asked.datum)?,
+            names.id(datum)?,
             by,
             why,
             Settings {
@@ -296,9 +329,9 @@ fn to_remove(store: &dyn Store, asked: &request::AskedRemove, now: i64) -> Resul
 }
 
 /// Takes a datum away or brings it back, and tells what is there afterwards (R1138).
-fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answer {
+fn remove(store: &mut dyn Store, asked: &request::AskedRemove, datum: &str, now: i64) -> Answer {
     let mut planned = None;
-    store.at_one_state(&mut || planned = Some(to_remove(&*store, asked, now)))?;
+    store.at_one_state(&mut || planned = Some(to_remove(&*store, asked, datum, now)))?;
     let planned = planned.ok_or_else(|| Refusal::Trouble("the datum was not looked at".into()))?;
     let (removing, settings) = planned?;
     let written = store.capture(&removing.capture, now)?;
@@ -309,9 +342,10 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
     };
     let reader = Reader::new(&*store, &settings)?;
     let removal = written.ids()[0];
-    let (mut gone, mut back, mut still, mut leads) = (vec![], vec![], Map::new(), vec![]);
+    let (mut gone, mut back, mut still, mut leads) = (vec![], vec![], vec![], vec![]);
     let all = views(&*store)?;
-    for one in &removing.about {
+    // The last recorded first, because those are named when there are many.
+    for one in removing.about.iter().rev() {
         // A view says itself whether it is there, also one whose author the view in use does not include.
         let is_gone = match all.contains(one) {
             true => is_removed_view(&*store, *one)?,
@@ -322,11 +356,14 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
             let mut by = reader.removals(*one)?;
             by.retain(|by| *by != removal);
             if !by.is_empty() {
-                still.insert(names.text(*one), names.texts(&by).into());
+                still.push((*one, by));
             }
             continue;
         }
         back.push(*one);
+        if back.len() > taking_back::MOST_NAMED {
+            continue;
+        }
         for alias in reader.aliased(None, Some(*one), false)? {
             for other in reader.by_alias_as(&alias.alias, true)? {
                 if !reader.all_merged(*one)?.contains(&other) {
@@ -337,19 +374,39 @@ fn remove(store: &mut dyn Store, asked: &request::AskedRemove, now: i64) -> Answ
             }
         }
     }
+    leads.reverse();
     leads.dedup();
+    let still_count = still.len();
+    still.truncate(taking_back::MOST_NAMED);
+    let still = still
+        .iter()
+        .rev()
+        .map(|(one, by)| (names.text(*one), json!(names.texts(by))));
+    let still: Map<String, Value> = still.collect();
     let (mut links, mut is_all) = (0, true);
     for one in &removing.about {
         let (count, all) = reader.count(v::VALUE, *one, None, MOST_LINKS)?;
         links += count;
         is_all &= all;
     }
+    gone.reverse();
+    back.reverse();
+    if !removing.is_undo {
+        back.clear();
+    }
+    let (removes, removes_count) = named_at_most(&names, removed_by_capture(&removing.capture));
+    let (gone, gone_count) = named_at_most(&names, gone);
+    let (back, back_count) = named_at_most(&names, back);
     let told = json!({
         "removal": names.text(removal),
-        "removes": removed_by_capture(&names, &removing.capture),
-        "taken_away": names.texts(&gone),
-        "brought_back": names.texts(if removing.is_undo { &back } else { &[] }),
+        "removes": removes,
+        "removes_count": removes_count,
+        "taken_away": gone,
+        "taken_away_count": gone_count,
+        "brought_back": back,
+        "brought_back_count": back_count,
         "still_removed_by": still,
+        "still_removed_by_count": still_count,
         "also_leads_to": leads,
         "linked_by_count": links,
         "linked_by_counted_all": is_all,
@@ -1328,9 +1385,11 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             found.truncate(most);
             let mut shown = vec![];
             for one in &found {
+                let (removes, count) = named_at_most(&names, one.removes.clone());
                 shown.push(json!({
                     "removal": names.text(one.removal),
-                    "removes": names.texts(&one.removes),
+                    "removes": removes,
+                    "removes_count": count,
                     "recording": store.recording(one.removal)?.map(|by| shape::recording(&names, &by)),
                 }));
             }
@@ -1395,10 +1454,14 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 "answers": shown, "more": next.is_some(), "next": next, "history_dropped": derived.history_dropped,
             })
         }
-        Request::Remove(asked) if asked.only_tell => {
-            let (removing, _) = to_remove(store, asked, now)?;
-            json!({ "only_told": true, "removes": removed_by_capture(&names, &removing.capture) })
-        }
+        Request::Remove(asked) if asked.only_tell => match to_take_away(asked)? {
+            TakeAway::Datum(id) => {
+                let (removing, _) = to_remove(store, asked, id, now)?;
+                let (removes, count) = named_at_most(&names, removed_by_capture(&removing.capture));
+                json!({ "only_told": true, "removes": removes, "removes_count": count })
+            }
+            TakeAway::RecordedBy(person) => return taking_back::tell(store, asked, person, now),
+        },
         Request::Erase(asked) if asked.only_tell => {
             let (mut told, _) = forget::plan_erasure(store, Id::BEFORE_MINTED, now, &to_erasure(&names, asked)?)?;
             told.record = None;

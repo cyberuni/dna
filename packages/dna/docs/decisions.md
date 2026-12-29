@@ -1610,6 +1610,19 @@ How the after is known: `AsIf` is the network with one more removal, and the ord
 Alternative: to write the removal and roll it back, which would need the thread that writes for a preview.
 What would change it: the spec saying otherwise.
 
+**D287. The preview reads the store twice, as it is and as it would be, and tells what differs.** Agent, on 2026-12-28, assumed.
+It looks only where the removal takes something back: at the field, the list, the alias, the merge, the thing or the view that each datum is about. So it is as quick for a large store as for a small one. What comes of that further on, such as a list that is there no more because it was one with something, is not followed, as capture#R1342 says.
+
+- A list shows a member once, at the first of its places. So a place tells of the one that is shown, and a position that comes back is told too.
+- What was removed before, and is there only as one with something that goes, is told as a `thing` that is there no more.
+- What a rule changes in the values of a field is told once, as the rule, and not for each value.
+- What is done answers with the counts, and not with what else changed. That was told before, and whoever records waits for less.
+- When there is more than 100,000, the command says so in a line `more`, and offers itself again.
+
+A random test compares what is told with what is read afterwards.
+Alternative: read the whole view before and after and compare, which takes as long as the store is large.
+What would change it: people who want to know what comes of a change further on.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

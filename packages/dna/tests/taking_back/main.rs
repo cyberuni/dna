@@ -1,5 +1,8 @@
 //! What goes and what stays when what one person recorded in a view is taken back (capture#R1339 to R1341).
 
+#[path = "../both/mod.rs"]
+mod both;
+mod preview;
 mod random;
 mod world;
 

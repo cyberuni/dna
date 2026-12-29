@@ -6,7 +6,10 @@
 use crate::world::{Dice, World};
 use dna::{
     ask::{inside::Keys, *},
-    capture::*,
+    capture::{
+        taking_back::{Kind, What},
+        *,
+    },
     datum::{vocabulary as v, *},
 };
 use std::collections::BTreeSet;
@@ -294,6 +297,168 @@ fn it_is_as_if_they_had_never_been_recorded_and_the_undo_brings_all_back() {
         }
     }
     assert!(taken > worlds() as usize / 2, "{taken}");
+}
+
+/// By thing: whether it is there, all that it is one with, what each field gives, its aliases, and the lists that it is on.
+type There = (bool, Vec<Id>, Vec<Vec<Id>>, Vec<Id>, Vec<Id>);
+
+fn there(world: &World, id: Id, names: &[Id]) -> There {
+    let settings = Settings {
+        is_whole: true,
+        ..Settings::of(world.mission, world.now)
+    };
+    let reader = Reader::new(&*world.store, &settings).unwrap();
+    let mut merged = reader.merged(id).unwrap();
+    merged.sort_unstable();
+    let field = |field: Id| {
+        let Reading::Facts(facts) = &reader.field(id, field).unwrap()[0].reading else {
+            panic!()
+        };
+        let mut facts: Vec<Id> = facts.iter().map(|one| one.fact.id).collect();
+        facts.sort_unstable();
+        facts
+    };
+    let fields = [world.job, v::TEXT, v::NAME].map(field).to_vec();
+    let aliases = reader.aliased(None, Some(id), false).unwrap();
+    let mut aliases: Vec<Id> = aliases
+        .iter()
+        .filter(|one| one.of == id)
+        .map(|one| one.connection)
+        .collect();
+    aliases.sort_unstable();
+    let mut on = vec![];
+    for list in world
+        .lists
+        .iter()
+        .filter(|list| !names.contains(list) && !reader.is_away(**list).unwrap())
+    {
+        let members = reader.members(*list).unwrap();
+        on.extend(
+            members[0]
+                .members
+                .iter()
+                .filter(|one| one.datum == id)
+                .map(|one| one.membership),
+        );
+    }
+    on.sort_unstable();
+    (
+        !reader.is_away(id).unwrap() && reader.stands(id).unwrap(),
+        merged,
+        fields,
+        aliases,
+        on,
+    )
+}
+
+/// R1342: whatever holds again or no longer is told, and what is told is so afterwards.
+#[test]
+fn what_is_told_is_what_is_read_afterwards() {
+    let mut told_of = 0;
+    for seed in 0..worlds() * 2 {
+        let mut world = grown(seed, false);
+        let taking = world.taking_back(world.bot);
+        let told = taking.tell(&*world.store).unwrap();
+        let general = Reader::new(&*world.store, &Settings::of(world.general, world.now)).unwrap();
+        let goes = told.goes.iter().filter(|(_, what)| *what == What::Thing);
+        let in_general = goes.filter(|(id, _)| general.is_shown(*id).unwrap()).count();
+        let elsewhere = told.also_gone_from.iter().find(|(view, _)| *view == world.general);
+        assert_eq!(
+            elsewhere.map_or(0, |(_, count)| *count),
+            in_general,
+            "world {seed}: {:?}",
+            told.also_gone_from
+        );
+        let things: Vec<Id> = world
+            .things
+            .iter()
+            .chain(&world.lists)
+            .chain([&world.ada])
+            .copied()
+            .collect();
+        // What is on a list that goes, or that comes back, is told as the list.
+        let whole = told
+            .changes
+            .iter()
+            .filter(|one| one.kind == Kind::Thing)
+            .map(|one| one.about);
+        let mut whole: Vec<Id> = whole.chain(taking.names.iter().copied()).collect();
+        for change in told.changes.iter().filter(|one| one.kind == Kind::Merge) {
+            let merged = Reader::new(&*world.store, &Settings::of_all(world.now)).unwrap();
+            whole.extend(merged.merged(change.about).unwrap());
+            whole.extend(change.now.iter().chain(&change.then).filter_map(|one| match one {
+                dna::capture::taking_back::There::Datum(id) => Some(*id),
+                _ => None,
+            }));
+        }
+        let before: Vec<There> = things.iter().map(|id| there(&world, *id, &whole)).collect();
+        if world.take_back(world.bot).is_none() {
+            continue;
+        }
+        let named = |id: &Id| taking.names.contains(id);
+        let differs = |now: &[Id], then: &[Id]| {
+            then.iter().any(|one| !now.contains(one)) || now.iter().any(|one| !then.contains(one) && !named(one))
+        };
+        for (id, now) in things.iter().zip(before).filter(|(id, _)| !named(id)) {
+            let then = there(&world, *id, &whole);
+            let find = |kind: Kind, field: Option<Id>| {
+                // The fields of things that are merged are one.
+                let is_it = |about: Id| {
+                    if field.is_some() {
+                        now.1.contains(&about)
+                    } else {
+                        about == *id
+                    }
+                };
+                told.changes
+                    .iter()
+                    .find(|one| one.kind == kind && is_it(one.about) && one.field == field)
+            };
+            let what = format!("world {seed}, {id}: {:?}", told.changes);
+            if now.0 != then.0 && now.1 == then.1 {
+                assert!(find(Kind::Thing, None).is_some(), "{what}");
+            }
+            // What comes of that is not followed.
+            if now.0 != then.0 || !now.0 || now.1 != then.1 {
+                continue;
+            }
+            let fields = [world.job, v::TEXT, v::NAME].into_iter().zip(now.2.iter().zip(&then.2));
+            for (field, (now, then)) in fields {
+                // What a rule changes is told as the rule.
+                if told
+                    .changes
+                    .iter()
+                    .any(|one| one.kind == Kind::Rule && one.field == Some(field))
+                {
+                    continue;
+                }
+                let change = find(Kind::Value, Some(field));
+                assert_eq!(
+                    change.is_some(),
+                    differs(now, then),
+                    "{what}: {field}, {now:?}, {then:?}"
+                );
+                if let Some(change) = change {
+                    let mut said: Vec<Id> = change
+                        .then
+                        .iter()
+                        .map(|one| match one {
+                            dna::capture::taking_back::There::Said(id) => *id,
+                            other => panic!("{other:?}"),
+                        })
+                        .collect();
+                    said.sort_unstable();
+                    assert_eq!(&said, then, "{what}");
+                    told_of += 1;
+                }
+            }
+            assert_eq!(find(Kind::Alias, None).is_some(), differs(&now.3, &then.3), "{what}");
+            if differs(&now.4, &then.4) {
+                assert!(find(Kind::Place, None).is_some(), "{what}");
+            }
+        }
+    }
+    assert!(told_of > 10, "{told_of}");
 }
 
 fn same(found: &[String], expected: &[String], what: &str) {

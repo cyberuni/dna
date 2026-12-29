@@ -620,7 +620,9 @@ impl TryFrom<WrittenWay> for AskedWay {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AskedRemove {
-    pub datum: String,
+    pub datum: Option<String>,
+    /// Takes back what this person recorded in the view, in place of a datum (capture#R1339).
+    pub recorded_by: Option<String>,
     /// Removes nothing, and answers what the removal would name, or why it would be refused.
     #[serde(default)]
     pub only_tell: bool,

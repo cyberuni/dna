@@ -361,7 +361,7 @@ fn anybody_removes_a_view_and_brings_it_back() {
     let only_tell = json!({ "do": "remove", "datum": bare, "by": ada, "view": "main", "only_tell": true });
     assert_eq!(
         both.ask(only_tell),
-        json!({ "only_told": true, "removes": [bare], "names": { bare.clone(): "bare" } })
+        json!({ "only_told": true, "removes": [bare], "removes_count": 1, "names": { bare.clone(): "bare" } })
     );
     assert_eq!(both.last(), before);
 }

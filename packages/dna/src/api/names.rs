@@ -48,6 +48,11 @@ fn as_text(content: &Content) -> Option<String> {
     (!short.is_empty()).then_some(short)
 }
 
+/// Content as a name, where it is no more than a text.
+pub(super) fn short(content: Option<&Content>) -> Option<String> {
+    as_text(content?)
+}
+
 /// Words of the vocabulary may be written with hyphens in place of `_`.
 pub fn word(text: &str) -> Option<Id> {
     v::named(text).or_else(|| v::named(&text.replace('-', "_")))

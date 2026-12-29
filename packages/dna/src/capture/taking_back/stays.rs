@@ -1,13 +1,14 @@
 //! What stays of what one person recorded, because somebody else built on it (R1340), and what the removal names of the rest
 //! (R1339).
 
-use super::{person::Entries, Asked};
+use super::{as_if::AsIf, person::Entries, Asked};
 use crate::{
-    ask::{inside::Keys, AsIf, Network, Reader, Refusal, Settings},
+    ask::{inside::Keys, Network, Reader, Refusal, Settings},
     capture::{lasting_among, views},
     datum::{vocabulary as v, Datum, Id},
 };
 use std::{
+    cell::RefCell,
     collections::{BTreeSet, HashMap, HashSet},
     rc::Rc,
 };
@@ -33,6 +34,8 @@ pub struct Stay {
 
 /// How often it is asked what others said, before a reader is taken that remembers nothing.
 const REMEMBERS: usize = 20_000;
+/// A datum with so many connections is gone through once.
+const LARGE: usize = 100;
 
 /// What everybody said, as it is and as it would be. Somebody else keeps something when it counts in one of the two: what is
 /// said now, and what the person had taken away and what comes back.
@@ -56,6 +59,8 @@ struct Settling<'a, 'n, N: Network + ?Sized> {
     /// All that stays, also what `stays` does not tell.
     kept: HashSet<Id>,
     stays: Vec<Stay>,
+    /// One removal can name a hundred thousand, and each of these asks whether it is among them.
+    keys_of_large: RefCell<HashMap<Id, HashSet<Id>>>,
 }
 
 /// Of what the person recorded, the last first, what the removal names and what stays.
@@ -84,6 +89,7 @@ pub(super) fn settle<'n, N: Network + ?Sized>(
         names: order.iter().copied().collect(),
         kept: HashSet::new(),
         stays: vec![],
+        keys_of_large: RefCell::default(),
     };
     loop {
         while settling.leave_out(&order)? {}
@@ -239,7 +245,14 @@ impl<'n, N: Network + ?Sized> Settling<'_, 'n, N> {
     fn names_as_kept(&self, datum: &Datum, role: Id, id: Id, is_thing: bool) -> bool {
         match is_thing {
             true => !([v::INCLUDES, v::EXCLUDES].contains(&role) && datum.one(v::VIEW).is_some()),
-            false => Keys::of(datum).all().any(|key| key == id),
+            false if datum.links.len() < LARGE => Keys::of(datum).all().any(|key| key == id),
+            false => {
+                let mut known = self.keys_of_large.borrow_mut();
+                known
+                    .entry(datum.id)
+                    .or_insert_with(|| Keys::of(datum).all().collect())
+                    .contains(&id)
+            }
         }
     }
 
@@ -387,25 +400,22 @@ impl<'n, N: Network + ?Sized> Settling<'_, 'n, N> {
     /// The text of an alias and a date are there only for what names them, so they go when some of that does.
     fn leave_parts(&mut self, order: &[Id]) -> Result<(), Refusal> {
         for id in order {
-            if !self.names.contains(id) || !self.is_thing(*id) {
+            if !self.names.contains(id) || !self.is_thing(*id) || !only_a_part(self.network, *id)? {
                 continue;
             }
-            let (mut is_part, mut goes) = (true, false);
-            let mut is_named = false;
-            for (role, by) in self.network.attached(*id, None)? {
-                if role == v::RECORDED {
-                    continue;
-                }
-                is_named = true;
-                is_part = is_part && PARTS.contains(&role);
-                goes = goes || self.names.contains(&by);
-            }
-            if is_named && is_part && !goes {
+            let naming = self.network.attached(*id, None)?;
+            if !naming.iter().any(|(_, by)| self.names.contains(by)) {
                 self.names.remove(id);
             }
         }
         Ok(())
     }
+}
+
+/// Whether a thing is named by others, and only as the text of an alias or as a date.
+pub(super) fn only_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
+    let roles = network.roles(id)?;
+    Ok(!roles.is_empty() && roles.iter().all(|role| PARTS.contains(role)))
 }
 
 /// In these roles a datum is only the text or the date that another one is about.
@@ -448,6 +458,6 @@ impl<N: Network + ?Sized> Said<'_, N> {
     }
 }
 
-fn is_there<M: Network + ?Sized>(reader: &Reader<'_, M>, id: Id) -> Result<bool, Refusal> {
+pub(super) fn is_there<M: Network + ?Sized>(reader: &Reader<'_, M>, id: Id) -> Result<bool, Refusal> {
     Ok(reader.stands(id)? && reader.removals(id)?.is_empty())
 }

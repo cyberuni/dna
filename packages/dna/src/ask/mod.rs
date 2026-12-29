@@ -1,7 +1,6 @@
 //! Learn what holds, of any moment. Every answer is a pure function of the network and the question.
 
 mod about_views;
-mod as_if;
 pub mod before;
 mod connect;
 pub mod fields;
@@ -24,7 +23,6 @@ pub mod within;
 pub mod words;
 
 pub use about_views::{Including, KindInView};
-pub use as_if::AsIf;
 pub use before::{Before, Inclusion};
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use fields::Used;

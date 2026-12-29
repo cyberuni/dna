@@ -10,6 +10,7 @@
 //! cargo bench --bench scale -- search <folder> [datums] [dna]   # with a program: also as commands, through its service
 //! cargo bench --bench scale -- fields <folder> [fields] [facts in each]
 //! cargo bench --bench scale -- remove <folder> <spread|newest> [things]     # in the store of `search`
+//! cargo bench --bench scale -- person <folder> [datums]                     # takes back what one person recorded
 //! cargo bench --bench scale -- compare <folder> <dna> <other dna>           # the same commands, by turns
 //! ```
 
@@ -66,9 +67,10 @@ fn main() {
         ["linked", folder, ..] => linked(Path::new(folder), number(2, 1_000_000)),
         ["search", folder, ..] => search(Path::new(folder), number(2, 1_000_000), args.get(3).copied()),
         ["remove", folder, how @ ("spread" | "newest"), ..] => remove(Path::new(folder), how, number(3, 100_000)),
+        ["person", folder, ..] => person(Path::new(folder), number(2, 100_000)),
         ["compare", folder, one, other] => compare(Path::new(folder), [one, other]),
         _ => eprintln!(
-            "load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds] | burst <folder> [seconds] | check <folder> | linked <folder> [datums] | search <folder> [datums] [dna] | remove <folder> <spread|newest> [things] | compare <folder> <dna> <other dna>"
+            "load <folder> [datums] | ask <folder> | capture <folder> <group> [seconds] | burst <folder> [seconds] | check <folder> | linked <folder> [datums] | search <folder> [datums] [dna] | remove <folder> <spread|newest> [things] | person <folder> [datums] | compare <folder> <dna> <other dna>"
         ),
     }
 }
@@ -1256,6 +1258,100 @@ fn remove(folder: &Path, how: &str, count: usize) {
 }
 
 /// Asks the services of two builds the same over one store, a command each, as a person types it.
+/// Takes back what one person recorded in a view: a third are things of their own, a third the names of these, and a third
+/// changes of what another person said.
+fn person(folder: &Path, count: usize) {
+    fs::create_dir_all(folder).unwrap();
+    let is_new = !file(folder).exists();
+    let mut store = Sqlite::open(&file(folder)).unwrap();
+    let now = std::cell::Cell::new(START);
+    let ask = |store: &mut Sqlite, request: serde_json::Value| {
+        now.set(now.get() + 1);
+        let request: api::Request = serde_json::from_value(request).unwrap();
+        serde_json::to_value(api::run(store, &request, now.get()).unwrap()).unwrap()
+    };
+    if is_new {
+        let made = ask(
+            &mut store,
+            serde_json::json!({ "do": "new-view", "name": "general", "by": "Ada" }),
+        );
+        let ada = made["by"].clone();
+        ask(
+            &mut store,
+            serde_json::json!({ "do": "new-view", "name": "mission", "by": ada }),
+        );
+        let capture = |store: &mut Sqlite, by: &serde_json::Value, datums: Vec<serde_json::Value>| {
+            let request = serde_json::json!({ "do": "capture", "by": by, "view": "mission", "datums": datums });
+            ask(store, request)["ids"].as_array().unwrap().clone()
+        };
+        let bot = capture(&mut store, &ada, vec![serde_json::json!({ "content": "Bot" })]).remove(0);
+        let mut left = count;
+        while left > 0 {
+            let some = left.min(900) / 3;
+            let mut datums = vec![];
+            for at in 0..some {
+                datums.push(serde_json::json!({ "key": format!("t{at}") }));
+                let connects = serde_json::json!({ "subject": format!("#t{at}"), "field": "dna:name" });
+                datums.push(serde_json::json!({ "key": format!("n{at}"), "content": "Milk", "connects": connects }));
+            }
+            let hers = if some > 0 {
+                capture(&mut store, &ada, datums.clone())
+            } else {
+                vec![]
+            };
+            for pair in hers.chunks(2) {
+                let connects = serde_json::json!({ "subject": pair[0], "field": "dna:name", "replaces": pair[1] });
+                datums.push(serde_json::json!({ "content": "Oat milk", "connects": connects }));
+            }
+            let missing = left.min(900) - datums.len();
+            datums.extend((0..missing).map(|at| serde_json::json!({ "content": format!("note {at}") })));
+            left -= datums.len();
+            capture(&mut store, &bot, datums);
+        }
+        let id = |text: &serde_json::Value| {
+            let number = text.as_str().unwrap().rsplit('/').next().unwrap().parse().unwrap();
+            Id::minted(number).unwrap()
+        };
+        keep(folder, &HashMap::from([("person".into(), vec![id(&ada), id(&bot)])]));
+    }
+    println!("{} datums", minted(store.last().unwrap().unwrap().id));
+    now.set(store.last().unwrap().unwrap().at);
+    let mark = store.marks().unwrap()[0].1.clone();
+    let [ada, bot] = [0, 1].map(|at| format!("{mark}/{}", kept(folder)["person"][at]));
+    let most = || {
+        let status = fs::read_to_string("/proc/self/status").unwrap_or_default();
+        status
+            .lines()
+            .find(|line| line.starts_with("VmHWM"))
+            .unwrap_or_default()
+            .to_owned()
+    };
+    let mut measured = |label: &str, request: serde_json::Value| {
+        let begun = Instant::now();
+        let answer = ask(&mut store, request);
+        let parts = [
+            "counts",
+            "goes_count",
+            "more",
+            "changes_count",
+            "stays_count",
+            "brought_back_count",
+        ];
+        let parts: Vec<String> = parts.iter().map(|part| format!("{part} {}", answer[*part])).collect();
+        println!("{label}: {:?}, {}, {}", begun.elapsed(), most(), parts.join(", "));
+        answer
+    };
+    let request = |only_tell: bool| serde_json::json!({ "do": "remove", "recorded_by": bot, "view": "mission", "by": ada, "only_tell": only_tell });
+    measured("told", request(true));
+    let done = measured("done", request(false));
+    measured("told again", request(true));
+    measured(
+        "undone",
+        serde_json::json!({ "do": "remove", "datum": done["removal"], "by": ada, "view": "mission" }),
+    );
+    measured("told after", request(true));
+}
+
 fn compare(folder: &Path, programs: [&str; 2]) {
     let store = Sqlite::open(&file(folder)).unwrap();
     let mark = store.marks().unwrap()[0].1.clone();

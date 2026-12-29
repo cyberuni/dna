@@ -1,8 +1,8 @@
 //! The network as it would be with one more removal, which nobody recorded. So what a removal would change is read as
 //! everything else is, and what is told before is what is so afterwards (capture#R1342).
 
-use super::{inside::EntriesOf, Is, Linking, Network, Place, Proposed, Refusal, Telling, Toward, Which, Words};
 use crate::{
+    ask::{inside::EntriesOf, Is, Linking, Network, Place, Proposed, Refusal, Telling, Toward, Which, Words},
     capture::as_datum,
     datum::{vocabulary as v, Body, Content, Datum, Id, Link, Recording},
 };

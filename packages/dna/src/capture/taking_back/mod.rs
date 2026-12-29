@@ -1,9 +1,12 @@
 //! Taking back what one person recorded in one view, and nothing that somebody else recorded or built on (R1339 to R1341).
 
+mod as_if;
 mod person;
 mod stays;
+mod told;
 
 pub use stays::{Stay, Why};
+pub use told::{Change, Kind, There, Told, What, LOOKED_FOR};
 
 use super::{lasting_among, Capture, NewDatum, Ref, RemoveRefusal};
 use crate::{

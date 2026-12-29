@@ -414,7 +414,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
 
     /// The question also takes what was corrected or removed, so it sees all that ever had a place in the view (R1202).
     pub fn for_history(&self) {
-        self.seeing.is_for_history.set(true);
+        if !self.seeing.is_for_history.replace(true) {
+            // These say what is given, and that is more now.
+            self.states.borrow_mut().clear();
+            self.others.borrow_mut().clear();
+        }
     }
 
     /// The same, and `is_shown_without_history_too` still tells what it would see without that.

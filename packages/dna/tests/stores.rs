@@ -613,6 +613,7 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
 /// What became of each fact that does not hold. A field gives a fact or tells what became of it, and never both (R1033).
 fn what_became<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, thing: Id) -> String {
     let mut told = String::new();
+    reader.for_history();
     for state in reader.state_of_all(thing).into_iter().flatten() {
         let others = reader.others(thing, &state).unwrap();
         for other in &others.facts {

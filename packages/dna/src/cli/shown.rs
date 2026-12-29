@@ -37,6 +37,8 @@ pub fn nothing_of(asked: &Value, typed: &dyn Fn(&str) -> String, words: String) 
 /// What is shown, and what may be typed next.
 pub struct Shown<'s> {
     shown: Map<String, Value>,
+    /// The columns that are fields, which somebody named.
+    pub fields: Vec<String>,
     pub steps: Steps<'s>,
 }
 
@@ -44,6 +46,7 @@ impl<'s> Shown<'s> {
     pub fn new(steps: Steps<'s>) -> Self {
         Shown {
             shown: Map::new(),
+            fields: vec![],
             steps,
         }
     }
@@ -590,6 +593,7 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let mut may_go: Vec<&str> = vec!["marks", "content"];
     let labels: Vec<String> = fields.iter().map(|field| column((how.typed)(field))).collect();
     may_go.extend(labels.iter().map(String::as_str));
+    shown.fields = labels.clone();
     shown.list(
         "members",
         filled(items, &may_go),

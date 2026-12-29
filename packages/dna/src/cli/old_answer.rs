@@ -2,6 +2,8 @@
 
 use super::{
     facts::{as_value, command, with_by, written},
+    names::Names,
+    old_thread::settings,
     run::{Stop, Told},
     steps::{Word, IDENTITY},
     Asked,
@@ -70,11 +72,11 @@ pub fn alone(view: Option<&String>) -> Stop {
 }
 
 impl AnswerDo {
-    pub fn told(&self) -> Stop {
+    pub fn told(&self, names: Option<&Names<'_>>) -> Stop {
         match self {
             AnswerDo::Keep(keep) => keep.told(),
-            AnswerDo::List(list) => list.told(),
-            AnswerDo::Check(check) => check.told(),
+            AnswerDo::List(list) => list.told(names),
+            AnswerDo::Check(check) => check.told(names),
         }
     }
 }
@@ -94,8 +96,8 @@ impl Keep {
                 words.extend(command(&["--derived-from", from]));
             }
             match &self.by {
-                Some(by) => with_by(words, by),
-                None => {
+                Some(by) if by != IDENTITY => with_by(words, by),
+                _ => {
                     words.extend([Word::from("--by"), IDENTITY.into()]);
                     words
                 }
@@ -113,8 +115,8 @@ impl Keep {
 }
 
 impl List {
-    fn told(&self) -> Stop {
-        let (message, offered) = match self.from.is_empty() {
+    fn told(&self, names: Option<&Names<'_>>) -> Stop {
+        let (message, mut offered) = match self.from.is_empty() {
             true => ("`answer list` is now `datum search --stale`", vec![stale()]),
             false => (
                 "`answer list` is now `datum search --derived-from <datum>`",
@@ -124,12 +126,20 @@ impl List {
                     .collect(),
             ),
         };
+        // Each answer is judged for its own time, so `--at` has no place there, and had none.
+        let mut kept = settings(&self.asked, names);
+        if let Some(at) = kept.iter().position(|word| word == "--at") {
+            kept.drain(at..at + 2);
+        }
+        for words in &mut offered {
+            words.extend(kept.iter().cloned());
+        }
         gone(message, offered, self.asked.view.as_ref())
     }
 }
 
 impl Check {
-    fn told(&self) -> Stop {
+    fn told(&self, names: Option<&Names<'_>>) -> Stop {
         let message =
             "`answer check` is now `datum show`, which says without being asked when a text is stale, and why";
         let offered = match self.answers.is_empty() {
@@ -137,7 +147,14 @@ impl Check {
             false => self
                 .answers
                 .iter()
-                .map(|id| [command(&["datum", "show"]), written(&[id])].concat())
+                .map(|id| {
+                    [
+                        command(&["datum", "show"]),
+                        written(&[id]),
+                        settings(&self.asked, names),
+                    ]
+                    .concat()
+                })
                 .collect(),
         };
         gone(message, offered, self.asked.view.as_ref())

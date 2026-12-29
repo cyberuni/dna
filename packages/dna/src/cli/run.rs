@@ -205,7 +205,12 @@ impl Out<'_> {
         say(text);
     }
 
-    pub(super) fn print(&self, value: &Value, mut steps: Vec<String>) {
+    pub(super) fn print(&self, value: &Value, steps: Vec<String>) {
+        self.print_with(value, steps, &[]);
+    }
+
+    /// The same, of which these columns are fields.
+    fn print_with(&self, value: &Value, mut steps: Vec<String>, fields: &[String]) {
         if self.trial.is_some() {
             return;
         }
@@ -222,7 +227,7 @@ impl Out<'_> {
                 return;
             }
             Format::Toon => encode::toon(&value),
-            Format::Text => encode::text(&value),
+            Format::Text => encode::text(&value, fields),
         };
         if !steps.is_empty() {
             lines.push(format!("help[{}]:", steps.len()));
@@ -244,7 +249,8 @@ impl Out<'_> {
 
     /// The same for what a command changed, with a part that also shows what it did not change. Nothing is offered for a
     /// removed view or list that is only there.
-    pub fn shown_beside(&self, shown: Shown<'_>, beside: Option<&str>) {
+    pub fn shown_beside(&self, mut shown: Shown<'_>, beside: Option<&str>) {
+        let fields = std::mem::take(&mut shown.fields);
         let (value, mut steps) = shown.value();
         if self.only_reads {
             let view = self.asks.borrow().as_ref().and_then(|(_, view)| view.clone());
@@ -263,7 +269,7 @@ impl Out<'_> {
             }
             gone::offer(&Names::new(client, None), &of_it, view.as_deref(), &mut steps);
         }
-        self.print(&value, steps.all());
+        self.print_with(&value, steps.all(), &fields);
     }
 }
 
@@ -279,7 +285,7 @@ pub fn valued() -> &'static HashSet<String> {
     }
     static VALUED: OnceLock<HashSet<String>> = OnceLock::new();
     VALUED.get_or_init(|| {
-        let mut found = HashSet::from(["--instance".to_owned()]);
+        let mut found = HashSet::from(["--instance".to_owned(), "--voice".to_owned()]);
         add(&Typed::command(), &mut found);
         add(&gone_commands::tree(), &mut found);
         found
@@ -435,7 +441,7 @@ pub fn run() -> ExitCode {
                 let stop = match is_new(store.clone().map(PathBuf::from)) {
                     Err(refused) => {
                         let next = match refused["cause"] == "store-gone" {
-                            true => vec![vec!["service".into(), "stop".into()]],
+                            true => vec![vec!["service".into()]],
                             false => vec![],
                         };
                         Stop::misread(refused, Told::Commands(next, None))
@@ -601,7 +607,8 @@ fn after_refusal(refused: &Value, store: Option<&str>) -> Vec<String> {
             steps.offer(&["view", "list"], None);
         }
         "damaged" => steps.offer(&["store", "check"], None),
-        "store-gone" => steps.offer(&["service", "stop"], None),
+        // Its service is the last that has the data, so none is told to end it.
+        "store-gone" => steps.offer(&["service"], None),
         "already-there" => {
             let found = refused["found"].as_array().into_iter().flatten();
             let found: Vec<String> = found.filter_map(Value::as_str).map(Into::into).collect();

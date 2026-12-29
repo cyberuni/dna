@@ -593,6 +593,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
     let mut may_go: Vec<&str> = vec!["marks", "content"];
     may_go.extend(labels.iter().map(String::as_str));
     let mut listing = Shown::new(cli.out.steps());
+    listing.fields = labels.clone();
     placed.put(&mut listing, asked["view"].as_str());
     if order.len() > shown {
         listing.put("members_count", order.len());

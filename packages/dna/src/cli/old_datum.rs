@@ -2,8 +2,8 @@
 
 use super::{
     facts::{command, written},
-    names::is_identity,
-    old_thread::Part,
+    names::{is_identity, Names},
+    old_thread::{settings, Part},
     run::{Stop, Told},
     steps::{Word, REST},
     Asked,
@@ -21,8 +21,10 @@ pub struct Get {
 
 #[derive(Args)]
 pub struct Find {
-    #[arg(allow_hyphen_values = true)]
+    #[arg(allow_negative_numbers = true)]
     words: Vec<String>,
+    #[command(flatten)]
+    asked: Asked,
 }
 
 /// What was left out, by a role or by a condition as JSON.
@@ -83,39 +85,39 @@ impl Get {
 }
 
 impl Find {
-    pub fn told(&self) -> Stop {
+    pub fn told(&self, names: Option<&Names<'_>>) -> Stop {
         let message =
             "`datum find` is gone: use `datum search <text>` to find by words, or `datum show <alias>` for what \
                        an alias leads to";
-        let mut words = self.words.iter();
-        let (mut text, mut view) = (vec![], None);
-        while let Some(word) = words.next() {
-            match word.as_str() {
-                "--view" | "--instance" | "-i" => view = words.next(),
-                word if word.starts_with('-') => {}
-                word => text.push(word),
-            }
-        }
+        let text: Vec<&str> = self.words.iter().map(String::as_str).collect();
         if text.is_empty() {
             return gone(message, vec![command(&["datum", "search", "--help"])], None);
         }
         let mut search = command(&["datum", "search"]);
+        let settings = settings(&self.asked, names);
         // What was one text is searched for as words, also when it has a `=`, a `<` or a `>`.
-        if text.iter().any(|word| word.contains(['=', '<', '>'])) {
+        if text
+            .iter()
+            .any(|word| word.starts_with('-') || word.contains(['=', '<', '>']))
+        {
+            search.extend(settings);
             search.push(REST.into());
+            search.extend(written(&text));
+        } else {
+            search.extend(written(&text));
+            search.extend(settings);
         }
-        search.extend(written(&text));
-        gone(message, vec![search], view)
+        gone(message, vec![search], self.asked.view.as_ref())
     }
 }
 
 impl Connections {
-    pub fn told(&self) -> Stop {
+    pub fn told(&self, names: Option<&Names<'_>>) -> Stop {
         let Some(to) = &self.to else {
             let offered = vec![command(&["datum", "show", "--help"])];
             return gone("`datum connections` is now `datum show`", offered, None);
         };
-        let mut offered = vec![shows(to)];
+        let mut offered = vec![[shows(to), settings(&self.asked, names)].concat()];
         let mut message = "`datum connections` is now `datum show`, which shows what links to a datum".to_owned();
         if let Some(request) = self.request(to) {
             message += ". One role or a condition is asked for with the request `connecting`";

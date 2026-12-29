@@ -53,22 +53,12 @@ impl Place {
     }
 
     pub fn dna(&self, store: &str, typed: &[&str]) -> Result<Value, Value> {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
-        command
-            .env("HOME", concat!(env!("CARGO_TARGET_TMPDIR"), "/home"))
-            .env_remove("XDG_DATA_HOME")
-            .env_remove("DNA_VIEW")
-            .env_remove("DNA_FORMAT")
-            .env_remove("DNA_BY")
-            .arg("--store")
-            .arg(self.at(store))
-            .args(["--format", "json"])
-            .args(typed);
-        if needs_a_view(typed) {
-            command.env("DNA_VIEW", "home");
-        }
         let asked = Instant::now();
-        let output = command.stdin(Stdio::null()).output().unwrap();
+        let output = self
+            .command(store, "json", typed)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
         // DNA waits for others, and says when that is in vain.
         assert!(
             asked.elapsed() < Duration::from_secs(60),
@@ -80,6 +70,30 @@ impl Place {
             true => Ok(read(&output.stdout)),
             false => Err(read(&output.stderr)),
         }
+    }
+
+    /// What a person reads.
+    pub fn shown(&self, store: &str, typed: &[&str]) -> String {
+        let output = self.command(store, "toon", typed).output().unwrap();
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    fn command(&self, store: &str, form: &str, typed: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        command
+            .env("HOME", concat!(env!("CARGO_TARGET_TMPDIR"), "/home"))
+            .env_remove("XDG_DATA_HOME")
+            .env_remove("DNA_VIEW")
+            .env_remove("DNA_FORMAT")
+            .env_remove("DNA_BY")
+            .arg("--store")
+            .arg(self.at(store))
+            .args(["--format", form])
+            .args(typed);
+        if needs_a_view(typed) {
+            command.env("DNA_VIEW", "home");
+        }
+        command
     }
 
     /// Asks again when the service did not begin in time. A machine with much to do can take longer than DNA waits for one,

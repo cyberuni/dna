@@ -157,10 +157,25 @@ fn list(names: Option<&Names<'_>>, text: Option<&String>) -> Vec<Word> {
 
 /// The value of an option, with a placeholder where it leads to nothing.
 fn or_open(names: Option<&Names<'_>>, text: &str, open: &'static str) -> Word {
-    match names.is_none_or(|names| led(names, text).is_some()) {
+    match text != open && names.is_none_or(|names| led(names, text).is_some()) {
         true => text.to_owned().into(),
         false => open.into(),
     }
+}
+
+/// The settings of a question in a command that is offered, but for the view, which each offer carries.
+pub fn settings(of: &Asked, names: Option<&Names<'_>>) -> Vec<Word> {
+    let mut is_named = false;
+    let word = |word: Word| {
+        let is_open = is_named && word != "none";
+        is_named = word == "--only" || word == "--scope";
+        if is_open {
+            or_open(names, &word, DATUM)
+        } else {
+            word
+        }
+    };
+    of.words().into_iter().map(word).collect()
 }
 
 /// The group typed alone.
@@ -201,12 +216,7 @@ impl Read {
             words.extend(["--after".into(), or_open(names, after, DATUM)]);
         }
         words.extend(self.part.words());
-        let mut is_named = false;
-        for word in self.asked.words() {
-            let is_open = is_named && word != "none";
-            is_named = word == "--only" || word == "--scope";
-            words.push(if is_open { or_open(names, &word, DATUM) } else { word });
-        }
+        words.extend(settings(&self.asked, names));
         gone(vec![words], self.asked.view.as_ref().filter(|_| !is_lost))
     }
 }

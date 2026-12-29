@@ -130,22 +130,31 @@ fn escaped(text: &str) -> String {
     written
 }
 
-/// The same parts for a person: the columns of a list are aligned under a line that names them.
-pub fn text(value: &Value) -> Vec<String> {
+/// The same parts for a person: the columns of a list are aligned under a line that names them. `fields` are the columns
+/// of lists that somebody named, which can be called like a part of DNA.
+pub fn text(value: &Value, fields: &[String]) -> Vec<String> {
+    parts(value, &[], fields)
+}
+
+/// `here` are the names among these parts that somebody gave, and `rows` those in the lists below them.
+fn parts(value: &Value, here: &[String], rows: &[String]) -> Vec<String> {
     match value {
-        Value::Object(all) => all.iter().flat_map(|(name, one)| text_named(name, one)).collect(),
-        Value::Array(_) => text_named("", value),
+        Value::Object(all) => all
+            .iter()
+            .flat_map(|(name, one)| text_named(name, one, here, rows))
+            .collect(),
+        Value::Array(_) => text_named("", value, here, rows),
         plain => vec![word(plain)],
     }
 }
 
-fn text_named(name: &str, value: &Value) -> Vec<String> {
+fn text_named(name: &str, value: &Value, here: &[String], rows: &[String]) -> Vec<String> {
     let name = escaped(name);
     match value {
         Value::Object(all) if all.is_empty() => vec![format!("{name}: none")],
         Value::Object(_) => {
             let mut lines = vec![format!("{name}:")];
-            lines.extend(text(value).into_iter().map(indent));
+            lines.extend(parts(value, here, rows).into_iter().map(indent));
             lines
         }
         Value::Array(all) if all.is_empty() => vec![format!("{name}: none")],
@@ -162,8 +171,12 @@ fn text_named(name: &str, value: &Value) -> Vec<String> {
             let count = all.iter().filter(|one| one["id"] != ERASURES).count();
             let mut lines = vec![format!("{name} ({count}):")];
             match columns(all) {
-                Some(columns) => lines.extend(table(&columns, all).into_iter().map(indent)),
-                None => lines.extend(all.iter().flat_map(|item| list_item(text(item))).map(indent)),
+                Some(columns) => lines.extend(table(&columns, all, rows).into_iter().map(indent)),
+                None => lines.extend(
+                    all.iter()
+                        .flat_map(|item| list_item(parts(item, rows, rows)))
+                        .map(indent),
+                ),
             }
             lines
         }
@@ -173,7 +186,7 @@ fn text_named(name: &str, value: &Value) -> Vec<String> {
             lines.extend(said.split('\n').map(|line| indent(escaped(line))));
             lines
         }
-        plain => vec![format!("{name}: {}", word_of(&name, plain))],
+        plain => vec![format!("{name}: {}", word_of(&name, plain, here))],
     }
 }
 
@@ -189,9 +202,10 @@ fn word(value: &Value) -> String {
 const TIMES: [&str; 6] = ["at", "excluded_at", "recorded_at", "removed_at", "since", "until"];
 
 /// The value of a part with this name. A time that DNA wrote is shown as the clock of the person has it, to the minute
-/// (commands#R577). A date that somebody gave says no more than that, and stays.
-fn word_of(name: &str, value: &Value) -> String {
-    let time = value.as_str().filter(|_| TIMES.contains(&name)).and_then(|text| {
+/// (commands#R577). A date that somebody gave says no more than that, and stays, and so does the value of a field.
+fn word_of(name: &str, value: &Value, fields: &[String]) -> String {
+    let is_time = TIMES.contains(&name) && !fields.iter().any(|field| field == name);
+    let time = value.as_str().filter(|_| is_time).and_then(|text| {
         let time: Timestamp = text.parse().ok()?;
         Some(
             time.to_zoned_datetime(TimeZone::system())
@@ -202,12 +216,14 @@ fn word_of(name: &str, value: &Value) -> String {
     time.unwrap_or_else(|| word(value))
 }
 
-fn table(columns: &[String], all: &[Value]) -> Vec<String> {
+fn table(columns: &[String], all: &[Value], fields: &[String]) -> Vec<String> {
     let mut rows = vec![columns.to_vec()];
-    rows.extend(
-        all.iter()
-            .map(|item| columns.iter().map(|one| word_of(one, &item[one.as_str()])).collect()),
-    );
+    rows.extend(all.iter().map(|item| {
+        columns
+            .iter()
+            .map(|one| word_of(one, &item[one.as_str()], fields))
+            .collect()
+    }));
     let widths: Vec<usize> = (0..columns.len())
         .map(|at| rows.iter().map(|row| row[at].chars().count()).max().unwrap_or(0))
         .collect();
@@ -237,7 +253,7 @@ mod tests {
             "R577"
         );
         assert_eq!(
-            text(&value),
+            text(&value, &[]),
             ["items (2):", "  id   says", "  a/1  one, two\\nthree", "  a/2  12"],
             "R577"
         );

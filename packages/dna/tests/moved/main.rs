@@ -302,6 +302,11 @@ fn the_old_place_of_a_store_makes_no_new_one() {
             state["trouble"].as_str().unwrap().contains("was moved away"),
             "R1373: {state}"
         );
+        let shown = place.shown("a/x.dna", &["service"]);
+        assert!(
+            shown.contains("running: false") && !shown.contains("service start") && !shown.contains("service stop"),
+            "R1373: {shown}"
+        );
         place.holds("b/x.dna", &said);
         // What it says to do for a new store.
         fs::remove_file(place.at("a/x.dna.door")).unwrap();

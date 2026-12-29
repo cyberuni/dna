@@ -2571,6 +2571,28 @@ fn a_service_whose_store_is_gone_is_not_replaced() {
             assert!(!place.store().exists() && is_running(&service), "R572: {typed:?}");
         }
     }
+    // Who follows an offer never loses the data, also when a newer DNA is there than the service.
+    place.tell("speaks", &json!(SPEAKS));
+    place.tell("version", &json!("0.0.9"));
+    let state = place.dna(&["service"]).unwrap();
+    assert_eq!(state["newer_version"], env!("CARGO_PKG_VERSION"), "R1373: {state}");
+    for typed in [
+        &["service"][..],
+        &["datum"],
+        &["store"],
+        &["request", r#"{"do":"about"}"#],
+        &["gui", "--no-browser"],
+        &["datum", "add", "x"],
+        &["datum", "add", "x", "--by", "1"],
+    ] {
+        let output = place.command(typed).args(["--format", "toon"]).output().unwrap();
+        let said = String::from_utf8(output.stdout).unwrap();
+        assert!(said.contains(" is gone"), "R1373: {typed:?}: {said}");
+        assert!(!said.contains("service stop"), "R1373: {typed:?}: {said}");
+        let offers = said.lines().any(|line| line.ends_with(" service"));
+        assert_eq!(offers, typed != ["service"], "R1373: {typed:?}: {said}");
+    }
+    assert!(is_running(&service), "R1373");
 }
 
 #[test]

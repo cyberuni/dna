@@ -194,6 +194,8 @@ The commands on views, 2026-12-28 (decisions#D261): The views are a tree in text
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
 
+The review of the commands of 0.2.0, 2026-12-29 (decisions#D290): F153: the value of a field called `at` was shown as another text. Updated: text.
+
 ## R578
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -850,6 +852,8 @@ Part 1 of the build, 2026-12-28 (decisions#D290): `--view` with no datum changed
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Added.
 
+The review of the commands of 0.2.0, 2026-12-29 (decisions#D290): F152: other commands offered `service stop` for a store whose file is gone, and who followed it lost the data. Updated: text.
+
 ## R1369
 
 The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule for all that is gone, in place of one for each. Added.
@@ -857,3 +861,5 @@ The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule for all that is gon
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D291): J274: a verb that a gone group never had; J275: a new name for something that is not there yet. Updated: text.
 
 The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D291): J277: an old command without its item could lead to an offer that removes the whole list. Updated: text.
+
+The review of the commands of 0.2.0, 2026-12-29 (decisions#D291): F150 and F151: one unknown option lost all others, so an offer was about another person or another view. Updated: text.

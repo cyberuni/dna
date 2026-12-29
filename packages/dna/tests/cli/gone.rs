@@ -57,6 +57,98 @@ fn each_command_that_is_gone_offers_what_takes_its_place() {
     assert_eq!(ada.last(), last, "R1369: nothing was recorded");
 }
 
+/// What the command never took is left out, and nothing else. So no offer is about another person or another view than
+/// was typed, also when the environment names one.
+#[test]
+fn an_offer_keeps_every_option_that_has_a_place() {
+    let ada = Ada::new();
+    ada.done(&["datum", "add", "Ben"]);
+    ada.done(&["datum", "add", "todo"]);
+    ada.done(&["view", "add", "other"]);
+    let odd = ada.json(&["datum", "add", "@odd"])["datum"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let waits = "datum search dna:awaits=@Ben";
+    let open = "datum search 'dna:awaits=@<datum>'";
+    for (typed, offered) in [
+        (&["inbox", "--by", "Ben", "--nope"][..], vec![waits.to_owned()]),
+        (&["inbox", "--nope", "x", "--by=Ben"], vec![waits.into()]),
+        (&["inbox", "--by", "Ben", "more"], vec![waits.into()]),
+        (
+            &["inbox", "-i", "other", "--by", "Ben"],
+            vec![format!("{waits} --view other")],
+        ),
+        (
+            &["inbox", "-iother", "--by", "Ben"],
+            vec![format!("{waits} --view other")],
+        ),
+        (
+            &["inbox", "--instance=other", "--by", "Ben"],
+            vec![format!("{waits} --view other")],
+        ),
+        // What was typed for it cannot be told, so nobody else is named.
+        (&["inbox", "--by"], vec![open.into()]),
+        (&["inbox", "--by", "Ben", "--by", "Ada"], vec![open.into()]),
+        (&["inbox", "--by", "Ben", "-i"], vec![format!("{waits} --view <view>")]),
+        // Two `@` begin a text.
+        (
+            &["inbox", "--by", "@odd"],
+            vec![format!("datum search dna:awaits=@{odd}")],
+        ),
+        (
+            &["thread", "read", "-i", "other", "todo"],
+            vec!["set show todo --view other".into()],
+        ),
+        (
+            &["thread", "read", "todo", "--most", "many", "--voice", "Ben"],
+            vec!["set show todo --only Ben".into()],
+        ),
+        (
+            &["thread", "read", "--nope", "x", "todo"],
+            vec!["set show --help".into()],
+        ),
+        (
+            &["thread", "post", "todo", "hi", "--by", "Ben", "-i", "other"],
+            vec![
+                "datum add <name> dna:text=hi --by Ben --view other".into(),
+                "set add todo <datum> --by Ben --view other".into(),
+            ],
+        ),
+        (
+            &["answer", "list", "-i", "other"],
+            vec!["datum search --stale --view other".into()],
+        ),
+        (
+            &["answer", "check", "todo", "-i", "other"],
+            vec!["datum show todo --view other".into()],
+        ),
+        (
+            &["datum", "connections", "todo", "--voice", "Ben"],
+            vec!["datum show todo --only Ben".into()],
+        ),
+        (
+            &["datum", "connections", "todo", "--voice", "every"],
+            vec!["datum show todo --all".into()],
+        ),
+        (
+            &["open", "#/x", "--no-browser", "--nope"],
+            vec!["gui '#/x' --no-browser".into()],
+        ),
+        (&["service", "restart", "--now", "x"], vec!["service stop --now".into()]),
+        (
+            &["service", "restart", "-i", "other", "--now"],
+            vec!["service stop --now".into()],
+        ),
+    ] {
+        let told = ada.run(typed);
+        assert_eq!(told.status, 2, "R1369: {typed:?}: {}", told.out);
+        let mut all = offers(&told);
+        all.retain(|one| one != "gui");
+        assert_eq!(all, offered, "R1369: {typed:?}");
+    }
+}
+
 /// The options for any command stay.
 #[test]
 fn an_offer_in_place_of_a_command_keeps_its_form() {
@@ -144,7 +236,9 @@ fn a_variable_says_how_answers_are_written() {
             !is_json(&form("json", &[typed, &["--format", "toon"]].concat())),
             "R575: {typed:?}"
         );
-        assert!(!is_json(&form("", typed)), "R575: an empty text says nothing");
+        let empty = form("", typed);
+        assert_eq!(empty.status, 0, "R575: an empty text says nothing: {}", empty.out);
+        assert!(!is_json(&empty), "R575: an empty text says nothing");
         let refused = form("yaml", typed);
         assert_eq!(refused.status, 2, "R575: {typed:?}: {}", refused.out);
         assert_eq!(refused.help(), ["unset DNA_FORMAT"], "R575: {typed:?}");
@@ -193,6 +287,33 @@ fn text_shows_a_time_as_the_clock_here_has_it() {
         shown("Asia/Tokyo", "text").contains(written),
         "R577: what somebody wrote stays"
     );
+}
+
+/// A field can be called like a time that DNA tells, and its value stays as somebody wrote it. commands#R577
+#[test]
+fn text_never_changes_the_value_of_a_field() {
+    let ada = Ada::new();
+    let written = "2026-10-25T00:30:00Z";
+    let names = ["at", "since", "until", "recorded_at", "removed_at", "excluded_at"];
+    let facts: Vec<String> = names.iter().map(|name| format!("{name}={written}")).collect();
+    let facts: Vec<&str> = facts.iter().map(String::as_str).collect();
+    ada.done(&[&["datum", "add", "Pool"], &facts[..]].concat());
+    ada.done(&["datum", "add", "L"]);
+    ada.done(&["set", "add", "L", "Pool"]);
+    let fields: Vec<&str> = names.iter().flat_map(|name| ["--field", name]).collect();
+    let set = [("TZ", "Asia/Tokyo"), ("DNA_VIEW", "chat")];
+    for typed in [
+        [&["set", "show", "L"], &fields[..]].concat(),
+        [&["set", "show", "L", "--depth", "2"], &fields[..]].concat(),
+        vec!["datum", "show", "Pool"],
+        vec!["fact", "show", "Pool"],
+    ] {
+        let shown = ada
+            .place
+            .run_with(&set, &[&typed[..], &["--format", "text"]].concat())
+            .done();
+        assert_eq!(shown.matches(written).count(), names.len(), "R577: {typed:?}: {shown}");
+    }
 }
 
 /// commands#R1372

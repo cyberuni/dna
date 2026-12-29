@@ -120,8 +120,8 @@ test('several values with no rule are shown with who said each, and not as a dis
 	const { page } = await opened(
 		({ shop }) => datum(shop),
 		({ ask }) => {
-			const { by } = ask({ do: 'new-view', name: 'x', by: 'me', include: ['me', 'you'] })
-			const [, you] = ask({ do: 'views' }).views[0].includes
+			const { by } = ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
+			const [you] = ask({ do: 'capture', by, datums: [{ content: 'you' }] }).ids
 			const made = ask({
 				do: 'capture',
 				by,
@@ -199,6 +199,46 @@ test('what an answer is unsure of is said beside its field, each in its own word
 	assert.deepEqual(page.errors, [])
 })
 
+test('a page names the views that include a thing, and who took it out (R1315)', async () => {
+	const { told, page, visit } = await opened(
+		({ shop }) => datum(shop),
+		({ ask }) => {
+			const { by, view } = ask({ do: 'new-view', name: 'x', by: 'me', include: ['me'] })
+			const side = ask({ do: 'new-view', name: 'side', by, view: 'x', part_of: 'x' }).view
+			const { shop, list, other } = ask({
+				do: 'capture',
+				by,
+				view: 'x',
+				datums: [
+					{ key: 'shop', content: 'shop' },
+					{ key: 'other', content: 'other' },
+					{ key: 'list', content: 'list' },
+					{ content: 1, connects: { member: '#shop', set: '#list' } },
+				],
+			}).keys
+			ask({ do: 'change-view', view: 'side', by, include: [shop, list] })
+			ask({ do: 'change-view', view: 'x', by, include: [shop], exclude: [other] })
+			return { shop, list, other, side, view, by }
+		},
+	)
+	const links = `[...document.querySelectorAll('main p')].filter((one) => one.textContent.startsWith('Included in'))
+		.flatMap((one) => [...one.querySelectorAll('a')].map((link) => link.title))`
+	await page.until(has('Included in'))
+	assert.deepEqual(await page.run(links), [told.view, told.side])
+	// Each is a way to the page of that view, which tells it too.
+	await page.run(`document.querySelector('main a[title="${told.side}"]').click()`)
+	await page.until(`document.querySelector('h1')?.textContent === 'side' && ${has('Included in')}`)
+	assert.deepEqual(await page.run(links), [told.view])
+	await visit(`/thread/${told.list.split('/').map(encodeURIComponent).join('/')}?view=x`)
+	await page.until(has('Included in'))
+	assert.deepEqual(await page.run(links), [told.side])
+	await visit(datum(told.other))
+	await page.until(has('taken out of this view'))
+	const out = await page.run(main)
+	assert.ok(out.includes('taken out of this view by me'), out)
+	assert.deepEqual(page.errors, [])
+})
+
 test('an alias and an identity lead to a datum, and a wrong one is told apart (R608, R622)', async () => {
 	const { told, page } = await opened(() => '/changes')
 	const find = async (words) => {
@@ -212,7 +252,7 @@ test('an alias and an identity lead to a datum, and a wrong one is told apart (R
 	await find('nobody/here')
 	await page.until(has('Nothing has the alias “nobody/here”'))
 	await find(told.eve.replace(/\d+$/, '99999'))
-	await page.until(has('The store does not hold'))
+	await page.until(has('does not exist'))
 	await find(told.first)
 	await page.until(has(told.first))
 })

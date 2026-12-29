@@ -277,7 +277,7 @@ fn a_name_that_no_longer_leads_to_a_thing_leads_to_the_view_of_that_name() {
     let ada = Ada::new();
     let chat = view(&ada, "chat");
     let thing = ada.add(&["Ben", "--alias", "chat"]);
-    ada.done(&["view", "add", "other", "--by", "Ada", "--include", "Cleo"]);
+    ada.done(&["view", "add", "other", "--by", "Ada"]);
     assert_eq!(ada.json(&["datum", "show", "chat"])["datum"], thing.as_str());
     // The alias is found in the whole store, and is read before the name of a view.
     assert_eq!(

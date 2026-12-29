@@ -278,8 +278,14 @@ struct Typed {
 
 impl Typed {
     fn new() -> Self {
+        Self::of("typed-0.1.0.dna")
+    }
+
+    fn of(fixture: &str) -> Self {
         let place = Place::new();
-        let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/typed-0.1.0.dna");
+        let fixture = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures")
+            .join(fixture);
         std::fs::copy(fixture, place.store()).unwrap();
         let me = place.json(&["view", "list"])["views"][0]["includes"][0].clone();
         let me = me.as_str().unwrap().to_owned();
@@ -387,9 +393,21 @@ fn an_old_fact_in_the_type_of_dna_is_shown_and_removed_and_not_changed() {
         offers.contains(&format!("fact show {tom} dna:type")),
         "R1281: {offers:?}"
     );
+    // With a value in both, the field of the person is the one that is meant.
+    for (verb, more, status) in [("change", None, 0), ("change", Some("due=1"), 1)] {
+        let typed: Vec<&str> = ["fact", verb, "tom", "type=pirate"].into_iter().chain(more).collect();
+        let (said, offers) = old.by(&typed, status);
+        assert!(!(said + &offers.concat()).contains("dna:type"), "R1281: {typed:?}");
+    }
     old.by(&["fact", "remove", "tom", "dna:type"], 0);
     let (said, _) = old.by(&["fact", "change", "tom", "type=pirate"], 0);
     assert!(!said.contains("dna:type"), "R1281: {said}");
+    // To erase what is there records no fact in it, so it is offered.
+    for (who, status) in [("ben", 1), (&tom, 0)] {
+        let (_, offers) = old.by(&["datum", "erase", who, "--field", "type"], status);
+        let erase = format!("datum erase {who} --field dna:type");
+        assert!(offers.contains(&erase), "R1281, datums#R1175: {offers:?}");
+    }
     old.by(&["datum", "erase", "ben", "--field", "dna:type", "--yes"], 0);
 }
 
@@ -689,10 +707,8 @@ fn a_refused_name_is_told_once_and_is_no_field() {
         message.contains("DNA has a word of its own for \"read to\", \"dna:read_to\""),
         "R1281: {message}"
     );
-    for typed in [["fact", "add", "m1", "name=M"], ["fact", "change", "m1", "name=N"]] {
-        let said = ada.done(&typed);
-        assert!(said.contains("is a field of a person"), "R1281: {said}");
-    }
+    let said = ada.done(&["fact", "add", "m1", "name=M"]);
+    assert!(said.contains("is a field of a person"), "R1281: {said}");
 }
 
 /// reach#R1281: an older name of a word, such as `voice`, is told only where a fact is in the field of the word.
@@ -833,4 +849,110 @@ fn an_older_name_of_a_word_is_else_any_other_text() {
             "R1281, R1031: {verb}"
         );
     }
+}
+
+/// reach#R1281: where the thing holds a value in the field of the person, nothing is said of the word of DNA.
+#[test]
+fn a_field_of_the_person_that_holds_a_value_is_one_like_any_other() {
+    let ada = Ada::new();
+    let m1 = ada.add(&["m1"]);
+    let speaks = |typed: &[&str]| {
+        let told = ada.run(typed);
+        assert_eq!(told.status, 0, "{typed:?}: {}", told.out);
+        told.out.contains("dna:name")
+    };
+    // Nothing is in the field yet.
+    let told = ada.run(&["fact", "add", "m1", "name=own"]);
+    assert!(told.done().contains(&format!("fact change {m1} dna:name=own")), "R1281");
+    for typed in [
+        &["fact", "change", "m1", "name=other"][..],
+        &["fact", "correct", "m1", "name=own"],
+        &["fact", "show", "m1", "name"],
+        &["fact", "add", "m1", "name=two"],
+        &["fact", "remove", "m1", "name=own"],
+    ] {
+        if typed[1] == "remove" {
+            // It takes no value, and which of the two is meant is not told.
+            let refused = ada.refused(&["fact", "remove", "m1", "name"], "several-facts");
+            assert!(!refused.to_string().contains("dna:name"), "R1281: {refused}");
+            continue;
+        }
+        assert!(!speaks(typed), "R1281: {typed:?}");
+    }
+    let m2 = ada.add(&["m2", "name=one"]);
+    for (typed, cause, expected) in [
+        (
+            ["change", "m2", "name=new", "due=1"],
+            "no-fact",
+            ["fact change m2 name=new", "fact add m2 due=1"],
+        ),
+        (
+            ["correct", "m2", "name=new", "a b=1"],
+            "not-a-name",
+            ["fact correct m2 name=new", "fact add m2 a_b=1"],
+        ),
+    ] {
+        let refused = ada.refused(&[&["fact"], &typed[..]].concat(), cause);
+        assert_eq!(short(&refused), expected, "R1281");
+        assert!(!refused.to_string().contains("dna:name"), "R1281: {refused}");
+    }
+    ada.follow_all(&ada.run(&["fact", "change", "m2", "name=new", "due=1"]));
+    assert!(!speaks(&["fact", "remove", "m2", "name"]), "R1281: it held one");
+    // What was removed is no longer held, so it is as if the field were new.
+    let told = ada.done(&["fact", "add", "m2", "name=again"]);
+    assert!(
+        told.contains(&format!("fact change {m2} dna:name=again")),
+        "R1281: {told}"
+    );
+}
+
+/// facts#R1031: `spaced-0.1.0.dna` is `typed-0.1.0.dna`, where 0.1.0 gave Tom also the fields `x `, `x`, and ` name`.
+#[test]
+fn a_field_with_a_space_at_its_end_is_told_from_the_one_without() {
+    let old = Typed::of("spaced-0.1.0.dna");
+    for (pair, offer) in [
+        ("x =1", "fact change tom 'x =1'"),
+        ("x=1", "fact change tom x=1"),
+        ("  x =1", "fact change tom x=1"),
+        // DNA has a word `dna:name`, and this field is there and holds a value.
+        (" name=1", "fact change tom ' name=1'"),
+    ] {
+        let (_, offers) = old.by(&["fact", "change", "tom", pair, "a b=2"], 1);
+        assert_eq!(offers, [offer, "fact add tom a_b=2"], "R1031: {pair:?}");
+    }
+}
+
+/// facts#R1031: what is left out is told as it was typed, and why nothing is offered.
+#[test]
+fn what_is_left_out_is_told_as_it_was_typed() {
+    let ada = Ada::new();
+    ada.add(&["tom"]);
+    let told = |typed: &[&str]| {
+        let told = ada.run(&[typed, &["--by", "Ada"]].concat());
+        assert_ne!(told.status, 0, "{typed:?}");
+        told.out
+    };
+    let out = told(&["fact", "change", "tom", "x", "due date=2", "é=3"]);
+    assert!(!out.contains("<field>=x"), "{out}");
+    assert!(out.contains("\\\"x\\\" and \\\"é=3\\\" are left out"), "{out}");
+    let out = told(&["datum", "add", "N", "é=@nobody", "a b=@who"]);
+    assert!(out.contains("\\\"é=@nobody\\\" is left out"), "{out}");
+    let out = told(&["fact", "add", "tom", "a b=@nobody", "note=write @@nobody"]);
+    assert!(out.contains("\\\"@nobody\\\" does not link"), "{out}");
+    let out = told(&["fact", "edit", "tom", "é", "3"]);
+    assert!(
+        out.contains("cannot be the name of a new field") && out.contains("begins with a letter"),
+        "{out}"
+    );
+}
+
+/// datums#R1075: the space before a value is no part of it.
+#[test]
+fn an_offered_search_for_a_text_with_two_dots_has_no_space_before_it() {
+    let old = Typed::of("typed-0.1.0.dna");
+    let (_, offers) = old.offers(&["datum", "search", "due date = a..b"], 2);
+    assert!(
+        offers.contains(&"datum search 'due date=\"a..b\"'".into()),
+        "R1075: {offers:?}"
+    );
 }

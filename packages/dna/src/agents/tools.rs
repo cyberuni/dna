@@ -180,7 +180,8 @@ fn without() -> Value {
                     }
                 },
                 "step": text("Look at what the member or match itself connects in this role, in place of itself"),
-                "author": text("Count only what was captured by one that the member or match itself connects in this role, also with a step, or by a datum merged with such a one")
+                "author": text("Count only what was captured by one that the member or match itself connects in this role, also with a step, or by a datum merged with such a one"),
+                "content": content("Count only a fact with this value. It goes with a datum in the role `field`")
             },
             "required": ["role"]
         }
@@ -218,7 +219,9 @@ pub fn all() -> Vec<Value> {
     let by = || text("Who says it: an identity. Not needed when this connection already knows who you are");
     vec![
         tool("dna_about", "About this store", "Show the store and the last thing recorded.", &[], json!({}), reads()),
-        tool("dna_views", "List views", "List the views, with what each includes.", &[], json!({}), reads()),
+        tool("dna_views", "List views", "List the views, with what each includes.", &[], json!({
+            "built_in_too": { "type": "boolean", "description": "Also the view of erasures, which shows what was erased, when and by whom" }
+        }), reads()),
         tool(
             "dna_view",
             "Show a view",
@@ -231,16 +234,17 @@ pub fn all() -> Vec<Value> {
             "dna_new_view",
             "Set up a view",
             "Set up a new view. It shows what is recorded in it and what it includes. A store needs one before anything can \
-             be recorded or asked. A name or an alias that a view of the store has for something means that, and any \
-             other name makes a new datum.",
+             be recorded or asked. A name or an alias that a view of the store has for something means that. Only the \
+             one who sets it up can be new.",
             &["name"],
             json!({
                 "name": text("What to call it"),
                 "by": text("Who sets it up: an identity, a name or an alias, or a name for a new person"),
-                "include": texts("What the view includes from the start, such as another view, a list, a thing or a person: identities, names or aliases, or names for new ones"),
+                "include": texts("What the view includes from the start, such as another view, a list, a thing or a person: identities, names or aliases. Each has to exist, but for the text of `by`"),
                 "reads": { "type": "object", "description": "Field to reading rule: current, every, or sum" },
                 "edits": { "type": "object", "description": "Field to what an ordinary edit means: happened or recorded_wrongly" },
                 "may_drop": texts("Fields whose replaced facts may be dropped"),
+                "part_of": text("A view that includes the new one from the start, by name or identity"),
                 "any_case": any_case(),
                 "view": text("The view in use, by name or identity. It changes nothing: the new view is recorded in itself")
             }),
@@ -254,7 +258,7 @@ pub fn all() -> Vec<Value> {
             json!({
                 "view": text("The view to change, by name or identity"),
                 "by": text("Who changes it: an identity, a name or an alias"),
-                "include": texts("What is to come in: identities, names or aliases. A name that nothing has makes a new datum"),
+                "include": texts("What is to come in: identities, names or aliases. Each has to exist: for a new person or thing, record it in this view"),
                 "exclude": texts("What is to be seen there no longer: identities, names or aliases"),
                 "any_case": any_case()
             }),
@@ -355,7 +359,7 @@ pub fn all() -> Vec<Value> {
             }),
             adds(),
         ),
-        tool("dna_get", "Show datums", "Show datums as they were captured.", &["ids"], json!({ "ids": texts("Identities"), "view": text("The view to read names in") }), reads()),
+        tool("dna_get", "Show datums", "Show datums as they were captured.", &["ids"], json!({ "ids": texts("Identities"), "view": text("The view to read names in"), "views_too": { "type": "boolean", "description": "Tell which views include each, what kind it is, and whether `view` takes it out" } }), reads()),
         tool(
             "dna_state",
             "What holds for a thing",
@@ -456,6 +460,7 @@ pub fn all() -> Vec<Value> {
                     }
                 },
                 "corrected_too": { "type": "boolean", "description": "Also give what was corrected or removed" },
+                "ended_too": { "type": "boolean", "description": "With `corrected_too`: also what ran out by its own end" },
                 "without": without(),
                 "kind": kind("Only the datums of this kind"),
                 "not_kind": kind("Leave out the datums of this kind, such as `fact`, to get the notes about a thing. Not with `kind`"),
@@ -576,7 +581,7 @@ pub fn all() -> Vec<Value> {
             "Take a thing, a note, a fact, a list or a view away from now on. Nothing is deleted: it is in no search and no \
              list any more, no alias or name leads to it, and its identity still shows it. What links to it stays. The \
              answer has the identity of the removal under `removal`. Give that as `datum` to bring back what it took away. \
-             The first view of a store, such as `main`, is a built-in view and cannot be removed.",
+             The first view of a store, such as `general`, is a built-in view and cannot be removed.",
             &["datum"],
             json!({
                 "datum": text("The identity of what to remove, or of the removal to take back"),

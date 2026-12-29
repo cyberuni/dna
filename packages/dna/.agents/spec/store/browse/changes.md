@@ -645,3 +645,7 @@ Agent's choice, 2026-12-24, from the independent spec judge's findings. From the
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. It was wider than R975. Updated: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
+## R1315
+
+The commands on views, 2026-12-28 (decisions#D261): The owner wants it on everything (Q187 of dna#161), and the page of a thing was named. Added.

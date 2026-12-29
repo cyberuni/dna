@@ -10,10 +10,13 @@ mod erased;
 mod facts;
 mod field_names;
 mod inbox;
+mod included;
 mod lines;
 mod links;
+mod lists;
 mod names;
 mod nothing_lost;
+mod offered;
 mod prefix;
 mod recorded;
 mod removed;
@@ -109,10 +112,10 @@ impl Place {
 
     /// The same, where the environment names a view, as it does in the shell of who typed the first command.
     fn follow_in(&self, view: &str, offered: &str, me: &str) -> Told {
-        if offered.starts_with("export ") {
+        if offered.starts_with("export ") || offered == "unset DNA_VIEW" {
             // It sets a variable of the shell, and asks nothing of DNA.
             let mut command = Command::new("sh");
-            command.args(["-c", offered]);
+            command.args(["-c", &offered.replace("<view>", "general")]);
             return Self::told(command);
         }
         let typed = offered.strip_prefix("dna ").unwrap();
@@ -125,7 +128,7 @@ impl Place {
         let typed = typed
             .replace("<your-identity>", me)
             .replace("<you>", "Somebody")
-            .replace("<view>", &any.unwrap_or("main".to_owned()))
+            .replace("<view>", &any.unwrap_or("general".to_owned()))
             .replace("<text>", "more")
             .replace("<name>", "other")
             .replace("<alias>", "other-alias")
@@ -172,7 +175,8 @@ impl Place {
     }
 
     fn post(&self, thread: &str, text: &str, me: &str) -> String {
-        let posted = self.json(&["thread", "post", thread, text, "--by", me]);
+        let post = serde_json::json!({ "do": "post", "thread": thread, "text": text, "by": me, "view": "chat" });
+        let posted = self.json(&["do", &post.to_string()]);
         posted["message"].as_str().unwrap().into()
     }
 }
@@ -188,14 +192,13 @@ impl Drop for Place {
     }
 }
 
-const GROUPS: [(&str, &[&str]); 9] = [
+const GROUPS: [(&str, &[&str]); 8] = [
     ("store", &["show", "check", "copy"]),
     ("view", &["list", "add", "change", "remove", "show"]),
     ("datum", &["add", "show", "search", "remove", "erase"]),
     ("alias", &["add", "change", "remove", "show", "list"]),
     ("fact", &["add", "change", "correct", "remove", "show"]),
     ("set", &["show", "add", "move"]),
-    ("thread", &["list", "read", "post"]),
     ("change", &["list", "recent"]),
     ("service", &["status", "start", "stop", "restart"]),
 ];
@@ -204,7 +207,7 @@ const GROUPS: [(&str, &[&str]); 9] = [
 fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
     let place = Place::new();
     let top = place.run(&["--help"]).done();
-    for hidden in ["door", "speaks", "serve", "install-this", "answer"] {
+    for hidden in ["door", "speaks", "serve", "install-this", "answer", "thread"] {
         assert!(!top.contains(&format!("\n  {hidden}")), "R574: {top}");
     }
     for (group, verbs) in GROUPS {
@@ -275,7 +278,8 @@ fn an_exit_status_and_a_stream_tell_what_happened() {
 
     assert_eq!(
         refused.out,
-        "error: nothing/1 belongs to another store\ncause: another-store\nhelp[1]:\n  dna --store ".to_owned()
+        r#"error: "\"nothing/1\" does not exist. It belongs to another store""#.to_owned()
+            + "\ncause: another-store\nhelp[1]:\n  dna --store "
             + &place.store().display().to_string()
             + " change recent\n",
         "R587"
@@ -320,7 +324,7 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     let (me, thread) = place.chat();
     let message = place.post(&thread, "We launch, on Friday.", &me);
 
-    let members = place.run(&["thread", "read", &thread, "--view", "chat"]).done();
+    let members = place.run(&["set", "show", &thread, "--view", "chat"]).done();
     let table =
         format!("members[1]{{id,by,\"dna:text\"}}:\n  {message},me ({me}),\"We launch, on Friday.\"\nhelp[2]:\n");
     assert!(members.starts_with(&table), "R577, R578: {members}");
@@ -332,13 +336,17 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
         "R577: {text}"
     );
 
-    let threads = place.run(&["thread", "list", "--view", "chat"]).done();
+    let threads = r#"{"do":"threads","asked":{"view":"chat"}}"#;
+    let threads = place.run(&["do", threads]).done();
     assert!(
         threads.starts_with("threads[1]{id,name,by,recorded_at}:\n"),
         "R578: {threads}"
     );
     let views = place.run(&["view", "list"]).done();
-    assert!(views.starts_with("views[1]{id,name,includes}:\n"), "R578: {views}");
+    assert!(
+        views.starts_with("views[2]{id,name,included_in,built_in}:\n"),
+        "R578: {views}"
+    );
     let changes = place.run(&["change", "recent", "--most", "1"]).done();
     assert!(
         changes.starts_with("changes[1]{kind,point,by,count,says}:\n"),
@@ -349,10 +357,6 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
         assert!(full.contains(part), "R578: {part}: {full}");
     }
 
-    let posted = place.run(&["thread", "post", &thread, "again", "--by", &me]).done();
-    for part in ["message: ", "by: ", "point: ", "recorded_at: "] {
-        assert!(posted.contains(part), "R579: {posted}");
-    }
     let added = place.run(&["datum", "add", "x", "--by", &me]).done();
     assert!(
         added.starts_with("datum: ") && added.contains("point: ") && !added.contains("ids["),
@@ -374,7 +378,10 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     let opened = place.run(&["open", "--no-browser"]).done();
     assert!(opened.starts_with("address: http://127.0.0.1:"), "R575: {opened}");
     let sent = place.run(&["do", r#"{"do":"views"}"#]).done();
-    assert!(sent.starts_with("views[1]{id,name,includes}:\n"), "R575: {sent}");
+    assert!(
+        sent.starts_with("views[1]{id,name,included_in,built_in}:\n"),
+        "R575: {sent}"
+    );
 }
 
 /// Sets the rule that a field holds one value, as an application does.
@@ -415,7 +422,7 @@ fn an_empty_list_says_so_in_words() {
     let (me, thing) = place.chat();
     for (typed, said) in [
         (
-            &["thread", "list", "--view", "chat"][..],
+            &["do", r#"{"do":"threads","asked":{"view":"chat"}}"#][..],
             "threads: 0 threads in the view chat".to_owned(),
         ),
         (
@@ -515,10 +522,6 @@ fn a_long_list_stops_at_30_and_goes_on_with_nothing_left_out() {
             .to_owned();
         place.post(&thing, "hello", &me);
     }
-    let threads = place.run(&["thread", "list", "--view", "chat"]);
-    assert!(threads.out.starts_with("threads[30]"), "R581: {}", threads.out);
-    let next = threads.help().into_iter().find(|one| one.contains("--most")).unwrap();
-    assert!(place.follow(&next, &me).done().starts_with("threads[32]"), "R581");
     let sent = place.run(&["do", r#"{"do":"threads","asked":{"view":"chat"}}"#]).done();
     assert!(sent.starts_with("threads[32]"), "R575: {sent}");
 }
@@ -543,12 +546,8 @@ fn a_group_alone_shows_data_and_its_own_commands() {
     let place = Place::new();
     let (me, thread) = place.chat();
     place.post(&thread, "hello", &me);
-    for group in ["store", "view", "datum", "fact", "set", "change", "thread"] {
-        let view: &[&str] = match group {
-            "thread" => &["--view", "chat"],
-            _ => &[],
-        };
-        let told = place.run(&[&[group][..], view].concat());
+    for group in ["store", "view", "datum", "fact", "set", "change"] {
+        let told = place.run(&[group]);
         assert_eq!(told.status, 0, "R584: {group}: {}", told.out);
         for offered in told.help() {
             assert!(offered.contains(&format!(" {group} ")), "R584: {group}: {offered}");
@@ -556,17 +555,6 @@ fn a_group_alone_shows_data_and_its_own_commands() {
     }
     let service = place.run(&["service"]).done();
     assert!(service.contains("running: true"), "R584: {service}");
-    // Without a view in use, the views are offered, also the only one.
-    assert!(place.run(&["thread"]).out.starts_with("threads[1]"), "R585");
-    assert!(place.run_in("", &["thread"]).out.starts_with("views[1]"), "R585");
-    place.run(&["view", "add", "second", "--by", &me]).done();
-    let told = place.run_in("", &["thread"]);
-    assert!(
-        told.status == 0 && told.out.starts_with("views[2]"),
-        "R585: {}",
-        told.out
-    );
-    assert!(told.help()[0].ends_with("thread --view <view>"), "R585: {}", told.out);
     assert!(place.run(&["datum"]).out.starts_with("datums["), "R584");
 }
 
@@ -577,7 +565,16 @@ fn dna_alone_shows_what_the_store_holds() {
     place.post(&thread, "hello", &me);
     let points = place.json(&["store", "show"])["last"]["id"].clone();
     let home = place.run(&[]).done();
-    for part in ["dna: ", "about: ", "file: ", "last:\n", "views[1]", "changes[", "help["] {
+    for part in [
+        "dna: ",
+        "about: ",
+        "file: ",
+        "last:\n",
+        "view: chat (",
+        "views[2]",
+        "changes[",
+        "help[",
+    ] {
         assert!(home.contains(part), "R588: {part}: {home}");
     }
     assert!(home.contains(&place.store().display().to_string()), "R588");
@@ -597,7 +594,7 @@ fn what_somebody_wrote_never_runs_in_an_offered_command() {
     let name = format!("<$(touch${{IFS}}{})>", mark.display());
     let new_view = place.run(&["view", "add", &name, "--by", &me]);
     let listed = place.run(&["view", "list"]);
-    for offered in [new_view.help(), listed.help(), place.run(&["thread"]).help()].concat() {
+    for offered in [new_view.help(), listed.help(), place.run(&["set"]).help()].concat() {
         place.follow(&offered, &me);
     }
     assert!(!mark.exists(), "R583");
@@ -634,8 +631,8 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
     let recent = place.run(&["change", "recent", "--most", "1"]).done();
     assert!(!recent.contains("(540 characters"), "R582: {recent}");
     // A second included person gives the message another text.
-    let added = place.json(&["view", "change", "chat", "--include", "Ben", "--by", &me]);
-    let ben = added["new"][0].as_str().unwrap().to_owned();
+    let added = place.json(&["datum", "add", "Ben", "--by", &me, "--view", "chat"]);
+    let ben = added["keys"]["it"].as_str().unwrap().to_owned();
     place
         .run(&["view", "add", "both", "--by", &me, "--include", &me, "--include", &ben])
         .done();
@@ -676,22 +673,17 @@ fn every_command_that_is_offered_is_done() {
         &["fact"],
         &["change"],
         &["set"],
-        &["thread"],
         &["answer", "--view", "chat"],
         &["datum", "search", "summary", "--view", "chat"],
         &["datum", "search", "--stale", "--view", "chat"],
         &["datum", "search", "--derived-from", &message, "--view", "chat"],
-        &["thread", "--view", "chat"],
         &["store", "show"],
         &["view", "list"],
         &["view", "add", "second one", "--by", &me],
         &["datum", "add", "y", "--by", &me],
-        &["thread", "list", "--view", "chat"],
-        &["thread", "post", &thread, "again", "--by", &me],
         &["set", "show", &thread, "--view", "chat"],
         &["datum", "show", &thread, "--view", "chat"],
         &["datum", "show", &thread, "--view", "chat", "--history"],
-        &["thread", "read", &thread, "--view", "chat"],
         &["set", "show", &thread, "--view", "chat"],
         &["datum", "show", &message, "--view", "chat"],
         &["datum", "show", &message, "--view", "chat"],
@@ -700,8 +692,7 @@ fn every_command_that_is_offered_is_done() {
         &["change", "list"],
         &["change", "recent"],
         &["datum", "show", "nothing/1"],
-        &["thread", "list"],
-        &["thread", "list", "--view", "nobody"],
+        &["set", "show", &thread, "--view", "nobody"],
     ];
     for typed in asked {
         let offered = place.run(typed).help();
@@ -765,7 +756,7 @@ fn help_lists_what_is_used_every_day_first_and_keeps_erase_short() {
     let help = place.run(&["--help"]).done();
     let at = |name: &str| help.find(&format!("\n  {name} ")).unwrap_or_else(|| panic!("{help}"));
     let listed = [
-        "datum", "fact", "set", "thread", "inbox", "change", "open", "view", "store", "mcp", "do", "service", "update",
+        "datum", "fact", "set", "inbox", "change", "open", "view", "store", "mcp", "do", "service", "update",
     ]
     .map(at);
     assert!(listed.is_sorted(), "{help}");

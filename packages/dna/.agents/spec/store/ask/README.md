@@ -6,6 +6,7 @@ metadata:
   ail.imports.store-fit: https://github.com/cyberuni/dna/blob/main/.research/dna-store-fit/conclusion.md
   ail.imports.derive: ../derive/README.md
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
+  ail.imports.datums: ../reach/datums/README.md
 ---
 
 # Ask
@@ -519,7 +520,7 @@ flowchart TD
   <!-- ail sdd.from: UC11; sdd.decided-by: decisions#D148 -->
 - **R1059** (assumed) A question for the state of a thing can ask in which other scopes a fact holds. The answer then gives each scope that the question did not ask about, and in which at least one fact about the thing, or about the field that is named, holds under the other settings of the question, each once. A scope whose timeline does not have the chosen world time is not given.
   <!-- ail sdd.from: UC11; sdd.decided-by: decisions#D148 -->
-- **R1060** (assumed) A question for datums by their identities that names a view gives with each datum, where there are any, those that it was merged with (E224), the corrections that make it corrected (K24), the removals of it that are in effect (R1032), and the datums that follow it and have started (R972), without one that was removed no later than it starts, which never held (R1032), as they count now, also when they are not seen in that view (store#R12), in the scopes that the datum is of (K33). With those that it was merged with, it gives the one at the end of its merges (reach#R1046), which can be itself, and the roles in which some datum of the store, counted or not, connects one of those that it was merged with.
+- **R1060** (assumed) A question for datums by their identities that names a view gives with each datum, where there are any, those that it was merged with (E224), the corrections that make it corrected (K24), the removals of it that are in effect (R1032), and the datums that follow it and have started (R972), without one that was removed no later than it starts, which never held (R1032), as they count now, also when they are not seen in that view (store#R12), in the scopes that the datum is of (K33). With those that it was merged with, it gives the one at the end of its merges (datums#R1046), which can be itself, and the roles in which some datum of the store, counted or not, connects one of those that it was merged with.
   <!-- ail sdd.from: UC11; sdd.decided-by: decisions#{D148, D153, D221, D222} -->
 - **R1040** (assumed) A question for what connects a datum can ask for only one kind of datum, or for all but one kind. It then gives, and counts, only those. A `fact` names a thing and a field. A `membership` names a member and a set. What DNA holds together with a datum is `held`: an alias or a merge, which names what it is `of`; what says that a datum has a type that is a word of DNA; without a content, a part of a view, a withdrawal, a removal, or anything that is `of` a datum; and any recording, erasure, drop, or copy. Anything else is `other`, such as a note, in whatever one role it connects the datum. A datum is of one kind, the first of these that fits: a recording, an erasure, a drop, or a copy is `held`; then `fact`; then `membership`; then the rest of `held`; then `other`. A question that names a kind to give and one to leave out is refused as `not-understood` (E226, E239).
   <!-- ail sdd.from: UC11; sdd.decided-by: decisions#D148 -->
@@ -553,8 +554,8 @@ flowchart TD
 
 ### UC31
 
-- **R294** (assumed) A question for the members of a set, or for what connects a datum, can name conditions. A condition names a role and, when wanted, other datums, each with a role or with any role. It leaves a member or a match out when the question for what connects that member or match in that role, and those other datums so (R260), finds something at the same moment and in the same scope, whoever recorded it, and also when it is not seen in the view (store#R12). One condition that does so is enough (E237, E239).
-  <!-- ail sdd.from: UC31; sdd.decided-by: decisions#{D87, D221, D233} -->
+- **R294** (assumed) A question for the members of a set, or for what connects a datum, can name conditions. A condition names a role and, when wanted, other datums, each with a role or with any role. It leaves a member or a match out when the question for what connects that member or match in that role, and those other datums so (R260), finds something, at the same moment and in the same scope, whoever recorded it, and also when it is not seen in the view (store#R12). A condition that names a datum in the role `field` can name a content too. Then only what a fact of that field with that value is fitted by in a search counts as found (R1062), so 2 and 2.0 are equal. A question with a condition that names a content without a field is refused, and the refusal says so. One condition that does so is enough (E237, E239).
+  <!-- ail sdd.from: UC31; sdd.decided-by: decisions#{D87, D221, D233, D266} -->
 - **R295** (assumed) A condition can name a step, which is a role. It then looks at the datums that the member or the match itself connects in that role, in place of the member or the match, and leaves it out when it finds something for one of them. A member or a match that connects none in that role is not left out by it (E237, E239).
   <!-- ail sdd.from: UC31; sdd.decided-by: decisions#D87 -->
 - **R296** (assumed) A condition can name the recording: with the role recorded, and an author in the role by, it leaves out what that author captured, whether or not that author counts, and in every scope the question asks about (E237, E239).

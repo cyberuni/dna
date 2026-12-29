@@ -619,10 +619,10 @@ fn a_merge_of_anybody_joins_what_was_worked_out() {
 fn nothing_found_among_very_many_is_not_said_to_be_nothing() {
     use dna::{capture::*, datum::vocabulary as v, sqlite::Sqlite, store::Store};
     let place = Place::new();
-    place.view.set("main").unwrap();
+    place.view.set("general").unwrap();
     let mut store = Sqlite::open(&place.store()).unwrap();
     let view = NewView {
-        name: "main".into(),
+        name: "general".into(),
         by: Some(Who::Named("Ada".into())),
         include: vec![Who::Named("Ada".into())],
         ..Default::default()
@@ -656,7 +656,7 @@ fn nothing_found_among_very_many_is_not_said_to_be_nothing() {
         put(&mut store, (0..10_100).flat_map(|at| thing(at, name, state)).collect());
     }
     drop(store);
-    let told = place.run_in("main", &["datum", "search", "ward", "state=open"]);
+    let told = place.run_in("general", &["datum", "search", "ward", "state=open"]);
     assert!(
         told.out
             .starts_with("found: \"nothing found among the newest that DNA looked at: ward state=open\"\n")

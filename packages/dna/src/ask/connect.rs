@@ -152,7 +152,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             if corrected_too {
                 removed_by = self.removed_by(id, scope, self.at(scope)?)?;
             }
-            if removed_by.is_empty() {
+            let is_over = || -> Result<bool, Refusal> {
+                let at = self.at(scope)?;
+                Ok(self.span(id, scope)?.is_some_and(|span| span.over(at)))
+            };
+            if removed_by.is_empty() && !(corrected_too && self.only.ended_too && is_over()?) {
                 return Ok(false);
             }
         }

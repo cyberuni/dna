@@ -13,8 +13,9 @@ You need the `dna` program, from [step 1 of the tutorial](/dna/start/#1-install-
 
 ```sh
 export DNA_VIEW=brain
-dna view add brain --by Ada --include Ada --include helper
+dna view add brain --by Ada --include Ada
 export DNA_BY=Ada
+dna datum add helper
 ```
 
 ## 2. Save some things
@@ -65,10 +66,10 @@ dna set show quality --field dna:name --field note
 
 ```text
 members[4]{id,by,"dna:name",note}:
-  hbzb7q9x/67,Ada (hbzb7q9x/3),ruff,Lints and formats Python.
-  hbzb7q9x/77,Ada (hbzb7q9x/3),eslint,Finds problems in JavaScript. Set up in a .eslintrc file.
-  hbzb7q9x/82,Ada (hbzb7q9x/3),prettier,Formats code.
-  hbzb7q9x/87,Ada (hbzb7q9x/3),biome,"Formats and lints JavaScript, TypeScript and JSON in one program."
+  4dz1v4ga/67,Ada (4dz1v4ga/3),ruff,Lints and formats Python.
+  4dz1v4ga/77,Ada (4dz1v4ga/3),eslint,Finds problems in JavaScript. Set up in a .eslintrc file.
+  4dz1v4ga/82,Ada (4dz1v4ga/3),prettier,Formats code.
+  4dz1v4ga/87,Ada (4dz1v4ga/3),biome,"Formats and lints JavaScript, TypeScript and JSON in one program."
 ```
 
 Your identities will differ.
@@ -95,19 +96,19 @@ dna datum show fd
 ```
 
 ```text
-datum: hbzb7q9x/22
+datum: 4dz1v4ga/22
 name: fd
-by: Ada (hbzb7q9x/3)
-recorded_at: "2026-12-28T12:59:22.738469Z"
+by: Ada (4dz1v4ga/3)
+recorded_at: "2026-12-28T21:36:40.362632Z"
 facts[3]{field,value,by,fact}:
-  "dna:name",fd,Ada (hbzb7q9x/3),hbzb7q9x/23
-  url (hbzb7q9x/13),"https://github.com/sharkdp/fd",Ada (hbzb7q9x/3),hbzb7q9x/24
-  note (hbzb7q9x/17),Finds files by their names. Simpler than find.,Ada (hbzb7q9x/3),hbzb7q9x/25
+  "dna:name",fd,Ada (4dz1v4ga/3),4dz1v4ga/23
+  url (4dz1v4ga/13),"https://github.com/sharkdp/fd",Ada (4dz1v4ga/3),4dz1v4ga/24
+  note (4dz1v4ga/17),Finds files by their names. Simpler than find.,Ada (4dz1v4ga/3),4dz1v4ga/25
 linked_by[2]{from,field,by,fact}:
-  Same author (hbzb7q9x/146),about (hbzb7q9x/149),Ada (hbzb7q9x/3),hbzb7q9x/153
-  fzf (hbzb7q9x/37),works with (hbzb7q9x/135),Ada (hbzb7q9x/3),hbzb7q9x/138
+  Same author (4dz1v4ga/146),about (4dz1v4ga/149),Ada (4dz1v4ga/3),4dz1v4ga/153
+  fzf (4dz1v4ga/37),works_with (4dz1v4ga/135),Ada (4dz1v4ga/3),4dz1v4ga/138
 member_of[1]{set,by,membership}:
-  Terminal tools (hbzb7q9x/92),Ada (hbzb7q9x/3),hbzb7q9x/99
+  Terminal tools (4dz1v4ga/92),Ada (4dz1v4ga/3),4dz1v4ga/99
 help[1]:
   dna datum show fd --history --view brain
 ```
@@ -122,7 +123,7 @@ dna datum search benchmark
 
 ```text
 found[1]{datum,name,field,value}:
-  hbzb7q9x/32,hyperfine,note (hbzb7q9x/17),"Benchmarks commands: runs each many times and compares."
+  4dz1v4ga/32,hyperfine,note (4dz1v4ga/17),"Benchmarks commands: runs each many times and compares."
 ```
 
 The columns `field` and `value` say what fitted. A word also finds longer words that begin with it, so `lint` finds "lints":
@@ -133,8 +134,8 @@ dna datum search lint
 
 ```text
 found[2]{datum,name,field,value}:
-  hbzb7q9x/87,biome,note (hbzb7q9x/17),"Formats and lints JavaScript, TypeScript and JSON in one program."
-  hbzb7q9x/67,ruff,note (hbzb7q9x/17),Lints and formats Python.
+  4dz1v4ga/87,biome,note (4dz1v4ga/17),"Formats and lints JavaScript, TypeScript and JSON in one program."
+  4dz1v4ga/67,ruff,note (4dz1v4ga/17),Lints and formats Python.
 ```
 
 ## 6. Correct a note
@@ -153,8 +154,8 @@ dna fact show eslint note --history
 
 ```text
 facts[2]{value,since,until,became,into,by,fact}:
-  Finds problems in JavaScript. Set up in eslint.config.js.,2024-04-05,"",holds,"",Ada (hbzb7q9x/3),hbzb7q9x/156
-  Finds problems in JavaScript. Set up in a .eslintrc file.,"",2024-04-05,changed,hbzb7q9x/156,Ada (hbzb7q9x/3),hbzb7q9x/80
+  Finds problems in JavaScript. Set up in eslint.config.js.,2024-04-05,"",holds,"",Ada (4dz1v4ga/3),4dz1v4ga/156
+  Finds problems in JavaScript. Set up in a .eslintrc file.,"",2024-04-05,changed,4dz1v4ga/156,Ada (4dz1v4ga/3),4dz1v4ga/80
 ```
 
 A search looks at what holds now, so the old file name finds nothing:
@@ -175,7 +176,7 @@ dna datum search eslintrc --history
 
 ```text
 found[1]{datum,name,field,value,became}:
-  hbzb7q9x/77,eslint,note (hbzb7q9x/17),Finds problems in JavaScript. Set up in a .eslintrc file.,changed
+  4dz1v4ga/77,eslint,note (4dz1v4ga/17),Finds problems in JavaScript. Set up in a .eslintrc file.,changed
 ```
 
 If you had only typed it wrongly, use `fact correct`.

@@ -10,7 +10,7 @@ mod request;
 mod shape;
 
 pub use crate::capture::{field_named_by, why_no_field_name, A_FIELD_NAME};
-pub use failure::{reserved, Failure, IN_TYPE};
+pub use failure::{do_not_exist, reserved, Failure, IN_TYPE};
 pub use reading::for_a_reader;
 pub use request::Request;
 
@@ -35,7 +35,7 @@ use names::Names;
 use part::{After, Part};
 use request::{
     Asked, AskedCopy, AskedDrop, AskedErase, AskedFact, AskedKind, AskedPart, AskedState, AskedUnless, AskedWhat,
-    AskedWithout, OneOrMany,
+    AskedWithout, Connects, OneOrMany,
 };
 use serde_json::{json, Map, Value};
 use std::{cell::RefCell, num::NonZeroUsize, rc::Rc};
@@ -515,6 +515,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             view,
             only,
             takes_over,
+            views_too,
         } => {
             used = match only {
                 None => names_in(store, &names, view.as_deref(), now)?,
@@ -541,10 +542,18 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 return names.with_names(json!({ "ids": ids }), used.as_ref(), false);
             }
             let mut found = vec![];
+            let mut views = views_too.then(|| people::AboutViews::of(store, now)).transpose()?;
             for id in ids {
                 let id = names.id(id)?;
                 let datum = store.find(id)?.ok_or_else(|| Failure::not_held(id))?;
                 let mut shown = shape::datum(&names, &datum);
+                if let Some(views) = &mut views {
+                    shown["included_in"] = names.texts(&views.including(id)?).into();
+                    shown["kind"] = views.kind(id)?.into();
+                    if let Some(reader) = &used {
+                        people::put_taken_out(store, &names, reader, id, now, &mut shown)?;
+                    }
+                }
                 shown["recording"] = store.recording(id)?.map(|by| shape::recording(&names, &by)).into();
                 shown["connected_as"] = names.role_texts(&store.roles(id)?).into();
                 shown["erasure"] = match store.erasure(id)? {
@@ -1050,6 +1059,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             kind,
             not_kind,
             merged_too,
+            ended_too,
             after,
             part,
             count_to,
@@ -1067,6 +1077,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 }
             };
             only.merged_too = *merged_too;
+            only.ended_too = *ended_too;
             if *merged_too && (part.is_none() || connects.len() != 1) {
                 let why = "`merged_too` is for a part of what connects one datum";
                 return Err(Failure::new("not-understood", why));
@@ -1568,17 +1579,25 @@ fn to_only(
         return Err(Failure::new("after-and-last", why));
     }
     let condition = |one: &AskedWithout| {
+        let content = one.content.as_ref().map(shape::to_content).transpose()?.flatten();
+        let names_a_field = |to: &Connects| to.role.as_deref() == Some("field");
+        if content.is_some() && !one.connects.iter().any(names_a_field) {
+            let why = "a condition names a `content` only beside a datum in the role `field`";
+            return Err(Failure::new("not-understood", why));
+        }
         Ok(Condition {
             role: names.role(&one.role)?,
             others: to_named(names, &one.connects)?,
             step: one.step.as_deref().map(|step| names.role(step)).transpose()?,
             author: one.author.as_deref().map(|author| names.role(author)).transpose()?,
+            content,
         })
     };
     Ok(Only {
         without: without.iter().map(condition).collect::<Result<_, Failure>>()?,
         which: None,
         merged_too: false,
+        ended_too: false,
         after: after.map(|after| names.id(after)).transpose()?,
     })
 }

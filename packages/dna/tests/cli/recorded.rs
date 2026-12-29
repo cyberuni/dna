@@ -49,7 +49,7 @@ fn each_command_that_records_names_the_view_in_use() {
         &["alias", "change", "who/thomas", "who/tommy"],
         &["alias", "remove", "who/tommy"],
         &["set", "add", &list, &tom],
-        &["thread", "post", &thread, "hello"],
+        &["fact", "add", &thread, "size=big"],
         &["datum", "remove", &thread],
     ];
     for typed in commands {
@@ -86,7 +86,8 @@ fn a_copy_is_recorded_in_no_view_and_an_erasure_in_its_own() {
 #[test]
 fn a_view_that_is_changed_takes_the_change_and_do_names_none() {
     let (ada, chat, mission) = two();
-    ada.done(&["view", "change", "mission", "--include", "Ben"]);
+    let ben = ada.add(&["Ben"]);
+    ada.done(&["view", "change", "mission", "--include", &ben]);
     assert_eq!(newest(&ada.place), mission, "R1257: view change");
     ada.add(&["x"]);
     assert_eq!(newest(&ada.place), chat);
@@ -109,6 +110,7 @@ fn a_view_does_not_list_what_was_recorded_in_it() {
 fn each_view_that_is_added_is_recorded_in_itself() {
     let place = Place::new();
     place.run(&["init", "--by", "Ann"]).done();
+    place.run_in("general", &["datum", "add", "Bo", "--by", "Ann"]).done();
     let adds = |name: &str, view: Option<&str>, set: Option<&str>| {
         let mut typed = vec![
             "view",
@@ -146,7 +148,7 @@ fn each_view_that_is_added_is_recorded_in_itself() {
     let made = place.json(&["view", "add", "after", "--by", "Ann", "--view", "mission"]);
     assert_eq!(made["includes"], json!([]), "R1179: {made}");
     let mission = place.json(&["do", &json!({ "do": "view", "view": "mission" }).to_string()]);
-    assert_eq!(made["part_of"], mission["view"], "R1179: {made}");
+    assert_eq!(made["included_in"], json!([mission["view"]]), "R1179: {made}");
     assert_eq!(place.json(&["store", "check"])["whole"], true);
 }
 
@@ -155,9 +157,9 @@ fn each_view_that_is_added_is_recorded_in_itself() {
 fn an_empty_variable_names_no_view() {
     let place = Place::new();
     place.run(&["init", "--by", "Ann"]).done();
-    let main = newest(&place);
-    place.run_in("main", &["datum", "add", "Tea", "--by", "Ann"]).done();
-    assert_eq!(newest(&place), main);
+    let general = newest(&place);
+    place.run_in("general", &["datum", "add", "Tea", "--by", "Ann"]).done();
+    assert_eq!(newest(&place), general);
     place.run_in("", &["datum"]).done();
     let several = ["datum", "add", "Milk", "--by", "Ann"];
     let [empty, unset] = [place.run_in("", &several), place.run(&several)];

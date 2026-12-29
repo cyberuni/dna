@@ -71,7 +71,7 @@ const SWITCHES: [&str; 8] = [
     "--stale",
     "--yes",
 ];
-const VALUED: [&str; 27] = [
+const VALUED: [&str; 30] = [
     "--after",
     "--alias",
     "--at",
@@ -80,6 +80,7 @@ const VALUED: [&str; 27] = [
     "--before",
     "--by",
     "--connect",
+    "--depth",
     "--derived-from",
     "--exclude",
     "--fact",
@@ -99,6 +100,8 @@ const VALUED: [&str; 27] = [
     "--scope",
     "--since",
     "--view",
+    "--without",
+    "--without-field",
 ];
 
 /// The view that every erasure is recorded in, and nothing else (store#R1277).

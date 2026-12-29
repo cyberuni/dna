@@ -11,51 +11,55 @@ It takes about ten minutes. You need the `dna` program, from [step 1 of the tuto
 
 ## 1. Set up the project
 
-Use your project's name for the view. It includes two here: you, and an agent called `helper`.
+Use your project's name for the view. Two are in it here: you, and an agent called `helper`.
 
 ```sh
 export DNA_VIEW=my-project
-dna view add my-project --by Ada --include Ada --include helper
+dna view add my-project --by Ada --include Ada
 export DNA_BY=Ada
+dna datum add helper
 ```
 
 `DNA_BY` says who is writing, so that you need not say it in each command.
 
 ## 2. Record what you decided
 
-Make the list, with an alias to name it by. Then write one message for each decision, with its reason. The reason is what lets someone judge later whether it still applies.
+Make the list, with an alias to name it by. Then put each decision on it, and say what was decided, with its reason. The reason is what lets someone judge later whether it still applies.
 
 ```sh
 dna datum add Decisions --alias decisions
-dna thread post decisions "Format code with Prettier, because every editor supports it."
-dna thread post decisions "Support Linux only, because nobody has asked for macOS."
-dna thread post decisions "Release by hand on Fridays, so that a person looks at each one."
-dna thread read decisions
+dna set add decisions --name Formatting --alias formatting
+dna fact add formatting dna:text="Format code with Prettier, because every editor supports it."
+dna set add decisions --name Systems --alias systems
+dna fact add systems dna:text="Support Linux only, because nobody has asked for macOS."
+dna set add decisions --name Releases --alias releases
+dna fact add releases dna:text="Release by hand on Fridays, so that a person looks at each one."
+dna set show decisions
 ```
 
 ```text
-members[3]{id,by,"dna:text"}:
-  zfet1xc4/16,Ada (zfet1xc4/3),"Format code with Prettier, because every editor supports it."
-  zfet1xc4/20,Ada (zfet1xc4/3),"Support Linux only, because nobody has asked for macOS."
-  zfet1xc4/24,Ada (zfet1xc4/3),"Release by hand on Fridays, so that a person looks at each one."
+members[3]{id,by,"dna:name","dna:text"}:
+  te0e2csf/16,Ada (te0e2csf/3),Formatting,"Format code with Prettier, because every editor supports it."
+  te0e2csf/24,Ada (te0e2csf/3),Systems,"Support Linux only, because nobody has asked for macOS."
+  te0e2csf/32,Ada (te0e2csf/3),Releases,"Release by hand on Fridays, so that a person looks at each one."
 ```
 
 Your identities will differ.
 
 ## 3. Change your mind
 
-Half of the team moved to Macs. Do not post a second decision about it. Change the text of the one you have, and say that something happened:
+Half of the team moved to Macs. Do not record a second decision about it. Change the text of the one you have, and say that something happened:
 
 ```sh
-dna fact change zfet1xc4/20 dna:text="Support Linux and macOS, because half of the team moved to Macs."
-dna thread read decisions
+dna fact change systems dna:text="Support Linux and macOS, because half of the team moved to Macs."
+dna set show decisions
 ```
 
 ```text
-members[3]{id,by,"dna:text"}:
-  zfet1xc4/16,Ada (zfet1xc4/3),"Format code with Prettier, because every editor supports it."
-  zfet1xc4/20,Ada (zfet1xc4/3),"Support Linux and macOS, because half of the team moved to Macs."
-  zfet1xc4/24,Ada (zfet1xc4/3),"Release by hand on Fridays, so that a person looks at each one."
+members[3]{id,by,"dna:name","dna:text"}:
+  te0e2csf/16,Ada (te0e2csf/3),Formatting,"Format code with Prettier, because every editor supports it."
+  te0e2csf/24,Ada (te0e2csf/3),Systems,"Support Linux and macOS, because half of the team moved to Macs."
+  te0e2csf/32,Ada (te0e2csf/3),Releases,"Release by hand on Fridays, so that a person looks at each one."
 ```
 
 If you only wrote it down wrongly, use `fact correct`. Then DNA knows that the old words were never the decision.
@@ -63,13 +67,13 @@ If you only wrote it down wrongly, use `fact correct`. Then DNA knows that the o
 ## 4. Ask what you had decided before
 
 ```sh
-dna fact show zfet1xc4/20 dna:text --history
+dna fact show systems dna:text --history
 ```
 
 ```text
 facts[2]{value,since,until,became,into,by,fact}:
-  "Support Linux and macOS, because half of the team moved to Macs.","2026-12-28T12:59:19.527512Z","",holds,"",Ada (zfet1xc4/3),zfet1xc4/28
-  "Support Linux only, because nobody has asked for macOS.","","2026-12-28T12:59:19.527512Z",changed,zfet1xc4/28,Ada (zfet1xc4/3),zfet1xc4/21
+  "Support Linux and macOS, because half of the team moved to Macs.","2026-12-28T21:36:43.388525Z","",holds,"",Ada (te0e2csf/3),te0e2csf/40
+  "Support Linux only, because nobody has asked for macOS.","","2026-12-28T21:36:43.388525Z",changed,te0e2csf/40,Ada (te0e2csf/3),te0e2csf/30
 ```
 
 `dna change recent` shows what was recorded last in the whole store, and by whom.
@@ -85,8 +89,8 @@ claude mcp add dna -- dna mcp --by helper --view my-project
 Then tell your agents where to look, in `AGENTS.md` or `CLAUDE.md`:
 
 ```md
-The project's decisions are in DNA, in the thread named "Decisions". Read it before you choose a tool or change how
-something works. When a decision changes, edit it there. Do not post a second one.
+The project's decisions are in DNA, on the list named "Decisions". Read it before you choose a tool or change how
+something works. When a decision changes, edit it there. Do not record a second one.
 ```
 
 Now try two requests, each in a new session:
@@ -100,7 +104,7 @@ We tried both on 2026-12-24 with a small model, Claude Haiku, that had only this
 
 - **One machine.** A store cannot be shared between machines yet. This suits you and the agents on your machine, and not yet a team.
 - **Not in your repository.** The decisions are in your store, so a pull request does not show them. Make a [copy](/dna/using/copies/) now and then, as it is your backup.
-- **Whoever is included counts.** Here, what `helper` changes counts as much as what you change. To read only your own, add `--only Ada` to the question.
+- **Everybody counts.** Here, what `helper` changes counts as much as what you change. To read only your own, add `--only Ada` to the question.
 
 ## Next
 

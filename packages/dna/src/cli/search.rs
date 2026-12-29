@@ -5,6 +5,7 @@ use super::{
     facts::{command, one_field, pair, show as facts},
     links::{self, Meant, Reads, MOST_OFFERED},
     names::Names,
+    offers::after_a_space,
     run::{content, Cli, Stop, Told, LISTED, SHOWN},
     shown::{self, Shown},
     stale::{self, Report},
@@ -301,7 +302,16 @@ impl Search {
             });
             self.again(&parts.collect::<Vec<_>>())
         };
-        let as_text = |word: &str| pair(word).map(|(field, value)| as_json(names, field, field, value));
+        // Spaces around the `=` are no part of the value, unless a field is there that has them.
+        let parted = |word: &'_ str| -> Option<(String, String)> {
+            let (field, value) = pair(word)?;
+            let is_there = matches!(names.field_if_any(field), Ok(Some(_)));
+            Some(match is_there {
+                true => (field.into(), value.into()),
+                false => (field.trim().into(), after_a_space(field, value).into()),
+            })
+        };
+        let as_text = |word: &str| parted(word).map(|(field, value)| as_json(names, &field, &field, &value));
         // A field from before can be called `prio<`. Its identity finds what is in it.
         let by_identity = |word: &str| {
             let (field, value) = pair(word)?;

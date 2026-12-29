@@ -567,7 +567,7 @@ fn values_that_came_back_in_another_order_are_the_same() {
 #[test]
 fn a_value_that_one_of_two_took_back_was_not_said_again() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Bot"]);
+    ada.take_in(&["Bot"]);
     ada.add(&["Eel", "note=x"]);
     ada.done(&["fact", "add", "Eel", "note=x", "--by", "Bot"]);
     let text = ada.add(&["A note", "--derived-from", "Eel"]);
@@ -608,7 +608,7 @@ fn a_planned_value_that_came_to_hold_is_new() {
 #[test]
 fn a_value_that_two_of_three_took_back_counts_them() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Bot", "--include", "Cat"]);
+    ada.take_in(&["Bot", "Cat"]);
     ada.add(&["Eel", "note=x"]);
     ada.done(&["fact", "add", "Eel", "note=x", "--by", "Bot"]);
     ada.done(&["fact", "add", "Eel", "note=x", "--by", "Cat"]);
@@ -848,7 +848,7 @@ proptest! {
     #[test]
     fn a_reason_counts_what_became_of_each_value(steps in proptest::collection::vec(does(), 4..24)) {
         let ada = Ada::new();
-        ada.done(&["view", "change", "chat", "--include", "Bot"]);
+        ada.take_in(&["Bot"]);
         ada.add(&["Eel"]);
         // What holds, by the identity of the fact, and each text with its source and what held then.
         let mut holds: BTreeMap<String, String> = BTreeMap::new();

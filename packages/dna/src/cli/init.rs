@@ -13,7 +13,7 @@ use clap::Args;
 use serde_json::{json, Value};
 
 /// What the first view is called.
-const FIRST: &str = "main";
+const FIRST: &str = "general";
 
 #[derive(Args)]
 pub struct Init {
@@ -76,12 +76,11 @@ impl Init {
             some = SomeViews::of(&cli.names(None))?;
         }
         if some.count == 0 {
-            let refused =
-                json!({ "cause": "name-in-use", "message": "the view main was removed, and its name stays taken" });
+            let refused = json!({ "cause": "name-in-use", "message": format!("the view {FIRST} was removed, and its name stays taken") });
             let words = command_as("view", by, vec!["add".into(), NAME.into()]);
             return Err(Stop::offered(refused, Told::Commands(vec![words], None)));
         }
-        let view = match used(cli)? {
+        let view = match used(&names)? {
             Some(view) => Some(view),
             None => some.only.clone(),
         };
@@ -158,11 +157,11 @@ impl Init {
 }
 
 /// The view that DNA_VIEW names, when the store holds it and it is not removed.
-fn used(cli: &Cli<'_>) -> Result<Option<Value>, Stop> {
+pub fn used(names: &Names<'_>) -> Result<Option<Value>, Stop> {
     let Ok(named) = std::env::var("DNA_VIEW") else {
         return Ok(None);
     };
-    match cli.names(Some(&named)).view_entry() {
+    match names.within(&named).view_entry() {
         Ok(view) => Ok(Some(view)),
         Err(stop) if ["not-a-view", "removed-view"].contains(&cause(&stop)) => Ok(None),
         Err(stop) => Err(stop),
@@ -176,7 +175,7 @@ fn command_as(group: &'static str, by: &str, words: Vec<steps::Word>) -> Vec<ste
 
 /// The store holds nobody whom the text names. Somebody whom it holds can add them.
 fn nobody(by: &str, view: Option<&Value>) -> Stop {
-    let message = format!("nothing in this store has the name {by:?}. Somebody whom it holds can add you");
+    let message = format!("{by:?} does not exist. Somebody whom the store holds can add you");
     let refused = json!({ "cause": "not-named", "message": message });
     let words = vec![
         "datum".into(),

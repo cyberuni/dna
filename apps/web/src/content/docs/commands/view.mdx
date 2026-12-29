@@ -25,23 +25,42 @@ export DNA_VIEW=notebook
 ## Include and exclude
 
 ```sh
+dna datum add Ben --view general
+dna datum add helper --view general
 dna view change notebook --include Ben --include helper
 ```
 
 ```text
-view: notebook (bw282dcf/7)
-included[2]: Ben (bw282dcf/10),helper (bw282dcf/13)
-new[2]: Ben (bw282dcf/10),helper (bw282dcf/13)
-includes[2]: Ben (bw282dcf/10),helper (bw282dcf/13)
-point: bw282dcf/16
-recorded_at: "2026-12-28T12:59:06.942594Z"
+view: notebook (5x4x4h2d/7)
+included[2]{datum,kind}:
+  Ben (5x4x4h2d/10),thing
+  helper (5x4x4h2d/13),thing
+includes[2]{datum,kind}:
+  Ben (5x4x4h2d/10),thing
+  helper (5x4x4h2d/13),thing
+point: 5x4x4h2d/18
+recorded_at: "2026-12-28T21:36:20.909822Z"
 help[1]:
   dna view show notebook
 ```
 
-Ben and `helper` are now in the view. Nothing in the store had these names, so both are new. When a name leads to several, nothing is done, and the answer offers the command for each.
+Ben and `helper`, which were recorded in the view `general`, are now in `notebook` too. When a name leads to several, nothing is done, and the answer offers the command for each.
 
-To include a person shows that person, and not what they recorded in other views. To see what is in another view, include that view: `dna view change notebook --include main`.
+What you include has to exist. When a name leads to nothing, nothing is done either:
+
+```sh
+dna view change notebook --include Tomm
+```
+
+```text
+error: "\"Tomm\" does not exist"
+cause: not-named
+help[2]:
+  dna datum add Tomm --by Ada --view notebook
+  dna datum search Tomm --all
+```
+
+To include a person shows that person, and not what they recorded in other views. To see what is in another view, include that view: `dna view change notebook --include general`. A view cannot include itself, or a view that was removed.
 
 `--exclude` takes something out from now on:
 
@@ -50,15 +69,17 @@ dna view change notebook --exclude helper
 ```
 
 ```text
-view: notebook (bw282dcf/7)
-excluded[1]: helper (bw282dcf/13)
-includes[1]: Ben (bw282dcf/10)
-point: bw282dcf/18
-recorded_at: "2026-12-28T12:59:06.983537Z"
+view: notebook (5x4x4h2d/7)
+excluded[1]{datum,kind}:
+  helper (5x4x4h2d/13),thing
+includes[1]{datum,kind}:
+  Ben (5x4x4h2d/10),thing
+point: 5x4x4h2d/20
+recorded_at: "2026-12-28T21:36:20.936290Z"
 note: "what is excluded is no longer in the view, with what came only through it. It stays in the store"
 help[2]:
   dna view show notebook
-  dna view change notebook --include bw282dcf/13 --by Ada
+  dna view change notebook --include 5x4x4h2d/13 --by Ada
 ```
 
 Anybody who uses the store can change a view. When you include and exclude in one command, all of it happens, or nothing.
@@ -67,7 +88,7 @@ Anybody who uses the store can change a view. When you include and exclude in on
 
 | Option | What it does |
 | --- | --- |
-| `--include <datum>` | Include this datum, such as a person, a list, or another view: a name, an alias, or an identity. What is in it, or on it, comes along. A name that nothing in the store has makes a new datum. Give it again for each one |
+| `--include <datum>` | Include this datum, such as a person, a list, or another view: a name, an alias, or an identity. What is in it, or on it, comes along. It has to exist: `datum add` with `--view` makes something new in a view. Give it again for each one |
 | `--exclude <datum>` | Take this datum out, with what came only through it. It stays in the store. Give it again for each one. Everything that is given happens, or nothing |
 
 It needs `--by`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
@@ -81,18 +102,18 @@ dna view show notebook --history
 ```
 
 ```text
-view: notebook (bw282dcf/7)
-by: Ada (bw282dcf/3)
-recorded_at: "2026-12-28T12:59:06.521881Z"
-includes[1]{datum,since,by}:
-  Ben (bw282dcf/10),"2026-12-28T12:59:06.942594Z",Ada (bw282dcf/3)
-excludes[1]{datum,since,by}:
-  helper (bw282dcf/13),"2026-12-28T12:59:06.983537Z",Ada (bw282dcf/3)
-before[1]{datum,since,by,until,ended_by,was}:
-  helper (bw282dcf/13),"2026-12-28T12:59:06.942594Z",Ada (bw282dcf/3),"2026-12-28T12:59:06.983537Z",Ada (bw282dcf/3),included
+view: notebook (5x4x4h2d/7)
+by: Ada (5x4x4h2d/3)
+recorded_at: "2026-12-28T21:36:20.857416Z"
+includes[1]{datum,kind,since,by}:
+  Ben (5x4x4h2d/10),thing,"2026-12-28T21:36:20.909822Z",Ada (5x4x4h2d/3)
+excludes[1]{datum,kind,since,by}:
+  helper (5x4x4h2d/13),thing,"2026-12-28T21:36:20.936290Z",Ada (5x4x4h2d/3)
+before[1]{datum,kind,was,since,by,until,ended_by}:
+  helper (5x4x4h2d/13),thing,included,"2026-12-28T21:36:20.909822Z",Ada (5x4x4h2d/3),"2026-12-28T21:36:20.936290Z",Ada (5x4x4h2d/3)
 help[2]:
   dna datum --view notebook
-  dna view change notebook --include <name> --by <your-identity>
+  dna view change notebook --include <datum> --by <your-identity>
 ```
 
 Without `--history` you see only what is included now.
@@ -112,12 +133,15 @@ dna view list
 ```
 
 ```text
-views[2]{id,name,includes}:
-  bw282dcf/1,main,""
-  bw282dcf/7,notebook,Ben (bw282dcf/10)
+views[3]{id,name,included_in,built_in}:
+  5x4x4h2d/1,general,"",true
+  5x4x4h2d/7,notebook,"",""
+  "dna_log:erasures","dna_log:erasures","",true
 help[1]:
-  dna view show main
+  dna view show general
 ```
+
+`included_in` tells which views include it. `dna_log:erasures` is in every store. DNA records there who erased what and when. You can read it, and only DNA records in it.
 
 {/* options of dna view list */}
 
@@ -134,14 +158,14 @@ dna view add plans
 ```
 
 ```text
-view: plans (bw282dcf/19)
-by: Ada (bw282dcf/3)
+view: plans (5x4x4h2d/21)
+by: Ada (5x4x4h2d/3)
 includes: "it includes nothing yet, and has what is recorded in it"
-part_of: notebook (bw282dcf/7)
-point: bw282dcf/21
+included_in: notebook (5x4x4h2d/7)
+point: 5x4x4h2d/23
 help[4]:
   export DNA_VIEW=plans
-  dna view change notebook --exclude bw282dcf/19 --by Ada
+  dna view change notebook --exclude 5x4x4h2d/21 --by Ada
   dna view show plans
   dna datum add <name> --by Ada --view plans
 ```
@@ -149,7 +173,7 @@ help[4]:
 With `--include` it starts with what you name:
 
 ```sh
-dna view add home --include Ada --include Cleo
+dna view add home --include Ada --include Ben
 ```
 
 Say which view to use for each command: set `DNA_VIEW`, or give `--view`. No view is taken for you, also when the store has only one.
@@ -158,7 +182,7 @@ Say which view to use for each command: set `DNA_VIEW`, or give `--view`. No vie
 
 | Option | What it does |
 | --- | --- |
-| `--include <datum>` | Include this datum, such as a person, a list, or another view: a name, an alias, or an identity. A name that nothing in the store has makes a new datum. Give it again for each one. Without it, the new view includes nothing |
+| `--include <datum>` | Include this datum, such as a person, a list, or another view: a name, an alias, or an identity. It has to exist. Give it again for each one. Without it, the new view includes nothing |
 
 It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
@@ -171,19 +195,19 @@ dna view remove plans
 ```
 
 ```text
-removed: plans (bw282dcf/19)
-removal: bw282dcf/34
-point: bw282dcf/35
-recorded_at: "2026-12-28T12:59:07.143275Z"
+removed: plans (5x4x4h2d/21)
+removal: 5x4x4h2d/33
+point: 5x4x4h2d/34
+recorded_at: "2026-12-28T21:36:21.048410Z"
 note: "what was recorded stays, and no other view can take the name"
 help[2]:
-  dna datum remove bw282dcf/34 --by Ada
+  dna datum remove 5x4x4h2d/33 --by Ada
   dna view list
 ```
 
 Nothing that was recorded is deleted. The first `help` line brings the view back. What was recorded in it is still in the store, and `--all` shows it.
 
-The first view of a store, which `dna init` calls `main`, is a built-in view and cannot be removed or erased, so a store always has a view. The view in use cannot be removed either: name another one with `--view`. A command that names a removed view is refused, and offers to bring it back. A view that was erased is gone for good.
+The first view of a store, which `dna init` calls `general`, is a built-in view and cannot be removed or erased, so a store always has a view. The view in use cannot be removed either: name another one with `--view`. A command that names a removed view is refused, and offers to bring it back. A view that was erased is gone for good.
 
 {/* options of dna view remove */}
 

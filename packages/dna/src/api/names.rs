@@ -149,7 +149,7 @@ impl<'s> Names<'s> {
         {
             return Err(Failure::new(
                 "another-store",
-                format!("{text} belongs to another store"),
+                format!("{text:?} does not exist. It belongs to another store"),
             ));
         }
         word(text).ok_or_else(|| {
@@ -185,14 +185,27 @@ impl<'s> Names<'s> {
             }
         }
         let Some(id) = self.store.view_called(text)? else {
-            return Err(Failure::new("not-a-view", format!("the store has no view {text:?}")));
+            let message = match super::people::is_something_else(self.store, text)? {
+                true => format!("{text:?} is no view"),
+                false => format!("{text:?} does not exist"),
+            };
+            return Err(Failure::new("not-a-view", message));
         };
         if is_removed_view(self.store, id)? {
-            let id = self.text(id);
-            let message = format!("the view {text:?} was removed. Its identity is {id}");
-            return Err(Failure::found("removed-view", message, vec![id]));
+            return Err(self.removed_view(id, Some(text)));
         }
         Ok(Some(id))
+    }
+
+    /// The refusal for a view that was removed, by the name that it was named by.
+    pub fn removed_view(&self, id: Id, named: Option<&str>) -> Failure {
+        let said = named.map(Into::into).or_else(|| self.said(id).ok().flatten());
+        let id = self.text(id);
+        let message = match said {
+            Some(name) => format!("the view {name:?} was removed. Its identity is {id}"),
+            None => format!("the view {id} was removed"),
+        };
+        Failure::found("removed-view", message, vec![id])
     }
 
     pub fn said(&self, id: Id) -> Result<Option<String>, Failure> {

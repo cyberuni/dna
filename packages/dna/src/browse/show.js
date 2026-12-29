@@ -91,6 +91,23 @@ function shortList(all) {
 	return [first, ' ', more]
 }
 
+/** The views that include a datum, and who took it out of the view in use and when. The datum was asked for with `views_too`. */
+export function ofViews(datum) {
+	const { included_in = [], excluded_at, excluded_by } = datum
+	return [
+		included_in.length > 0 && el('p', {}, 'Included in ', shortList(included_in)),
+		excluded_at &&
+			el(
+				'p',
+				{},
+				tag('taken out of this view', 'warn'),
+				excluded_by && [' by ', link(excluded_by)],
+				', ',
+				time(excluded_at),
+			),
+	]
+}
+
 export function recording(by) {
 	if (!by) return quiet('part of the starting vocabulary')
 	return el(

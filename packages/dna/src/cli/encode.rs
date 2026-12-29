@@ -1,5 +1,6 @@
 //! Writes a value as TOON, or as text for a person.
 
+use super::steps::ERASURES;
 use serde_json::{Map, Value};
 
 /// A value as TOON: a list of things with the same plain parts is a table, and a single thing is `name: value` lines.
@@ -156,7 +157,9 @@ fn text_named(name: &str, value: &Value) -> Vec<String> {
             vec![format!("{name} ({}): {}", all.len(), row.join(", "))]
         }
         Value::Array(all) => {
-            let mut lines = vec![format!("{name} ({}):", all.len())];
+            // The view of erasures is a part of every store, and not counted (reach#R1311).
+            let count = all.iter().filter(|one| one["id"] != ERASURES).count();
+            let mut lines = vec![format!("{name} ({count}):")];
             match columns(all) {
                 Some(columns) => lines.extend(table(&columns, all).into_iter().map(indent)),
                 None => lines.extend(all.iter().flat_map(|item| list_item(text(item))).map(indent)),

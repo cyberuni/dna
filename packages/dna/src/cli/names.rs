@@ -6,9 +6,10 @@
 use super::{
     links::MOST_OFFERED,
     run::{Stop, Told},
+    steps::{called, written, Word, REST},
     word_beside::{self, WordBeside},
 };
-use crate::service::{caseless, field_named_by, has_word, is_a_word, is_reserved, renamed, reserved, Client};
+use crate::service::{caseless, field_named_by, has_word, is_reserved, renamed, reserved, Client};
 use serde_json::{json, Value};
 use std::{
     cell::{Cell, RefCell},
@@ -62,6 +63,18 @@ enum Called {
     None,
 }
 
+/// The search for the words of a text in the whole store.
+pub fn search_all(text: &str) -> Vec<Word> {
+    let mut words = super::facts::command(&["datum", "search"]);
+    // As `Steps::search` has it.
+    if text.contains(['=', '<', '>']) {
+        words.push(REST.into());
+    }
+    words.push(written(&text.replace(char::is_control, " ")));
+    words.push("--all".into());
+    words
+}
+
 /// Refuses a name in the form that only the names of DNA have, for whatever it is given to (store#R1279).
 pub fn can_be_given(name: &str) -> Result<(), Stop> {
     match is_reserved(name) {
@@ -106,6 +119,11 @@ impl<'a> Names<'a> {
     pub fn of_all(self) -> Self {
         let is_of_all = self.view.is_none();
         Names { is_of_all, ..self }
+    }
+
+    /// The same store as a whole, whatever view is in use.
+    pub fn of_whole_store(&self) -> Self {
+        Names::new(self.client, None).of_all()
     }
 
     /// The same store, with this view in use.
@@ -213,14 +231,6 @@ impl<'a> Names<'a> {
         }
     }
 
-    /// What a text stands for where only a role does: a word of DNA by its plain name, or else a datum (store#K74).
-    pub fn role(&self, text: &str) -> Result<String, Stop> {
-        match is_a_word(&text.replace('-', "_")) {
-            true => Ok(text.replace('-', "_")),
-            false => self.datum(text),
-        }
-    }
-
     /// The word that a text is when letter case is not regarded, and is not as it is typed. Words are written small.
     pub fn word_in_any_case(&self, text: &str) -> Result<Option<String>, Stop> {
         let small = caseless(text);
@@ -311,7 +321,7 @@ impl<'a> Names<'a> {
 
     /// The same, with the name of the word that the text was once.
     fn none_but(&self, text: &str, new: Option<&str>) -> Stop {
-        let mut message = format!("{text:?} is no identity, no word of DNA, no alias, and no name of a datum");
+        let mut message = format!("{text:?} does not exist");
         if let Some(new) = new {
             message += &format!(". The word {text:?} is now {new:?}");
         }
@@ -321,6 +331,7 @@ impl<'a> Names<'a> {
                 view.clone(),
                 self.names_something_removed(text).unwrap_or(false),
             ),
+            None if self.is_of_all && has_word(text) => Told::Commands(vec![search_all(text)], None),
             _ => Told::Recent,
         };
         Stop::offered(json!({ "cause": "not-named", "message": message }), next)
@@ -584,21 +595,15 @@ impl<'a> Names<'a> {
     /// The refusal for what is not in the view in use, with the views that have it.
     pub fn elsewhere(&self, text: &str, found: &[String]) -> Result<Stop, Stop> {
         let mut each = vec![];
-        let mut said = vec![];
+        let mut rows = vec![];
         for id in found.iter().take(MOST_OFFERED) {
             let views = self.views_having(id)?;
-            said.push(match views.is_empty() {
-                true => format!("{id}, which is in no view"),
-                false => format!("{id} in {}", views.join(", ")),
-            });
+            rows.push(json!({ "datum": id, "views": views }));
             each.push((id.clone(), views));
         }
-        let message = format!(
-            "{text:?} is not in the view {} that is in use. It leads to {}",
-            self.view()?,
-            said.join("; ")
-        );
-        let refused = json!({ "cause": "not-in-view", "message": message, "found": found });
+        let entry = self.entry()?;
+        let message = format!("{text:?} does not exist in {}", called(&entry).unwrap_or(self.view()?));
+        let refused = json!({ "cause": "not-in-view", "message": message, "found": rows });
         Ok(Stop::offered(refused, Told::Elsewhere(text.into(), each)))
     }
 
@@ -920,7 +925,7 @@ impl<'a> Names<'a> {
             let new = renamed::word(text).filter(|_| !is_untold);
             return Err(word_beside::refused(&beside, self, None, self.none_but(text, new)));
         }
-        let message = format!("{text:?} is an alias of {}, which is no field", listed(&other));
+        let message = format!("{text:?} is no field");
         let refused = json!({ "cause": "not-named", "message": message });
         Err(Stop::offered(refused, Told::Datums(other, self.view.clone())))
     }
@@ -994,8 +999,7 @@ impl<'a> Names<'a> {
     }
 
     pub fn not_a_person(word: &str) -> Stop {
-        let message =
-            format!("{word} is a word of DNA itself, and no person. Use another name, or the identity of the person");
+        let message = format!("{word} is a word of DNA itself. Use another name, or the identity of the one you mean");
         Stop::refused("not-a-person", message)
     }
 

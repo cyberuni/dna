@@ -683,7 +683,11 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
     }
 
     let many = added.len().max(moved.len());
-    let coming_in = here.coming_in(&memberships, source, list)?;
+    // Only what goes first has to be before those.
+    let coming_in = match spot {
+        Spot::First => here.coming_in(&memberships, source, list)?,
+        _ => vec![],
+    };
     let placing = placing(here, list, spot, many, &[&removed[..], &moved].concat(), &coming_in)?;
     let renumbered: Vec<Id> = placing.others.iter().map(|(member, _)| member.datum).collect();
     for item in &renumbered {

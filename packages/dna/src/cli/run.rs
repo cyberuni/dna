@@ -631,6 +631,10 @@ fn next_steps(next: Told, words: &[String], store: Option<&str>) -> Vec<String> 
     steps.all()
 }
 
+/// How long the questions that a refusal asks take together at most, before its trials. It is long enough for a busy
+/// machine, because some of them decide how the refusal is worded.
+const ASKED_FOR: Duration = Duration::from_secs(3);
+
 /// How long the trials of one refusal take together at most.
 const TRIED_FOR: Duration = Duration::from_secs(1);
 
@@ -2151,6 +2155,7 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
     out.asks.replace(Some((client.clone(), view.clone().flatten())));
     let done = can_be_used.and_then(|()| done(typed, out, &client, &store, page, input));
     done.map_err(|stop| {
+        let client = for_a_refusal(client.clone(), out);
         let stop = match &typed.what {
             Some(What::Do { .. }) => stop,
             _ => no_point(&client, stop),
@@ -2167,6 +2172,16 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
     })
 }
 
+/// The client that asks for what a refusal tells beside its cause, and for what it offers. A service that stops answering
+/// does not hold the refusal up.
+fn for_a_refusal(client: Client, out: &Out<'_>) -> Client {
+    match out.trial {
+        // It has its own end.
+        Some(_) => client,
+        None => client.on_trial(Trial::within(ASKED_FOR)),
+    }
+}
+
 /// What was not understood, with what is offered as it can be done in this store. The store is only asked, and only when
 /// it is there. A view that `DNA_VIEW` names and nobody made is set aside first, so no offer names it (reach#R583).
 fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<String>>) -> Stop {
@@ -2176,7 +2191,8 @@ fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<Strin
     let store = typed.store.clone().map_or_else(|| usual_place().ok(), Some);
     let client = store
         .filter(|store| store.exists())
-        .and_then(|store| Client::of(&store).ok());
+        .and_then(|store| Client::of(&store).ok())
+        .map(|client| for_a_refusal(client, out));
     let wrong = client.as_ref().filter(|_| !out.names_a_view());
     let wrong = wrong.and_then(Setting::if_wrong);
     let set = setting::named();

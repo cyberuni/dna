@@ -146,8 +146,11 @@ fn does(client: &Client, what: Option<&What>, names_a_view: bool, named: &str) -
             what: Some(DatumDo::Remove(remove)),
             ..
         }) if !names_a_view
-            && is_identity(remove.datum())
-            && matches!(view_of(&Names::new(client, None), remove.datum()), Ok(Some(_))) =>
+            && remove.datum().is_some_and(is_identity)
+            && matches!(
+                view_of(&Names::new(client, None), remove.datum().unwrap_or_default()),
+                Ok(Some(_))
+            ) =>
         {
             Use::Told
         }

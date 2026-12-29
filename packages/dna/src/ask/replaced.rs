@@ -27,7 +27,8 @@ pub(crate) struct Taken {
     far: Id,
     /// The nearest of its chain that began a line of values (R1019).
     pub begins: Option<Id>,
-    /// The nearest of its chain that was added beside something, that something removes, and that something follows.
+    /// The nearest of its chain that was added beside something, that something removes, and that something follows. What follows
+    /// one that replaced it can follow it too (R1344).
     pub beside: Option<Id>,
     pub removed: Option<Id>,
     pub followed: Option<Id>,
@@ -171,7 +172,10 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             begins: nearest(begins, old.and_then(|old| old.begins)),
             beside: nearest(datum.one(v::ADDED_BESIDE).is_some(), old.and_then(|old| old.beside)),
             removed: nearest(self.has_role(id, v::REMOVES)?, old.and_then(|old| old.removed)),
-            followed: nearest(self.has_role(id, v::FOLLOWS)?, old.and_then(|old| old.followed)),
+            followed: nearest(
+                self.has_role(id, v::FOLLOWS)? || self.may_be_followed_over(id)?,
+                old.and_then(|old| old.followed),
+            ),
             following: nearest(datum.one(v::FOLLOWS).is_some(), old.and_then(|old| old.following)),
             forked: nearest(is_fork, old.and_then(|old| old.forked)),
             removes,
@@ -272,7 +276,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     /// Of these datums, of what replaced them, of what replaced that, and so on, those that stand. First these, then those
     /// one step away, and so on. When these are removals of a datum, only what still removes that one is followed.
-    pub(super) fn standing_for(&self, start: Vec<Id>, removed: Option<Id>) -> Result<Vec<Id>, Refusal> {
+    pub(crate) fn standing_for(&self, start: Vec<Id>, removed: Option<Id>) -> Result<Vec<Id>, Refusal> {
         let mut standing = vec![];
         // Some of these can lie on the way that begins at another one.
         let mut nearest: HashMap<Id, usize> = HashMap::new();

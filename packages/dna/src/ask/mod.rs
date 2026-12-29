@@ -10,6 +10,7 @@ mod left;
 mod line;
 pub mod moment;
 pub mod newest;
+mod passed_over;
 mod reader;
 mod removed;
 mod replaced;
@@ -231,6 +232,9 @@ pub trait Network {
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal>;
     /// The recording of a datum. A recording is its own. The starting vocabulary has none.
     fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal>;
+    /// The recordings by one of these, the newest first, before one, each with the first datum that it recorded. Gives fewer
+    /// than `most` only when there are no more.
+    fn recordings_by(&self, by: &[Id], before: Option<Id>, most: usize) -> Result<Vec<(Recording, Id)>, Refusal>;
     /// The newest recording, or `None` in a new store.
     fn last(&self) -> Result<Option<Recording>, Refusal>;
     /// The newest recording made at or before a time.

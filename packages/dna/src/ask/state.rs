@@ -700,6 +700,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             }
         }
         let taken = self.taken(named)?;
+        let follows = self.with_passed_over(&taken.follows)?;
         let line = self.line_of_values(named)?;
         let later = self.came_from(named, false)?;
         // What overtook a plan for the named value is there from its start on in the place of that plan.
@@ -793,7 +794,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 let took_nothing = current.contains(&named) && other.started(now);
                 let came_later = !took_nothing && (later.contains(&id) || is_plan);
                 let mut is_related = was_ended || taken.source == edit.source && self.ends(&place, &old)?;
-                for one in taken.follows.iter() {
+                for one in &follows {
                     is_related = is_related || self.has_replaced(id, *one)?;
                 }
                 let is_there = current.contains(&id) || !other.started(now);
@@ -823,7 +824,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 if !seen.insert(later) || self.span(later, scope)?.is_none_or(|span| span.starts <= starts) {
                     continue;
                 }
-                for before in self.taken(later)?.follows.iter() {
+                for before in &self.with_passed_over(&self.taken(later)?.follows)? {
                     if self.held(*before)?.one(v::FIELD) == Some(edit.field) && !beside.contains(before) {
                         stated.follow(*before);
                         // What stands for it now, when it was corrected.
@@ -858,6 +859,19 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         }
         stated.follows.retain(|one| *one != edit.named);
         Ok(stated)
+    }
+
+    /// The facts that the answer about a field gives, or adds up. None when it cannot be read there.
+    pub(crate) fn facts_that_hold(&self, thing: Id, field: Id, scope: Option<Id>) -> Result<Vec<Id>, Refusal> {
+        let state = match self.field_in(thing, field, scope) {
+            Err(Refusal::NotOnTimeline { .. }) => return Ok(vec![]),
+            state => state?,
+        };
+        let mut all = state.summed;
+        if let Reading::Facts(facts) = &state.reading {
+            all.extend(facts.iter().map(|one| one.fact.id));
+        }
+        Ok(all)
     }
 
     pub(crate) fn in_doubt(&self, id: Id, recording: &Recording) -> Result<bool, Refusal> {

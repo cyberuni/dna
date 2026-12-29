@@ -1485,6 +1485,32 @@ fn a_story_is_named_whose_datum_is_older_than_very_many_of_others() {
     });
 }
 
+/// R1069, R1330: who recorded a thing says so in every scope, so a story is named in which the other parts fit. Whoever
+/// recorded only the fact there did not record the thing.
+#[test]
+fn a_story_is_named_in_a_search_for_what_somebody_recorded() {
+    in_two_views(|world, _, store, _| {
+        let [me, them] = [world.people[0], world.people[1]];
+        let zeta = NewDatum::fact(world.things[0], world.fields[0]).with("zeta");
+        let capture = Capture {
+            datums: vec![zeta.link(v::CLAIMED_IN, world.stories[0])],
+            by: Some(them.into()),
+            view: Some(world.view),
+            ..Default::default()
+        };
+        store.capture(&capture, NOW).unwrap();
+        for (by, also_in) in [(me, vec![world.stories[0]]), (them, vec![])] {
+            let asked = Asked {
+                words: Some("zeta"),
+                facts: vec![(v::BY, Is::Datum(by))],
+                ..Default::default()
+            };
+            let (found, ..) = searched(store, &Settings::of(world.view, NOW), &asked, Limits::default());
+            assert_eq!((found[0].count, &found[0].also_in), (0, &also_in), "{by:?}");
+        }
+    });
+}
+
 /// Nothing in a search may need more room for each step of a chain, or a service would stop.
 #[test]
 fn a_remark_at_the_end_of_a_long_chain_tells_of_its_thing() {

@@ -334,7 +334,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         for id in self.what_tells_of(thing, usize::MAX)?.unwrap_or_default() {
             let datum = self.held(id)?;
             for (part, its) in parts.iter().zip(&mut each) {
-                if may_fit(part, &datum) {
+                // Who recorded a thing is told by the thing itself (R1330).
+                let is_who = asks_who(part).is_some() && is_for_itself(&datum);
+                if is_who || may_fit(part, &datum) {
                     its.push(id);
                 }
             }

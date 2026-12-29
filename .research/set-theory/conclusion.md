@@ -90,7 +90,7 @@ another in one step. F4 is the only hole that a person would meet.
 `include` is not another word for `add`. What is on an included list, or in an included view, comes along. `exclude` is not the undo of
 `include` either. It is a standing "not this one", so what somebody records about Tom later does not bring him back, and the answer says so (run).
 
-**No command for union, intersection or difference is missing.** No issue, playbook or decision has a person who needed one. "Is Milk on this
+**Nobody has asked for a command for union, intersection or difference.** That is no proof that none is needed. The study looked only inside this repository, and the owner said on 2026-12-29 that this can be a bias. Whoever settles it has to start from what people do, outside of DNA. No issue, playbook or decision has a person who needed one. "Is Milk on this
 list" is answered by `datum show Milk`, which names the lists that an item is on (run). "All of both lists, which stay two" is a view that includes both. "On both lists"
 and "in this story or that one" have no short form, and nobody has asked. If somebody does, a condition of
 `datum search` fits better than a verb.
@@ -144,7 +144,7 @@ is left to the build.
 
 - **High:** F1 to F5, which were run on the program, and F1 to F3 also read in its code.
 - **High:** the laws of an equivalence and of a union. They are textbook.
-- **Medium:** that nobody needs a command for union or intersection. The search was in the issues, the playbooks and the decisions of this repository. DNA is young, so silence proves little.
+- **Low:** that nobody needs a command for union or intersection. The search was in the issues, the playbooks and the decisions of this repository. DNA is young, so silence proves little.
 - **Low:** the costs.
 
 ## Strongest support

@@ -7,3 +7,5 @@
 - Conclusion changed materially: n/a (first version). It says that one paragraph of D302 is wrong about the program.
 - Triggered by: E01 to E11, C1 to C9.
 - Not done: no random test was written, and no spec, decision or code was changed.
+
+The owner doubted on 2026-12-29 that no command for union, intersection or difference is missing, because the search was only within DNA. The conclusion now says that nobody has asked, with low confidence.

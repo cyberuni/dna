@@ -282,8 +282,7 @@ pub fn found<N: Network + ?Sized>(
     }
     let mut fits = vec![];
     for fit in &found.fits {
-        let told = reader.told(fit.datum, old, scope, || Ok(false))?;
-        let stands = fit.alias.is_none() || told.is_some();
+        let stands = fit.alias.is_none() || reader.stands_as_itself(fit.datum, old, scope)?;
         let mut shown = match stands {
             true => captured(fit.datum)?,
             false => {

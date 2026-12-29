@@ -26,7 +26,7 @@ pub struct Said {
     pub corrected: bool,
     /// Something removed it (R1032). Only a question for what was corrected too gives such a datum.
     pub removed: bool,
-    /// The text does not stand as itself, so only the alias is told (R1390).
+    /// The text does not stand, so only the alias is told (R1390).
     pub only_as_alias: bool,
 }
 
@@ -375,8 +375,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         self.told(id, Old::of(corrected_too), scope, || Ok(true))
     }
 
-    /// How a text is told (R1390): as itself where it stands, and else only as an alias, where it is one. The search and the
-    /// question for words both ask this. `can_be_alias` is asked first, when it does not stand.
+    /// How a text is told (R1390): as itself where it stands, and else only as an alias, where it is one. `can_be_alias` is asked first, when it does not stand.
     pub fn told(
         &self,
         id: Id,
@@ -389,15 +388,29 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         }
         let is_alias =
             can_be_alias()? && !self.held(id)?.is_gone() && !self.connections_of(id, old != Old::Not)?.is_empty();
-        Ok(is_alias.then_some(Said {
+        if !is_alias {
+            return Ok(None);
+        }
+        let stands = self.stands_as_itself(id, old, scope)?;
+        let corrected = stands && self.is_corrected(id)?;
+        Ok(Some(Said {
             datum: id,
-            corrected: false,
-            removed: false,
-            only_as_alias: true,
+            corrected,
+            removed: stands && !corrected && self.is_removed(id, scope, self.at(scope)?)?,
+            only_as_alias: !stands,
         }))
     }
 
-    /// The text where it stands. `None` where it does not.
+    /// Whether everything is told of a text, and not only the alias. Neither its scope nor its time matters for that.
+    pub fn stands_as_itself(&self, id: Id, old: Old, scope: Option<Id>) -> Result<bool, Refusal> {
+        Ok(self.is_given(id)?
+            && (old != Old::Not
+                || !self.is_corrected(id)?
+                    && !self.is_removed(id, scope, self.at(scope)?)?
+                    && !self.is_gone_along(id, &[])?))
+    }
+
+    /// The text where it is a match for what it says itself. `None` where it is none.
     fn as_itself(&self, id: Id, old: Old, scope: Option<Id>) -> Result<Option<Said>, Refusal> {
         if !self.is_given(id)? {
             return Ok(None);

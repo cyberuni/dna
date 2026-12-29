@@ -884,6 +884,14 @@ impl Quoted {
     }
 }
 
+/// What a text belongs to.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Of {
+    NoStory,
+    TheStory,
+    AnotherStory,
+}
+
 /// One case of the table below.
 #[derive(Clone, Copy, Debug)]
 struct Case {
@@ -896,7 +904,8 @@ struct Case {
     by_named: bool,
     /// Whether one whom the question names connected it as an alias. `None` when nobody did.
     connected_by_named: Option<bool>,
-    is_of_story: bool,
+    /// The text belongs to no story, to the one that is asked about, or to another one.
+    of: Of,
     /// The question names one person, takes in what no longer holds, or asks for a story.
     names_one: bool,
     old_too: bool,
@@ -906,7 +915,7 @@ struct Case {
 impl Case {
     fn all() -> Vec<Case> {
         let mut all = vec![];
-        for at in 0..256 {
+        for at in 0..64 {
             let bit = |place: usize| at >> place & 1 == 1;
             for (became, became_there) in [
                 (None, true),
@@ -915,7 +924,10 @@ impl Case {
                 (Some("removes"), true),
                 (Some("removes"), false),
             ] {
-                for connected_by_named in [None, Some(true), Some(false)] {
+                for (connected_by_named, of) in [None, Some(true), Some(false)]
+                    .into_iter()
+                    .flat_map(|by| [Of::NoStory, Of::TheStory, Of::AnotherStory].map(|of| (by, of)))
+                {
                     all.push(Case {
                         is_fact: bit(0),
                         is_seen: bit(1),
@@ -923,36 +935,34 @@ impl Case {
                         became_there,
                         by_named: bit(2),
                         connected_by_named,
-                        is_of_story: bit(3),
-                        names_one: bit(4),
-                        old_too: bit(5),
-                        asks_story: bit(6),
+                        of,
+                        names_one: bit(3),
+                        old_too: bit(4),
+                        asks_story: bit(5),
                     });
                 }
             }
         }
-        // The last bit is not used, so that each case is there twice.
-        all.truncate(all.len() / 2);
         all
     }
 
     /// What does not depend on the question. One store is made for each of these.
     fn world(&self) -> String {
         let one = (self.is_fact, self.is_seen, self.became, self.became_there);
-        format!(
-            "{one:?} {:?}",
-            (self.by_named, self.connected_by_named, self.is_of_story)
-        )
+        format!("{one:?} {:?}", (self.by_named, self.connected_by_named, self.of))
     }
 
     /// The rule of R1390, as it is written.
     fn stands(&self) -> bool {
         // What was corrected or removed in `talk` is in it for a question about the past (store#R1202).
         let is_seen = self.is_seen || self.old_too && self.became.is_some() && !self.became_there;
-        is_seen
-            && (self.became.is_none() || self.old_too)
-            && self.is_of_story == self.asks_story
-            && (!self.names_one || self.by_named)
+        is_seen && (self.became.is_none() || self.old_too) && (!self.names_one || self.by_named)
+    }
+
+    /// Whether it is a match for what it says itself. That goes by the scope as well.
+    fn is_match(&self) -> bool {
+        let of = if self.asks_story { Of::TheStory } else { Of::NoStory };
+        self.stands() && self.of == of
     }
 
     fn is_told_as_alias(&self) -> bool {
@@ -976,8 +986,11 @@ fn world_of(case: Case) -> (Quoted, String, Option<String>, Option<String>, Stri
     if case.is_fact {
         connects = json!({ "subject": about, "field": quoted.things[2] });
     }
-    if case.is_of_story {
-        connects["claimed_in"] = story.as_str().into();
+    let another = quoted.here(json!([{ "content": "another story" }])).remove(0);
+    match case.of {
+        Of::NoStory => {}
+        Of::TheStory => connects["claimed_in"] = story.as_str().into(),
+        Of::AnotherStory => connects["claimed_in"] = another.as_str().into(),
     }
     let by = if case.by_named { &me } else { &sam };
     let text = json!([{ "content": "zeta", "connects": connects }]);
@@ -1017,13 +1030,14 @@ fn a_text_is_told_as_itself_where_it_stands_and_else_only_as_an_alias() {
         if case.names_one {
             asked["only"] = json!([quoted.me]);
         }
-        let (stands, is_alias) = (case.stands(), case.is_told_as_alias());
-        seen[if stands { 0 } else { 1 + usize::from(is_alias) }] += 1;
+        let (stands, is_match, is_alias) = (case.stands(), case.is_match(), case.is_told_as_alias());
+        let is_told = is_match || is_alias;
+        seen[if !is_told { 0 } else { 1 + usize::from(stands) }] += 1;
 
         let words = json!({ "do": "words", "words": "zeta", "corrected_too": case.old_too, "asked": asked });
         let told = quoted.asked(&words);
         let datums = told["answers"][0]["datums"].as_array().unwrap();
-        assert_eq!(datums.len(), usize::from(stands || is_alias), "{case:?} {told}");
+        assert_eq!(datums.len(), usize::from(is_told), "{case:?} {told}");
         let leads: Vec<&Value> = datums
             .iter()
             .filter_map(|one| one["leads_to"].as_array())
@@ -1032,7 +1046,7 @@ fn a_text_is_told_as_itself_where_it_stands_and_else_only_as_an_alias() {
             .collect();
         assert_eq!(leads.len(), usize::from(is_alias), "{case:?} {told}");
         assert!(leads.iter().all(|lead| lead["listed"] == true), "{case:?} {told}");
-        if stands {
+        if stands && is_told {
             let one = &datums[0];
             assert!(
                 one["recording"]["by"].is_string() && one.get("only_as_alias").is_none(),
@@ -1046,7 +1060,7 @@ fn a_text_is_told_as_itself_where_it_stands_and_else_only_as_an_alias() {
             );
             assert_eq!(
                 one["connects"] == json!({}),
-                !case.is_fact && !case.is_of_story,
+                !case.is_fact && case.of == Of::NoStory,
                 "{case:?}"
             );
         } else if is_alias {
@@ -1099,21 +1113,73 @@ fn a_text_is_told_as_itself_where_it_stands_and_else_only_as_an_alias() {
             assert_eq!(is_none, !stands, "{case:?} {nothing_else}");
         }
         // The text of a thing counts in a story too, when it belongs to none (R1064).
-        let itself = Case {
-            asks_story: false,
-            ..case
-        };
-        let counts = stands || !case.is_fact && !case.is_of_story && itself.stands();
+        let counts = is_match || stands && !case.is_fact && case.of == Of::NoStory;
         assert_eq!(
             fits.iter().any(|(_, fit)| fit.get("alias").is_none()),
             counts,
             "{case:?} {told}"
         );
+        assert!(stands || !told.to_string().contains("another story"), "{case:?} {told}");
+        // A name that belongs to no story is not read in one.
+        if !fits.is_empty() && !case.asks_story {
+            let name = if stands { "a hidden name" } else { "zeta" };
+            assert_eq!(told["names"][&*id], name, "{case:?} {told}");
+        }
     }
     assert!(
         seen.iter().all(|times| *times > 50),
-        "each of the three is there: {seen:?}"
+        "not told, only as an alias, and as itself: {seen:?}"
     );
+}
+
+/// ask#R1390, R239: a thing of Sam is given for what Me said of it, and beside that as the text of an alias.
+#[test]
+fn a_thing_that_is_told_both_ways_is_called_by_its_name() {
+    let mut quoted = Quoted::new();
+    let (me, sam, homer) = (quoted.me.clone(), quoted.sam.clone(), quoted.things[0].clone());
+    let made = json!([
+        { "key": "text", "content": "zeta" },
+        { "content": "its name", "connects": { "subject": "#text", "field": "dna:name" } },
+    ]);
+    let text = quoted.capture(&sam, "talk", made, None).remove(0);
+    let field = quoted.things[2].clone();
+    quoted.here(json!([
+        { "connects": { "alias": text, "of": homer } },
+        { "content": "zeta too", "connects": { "subject": text, "field": field } },
+    ]));
+    let told = quoted.asked(&json!({ "do": "search", "words": "zeta", "asked": { "only": [me] } }));
+    let things = told["answers"][0]["datums"].as_array().unwrap();
+    let of = |id: &str| things.iter().find(|one| one["id"] == *id).unwrap();
+    assert_eq!(things.len(), 2, "{told}");
+    assert_eq!(of(&homer)["fits"][0]["only_as_alias"], true, "{told}");
+    assert_eq!(of(&text)["recording"]["by"], sam, "{told}");
+    assert_eq!(told["names"][&text], "its name", "{told}");
+}
+
+/// ask#R1390: a story is no reason to tell less of a label. Its thing is found in the story by a fact that is claimed there.
+#[test]
+fn a_search_in_a_story_tells_a_label_in_one_way() {
+    let mut quoted = Quoted::new();
+    let (homer, field) = (quoted.things[0].clone(), quoted.things[2].clone());
+    let story = quoted.here(json!([{ "content": "a story" }])).remove(0);
+    let label = quoted
+        .here(json!([
+            { "key": "label", "content": "zeta" },
+            { "connects": { "alias": "#label", "of": homer } },
+            { "content": "poet", "connects": { "subject": "#label", "field": field, "claimed_in": story } },
+        ]))
+        .remove(0);
+    let told = quoted.asked(&json!({ "do": "search", "words": "zeta", "asked": { "scopes": [story] } }));
+    let things = told["answers"][0]["datums"].as_array().unwrap();
+    assert_eq!(things.len(), 2, "{told}");
+    for thing in things {
+        let fit = &thing["fits"][0];
+        assert_eq!(fit["id"], label, "{told}");
+        assert!(
+            fit.get("only_as_alias").is_none() && fit["recording"]["by"].is_string(),
+            "{told}"
+        );
+    }
 }
 
 /// How many histories the random test looks at.
@@ -1141,6 +1207,65 @@ proptest! {
             for one in &hidden[usize::from(question["history_too"] == true)] {
                 prop_assert!(!said.contains(&format!("\"{one}\"")), "{}: {} {}", question, one, answer);
             }
+        }
+    }
+
+    /// ask#R1390, R239: the things that a search counts are those that the question for words lists, whoever is named.
+    #[test]
+    fn a_search_counts_what_the_words_list(
+        steps in prop::collection::vec((0usize..8, 0usize..50, 0usize..50, any::<bool>()), 1..30),
+    ) {
+        let mut quoted = Quoted::new();
+        let (me, sam) = (quoted.me.clone(), quoted.sam.clone());
+        let (targets, field) = (quoted.things[..2].to_vec(), quoted.things[2].clone());
+        let (mut texts, mut others): (Vec<String>, Vec<String>) = (vec![], vec![]);
+        for (at, (what, one, other, is_mine)) in steps.into_iter().enumerate() {
+            let by = if is_mine { &me } else { &sam };
+            let known = (!texts.is_empty()).then(|| texts[one % texts.len()].clone());
+            let target = targets[other % 2].clone();
+            let of = |text: &str| json!({ "connects": { "alias": text, "of": target } });
+            let datums = match (what, known) {
+                (0, _) | (2.., None) => json!([{ "content": format!("zeta {at}") }]),
+                (1, _) => json!([{ "key": "label", "content": format!("zeta {at}") }, of("#label")]),
+                (2 | 3, Some(known)) => json!([of(&known)]),
+                (4, Some(known)) => json!([{ "content": "poet", "connects": { "subject": known, "field": field } }]),
+                (5, Some(known)) => json!([{ "content": format!("omega {at}"), "connects": { "replaces": known } }]),
+                (6, Some(known)) => json!([{ "connects": { "removes": known } }]),
+                (_, Some(_)) if others.is_empty() => continue,
+                (_, Some(_)) => {
+                    let gone: &String = &others[one % others.len()];
+                    json!([{ "connects": { "withdraws": gone } }])
+                }
+            };
+            let asked = json!({ "do": "capture", "by": by, "view": "talk", "datums": datums });
+            // A text that was corrected cannot be corrected again.
+            let Ok(told) = quoted.both.try_ask(&asked) else { continue };
+            let made: Vec<String> = told["ids"].as_array().unwrap().iter().map(|id| text(id).to_owned()).collect();
+            if datums[0]["content"].as_str().is_some_and(|said| said.starts_with("zeta")) {
+                texts.push(made[0].clone());
+                others.extend(made.get(1).cloned());
+            } else if what < 5 {
+                others.extend(made);
+            }
+        }
+        for only in [vec![], vec![me.clone()], vec![sam.clone()]] {
+            let asked = if only.is_empty() { json!({}) } else { json!({ "only": only }) };
+            let found = quoted.asked(&json!({ "do": "search", "words": "zeta", "most": 100, "asked": asked }));
+            let answer = &found["answers"][0];
+            let searched: BTreeSet<&str> = answer["datums"].as_array().unwrap().iter().map(|one| text(&one["id"])).collect();
+            prop_assert_eq!(&answer["count"], &json!(searched.len()));
+            let told = quoted.asked(&json!({ "do": "words", "words": "zeta", "asked": asked }));
+            let mut listed = vec![];
+            for one in told["answers"][0]["datums"].as_array().unwrap() {
+                match one["leads_to"].as_array() {
+                    Some(leads) => listed.extend(leads.iter().filter(|lead| lead["listed"] == true).map(|lead| text(&lead["datum"]))),
+                    None => listed.push(text(&one["id"])),
+                }
+            }
+            let count = listed.len();
+            let listed: BTreeSet<&str> = listed.into_iter().collect();
+            prop_assert_eq!(count, listed.len(), "each once: {}", told);
+            prop_assert_eq!(&searched, &listed, "{:?} {} {}", only, found, told);
         }
     }
 }

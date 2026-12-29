@@ -544,13 +544,12 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
 
     /// Whether a text is told as itself in a scope, and not only as an alias (R1390).
     fn stands_as_itself(&self, datum: &Datum, scope: Option<Id>) -> bool {
-        let scopes = self.reader.scopes_of(datum.id).unwrap();
-        let is_about = scope.map_or(scopes.is_empty(), |scope| scopes.contains(&scope))
-            || (datum.is_correction() || datum.is_removal()) && !datum.is_fact();
-        let is_gone = || self.reader.is_gone_along(datum.id, &[]).unwrap();
-        self.reader.is_given(datum.id).unwrap()
-            && is_about
-            && (self.asked.history_too || self.stands(datum.id, scope) && !is_gone())
+        let is_gone = || {
+            self.is_gone(datum.id)
+                || !self.reader.what_removed(datum.id, scope).unwrap().is_empty()
+                || self.reader.is_gone_along(datum.id, &[]).unwrap()
+        };
+        self.reader.is_given(datum.id).unwrap() && (self.asked.history_too || !is_gone())
     }
 
     /// What a datum tells of by what it says itself, when it counts in a scope.

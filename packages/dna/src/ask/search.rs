@@ -753,11 +753,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut told = vec![];
         // Of a text that does not stand as itself only the alias is told, so nothing but its words fits.
         let old = if work.history { Old::All } else { Old::Not };
-        let stands = || -> Result<bool, Refusal> {
-            let told = self.told(id, old, work.scope, || Ok(false))?;
-            Ok(told.is_some())
-        };
-        if matches!(part, Part::Word(..) | Part::Alias(_)) || matches!(part, Part::Kept(_)) && stands()? {
+        if matches!(part, Part::Word(..) | Part::Alias(_))
+            || matches!(part, Part::Kept(_)) && self.stands_as_itself(id, old, work.scope)?
+        {
             self.tells_as_alias(&datum, &mut told)?;
         }
         if !matches!(part, Part::Alias(_)) && self.is_given(id)? {

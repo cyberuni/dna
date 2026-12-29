@@ -1022,6 +1022,8 @@ The commands need the service to compare without case, and programs stay exact u
 
 Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): One rule for how a text is told in place of a case for each reason (U1, U2, N1). It stands before R1005, which had the case of a text that is not seen. The form is the agent's choice. Added.
 
+Review of 6e19c902 and the decision of the coordinating agent, 2026-12-29 (decisions#D301): P1: a label and its connection have one recording, so what is told of the connection is said. P2: a scope and a time were reasons not to stand, and a search told one label in two ways in a story. P3: with corrected datums an alias that was withdrawn counts too. Updated: text.
+
 ## R1005
 
 A search for an alias gave the text of the alias and not the datum (decisions#D146). The answer is added to, so that programs that read it go on. Added.
@@ -1037,6 +1039,8 @@ What a text is stays as it was recorded, 2026-12-29 (decisions#D301): the owner 
 Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: a text of another view was given whole where it is only an alias. T4: a label of which something is said was no match of itself, and a search gave it. T6: a fact is never only an alias. T9: who recorded the text decided under `only`, and in a search who connected it. How it is told is the agent's choice. Updated: text.
 
 Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): U1 to U3: R1390 has the rule, and this links to it. Updated: text.
+
+Review of 6e19c902 and the decision of the coordinating agent, 2026-12-29 (decisions#D301): P2, and the rest of T4: which facts make a label a match of itself. Updated: text.
 
 ## R1009
 

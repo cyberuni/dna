@@ -486,7 +486,7 @@ export interface Said extends Datum {
 	/**
 	 * Given when the match is an alias or a name of datums, or has aliases that hold the words: each such datum, those
 	 * aliases, and `listed`, which is true on one match of that datum. The aliases are given where `listed` is true.
-	 * A text that is only an alias connects nothing.
+	 * A text that was recorded together with its alias is only an alias. Any other text is also of itself.
 	 */
 	leads_to?: { datum: Id; aliases: string[]; listed: boolean }[]
 	corrected: boolean

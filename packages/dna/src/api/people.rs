@@ -8,8 +8,8 @@ use super::{
 };
 use crate::{
     ask::{
-        moment, newest::is_a_part, said_by_view, words::caseless, Including, Reader, Refusal, Settings, Toward, Turn,
-        Words,
+        moment, newest::is_only_an_alias, said_by_view, words::caseless, Including, Reader, Refusal, Settings, Toward,
+        Turn, Words,
     },
     capture::{
         is_removed_view, views_there, Capture, CaptureRefusal, ChangeRefusal, ChangeView, Changing, NewDatum, NewView,
@@ -233,7 +233,7 @@ pub(super) fn things_saying(
                 continue;
             }
             // A text that was recorded only for an alias is no thing, and neither is a view here.
-            if !is_a_part(store, datum.id)?
+            if !is_only_an_alias(store, &datum)?
                 && !crate::capture::is_view(store, datum.id)?
                 && whole.stands(datum.id)?
                 && !whole.is_away(datum.id)?

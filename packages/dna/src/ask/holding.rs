@@ -3,7 +3,7 @@
 use super::{newest::is_only_an_alias, Aliased, Reader, Reading, Refusal, Toward, Words};
 use crate::datum::{vocabulary as v, Content, Id};
 use std::{
-    collections::{BTreeSet, HashMap},
+    collections::{BTreeSet, HashMap, HashSet},
     rc::Rc,
 };
 
@@ -99,6 +99,9 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         most: usize,
         mut wanted: impl FnMut(Said) -> Result<bool, Refusal>,
     ) -> Result<SaidPart, Refusal> {
+        if corrected_too {
+            self.for_history();
+        }
         let mut part = SaidPart {
             scope,
             matches: vec![],
@@ -121,8 +124,9 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             let proposed = self.network.holding(words, taken, way, at_once)?;
             let is_end = proposed.len() < at_once;
             taken = proposed.last().map(|one| one.datum).or(taken);
-            let mut proposed = proposed.into_iter().peekable();
-            while let Some(Proposed { datum: id, certain }) = proposed.next() {
+            // Which of the next ones are aliases, once that is asked of one that is not seen itself.
+            let mut aliases = (0, HashSet::new());
+            for (at, Proposed { datum: id, certain }) in proposed.iter().copied().enumerate() {
                 if id > self.cut {
                     return Ok(part);
                 }
@@ -135,7 +139,17 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                 if holds {
                     // Whatever follows a part that is full only shows that there is more.
                     let is_full = part.matches.len() == most;
-                    let said = self.says(id, corrected_too, scope)?;
+                    let is_given = self.is_given(id)? || {
+                        if at >= aliases.0 {
+                            let next = &proposed[at..proposed.len().min(at + AT_ONCE)];
+                            aliases = (at + next.len(), self.network.aliases_among(next)?);
+                        }
+                        aliases.1.contains(&id) && self.is_given_as_alias(id, corrected_too)?
+                    };
+                    let said = match is_given {
+                        true => self.says_as_given(id, corrected_too, scope)?,
+                        false => None,
+                    };
                     match said.map(|said| wanted(said).map(|is| is.then_some(said))).transpose()? {
                         Some(Some(_)) if is_full => {
                             part.next = last;
@@ -145,7 +159,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                         _ => others += 1,
                     }
                     if others == LOOKED_AT {
-                        let left = match proposed.peek() {
+                        let left = match proposed.get(at + 1) {
                             Some(left) => Some(*left),
                             None if is_end => None,
                             None => self.network.holding(words, Some(id), way, 1)?.first().copied(),
@@ -232,15 +246,16 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         })
     }
 
-    /// Whether a text is given where it is not seen itself, because it is an alias there of what is not removed (R1005).
-    fn is_given_as_alias(&self, id: Id) -> Result<bool, Refusal> {
+    /// Whether a text is given where it is not seen itself, because it is an alias there of what is not
+    /// removed, or of anything when the question asks for that too (R1005).
+    fn is_given_as_alias(&self, id: Id, removed_too: bool) -> Result<bool, Refusal> {
         if !self.has_role(id, v::ALIAS)? || !self.is_wanted(id)? {
             return Ok(false);
         }
         for connection in self.attached(id, v::ALIAS)? {
             if self.leads_somewhere(connection)? {
                 for of in self.held(connection)?.all(v::OF) {
-                    if !self.is_away(of)? {
+                    if removed_too || !self.is_away(of)? {
                         return Ok(true);
                     }
                 }
@@ -334,9 +349,14 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         if corrected_too {
             self.for_history();
         }
-        if !self.is_given(id)? && !self.is_given_as_alias(id)? {
+        if !self.is_given(id)? && !self.is_given_as_alias(id, corrected_too)? {
             return Ok(None);
         }
+        self.says_as_given(id, corrected_too, scope)
+    }
+
+    /// The same of one that the question gives.
+    fn says_as_given(&self, id: Id, corrected_too: bool, scope: Option<Id>) -> Result<Option<Said>, Refusal> {
         let corrected = self.is_corrected(id)?;
         if (corrected && !corrected_too) || !self.is_about(id, scope)? {
             return Ok(None);

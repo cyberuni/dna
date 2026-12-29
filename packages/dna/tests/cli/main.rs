@@ -19,6 +19,7 @@ mod names;
 mod nothing_lost;
 mod offered;
 mod prefix;
+mod quotes;
 mod recorded;
 mod recorded_by;
 mod removed;

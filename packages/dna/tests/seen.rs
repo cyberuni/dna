@@ -739,7 +739,7 @@ impl Quoted {
         let at = self.secrets.len();
         let texts = self.texts.clone();
         let known = (!texts.is_empty()).then(|| &texts[one % texts.len()]);
-        match (what % 8, known) {
+        match (what % 9, known) {
             // A fact of a secret thing in a secret field, for a secret reason, and worked out from the reason.
             (0, _) => {
                 let made = self.there(
@@ -806,6 +806,18 @@ impl Quoted {
             (4..=6, None) => {
                 let fact = json!({ "subject": self.things[other % 2], "field": self.things[2] });
                 self.here(json!([{ "content": "poet", "connects": fact }]));
+            }
+            // A label and its connection have one recording. The connection is seen here, because Homer is.
+            (8, _) => {
+                let sam = self.sam.clone();
+                let label = json!([
+                    { "key": "label", "content": format!("zeta label{at}") },
+                    { "connects": { "alias": "#label", "of": self.things[other % 2] } },
+                ]);
+                let made = self.capture(&sam, "quotes", label, None);
+                self.secrets.push(made[0].clone());
+                self.texts.push(made[0].clone());
+                self.connections.push(made[1].clone());
             }
             (7, _) if !self.connections.is_empty() => {
                 let gone = self.connections[one % self.connections.len()].clone();
@@ -1182,6 +1194,17 @@ fn a_search_in_a_story_tells_a_label_in_one_way() {
     }
 }
 
+fn take_alias_recordings(value: &mut Value, taken: &mut Vec<Value>) {
+    match value {
+        Value::Array(all) => all.iter_mut().for_each(|one| take_alias_recordings(one, taken)),
+        Value::Object(all) => {
+            taken.extend(all.remove("alias_recording"));
+            all.values_mut().for_each(|one| take_alias_recordings(one, taken));
+        }
+        _ => {}
+    }
+}
+
 /// How many histories the random test looks at.
 fn histories() -> u32 {
     std::env::var("HISTORIES").map_or(40, |all| all.parse().unwrap())
@@ -1194,7 +1217,7 @@ proptest! {
     /// but for the text and the identity of an alias that `aliases` gives there.
     #[test]
     fn a_view_tells_nothing_of_another_but_the_text_of_an_alias(
-        steps in prop::collection::vec((0usize..8, 0usize..50, 0usize..50), 1..14),
+        steps in prop::collection::vec((0usize..9, 0usize..50, 0usize..50), 1..14),
     ) {
         let mut quoted = Quoted::new();
         for step in steps {
@@ -1202,7 +1225,15 @@ proptest! {
         }
         let hidden = [false, true].map(|history_too| quoted.hidden(history_too));
         for question in quoted.questions() {
-            let answer = quoted.asked(&question);
+            let mut answer = quoted.asked(&question);
+            // Who recorded the connection of an alias, when and where is told (R1390), and nothing else is.
+            let mut told = vec![];
+            take_alias_recordings(&mut answer, &mut told);
+            for one in told.iter().flat_map(|by| by.as_object().unwrap().values()) {
+                if let Some(id) = one.as_str() {
+                    answer["names"].as_object_mut().unwrap().remove(id);
+                }
+            }
             let said = answer.to_string();
             for one in &hidden[usize::from(question["history_too"] == true)] {
                 prop_assert!(!said.contains(&format!("\"{one}\"")), "{}: {} {}", question, one, answer);

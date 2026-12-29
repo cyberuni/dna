@@ -296,6 +296,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and 
 
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D294): J273: whether `--cursor` is offered with `--without`. Updated: text.
 
+The commands of 0.2.0, round 3 of the judge, 2026-12-28 (decisions#D294): J280: `--limit all` was offered also where it shows no more. Updated: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.

@@ -106,6 +106,8 @@ The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J270: 
 
 The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D292): J276: run one after another, the offers could give another order than the one that was typed. Updated: text.
 
+The commands of 0.2.0, round 3 of the judge, 2026-12-28 (decisions#D292): J279: offers cannot always give the order that was typed, so the promise is cut, and a place is kept for one item only. Updated: text.
+
 ## R904
 
 Agent's choice, 2026-12-24 (decisions#D123). A card moves between lists, and must not be left in both or in neither.

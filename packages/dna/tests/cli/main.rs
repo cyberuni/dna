@@ -20,6 +20,7 @@ mod nothing_lost;
 mod offered;
 mod prefix;
 mod recorded;
+mod recorded_by;
 mod removed;
 mod renamed;
 mod reviewed;

@@ -20,6 +20,7 @@ mod old_datum;
 mod old_thread;
 #[cfg(test)]
 mod options;
+mod recorded_by;
 mod remove;
 mod run;
 mod search;
@@ -304,6 +305,10 @@ enum DatumDo {
     ///
     /// From now on it is in no search and no list, and no alias leads to it. Nothing is deleted, and its identity still
     /// shows it. To bring it back, remove the removal that the answer names.
+    ///
+    /// With `--recorded-by` it takes back what one person recorded in the view, and what that person changed is as it was.
+    /// What somebody else built on stays. Without `--yes` it removes nothing, and says what it would remove, what stays,
+    /// and what else would change.
     Remove(remove::Remove),
     /// Erase all about a datum for good
     ///

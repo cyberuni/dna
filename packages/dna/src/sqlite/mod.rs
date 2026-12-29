@@ -1206,6 +1206,21 @@ impl Network for Sqlite {
         Ok(found.into_iter().next().map(|(recording, _)| recording))
     }
 
+    fn recordings_by(&self, by: &[Id], before: Option<Id>, most: usize) -> Result<Vec<(Recording, Id)>, Refusal> {
+        let before = before.map_or(i64::MAX, stored);
+        let limit = i64::try_from(most).unwrap_or(i64::MAX);
+        let mut found = vec![];
+        for by in by.iter().collect::<BTreeSet<_>>() {
+            found.extend(self.recordings(
+                "select * from recording where by = ? and id < ? order by id desc limit ?",
+                [stored(*by), before, limit],
+            )?);
+        }
+        found.sort_unstable_by_key(|(recording, _)| std::cmp::Reverse(recording.id));
+        found.truncate(most);
+        Ok(found)
+    }
+
     fn last(&self) -> Result<Option<Recording>, Refusal> {
         let found = self.recordings(LAST, [])?;
         Ok(found.into_iter().next().map(|(recording, _)| recording))

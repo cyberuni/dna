@@ -276,7 +276,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     /// Of these datums, of what replaced them, of what replaced that, and so on, those that stand. First these, then those
     /// one step away, and so on. When these are removals of a datum, only what still removes that one is followed.
-    pub(super) fn standing_for(&self, start: Vec<Id>, removed: Option<Id>) -> Result<Vec<Id>, Refusal> {
+    pub(crate) fn standing_for(&self, start: Vec<Id>, removed: Option<Id>) -> Result<Vec<Id>, Refusal> {
         let mut standing = vec![];
         // Some of these can lie on the way that begins at another one.
         let mut nearest: HashMap<Id, usize> = HashMap::new();

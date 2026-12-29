@@ -1,6 +1,7 @@
 //! Learn what holds, of any moment. Every answer is a pure function of the network and the question.
 
 mod about_views;
+mod as_if;
 pub mod before;
 mod connect;
 pub mod fields;
@@ -23,6 +24,7 @@ pub mod within;
 pub mod words;
 
 pub use about_views::{Including, KindInView};
+pub use as_if::AsIf;
 pub use before::{Before, Inclusion};
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use fields::Used;
@@ -232,6 +234,9 @@ pub trait Network {
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal>;
     /// The recording of a datum. A recording is its own. The starting vocabulary has none.
     fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal>;
+    /// The recordings by one of these, the newest first, before one, each with the first datum that it recorded. Gives fewer
+    /// than `most` only when there are no more.
+    fn recordings_by(&self, by: &[Id], before: Option<Id>, most: usize) -> Result<Vec<(Recording, Id)>, Refusal>;
     /// The newest recording, or `None` in a new store.
     fn last(&self) -> Result<Option<Recording>, Refusal>;
     /// The newest recording made at or before a time.

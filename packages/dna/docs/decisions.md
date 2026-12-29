@@ -1597,6 +1597,19 @@ ask#R1344 says it of what follows such a datum. A change can also be recorded as
 Alternative: only what follows is passed on, as the words of ask#R1344 have it, and a value of Ada that Bot had corrected ends by something that never took its place.
 What would change it: the spec saying otherwise.
 
+**D286. Where it is in doubt whether something stays, it stays.** Agent, on 2026-12-28, assumed.
+capture#{R1339, R1340} leave some cases open, and nothing of somebody else may go.
+- A merge that the person recorded in the view makes nobody one with them. Else a merge of Ada and Bot by Bot would take back all that Ada recorded. A merge of two views by the person likewise takes nothing from the other view.
+- What somebody else said keeps a thing when it counts now, and also when it counts once the rest is taken back. A bread of Ada that Bot took off a list of Bot is on it again, so the list stays.
+- When Ben corrected what Bot said, a thing of Bot that the correction takes over without naming it stays, such as its cause (store#K64).
+- What is corrected or removed by something that the removal does not name is not named, and keeps nothing. So when Ben removed a fact of Bot about Milk, Milk goes.
+- The reason and the source of a recording of somebody else stay while something that it recorded counts.
+- Whoever takes back what they recorded themselves does not have that removal named the next time, or each request would name all of it again.
+- The text of an alias and a date go with what names them, and are not told as things.
+How the after is known: `AsIf` is the network with one more removal, and the ordinary reader reads it. So the preview cannot say something else than what is read afterwards.
+Alternative: to write the removal and roll it back, which would need the thread that writes for a preview.
+What would change it: the spec saying otherwise.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

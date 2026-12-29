@@ -859,6 +859,19 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(stated)
     }
 
+    /// The facts that the answer about a field gives, or adds up. None when it cannot be read there.
+    pub(crate) fn facts_that_hold(&self, thing: Id, field: Id, scope: Option<Id>) -> Result<Vec<Id>, Refusal> {
+        let state = match self.field_in(thing, field, scope) {
+            Err(Refusal::NotOnTimeline { .. }) => return Ok(vec![]),
+            state => state?,
+        };
+        let mut all = state.summed;
+        if let Reading::Facts(facts) = &state.reading {
+            all.extend(facts.iter().map(|one| one.fact.id));
+        }
+        Ok(all)
+    }
+
     pub(crate) fn in_doubt(&self, id: Id, recording: &Recording) -> Result<bool, Refusal> {
         let mut settled = recording.id;
         for confirmation in self.attached(id, v::CONFIRMS)? {

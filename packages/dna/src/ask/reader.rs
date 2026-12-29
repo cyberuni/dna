@@ -1099,6 +1099,19 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(merged)
     }
 
+    /// The merges that count and name this one, in either role.
+    pub fn merges_of(&self, id: Id) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        for role in [v::DUPLICATE, v::OF] {
+            for merge in self.attached(id, role)? {
+                if self.held(merge)?.one(v::DUPLICATE).is_some() && self.stands(merge)? && !found.contains(&merge) {
+                    found.push(merge);
+                }
+            }
+        }
+        Ok(found)
+    }
+
     /// The same, this one first and then those that are the fewest merges away.
     pub fn merged(&self, thing: Id) -> Result<Vec<Id>, Refusal> {
         let (mut all, mut seen) = (vec![thing], HashSet::from([thing]));

@@ -104,7 +104,7 @@ pub fn cause(stop: &Stop) -> &str {
     }
 }
 
-fn message(stop: &Stop) -> &str {
+pub fn message(stop: &Stop) -> &str {
     match stop {
         Stop::Refused(refused) | Stop::Offered(refused, _) | Stop::Misread(refused, _) => {
             refused["message"].as_str().unwrap_or_default()
@@ -123,7 +123,7 @@ fn offering(stop: Stop, commands: Vec<Vec<Word>>, view: Option<&str>) -> Stop {
     }
 }
 
-fn strings(all: &Value) -> Vec<String> {
+pub fn strings(all: &Value) -> Vec<String> {
     let all = all.as_array().into_iter().flatten();
     all.filter_map(Value::as_str).map(Into::into).collect()
 }
@@ -162,7 +162,10 @@ fn each_named(
     };
     let is_it = |text: &String| message(&stop).starts_with(&format!("{text:?} "));
     let found = strings(&refused["found"]);
-    let commands = found.iter().filter(|id| can(&is_it, id)).take(MOST_OFFERED).map(|id| {
+    // Where none would be done, a refusal tells why once each was tried (reach#R1318).
+    let good: Vec<&String> = found.iter().filter(|id| can(&is_it, id)).collect();
+    let all = if good.is_empty() { found.iter().collect() } else { good };
+    let commands = all.into_iter().take(MOST_OFFERED).map(|id| {
         typed(&|text: &String| match is_it(text) {
             true => id.clone(),
             false => text.clone(),
@@ -192,9 +195,6 @@ fn does_not_exist(cli: &Cli<'_>, stop: Stop, offers: impl Fn(&[String]) -> (Vec<
         |word: &String, text: &String| word == text || word.split_once('=').is_some_and(|(_, value)| value == text);
     missing.sort_by_key(|text| words.iter().skip(3).position(|word| is_it(word, text)));
     let (mut commands, new) = offers(&missing);
-    if refused_part(&stop, "done_without") != true {
-        commands.clear();
-    }
     commands.extend(new);
     let searched = missing.iter().filter(|text| has_word(text)).take(MOST_OFFERED);
     commands.extend(searched.map(|text| search_all(text)));
@@ -441,7 +441,14 @@ impl Change {
                 let words = [command(&["datum", "add"]), vec![written(one)]].concat();
                 [with_by(words, &self.by), command(&["--view", &self.view])].concat()
             };
-            (vec![rest], new.take(MOST_OFFERED).map(add).collect())
+            // A change of nothing is none.
+            let is_left = self
+                .include
+                .iter()
+                .chain(&self.exclude)
+                .any(|one| !missing.contains(one));
+            let rest = is_left.then_some(rest).into_iter().collect();
+            (rest, new.take(MOST_OFFERED).map(add).collect())
         })
     }
 

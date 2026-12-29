@@ -39,6 +39,18 @@ impl WordBeside {
         })
     }
 
+    /// The same for a text that names a field of a person in any way: by its alias, with `field:` before it or not, or by
+    /// its identity. The field itself is asked for the alias that DNA would read as its word.
+    pub fn of_field(text: &str, field: &str, names: &Names<'_>) -> Result<Option<Self>, Stop> {
+        if word_without_prefix(text).is_some() {
+            return Ok(Self::of_any(text, None));
+        }
+        let all = names.ask(&json!({ "do": "aliases", "of": field, "asked": { "all": true } }))?;
+        let all = all["aliases"].as_array().into_iter().flatten();
+        let mut all = all.filter_map(|one| one["alias"].as_str()?.strip_prefix("field:"));
+        Ok(all.find_map(|alias| Self::of_any(alias, None)))
+    }
+
     /// The same for a text that is typed for a thing.
     pub fn of_thing(text: &str, names: &Names<'_>, thing: impl FnOnce() -> Option<String>) -> Option<Self> {
         Self::of_any(text, None).filter(|one| one.is_of(names, thing().as_deref()))

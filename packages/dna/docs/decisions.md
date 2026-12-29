@@ -1529,6 +1529,13 @@ With a wrong `DNA_VIEW`, what unsets it comes first, because that mends the caus
 Alternative: a rule for each command that offers something, by which each new offer can be wrong again.
 What would change it: an offer that nobody can make so that it works.
 
+**D271. A refusal tries each command before it offers it.** Agent, on 2026-12-28, assumed.
+The review of step 6 found offers that were refused when they were run: `view change m --include dup --include Nob` offered each `dup`, and `Nob` was still not there. Each such offer had a check of its own, or none, and each new offer could be wrong again. D270 has the rule. This is how it is kept.
+The command line now runs each offered command of a refusal in itself, up to the first request that would change the store. That request is not sent, and nothing is printed. A command that would be refused is left out. When no mended form of the typed command is left, the reason that the trial gave is told too (commands#R1318), so nobody mends one fault only to be refused for the next. All trials of one refusal take a second at most, and end when the service does not answer. Then the rest is offered as it is, because an offer that may be refused is better than a refusal that comes late. It took about 20 milliseconds for a refusal with several offers.
+The requests `new-view` and `change-view` find some refusals only when they record, so both take `only_tell`, as `erase`, `remove`, and `drop` do (views#R1317). `capture` and `edit` do not, so a refusal that only they find is not seen. Neither is a command tried that has a placeholder for something that has to be there, one for a store that is not there, or one of a group that does more than ask and record. What a command that was done offers is not tried, because that would make every command slower.
+Alternative: a check for each offer where it is made, which was the way until now.
+What would change it: a store in which the look takes long enough to be felt.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

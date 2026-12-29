@@ -416,10 +416,7 @@ impl From<ChangeRefusal> for Failure {
             ChangeRefusal::Itself { id, includes: true } => {
                 Failure::about("not-understood", "{} is the view, and does not include itself", &[id])
             }
-            ChangeRefusal::Included(id) => Failure {
-                about: vec![id],
-                ..Failure::new(ALREADY_THERE, "the view includes this one already")
-            },
+            ChangeRefusal::Included(id) => Failure::about(ALREADY_THERE, "the view includes {} already", &[id]),
             ChangeRefusal::Both(id) => {
                 Failure::about("not-understood", "{} is named both to include and to exclude", &[id])
             }

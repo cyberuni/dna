@@ -62,6 +62,8 @@ fn as_text(text: &str) -> String {
 /// How a text is typed as a value, so that it is kept letter by letter and as a text.
 pub fn typed_as_text(text: &str) -> String {
     match text.starts_with('@') {
+        // The shell drops a line break at the end, unless it is written as in JSON.
+        _ if text.ends_with(['\n', '\r']) => Value::from(text).to_string(),
         true => as_text(text),
         false if content(text) == *text => text.to_owned(),
         false => Value::from(text).to_string(),

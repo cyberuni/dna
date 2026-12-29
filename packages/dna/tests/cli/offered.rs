@@ -723,3 +723,247 @@ fn a_word_of_dna_is_no_thing_for_a_view() {
         "{message}"
     );
 }
+
+/// commands#R583: what settles only a part of what is wrong is not offered as if it would do.
+#[test]
+fn an_offer_that_would_be_refused_is_not_made() {
+    let ada = Ada::new();
+    for name in ["dup", "dup", "kim", "kim", "tom"] {
+        ada.done(&["datum", "add", name]);
+    }
+    ada.done(&["view", "add", "m"]);
+    ada.done(&["view", "add", "inner"]);
+    ada.done(&["view", "change", "m", "--include", "inner"]);
+    ada.done(&["view", "add", "old"]);
+    ada.done(&["view", "remove", "old", "--view", "chat"]);
+    let change = |more: &[&str]| ada.run(&[&["view", "change", "m"][..], more].concat());
+    assert_eq!(change(&["--include", "dup"]).help().len(), 2);
+    assert_eq!(change(&["--include", "dup", "--include", "tom"]).help().len(), 2);
+    for more in [
+        &["--include", "dup", "--include", "Nob"][..],
+        &["--include", "dup", "--include", "inner"],
+        &["--include", "dup", "--include", "kim"],
+        &["--include", "dup", "--exclude", "DUP"],
+        &["--include", "dup", "--exclude", "dup"],
+        &["--include", "old", "--include", "Nob"],
+    ] {
+        let told = change(more);
+        assert_eq!(told.status, 1, "{more:?}: {}", told.out);
+        let offers = told.help();
+        assert!(
+            !offers.iter().any(|one| one.contains("view change")),
+            "{more:?}: {}",
+            told.out
+        );
+    }
+    // What else is wrong is told, once (R1318).
+    for (more, why) in [
+        (&["--include", "dup", "--include", "Nob"][..], "\"Nob\" does not exist"),
+        (
+            &["--include", "dup", "--include", "inner"],
+            ". Besides, the view includes \"inner\" already",
+        ),
+        (&["--include", "dup", "--include", "kim"], "\"kim\" stands for 2"),
+        (
+            &["--include", "dup", "--exclude", "dup"],
+            "\"dup\" is named both to include and to exclude",
+        ),
+        (&["--exclude", "dup"], "\"dup\" does not exist in m"),
+        (
+            &["--include", "Nob", "--include", "inner"],
+            ". Besides, the view includes \"inner\" already",
+        ),
+        (&["--include", "Nob", "--include", "dup"], "\"Nob\" does not exist"),
+    ] {
+        let said = message(&change(more));
+        assert_eq!(said.matches(why).count(), 1, "{more:?}: {said}");
+    }
+    let said = message(&change(&["--include", "dup"]));
+    assert!(!said.contains("Besides") && !said.contains("exist"), "{said}");
+    // A reason that begins with an identity or a word of DNA keeps each letter of it.
+    let view = text(&ada.json(&["view", "show", "m"])["view"]);
+    let said = message(&change(&["--include", "dup", "--include", "m"]));
+    assert!(said.contains(&format!(". Besides, {view} is the view")), "{said}");
+    let said = message(&change(&["--include", "dup", "--include", "dna:name"]));
+    assert!(said.contains(". Besides, dna:name is a word of DNA"), "{said}");
+    ada.done(&["set", "add", "tom", "--name", "tea"]);
+    ada.done(&["fact", "add", "tea", "state=done"]);
+    for typed in [
+        &["set", "show", "tom", "--without", "nam=x", "--without", "name"][..],
+        &["set", "move", "tea", "--from", "tom", "--to", "nowhere", "--view", "m"],
+        &["datum", "erase", "tea", "--field", "job", "--view", "m"],
+    ] {
+        let told = ada.run(typed);
+        assert_ne!(told.status, 0, "{typed:?}");
+        ada.follow_all(&told);
+    }
+}
+
+/// commands#R583: what is only tried records nothing and says nothing.
+#[test]
+fn what_is_offered_was_tried_and_changed_nothing() {
+    let ada = Ada::new();
+    for name in ["dup", "dup"] {
+        ada.done(&["datum", "add", name]);
+    }
+    for typed in [
+        &["view", "change", "chat", "--include", "dup"][..],
+        &["datum", "remove", "dup"],
+        &["fact", "change", "dup", "a=b"],
+        &["view", "add", "new", "--include", "dup"],
+    ] {
+        let refused = ada.refused(typed, "several-named");
+        assert!(!refused["help"].as_array().unwrap().is_empty(), "{refused}");
+    }
+}
+
+/// views#R1317
+#[test]
+fn a_request_for_a_view_can_only_tell() {
+    let ada = Ada::new();
+    let tom = ada.add(&["Tom"]);
+    ada.done(&["view", "add", "m"]);
+    let change = |more: &Value| {
+        let mut ask = json!({ "do": "change-view", "view": "m", "by": ada.me, "only_tell": true });
+        ask.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        ask.to_string()
+    };
+    let new = |include: &str| {
+        json!({ "do": "new-view", "name": "n", "by": ada.me, "include": [include], "only_tell": true }).to_string()
+    };
+    let before = ada.last();
+    let told = ada.json(&["do", &change(&json!({ "include": ["Tom"] }))]);
+    assert_eq!(told["included"], json!([tom]), "{told}");
+    assert_eq!(
+        (&told["excluded"], &told["only_told"]),
+        (&json!([]), &json!(true)),
+        "{told}"
+    );
+    assert_eq!(ada.json(&["do", &new("Tom")])["only_told"], true);
+    assert_eq!(ada.last(), before, "nothing was recorded");
+    ada.refused(&["do", &change(&json!({ "include": ["Nob"] }))], "not-found");
+    ada.refused(&["do", &new("Nob")], "not-found");
+    ada.refused(&["view", "show", "n"], "not-a-view");
+}
+
+/// commands#R583: a step that does something by itself is offered whatever else is wrong.
+#[test]
+fn a_new_datum_is_offered_beside_one_that_is_included_already() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "mission"]);
+    ada.done(&["datum", "add", "Ben"]);
+    ada.done(&["view", "change", "mission", "--include", "Ben"]);
+    let told = ada.run(&["view", "change", "mission", "--include", "Tomm", "--include", "Ben"]);
+    let said = message(&told);
+    assert!(
+        said.contains("\"Tomm\" does not exist") && said.contains("\"Ben\" already"),
+        "{said}"
+    );
+    let add = told
+        .help()
+        .into_iter()
+        .find(|one| one.contains("datum add Tomm"))
+        .unwrap();
+    assert!(add.contains("--view mission"), "{add}");
+    assert!(!told.out.contains("view change"), "{}", told.out);
+    ada.follow(&add).done();
+}
+
+/// commands#R1318: a command whose name is gone tells what is wrong with the one in its place.
+#[test]
+fn a_command_that_is_gone_tells_why_the_one_in_its_place_would_be_refused() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "m"]);
+    ada.done(&["datum", "add", "Pool"]);
+    let told = ada.run(&["fact", "edit", "Pool", "tag", "1", "--view", "m"]);
+    assert_eq!(told.status, 2, "{}", told.out);
+    assert!(message(&told).ends_with("\"Pool\" does not exist in m"), "{}", told.out);
+    assert_eq!(told.help().len(), 1, "{}", told.out);
+    assert!(told.help()[0].ends_with("fact change --help"), "{}", told.out);
+}
+
+/// commands#R1318: a command that is offered in another view, and would be refused there, tells nothing of it.
+#[test]
+fn what_is_wrong_in_another_view_only_is_not_told() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "m"]);
+    ada.done(&["datum", "add", "Pool", "tag=1"]);
+    ada.done(&["fact", "add", "Pool", "tag=2"]);
+    for typed in [
+        &["fact", "remove", "Pool", "tag"][..],
+        &["fact", "change", "Pool", "tag=3"],
+        &["fact", "correct", "Pool", "tag=3"],
+        &["fact", "add", "Pool", "with=@Nob"],
+        &["datum", "erase", "Pool", "--field", "tag", "--yes"],
+        &["datum", "erase", "Pool", "--field", "nofield", "--yes"],
+        &["datum", "remove", "Pool"],
+        &["fact", "edit", "Pool", "tag", "3"],
+        &["fact", "withdraw", "Pool", "tag"],
+    ] {
+        let named = ada.run(&[typed, &["--view", "m"]].concat());
+        let set = ada.place.run_in("m", &[typed, &["--by", &ada.me]].concat());
+        for told in [named, set] {
+            let said = message(&told);
+            assert!(!said.contains("facts hold"), "{typed:?}: {said}");
+            assert!(
+                !said.contains("Besides, ") || said.ends_with("in m"),
+                "{typed:?}: {said}"
+            );
+        }
+    }
+    // The same view by its identity is no other one.
+    let m = text(&ada.json(&["view", "show", "m"])["view"]);
+    let told = ada
+        .place
+        .run_in(&m, &["fact", "edit", "Pool", "tag", "1", "--by", &ada.me]);
+    assert!(
+        message(&told).contains("Besides, \"Pool\" does not exist in m"),
+        "{}",
+        told.out
+    );
+}
+
+/// reach#R1031: what is left out of the offers is said only when something is offered.
+#[test]
+fn nothing_is_left_out_of_offers_that_are_none() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "m"]);
+    ada.done(&["datum", "add", "Pool", "tag=2"]);
+    ada.done(&["fact", "add", "Pool", "tag=3"]);
+    let told = ada.run(&["fact", "edit", "Pool", "tag", "1", "--view", "m"]);
+    assert!(!told.out.contains("left out"), "{}", told.out);
+    // Here something is offered.
+    let told = ada.run(&["fact", "edit", "Pool", "tag", "1"]);
+    assert!(
+        told.help()[0].contains("fact show") && told.out.contains("left out"),
+        "{}",
+        told.out
+    );
+}
+
+/// commands#R583: a wrong `DNA_VIEW` is set aside first, also after a request, which does not look at it.
+#[test]
+fn a_refused_request_sets_a_wrong_view_aside() {
+    let ada = Ada::new();
+    let ask = json!({ "do": "capture", "by": "zzz/9", "view": "chat", "datums": [{ "content": "x" }] }).to_string();
+    let told = ada.place.run_in("nope", &["do", &ask]);
+    assert_eq!(told.status, 1, "{}", told.out);
+    assert_eq!(told.help()[0], "unset DNA_VIEW", "{}", told.out);
+    assert!(told.help()[1].contains("change recent"), "{}", told.out);
+    let told = ada.run(&["do", &ask]);
+    assert!(!told.out.contains("unset"), "{}", told.out);
+}
+
+/// commands#R583: a request that is offered and only asks is tried, and its answer is not shown.
+#[test]
+fn a_tried_request_prints_nothing() {
+    let ada = Ada::new();
+    for typed in [&["thread", "zork"][..], &["thread", "list"]] {
+        let told = ada.run(typed);
+        assert!(told.help()[0].contains("\"do\":\"threads\""), "{}", told.out);
+        assert!(told.out.starts_with("error: "), "{typed:?}: {}", told.out);
+        let told = ada.run(&[typed, &["--format", "json"]].concat());
+        assert_eq!(told.out, "", "{typed:?}");
+        serde_json::from_str::<Value>(told.err.trim()).unwrap();
+    }
+}

@@ -390,6 +390,20 @@ fn not_offered(commands: &[Vec<Word>], left_out: &[String], typed: &[String], sa
     notes
 }
 
+/// Where a refusal keeps what it says of its offers, until it is known whether they stay (reach#R1031).
+const OF_OFFERS: &str = "of_offers";
+
+/// Takes out of a refusal what it says of its offers, and says it when some are left.
+pub fn say_of_offers(refused: &mut Value, any_left: bool) {
+    let notes = refused.as_object_mut().and_then(|all| all.shift_remove(OF_OFFERS));
+    let notes = notes.filter(|_| any_left);
+    let mut message = refused["message"].as_str().unwrap_or_default().to_owned();
+    for note in notes.iter().flat_map(|all| all.as_array().into_iter().flatten()) {
+        message += &format!(". {}", note.as_str().unwrap_or_default());
+    }
+    refused["message"] = message.into();
+}
+
 /// A refusal with each command that it offers as it is to be typed in this store. Without a client nothing can be asked,
 /// and only the names are looked at. `named` is the view of the command, for an offer that names none. What an offer
 /// does not have of the words that were `typed` is said.
@@ -428,13 +442,15 @@ pub fn settled_in(client: Option<&Client>, named: Option<&str>, typed: &[String]
             let mut message = refused["message"].as_str().unwrap_or_default().to_owned();
             let why = not_made(&left_out, &message).filter(|_| all.is_empty());
             message += &why.map_or_else(String::new, |why| format!(". {why}"));
-            for note in not_offered(&all, &left_out, typed, &message) {
-                message += &format!(". {note}");
-            }
+            let mut notes = super::views::strings(&refused[OF_OFFERS]);
+            notes.extend(not_offered(&all, &left_out, typed, &message));
             if lost_cause {
-                message += ". `fact change` takes no `--because`, so the offered one leaves it out";
+                notes.push("`fact change` takes no `--because`, so the offered one leaves it out".into());
             }
             refused["message"] = message.into();
+            if !notes.is_empty() {
+                refused[OF_OFFERS] = notes.into();
+            }
             Box::new(Told::Commands(all, view))
         }
         other => Box::new(other),

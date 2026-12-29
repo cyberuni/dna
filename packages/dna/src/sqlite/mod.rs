@@ -254,7 +254,7 @@ impl Sqlite {
         store.file.pragma_update(None, "wal_autocheckpoint", 0)?;
         // When it ends, the files of another store can be at this place. SQLite would remove that log by its name.
         keep_log(&store.file, true)?;
-        store.folding = Some(Folding::of(path));
+        store.folding = Some(Folding::of(path)?);
         Ok(store)
     }
 

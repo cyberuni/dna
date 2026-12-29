@@ -1,7 +1,13 @@
 //! Writes a copy of the store while it stays in use. The copy is a private file under another name until it is whole.
 //! Then it gets its own name in one step that replaces nothing.
 
-use super::{beside, folding::Inside, number_if_any, stored::stored, to_write, Sqlite};
+use super::{
+    beside,
+    folding::{Inside, Lent},
+    number_if_any,
+    stored::stored,
+    to_write, Sqlite,
+};
 use crate::{
     ask::Refusal,
     copy::{plan_copy, plan_withdrawal, CopyRefusal, Request},
@@ -9,7 +15,7 @@ use crate::{
 };
 use rusqlite::{
     backup::{Backup, StepResult},
-    params, Connection, OptionalExtension,
+    params, OptionalExtension,
 };
 use std::{
     collections::HashSet,
@@ -33,7 +39,7 @@ pub struct Begun {
     pub record: Id,
     pub recording: Recording,
     pub place: PathBuf,
-    from: Connection,
+    from: Lent,
     _inside: Inside,
 }
 
@@ -182,15 +188,18 @@ impl Sqlite {
             }
         };
         // Nothing else writes to the store until this returns, so it sees the record and nothing later.
+        let told = |error: rusqlite::Error| error.to_string();
         let hold = || {
             let inside = self.gate.enter();
-            let from = to_write(&self.path, false)?;
-            super::keep_log(&from, true)?;
-            from.execute_batch("begin")?;
+            let Some(from) = self.to_copy().map_err(told)? else {
+                return Err("its log was moved, and other copies are being made. Ask again once they are done".into());
+            };
+            from.execute_batch("begin").map_err(told)?;
             // Another store can be at the place by now.
             let record = [stored(written.datums[0].id)];
-            from.query_row("select 1 from datum where id = ?", record, |_| Ok(()))?;
-            Ok::<_, rusqlite::Error>((from, inside))
+            from.query_row("select 1 from datum where id = ?", record, |_| Ok(()))
+                .map_err(told)?;
+            Ok::<_, String>((from, inside))
         };
         match hold() {
             Ok((from, inside)) => Ok(Begun {
@@ -203,7 +212,7 @@ impl Sqlite {
             }),
             Err(error) => {
                 let _ = self.settle_copy(&token, now);
-                Err(CopyRefusal::NotFinished(error.to_string()))
+                Err(CopyRefusal::NotFinished(error))
             }
         }
     }

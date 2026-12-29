@@ -183,8 +183,8 @@ impl<'a> Here<'a> {
         Ok(shown)
     }
 
-    /// The places at which a list gets items that the view did not show, when this one takes these off it, or off another
-    /// (lists#R904).
+    /// The places at which a list can get items that the view did not show, when this one takes these off it, or off another
+    /// (lists#R904). Something listed again then has each of its own places on the list too.
     fn coming_in(&self, leaving: &BTreeMap<Id, Vec<Id>>, source: Id, list: Id) -> Result<Vec<Option<f64>>, Failure> {
         let mut taken: BTreeMap<Id, BTreeSet<Id>> = BTreeMap::new();
         for (item, memberships) in leaving {
@@ -201,6 +201,12 @@ impl<'a> Here<'a> {
                     .any(|link| link.role == v::SET.into() && link.to == list.into())
                 {
                     places.push(Place::of(&self.datum(*membership)?).position);
+                }
+                for link in again.links.iter().filter(|link| link.role == v::MEMBER.into()) {
+                    let Ref::Held(member) = link.to else { continue };
+                    for own in self.memberships(member, list)? {
+                        places.push(Place::of(&self.datum(own)?).position);
+                    }
                 }
             }
         }

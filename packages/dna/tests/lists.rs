@@ -853,6 +853,51 @@ fn first_is_before_what_comes_in_with_the_same_change() {
     }
 }
 
+/// lists#{R904, R1365}: what comes in can have a lower place of its own on the list, also when it leaves another one.
+#[test]
+fn first_is_before_each_place_of_what_comes_in() {
+    for is_moved in [false, true] {
+        let mut own = Lists::new();
+        let ((list, _), other) = (own.with("L", &["u"]), own.list("K"));
+        let a = own.capture(json!([{ "key": "a" }]))[0].clone();
+        let main = own.second_view("side", &[&list, &other, &a]);
+        let made = own.change(json!({ "list": list, "add": [{ "new": "hid" }], "place": "first" }));
+        let hidden = ids(&made["added"], "item").remove(0);
+        let source = if is_moved { &other } else { &list };
+        own.capture(json!([{ "connects": { "member": [a, hidden], "set": source } }]));
+        own.view = main;
+        let changed = own.change(match is_moved {
+            true => json!({ "list": list, "from": other, "add": [a], "place": "first" }),
+            false => json!({ "list": list, "remove": [a], "add": [{ "new": "n" }], "place": "first" }),
+        });
+        assert_eq!(changed["now_in_view"], json!([hidden]), "R904: {changed}");
+        let first = match is_moved {
+            true => a.clone(),
+            false => text(&changed["added"][0]["item"]),
+        };
+        assert_eq!(own.on(&list)[..2], [first, hidden], "R1365: moved {is_moved}");
+    }
+}
+
+/// lists#R1365: of an item that the view does not show, the first of its places says what the new one keeps.
+#[test]
+fn an_item_that_is_not_shown_moves_by_the_first_of_its_places() {
+    let mut own = Lists::new();
+    let list = own.list("L");
+    let [why, other] = ["why", "other"].map(|_| own.capture(json!([{ "key": "it" }]))[0].clone());
+    let main = own.second_view("side", &[&list, &why, &other]);
+    let made = own.capture(json!([
+        { "key": "x" },
+        { "content": 9, "connects": { "member": "#x", "set": list, "derived_from": other } },
+        { "content": 1, "connects": { "member": "#x", "set": list, "derived_from": why } },
+    ]));
+    own.view = main;
+    assert_eq!(own.on(&list), [] as [&str; 0]);
+    own.change(json!({ "list": list, "move": [made[0]], "place": "last" }));
+    let place = own.place_of(&list, &made[0]);
+    assert_eq!(place["connects"]["derived_from"], json!([why]), "R1365: {place}");
+}
+
 /// ask#{R1360, R1286}: the number of all counts what an answer gives, and not what is hidden, removed, or left out.
 #[test]
 fn the_number_of_all_is_of_what_is_given() {
@@ -875,10 +920,11 @@ fn the_number_of_all_is_of_what_is_given() {
         (&side, &json!([])),
         (&side, &without),
     ] {
-        for most in [1, 9] {
+        // The fields of what is shown change nothing of the number.
+        for (most, fields) in [(1, json!([])), (9, json!([])), (1, json!([field])), (9, json!([field]))] {
             let request = json!({
                 "do": "members", "set": list, "count": true, "without": without, "part": { "most": most },
-                "asked": { "view": view },
+                "fields": fields, "asked": { "view": view },
             });
             let answer = own.both.ask(request)["sets"][0].clone();
             let count = answer["count"].as_u64().unwrap();
@@ -891,5 +937,5 @@ fn the_number_of_all_is_of_what_is_given() {
         }
     }
     let expected = [(4, true), (3, true), (5, false), (4, false)];
-    assert_eq!(told, expected.map(|one| [one; 2]).concat());
+    assert_eq!(told, expected.map(|one| [one; 4]).concat());
 }

@@ -218,6 +218,8 @@ The review of the lists, 2026-12-29 (decisions#D292): M1: a place beside an item
 
 The second round of the review of the lists, 2026-12-29 (decisions#D299): M13: what is listed again came before what was placed first. Updated: text.
 
+The third round of the review of the lists, 2026-12-29 (decisions#D299): S3: what is listed again can have a lower place of its own; S4: `list show` of a removed list shows an item beside which nothing can be placed. Updated: text.
+
 ## R1366
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.

@@ -173,13 +173,13 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         listing: &mut Listing,
     ) -> Result<Option<Vec<Lead>>, Refusal> {
         let held = self.held(id)?;
-        // What the alias connections say, as far as they count in the view and by the moment that is asked about.
+        // Whether it is an alias is so in the whole store. What it leads to is as the view has it (R1005).
         let (mut was_alias, mut targets) = (false, BTreeSet::new());
         for connection in self.attached(id, v::ALIAS)? {
+            was_alias |= self.is_recorded(connection)?;
             if !self.is_shown(connection)? {
                 continue;
             }
-            was_alias = true;
             if self.leads_somewhere(connection)? {
                 targets.extend(self.held(connection)?.all(v::OF));
             }
@@ -219,6 +219,36 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                 .iter()
                 .all(|one| one.datum == id && one.aliases.is_empty() && one.listed);
         Ok((!plain).then_some(leads))
+    }
+
+    /// Whether the view has a text that is only an alias by one of its connections, whoever recorded the text (R1005).
+    pub(super) fn is_given_as_alias(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        Ok(self.is_recorded(id)?
+            && self.is_wanted(id)?
+            && self.held(id)?.links.is_empty()
+            && self.is_connected_as_alias(id)? == Some(true)
+            && !self.is_used_otherwise(id, scope)?)
+    }
+
+    /// Whether a text is only an alias, and none of its connections is shown. Then the view does not have it either (R1005).
+    fn is_alias_of_elsewhere(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+        Ok(self.held(id)?.links.is_empty()
+            && self.is_connected_as_alias(id)? == Some(false)
+            && !self.is_used_otherwise(id, scope)?)
+    }
+
+    /// Whether one of the connections that make it an alias is shown, or `None` when there are none.
+    fn is_connected_as_alias(&self, id: Id) -> Result<Option<bool>, Refusal> {
+        let mut is_shown = None;
+        for connection in self.attached(id, v::ALIAS)? {
+            if self.is_recorded(connection)? {
+                is_shown = Some(self.is_shown(connection)?);
+            }
+            if is_shown == Some(true) {
+                break;
+            }
+        }
+        Ok(is_shown)
     }
 
     /// Whether a datum that holds connects this one in another role than `alias`, also one that is not shown. What a text
@@ -332,7 +362,11 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         if corrected_too {
             self.for_history();
         }
-        if !self.is_given(id)? {
+        let is_told = match self.is_given(id)? {
+            true => !self.is_alias_of_elsewhere(id, scope)?,
+            false => self.is_given_as_alias(id, scope)?,
+        };
+        if !is_told {
             return Ok(None);
         }
         let corrected = self.is_corrected(id)?;

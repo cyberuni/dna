@@ -401,6 +401,37 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         told
     }
 
+    /// It is only an alias, whichever view made it one and whichever says more of it (R1005).
+    fn is_only_alias(&self, datum: &Datum, scope: Option<Id>) -> bool {
+        let id = datum.id;
+        let is_alias = self
+            .beside(v::ALIAS, id)
+            .any(|alias| alias.id <= self.reader.moment_cut());
+        let is_used = self.all.iter().any(|one| {
+            let connects = one.links.iter().any(|link| link.to == id && link.role != v::ALIAS);
+            let is_name = one.is_fact() && one.all(v::FIELD).all(|field| field == v::NAME);
+            // A name of no scope counts in every scope (R1064).
+            let is_everywhere = is_name && self.reader.scopes_of(one.id).unwrap().is_empty();
+            connects && self.stands(one.id, scope.filter(|_| !is_everywhere))
+        }) || self
+            .reasons
+            .iter()
+            .any(|(by, why)| *why == id && self.stands(*by, scope));
+        is_alias && datum.links.is_empty() && !is_used
+    }
+
+    /// Such a text is seen where one of its connections is.
+    fn is_told(&self, datum: &Datum, scope: Option<Id>) -> bool {
+        let id = datum.id;
+        self.reader.is_given(id).unwrap()
+            || self.reader.is_wanted(id).unwrap()
+                && id <= self.reader.moment_cut()
+                && self.is_only_alias(datum, scope)
+                && self
+                    .beside(v::ALIAS, id)
+                    .any(|alias| self.reader.is_shown(alias.id).unwrap())
+    }
+
     fn tells_of_text(&self, datum: &Datum, scope: Option<Id>, seen: &mut HashSet<Id>) -> Vec<(Id, bool, bool)> {
         let id = datum.id;
         let mut told = vec![];
@@ -414,20 +445,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         if self.aliases_only.get() {
             return told;
         }
-        let is_alias = self
-            .beside(v::ALIAS, id)
-            .any(|alias| self.reader.is_shown(alias.id).unwrap());
-        let is_used = self.all.iter().any(|one| {
-            let connects = one.links.iter().any(|link| link.to == id && link.role != v::ALIAS);
-            let is_name = one.is_fact() && one.all(v::FIELD).all(|field| field == v::NAME);
-            // A name of no scope counts in every scope (R1064).
-            let is_everywhere = is_name && self.reader.scopes_of(one.id).unwrap().is_empty();
-            connects && self.stands(one.id, scope.filter(|_| !is_everywhere))
-        }) || self
-            .reasons
-            .iter()
-            .any(|(by, why)| *why == id && self.stands(*by, scope));
-        if is_alias && datum.links.is_empty() && !is_used || !is_for_itself(datum) {
+        if self.is_only_alias(datum, scope) || !is_for_itself(datum) {
             return told;
         }
         let recording = self.reader.recording(id).unwrap();
@@ -519,7 +537,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         let mut found: BTreeMap<Id, Why> = BTreeMap::new();
         for datum in &self.all {
             let id = datum.id;
-            if datum.is_dropped() || !fits(datum) || !self.reader.is_given(id).unwrap() {
+            if datum.is_dropped() || !fits(datum) || !self.is_told(datum, scope) {
                 continue;
             }
             let scopes = self.reader.scopes_of(id).unwrap();
@@ -1453,6 +1471,33 @@ fn a_search_in_a_removed_story_gives_what_the_newest_things_have() {
         let (found, ..) = searched(store, &settings, &asked, Limits::default());
         let found: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
         assert_eq!((newest.len(), found), (1, newest.clone()), "R1064");
+    });
+}
+
+/// R1005: whether a text is only an alias is so in the whole store. It is seen where one of its connections is.
+#[test]
+fn a_text_that_another_view_made_an_alias_is_found_only_there() {
+    in_two_views(|world, other, store, put| {
+        let zeta = put(store, world.view, NewDatum::saying("zeta"));
+        let kim = put(store, other, NewDatum::saying("Kim"));
+        // What the search gives, and what the question for words gives.
+        let found = |store: &dyn Store, view: Id| -> (Vec<Id>, Vec<Id>) {
+            let asked = Asked {
+                words: Some("zeta"),
+                ..Default::default()
+            };
+            let (found, reader) = searched(store, &Settings::of(view, NOW), &asked, Limits::default());
+            let words = Words::of("zeta").unwrap();
+            let part = reader
+                .holding_part(&words, false, None, None, Toward::Start, 99)
+                .unwrap();
+            let said = part.matches.iter().map(|one| one.datum).collect();
+            (found[0].found.iter().map(|one| one.datum).collect(), said)
+        };
+        assert_eq!(found(store, world.view), (vec![zeta], vec![zeta]));
+        put(store, other, NewDatum::new().link(v::ALIAS, zeta).link(v::OF, kim));
+        assert_eq!(found(store, world.view), (vec![], vec![]), "R1005");
+        assert_eq!(found(store, other), (vec![kim], vec![zeta]), "R1005");
     });
 }
 

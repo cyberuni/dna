@@ -549,8 +549,11 @@ fn reaches(store: &dyn Store, cast: &Cast, before: &[Report], after: &[Report], 
             );
         }
     }
+    // What a question names counts as in the view (store#R12), and so it gives one that the view does not have.
+    let reader = Reader::new(store, &Settings::of(cast.view, NOW)).unwrap();
     for report in &found {
-        assert!(after.contains(report));
+        let is_let_in = change.contains(&report.answer) && !reader.is_shown(report.answer).unwrap();
+        assert!(is_let_in || after.contains(report), "{change:?}: {report:?}");
     }
 }
 
@@ -613,6 +616,7 @@ fn answers(store: &dyn Store, cast: &Cast, points: &[Id]) -> Vec<String> {
 /// What became of each fact that does not hold. A field gives a fact or tells what became of it, and never both (R1033).
 fn what_became<N: dna::ask::Network + ?Sized>(reader: &Reader<'_, N>, thing: Id) -> String {
     let mut told = String::new();
+    reader.for_history();
     for state in reader.state_of_all(thing).into_iter().flatten() {
         let others = reader.others(thing, &state).unwrap();
         for other in &others.facts {

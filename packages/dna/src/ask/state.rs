@@ -246,7 +246,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     /// The facts of a field that are given and that its state does not give: what was corrected, what was removed, what
-    /// ended, and what starts later. The oldest first (R1033).
+    /// ended, and what starts later. The oldest first (R1033). The state has to be read after `for_history`. Otherwise a
+    /// fact that holds, and that only the history shows, is in neither.
     pub fn others(&self, thing: Id, state: &FieldState) -> Result<Others, Refusal> {
         self.others_that(thing, state, Those::All)
     }
@@ -368,6 +369,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         if let Some(others) = self.others.borrow().get(&key) {
             return Ok(others.clone());
         }
+        self.for_history();
         let others = self.others(thing, &self.field_in(thing, field, scope)?)?;
         let others = Rc::new(others.facts.into_iter().map(|one| (one.fact.id, one)).collect());
         self.others.borrow_mut().insert(key, Rc::clone(&others));

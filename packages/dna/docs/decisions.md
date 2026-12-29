@@ -1751,17 +1751,22 @@ What would change it: a use in which the changes of numbers on a list matter.
 - `--remove` takes an item off all of the merged lists. Else the union would bring it back. `--add` puts an item on the list that stands for all.
 - Nothing is copied. The lists are put together when they are read, because a union cannot be taken apart again. When the merge is withdrawn, each list has its own items, but for what was changed in between.
 
-In one place DNA is no equivalence. What is merged into two others counts as one of them only, so that one wrong merge does not make one thing of two that have nothing to do with each other. That stays.
+Things that are merged are one group in every answer. When Ann is merged into Beth and into Cleo, all three are one, as an equivalence has it and as the program does. The agent had first told the owner that Ann counts as one of the two only, and this decision said so. A study of set theory ([dna#243](https://github.com/cyberuni/dna/pull/243)) showed that it is not so. The owner agreed on 2026-12-29 to correct it, and to these for the build:
+
+- One rule says which datum stands for all of a group, in every answer. The study proposes the first recorded of those that were merged into no other.
+- Random tests check the laws of a merge against groups that are worked out apart from DNA.
 This is about datums that are said to be one. To see two lists together that stay two is another thing, which nobody has asked for yet.
 It is decided, and not built. The builder has to see that a page of a long list stays fast, which is why D58 had left the items out.
 Alternative: to show the items of one list and say how many the others have, as D299 has it until then. It tells that something is missing, and the list is still wrong.
 What would change it: merged lists whose own orders matter more to people than one list.
 
-**D303. `dna datum merge` says that two things are one.** Owner, on 2026-12-29, with D302. There was no command for a merge, only a request with identities ([dna#198](https://github.com/cyberuni/dna/issues/198)). The owner noted this: "But you also say we don't have a merge command right now too, right? How would the command plays out?" The agent proposed this form:
+**D303. `dna datum merge` says that two things are one.** Owner, on 2026-12-29, with D302. The last two points and `dna datum remove <merge>` come from the study in D302, and the owner agreed to them the same day. There was no command for a merge, only a request with identities ([dna#198](https://github.com/cyberuni/dna/issues/198)). The owner noted this: "But you also say we don't have a merge command right now too, right? How would the command plays out?" The agent proposed this form:
 
 - `dna datum merge shopping --into groceries`. It is under `datum`, because it is for any two things, such as two records of one person.
 - What stands after `--into` stands for both, and its name stays. The other name still leads to it, as an alias does.
-- The answer gives the identity of the merge and the command that takes it back.
+- The answer gives the identity of the merge and the command that takes it back: `dna datum remove <merge>`, which is refused today.
+- The answer says who becomes one, when that is more than the two that were named. That is the guard against a wrong merge, since one of them can join two strangers (D302).
+- The answer says what reads otherwise from now on: first the names, then fields that have two values and totals that grew. Two records of one receipt over 5 make 10.
 
 It is decided, and not built. Left to the build, for the agent to settle: how the name is kept, since the newest name of the two wins today, and whether the same holds for merges that programs record.
 Not decided here: whether an old name leads to a thing that was renamed ([dna#226](https://github.com/cyberuni/dna/issues/226)), and which name is shown where somebody gave two people one identity ([dna#170](https://github.com/cyberuni/dna/issues/170)).

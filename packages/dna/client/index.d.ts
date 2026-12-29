@@ -125,12 +125,21 @@ export interface Requests {
 		part_of?: string
 		/** Gives each new person the name in the field `dna:name` too, in the new view. */
 		name_new?: boolean
+		/** Records nothing, and is refused where the same request without it would be. */
+		only_tell?: boolean
 	}
 	/**
 	 * Changes what a view includes, all or nothing: people, things, sets, and other views. Each has to exist, so record
 	 * somebody new in the view with `capture`.
 	 */
-	'change-view': { view: string; by: string; include?: string[]; exclude?: string[]; any_case?: boolean }
+	'change-view': {
+		view: string
+		by: string
+		include?: string[]
+		exclude?: string[]
+		any_case?: boolean
+		only_tell?: boolean
+	}
 	/**
 	 * `view` is the one in which it is recorded, by name or identity. Without it, that is a view that it sets up, or else
 	 * `fixed_view`, the one that your program always works in. In a store that has a view, one of these is needed.
@@ -161,6 +170,9 @@ export interface Requests {
 		by: Id
 		/** More facts to edit in the same capture, with the same meaning and start: all are kept, or none. */
 		also?: { fact: Id; content?: Content; value?: Id }[]
+		/** Further datums that the same capture makes, as `capture` takes them. */
+		datums?: NewDatum[]
+		unless?: Unless[]
 	} & Why
 	/**
 	 * With `only_names`, it gives nothing of the datums but `names`. With `takes_over`, which needs a `view`, it tells of
@@ -207,6 +219,12 @@ export interface Requests {
 	named: { name: string; any_case?: boolean; or_content?: boolean; asked?: Asked }
 	/** The aliases that lead somewhere: all, those with one text, or those of one datum. */
 	aliases: { alias?: string; any_case?: boolean; of?: Id; without_fields?: boolean; part?: Part; asked?: Asked }
+	/**
+	 * The fields, in the order of their names: what each is called and is for, and how many facts are in it. At most 100
+	 * without `most`, and never more than 1,000. Go on after the `next` of the part before. With `field`, all about that
+	 * one, also when it is not in the view. With `count_to`, only `count`, which stops at that number.
+	 */
+	fields: { field?: Id; after?: Id; most?: number; count_to?: number; asked?: Asked }
 	/**
 	 * The datums whose text holds every word in `words`, the one recorded last first, at most 100 without `part`. With
 	 * `corrected_too`, also those that were corrected or removed.
@@ -535,6 +553,34 @@ interface Named {
 	not_in_view?: Id[]
 }
 
+export interface Field {
+	id: Id
+	name: string | null
+	/** What holds for it in `dna:description`. DNA has its own for its words. */
+	description: string | null
+	/** How many facts in it hold now, in whatever scope, and never more than 101. `null` for `dna:by`, which each datum has one of. */
+	used: number | null
+	/** False when there are more facts than were looked at: DNA stops at 101 that hold, and at the 1,000 newest facts. */
+	counted_all: boolean
+}
+
+export interface FieldDetail extends Field {
+	in_view: boolean
+	/** What answers call it, when that is not the `name` by which a command finds it. */
+	called?: string
+	/** Whether it is a word of DNA. */
+	built_in: boolean
+	aliases: string[]
+	recording: Recording | null
+	/** How it is read, such as `current`, and whether the view sets that. */
+	rule: string
+	rule_set: boolean
+	/** The view sets a rule that this DNA cannot read by. */
+	rule_unusable?: true
+	/** The 5 newest facts in it that hold. */
+	newest: (Datum & { recording: Recording | null })[]
+}
+
 /** What each request is answered with. */
 export interface Answers {
 	about: { store: string; last: Recording | null } & Named
@@ -661,6 +707,18 @@ export interface Answers {
 		used_as_field?: boolean
 		next?: string
 	} & Named
+	/** With `field` it gives `field`, and without it all others. */
+	fields: {
+		fields?: Field[]
+		/** How many fields there are, also those not given. */
+		count?: number
+		next?: Id | null
+		/** DNA's own fields that a fact is in, and always `dna:by`. */
+		built_in?: Field[]
+		/** How many fields the view does not have. */
+		not_in_view?: number
+		field?: FieldDetail
+	} & Omit<Named, 'not_in_view'>
 	/** For each scope. Go on while there is a `next`, also when a part has no match: DNA looks at 10,000 at once. */
 	words: {
 		answers: {

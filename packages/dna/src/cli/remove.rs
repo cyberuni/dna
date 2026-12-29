@@ -286,7 +286,7 @@ impl Erase {
             return Ok(fields);
         }
         let refused = json!({ "cause": "no-fact", "message": said.join(". ") });
-        let mut offered = vec![self.typed_with(&self.ids, &instead)];
+        let mut offered = vec![self.typed_with(&self.of_those_that_hold(names, ids, &instead, request)?, &instead)];
         if let Some(id) = unknown {
             // It names each field that has no alias by its identity.
             offered.push([command(&["fact", "show"]), written(&[id])].concat());
@@ -313,27 +313,69 @@ impl Erase {
         Ok(None)
     }
 
-    /// The words of DNA that were typed without their prefix, and in whose fields this erase leaves something (reach#R1175).
+    /// The datums as they were typed. In place of one of which these fields would erase nothing stands each one that was
+    /// merged with it and holds something there.
+    fn of_those_that_hold(
+        &self,
+        names: &Names<'_>,
+        ids: &[String],
+        fields: &[String],
+        request: &Value,
+    ) -> Result<Vec<String>, Stop> {
+        let mut found: Vec<String> = vec![];
+        for (id, typed) in ids.iter().zip(&self.ids) {
+            let mut there = vec![];
+            for field in fields {
+                // A field that nobody made holds nothing.
+                if let Some(field) = names.field_if_any(field)? {
+                    there.extend(holders(names, id, &field, request)?);
+                }
+            }
+            let is_it = there.is_empty() || there.contains(id);
+            if is_it && !found.contains(typed) {
+                found.push(typed.clone());
+            }
+            for one in there {
+                if one != *id && !ids.contains(&one) && !found.contains(&one) {
+                    found.push(one);
+                }
+            }
+        }
+        Ok(found)
+    }
+
+    /// The words of DNA that a field of a person was named as, in whose fields this erase leaves something, with the datums
+    /// that hold it (reach#R1175).
     fn words_left(
         &self,
         names: &Names<'_>,
         ids: &[String],
         fields: &[String],
         request: &Value,
-    ) -> Result<Vec<WordBeside>, Stop> {
-        let mut left = vec![];
-        for one in self.fields.iter().filter_map(|text| WordBeside::of_any(text, None)) {
-            if fields.iter().any(|field| field == one.word()) {
+    ) -> Result<(Vec<WordBeside>, Vec<String>), Stop> {
+        let (mut left, mut held_by): (Vec<WordBeside>, Vec<String>) = (vec![], vec![]);
+        for (text, field) in self.fields.iter().zip(fields) {
+            let Some(one) = WordBeside::of_field(text, field, names)? else {
+                continue;
+            };
+            let is_known = |known: &WordBeside| known.word() == one.word();
+            if fields.iter().any(|field| field == one.word()) || left.iter().any(is_known) {
                 continue;
             }
+            let mut there = vec![];
             for id in ids {
-                if has_any(names, id, one.word(), request, &["erased"])? {
-                    left.push(one);
-                    break;
+                there.extend(holders(names, id, one.word(), request)?);
+            }
+            if !there.is_empty() {
+                left.push(one);
+            }
+            for id in there {
+                if !held_by.contains(&id) {
+                    held_by.push(id);
                 }
             }
         }
-        Ok(left)
+        Ok((left, held_by))
     }
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
@@ -354,7 +396,7 @@ impl Erase {
         request[if cli.out.names_a_view() { "view" } else { "fixed_view" }] = self.view.clone().into();
         let fields = self.fields_of(&names, &ids, &request)?;
         request["fields"] = json!(fields);
-        let beside = self.words_left(&names, &ids, &fields, &request)?;
+        let (beside, held_by) = self.words_left(&names, &ids, &fields, &request)?;
         // Afterwards nothing knows how they were called.
         let ids_of = |ids: &[String]| -> Vec<Value> { ids.iter().map(|id| id.as_str().into()).collect() };
         let all_named = cli.named(&names, &ids_of(&ids))?;
@@ -528,11 +570,30 @@ impl Erase {
         }
         if !beside.is_empty() {
             let of_dna: Vec<String> = beside.iter().map(|one| one.word().into()).collect();
-            told.steps.command(&self.typed_with(&ids, &of_dna), view);
+            told.steps.command(&self.typed_with(&held_by, &of_dna), view);
         }
         cli.out.shown(told);
         Ok(())
     }
+}
+
+/// Which of a datum and those that were merged with it have something in this field that an erase of it would erase, or would
+/// leave because it is also about something else.
+fn holders(names: &Names<'_>, id: &str, field: &str, request: &Value) -> Result<Vec<String>, Stop> {
+    let got = names.ask(&json!({ "do": "get", "ids": [id], "view": names.view_if_any() }))?;
+    let mut found = vec![];
+    for one in [id].into_iter().chain(strings(&got["datums"][0]["merged_with"])) {
+        let mut request = request.clone();
+        request["datums"] = json!([one]);
+        request["fields"] = json!([field]);
+        request["only_tell"] = true.into();
+        let answer = names.ask(&request)?;
+        let mut left = answer["left"].as_array().into_iter().flatten();
+        if !is_none(&answer["erased"]) || left.any(|left| left["what"] != "merged") {
+            found.push(one.to_owned());
+        }
+    }
+    Ok(found)
 }
 
 /// Whether an erase of this one field of a datum would name something in one of these `parts`, or something that stays because

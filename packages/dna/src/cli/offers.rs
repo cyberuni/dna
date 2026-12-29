@@ -10,11 +10,14 @@ use super::{
     steps::{unwritten, Word, FIELD, VIEW},
     word_beside::WordBeside,
 };
-use crate::service::{is_named_so, why_no_field_name, Client, A_FIELD_NAME, IN_TYPE};
+use crate::service::{is_named_so, why_no_fact, why_no_field_name, Client, A_FIELD_NAME};
 use serde_json::{json, Value};
 
-/// The word of DNA that takes no new fact (store#R1294).
-pub const TYPE: &str = "dna:type";
+/// The field of the person that is offered in the place of a word of DNA that takes no new fact (store#R1294): the same
+/// name without the prefix.
+fn own_field(field: &str) -> Option<&str> {
+    why_no_fact(field).and(field.strip_prefix("dna:"))
+}
 
 /// The name that a text has as a new field: the text itself, or with one `_` for each space within it. `None` when that
 /// does not fit either.
@@ -27,25 +30,35 @@ fn fitted(text: &str) -> Option<String> {
 }
 
 /// What is wrong with the fields of some `field=value`, or `None` when each can take a value: a field that nobody made
-/// yet needs a name that fits, and `dna:type` takes nothing. A field that is there keeps its name, whatever that is.
+/// yet needs a name that fits, and some words of DNA take nothing. A field that is there keeps its name, whatever that is.
 pub fn misnamed(names: &Names<'_>, pairs: &[String]) -> Result<Option<Value>, Stop> {
     let mut why = vec![];
-    let mut in_type = false;
+    let mut closed = vec![];
     for (text, _) in pairs.iter().filter_map(|word| pair(word)) {
         if is_identity(text) {
             continue;
         }
         match names.field_if_any(text)?.as_deref() {
-            Some(TYPE) => in_type = true,
-            Some(_) => {}
+            Some(field) => closed.extend(why_no_fact(field).filter(|said| !closed.contains(said))),
             None => why.extend(why_no_field_name(text).filter(|said| !why.contains(said))),
         }
     }
     let cause = if why.is_empty() { "takes-no-fact" } else { "not-a-name" };
     // Once for all of them.
     why.extend((!why.is_empty()).then(|| A_FIELD_NAME.to_owned()));
-    why.extend(in_type.then(|| IN_TYPE.to_owned()));
+    why.extend(closed.into_iter().map(ToOwned::to_owned));
     Ok((!why.is_empty()).then(|| json!({ "cause": cause, "message": why.join(". ") })))
+}
+
+/// Refuses a name that does not fit a new field. `typed` gives the command with another name, which is offered when one
+/// is near (reach#R1336).
+pub fn fits_a_field(name: &str, view: &str, typed: &dyn Fn(&str) -> Vec<Word>) -> Result<(), Stop> {
+    let Some(why) = why_no_field_name(name) else {
+        return Ok(());
+    };
+    let refused = json!({ "cause": "not-a-name", "message": format!("{why}. {A_FIELD_NAME}") });
+    let offered: Vec<_> = fitted(name).iter().map(|name| typed(name)).collect();
+    Err(Stop::offered(refused, Told::Commands(offered, Some(view.into()))))
 }
 
 /// Refuses such fields. `typed` gives the command with other words, which is then offered with names that fit.
@@ -94,16 +107,22 @@ fn meant(names: Option<&Names<'_>>, thing: Option<&str>, typed: &str) -> Result<
         field,
         is_of_dna: false,
     };
-    // What a thing is goes into the field of the person (store#R1294).
-    if field.as_deref() == Some(TYPE) {
-        return meant(names, thing, &format!("type={value}"));
+    // What a thing is, or who made it, goes into the field of the person (store#R1294).
+    if let Some(own) = field.as_deref().and_then(own_field) {
+        let own = format!("{own}={value}");
+        // Whether DNA has a word for it too is known already.
+        let field = field_of(names, pair(&own).unwrap_or_default().0)?;
+        return Ok(Some(Meant {
+            word: own,
+            field,
+            is_of_dna: false,
+        }));
     }
     let beside = match names {
         Some(names) => WordBeside::of_thing(text, names, || thing.map(Into::into)),
         None => WordBeside::of(text, None),
     };
-    // `dna:type` takes no value.
-    if let Some(beside) = beside.filter(|one| one.word() != TYPE) {
+    if let Some(beside) = beside.filter(|one| why_no_fact(one.word()).is_none()) {
         let word = format!("{}={value}", beside.word());
         return Ok(Some(Meant {
             word: match names {
@@ -198,8 +217,9 @@ fn offer_of(words: &[Word]) -> Option<Offer<'_>> {
     all_pairs.then_some(Offer { head, pairs, rest })
 }
 
-/// A command that gives one fact in `dna:type` a new value, as one that says it of the thing with `type`.
-fn of_type(names: &Names<'_>, words: &[Word]) -> Result<Option<Vec<Word>>, Stop> {
+/// A command that gives one fact in a field that takes none a new value, as one that says it of the thing in the field of
+/// the person.
+fn of_closed(names: &Names<'_>, words: &[Word]) -> Result<Option<Vec<Word>>, Stop> {
     let start: Vec<&str> = words.iter().take(2).map(Word::as_ref).collect();
     let (["fact", "change" | "correct"], Some(target), Some(value)) = (
         start.as_slice(),
@@ -214,11 +234,11 @@ fn of_type(names: &Names<'_>, words: &[Word]) -> Result<Option<Vec<Word>>, Stop>
     let Some(datum) = fact(names, &names.changed(target)?)? else {
         return Ok(None);
     };
-    let (Some(thing), Some(TYPE)) = (first(&datum, "subject"), first(&datum, "field")) else {
+    let (Some(thing), Some(own)) = (first(&datum, "subject"), first(&datum, "field").and_then(own_field)) else {
         return Ok(None);
     };
     let value = value.strip_prefix('=').unwrap_or(value);
-    let said = written(&[thing, &format!("type={value}")]);
+    let said = written(&[thing, &format!("{own}={value}")]);
     Ok(Some([&words[..2], &said, &words[4..]].concat()))
 }
 
@@ -233,8 +253,8 @@ struct Mended {
 
 /// A command as it is offered: itself, or in several where its fields need different ones.
 fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Mended, Stop> {
-    let of_type = names.map(|names| of_type(names, words)).transpose()?.flatten();
-    let words = of_type.as_deref().unwrap_or(words);
+    let of_closed = names.map(|names| of_closed(names, words)).transpose()?.flatten();
+    let words = of_closed.as_deref().unwrap_or(words);
     let Some(Offer { head, pairs, rest }) = offer_of(words) else {
         return Ok(Mended {
             commands: vec![words.to_vec()],
@@ -390,6 +410,20 @@ fn not_offered(commands: &[Vec<Word>], left_out: &[String], typed: &[String], sa
     notes
 }
 
+/// Where a refusal keeps what it says of its offers, until it is known whether they stay (reach#R1031).
+const OF_OFFERS: &str = "of_offers";
+
+/// Takes out of a refusal what it says of its offers, and says it when some are left.
+pub fn say_of_offers(refused: &mut Value, any_left: bool) {
+    let notes = refused.as_object_mut().and_then(|all| all.shift_remove(OF_OFFERS));
+    let notes = notes.filter(|_| any_left);
+    let mut message = refused["message"].as_str().unwrap_or_default().to_owned();
+    for note in notes.iter().flat_map(|all| all.as_array().into_iter().flatten()) {
+        message += &format!(". {}", note.as_str().unwrap_or_default());
+    }
+    refused["message"] = message.into();
+}
+
 /// A refusal with each command that it offers as it is to be typed in this store. Without a client nothing can be asked,
 /// and only the names are looked at. `named` is the view of the command, for an offer that names none. What an offer
 /// does not have of the words that were `typed` is said.
@@ -428,13 +462,15 @@ pub fn settled_in(client: Option<&Client>, named: Option<&str>, typed: &[String]
             let mut message = refused["message"].as_str().unwrap_or_default().to_owned();
             let why = not_made(&left_out, &message).filter(|_| all.is_empty());
             message += &why.map_or_else(String::new, |why| format!(". {why}"));
-            for note in not_offered(&all, &left_out, typed, &message) {
-                message += &format!(". {note}");
-            }
+            let mut notes = super::views::strings(&refused[OF_OFFERS]);
+            notes.extend(not_offered(&all, &left_out, typed, &message));
             if lost_cause {
-                message += ". `fact change` takes no `--because`, so the offered one leaves it out";
+                notes.push("`fact change` takes no `--because`, so the offered one leaves it out".into());
             }
             refused["message"] = message.into();
+            if !notes.is_empty() {
+                refused[OF_OFFERS] = notes.into();
+            }
             Box::new(Told::Commands(all, view))
         }
         other => Box::new(other),

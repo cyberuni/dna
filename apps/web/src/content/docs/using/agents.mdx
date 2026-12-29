@@ -53,6 +53,8 @@ On connecting, the agent is told how to capture, ask and edit. It has a tool for
 
 Each thing or note comes once, with what fitted under `fits`: those that are called so first, and then the newest. A word also finds longer words that begin with it. The answer gives at most 30 for each scope, or as many as `most` says, and `count` tells how many there are. The [command line page](/dna/commands/datum/#search) says how words match.
 
+`dna_fields` gives the fields that are there, with what each is for and how many facts are in it. An agent is told to look there before it makes a field, and to say what a new one is for. The [page on `dna field`](/dna/commands/field/) says more.
+
 `dna_words` gives the single datums that say the words, such as each message of a thread and each fact. It gives at most 100 for each scope. While the answer has a `next`, ask again with `part: { "from": next }`.
 
 ## Summaries

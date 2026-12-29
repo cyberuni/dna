@@ -89,6 +89,8 @@ vocabulary! {
 
     NAME = 120, "name";
     TEXT = 121, "text";
+    // What something is or is for, such as a field (D276).
+    DESCRIPTION = 122, "description";
 
     DIRECTION = 130, "direction";
 

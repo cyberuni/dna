@@ -349,16 +349,33 @@ fn what_was_typed_for_a_thread_and_is_not_there_is_no_part_of_an_offer() {
         &["thread", "read", "todo", "--zork"],
         &["thread", "zork", "--view", "chat"],
         &["answer", "zork"],
+        &["thread", "post", "todo", "hi", "--by", "Zed", "--awaits", "Zed"],
+        &["thread", "post", "todo", "hi", "--direction", "--by", "Zed"],
+        &[
+            "thread", "read", "todo", "--only", "Nobody", "--after", "Zed", "--scope", "X",
+        ],
+        &["thread", "list", "--only", "Nobody"],
+        &["thread", "list", "--view", "Nolist"],
+        &["thread", "post", "todo", "hi", "--view", "Nolist"],
+        &["thread", "post", "todo", "hi", "--direction", "--view", "Nolist"],
+        &["thread", "read", "todo", "--view", "Nolist"],
+        &["thread", "zork", "--view", "Nolist"],
     ] {
         ada.not_understood(typed);
         let told = ada.run(typed);
         for gone in ["Nolist", "\"X\"", "Nobody", "Zed", "zork", "--help", "unrecognized"] {
             assert!(!told.out.contains(gone), "{typed:?}: {}", told.out);
         }
+        assert!(!told.help().is_empty(), "{typed:?}: {}", told.out);
         for next in told.help() {
-            // A request takes identities.
+            // A request takes identities, and nothing is put on a list twice.
+            let somebody = ada.add(&["Somebody"]);
             let next = next
-                .replace("\"<datum>\"", &json!(ada.me).to_string())
+                // Only one that was on the list can stand there.
+                .replace(" --after <datum>", "")
+                .replace("\"<datum>\"", &json!(somebody).to_string())
+                .replace("<datum>", &somebody)
+                .replace("<view>", "chat")
                 .replace("<name>", "Said");
             ada.follow(&next).done();
         }
@@ -418,4 +435,88 @@ fn the_instructions_for_a_message_can_be_followed() {
             .done();
     }
     assert!(ada.done(&["inbox", "--by", "Ben"]).contains("Shall we ship?"));
+}
+
+/// lists#R894, commands#R583: one text for two is no part of an offer, and a removed view neither.
+#[test]
+fn a_post_offers_no_text_of_several_and_no_removed_view() {
+    let (ada, _) = todo();
+    ada.add(&["Dup"]);
+    ada.done(&["datum", "add", "Dup"]);
+    ada.done(&["view", "add", "old"]);
+    ada.done(&["view", "remove", "old"]);
+    for (typed, gone) in [
+        (&["thread", "post", "todo", "hi", "--awaits", "Dup"][..], "Dup"),
+        (&["thread", "post", "todo", "hi", "--view", "old"], "old"),
+    ] {
+        let told = ada.run(typed);
+        assert_eq!(told.help().len(), 2, "{typed:?}: {}", told.out);
+        assert!(!told.out.contains(gone), "{typed:?}: {}", told.out);
+    }
+}
+
+/// lists#R894: a message is kept as it was typed, also with a line break at its end.
+#[test]
+fn a_post_that_ends_in_a_line_break_is_offered_whole() {
+    let (ada, _) = todo();
+    for (at, text) in ["hi\n", "a\nb\n\n", "it's\r\n"].into_iter().enumerate() {
+        let told = ada.run(&["thread", "post", "todo", text]);
+        let add = told.help().into_iter().find(|one| one.contains("dna:text=")).unwrap();
+        let name = format!("Said{at}");
+        ada.follow(&add.replace("<name>", &name)).done();
+        let said = ada.json(&["fact", "show", &name, "dna:text"]);
+        assert!(said.to_string().contains(&json!(text).to_string()), "{text:?}: {said}");
+    }
+}
+
+fn membership(ada: &Ada, connects: Value) {
+    let ask = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": [{ "connects": connects }] });
+    ada.done(&["do", &ask.to_string()]);
+}
+
+/// lists#R1313: a place ends no earlier than it began.
+#[test]
+fn what_was_gone_before_it_was_put_on_a_list_was_never_there() {
+    let (ada, _) = todo();
+    let list = ada.json(&["datum", "show", "todo"])["datum"].clone();
+    let tea = ada.add(&["Tea"]);
+    ada.done(&["datum", "remove", &tea]);
+    membership(&ada, json!({ "member": tea, "set": list }));
+    assert_eq!(before(&ada, &[]), Vec::<Value>::new());
+    assert_eq!(left(&ada, &[]).len(), 3);
+}
+
+/// lists#R1313, store#K60: of those that were merged, none is gone while one is there.
+#[test]
+fn a_removed_thing_that_was_merged_with_one_that_is_there_is_shown_once() {
+    let (ada, [milk, ..]) = todo();
+    let cream = ada.add(&["Cream"]);
+    ada.done(&["datum", "remove", &milk]);
+    assert_eq!(before(&ada, &[]).len(), 1);
+    membership(&ada, json!({ "duplicate": milk, "of": cream }));
+    assert_eq!(left(&ada, &[]).len(), 3);
+    assert_eq!(before(&ada, &[]), Vec::<Value>::new());
+    membership(&ada, json!({ "removes": cream }));
+    assert_eq!(left(&ada, &[]).len(), 2);
+    let rows = before(&ada, &[]);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert!(rows[0]["until"].as_str() > rows[0]["since"].as_str(), "{rows:?}");
+}
+
+/// lists#R1313: whichever end is first.
+#[test]
+fn a_place_that_was_over_before_the_thing_was_removed_ended_by_itself() {
+    let (ada, _) = todo();
+    let list = ada.json(&["datum", "show", "todo"])["datum"].clone();
+    let tea = ada.add(&["Tea"]);
+    let days = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": [
+        { "key": "from", "content": "2026-01-01" }, { "key": "to", "content": "2026-02-01" },
+        { "connects": { "member": tea, "set": list, "starts_at": "#from", "ends_at": "#to" } },
+    ] });
+    ada.done(&["do", &days.to_string()]);
+    ada.done(&["datum", "remove", &tea]);
+    let rows = before(&ada, &[]);
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert!(rows[0]["until"].as_str().unwrap().starts_with("2026-02-01"), "{rows:?}");
+    assert!(rows[0].get("ended_by").is_none(), "{rows:?}");
 }

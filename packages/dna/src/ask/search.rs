@@ -88,6 +88,8 @@ pub struct Fit {
     pub datum: Id,
     /// The text is an alias, and this connects it to the thing.
     pub alias: Option<Id>,
+    /// The datum is a recording, which says in the field `dna:by` who recorded this one (R1330).
+    pub recorded: Option<Id>,
     pub holds: bool,
 }
 
@@ -130,6 +132,7 @@ enum Part<'s, 'k> {
 struct Evidence {
     datum: Id,
     alias: Option<Id>,
+    recorded: Option<Id>,
     is_name: bool,
     holds: bool,
 }
@@ -573,6 +576,10 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             Part::Alias(_) => (vec![], true),
             Part::Fact(field, Is::Datum(_), linked) => {
                 let mut found = vec![];
+                if *field == v::BY {
+                    let by_them = self.network.recorded_by(linked, before, most.saturating_add(1))?;
+                    found.extend(by_them.into_iter().map(unsure));
+                }
                 for to in linked {
                     found.extend(
                         self.network
@@ -613,6 +620,18 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             if !self.is_given(one.datum)? {
                 continue;
             }
+            if let Some(by) = asks_who(part) {
+                // Nothing bears on it and it is no part of something, so it is there when it is shown.
+                if told.plain.is_some_and(|(thing, _)| thing == one.datum) {
+                    if let (Some(recording), true) = (self.recording_by(one.datum, by)?, self.is_shown(one.datum)?) {
+                        telling
+                            .entry(one.datum)
+                            .or_default()
+                            .push(Evidence::of_recording(recording, one.datum, true));
+                    }
+                    continue;
+                }
+            }
             if let Some((thing, is_name)) = told
                 .plain
                 .filter(|(_, is_name)| may_be_plain && (work.scope.is_none() || *is_name))
@@ -628,6 +647,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     telling.entry(thing).or_default().push(Evidence {
                         datum: one.datum,
                         alias: None,
+                        recorded: None,
                         is_name,
                         holds: true,
                     });
@@ -667,6 +687,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// The things that a datum that is shown tells of, when it fits a part and counts for them.
     fn evidence(&self, part: &Part<'_, '_>, id: Id, work: &mut Work) -> Result<Vec<(Id, Evidence)>, Refusal> {
         let datum = self.held(id)?;
+        if let (Some(by), true) = (asks_who(part), is_for_itself(&datum)) {
+            return self.who_recorded(id, by, work);
+        }
         if datum.is_dropped() || !may_fit(part, &datum) {
             return Ok(vec![]);
         }
@@ -690,6 +713,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             let evidence = Evidence {
                 datum: id,
                 alias: one.alias,
+                recorded: None,
                 is_name: one.is_name,
                 holds,
             };
@@ -708,6 +732,25 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             }
         }
         Ok(found)
+    }
+
+    /// The thing that is given for one that one of these recorded, with the recording that says so (R1330).
+    fn who_recorded(&self, id: Id, by: &[Id], work: &mut Work) -> Result<Vec<(Id, Evidence)>, Refusal> {
+        let Some(recording) = self.recording_by(id, by)? else {
+            return Ok(vec![]);
+        };
+        if self.held(id)?.is_gone() || is_a_part(self.network, id)? {
+            return Ok(vec![]);
+        }
+        let holds = self.can_be_given(id, false)?;
+        if !holds && !work.history {
+            return Ok(vec![]);
+        }
+        let given = self.given_for(id, work)?;
+        Ok(given
+            .map(|thing| (thing, Evidence::of_recording(recording, id, holds)))
+            .into_iter()
+            .collect())
     }
 
     fn is_kept_and_fits(&self, kept: &RefCell<Kept<'_>>, id: Id, work: &mut Work) -> Result<bool, Refusal> {
@@ -1083,6 +1126,26 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 }
 
+impl Evidence {
+    fn of_recording(recording: Id, thing: Id, holds: bool) -> Self {
+        Evidence {
+            datum: recording,
+            alias: None,
+            recorded: Some(thing),
+            is_name: false,
+            holds,
+        }
+    }
+}
+
+/// Whom a part names as the one who recorded a thing, when it asks for that.
+fn asks_who<'p>(part: &'p Part<'_, '_>) -> Option<&'p [Id]> {
+    match part {
+        Part::Fact(v::BY, Is::Datum(_), linked) => Some(linked),
+        _ => None,
+    }
+}
+
 impl Work {
     fn of(search: &Search<'_>, scope: Option<Id>, limits: Limits) -> Self {
         Work {
@@ -1207,6 +1270,7 @@ fn reasons(asked: &[Part<'_, '_>], fitting: Fitting) -> (Vec<Fit>, usize) {
     let fits = reasons.into_iter().chain(others).map(|one| Fit {
         datum: one.datum,
         alias: one.alias,
+        recorded: one.recorded,
         holds: one.holds,
     });
     (fits.collect(), left)

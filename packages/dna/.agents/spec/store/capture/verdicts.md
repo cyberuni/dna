@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Found | Limit | Closing | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 0, 0, 0 |  | claude-sonnet-5-6 |  |  |  | 6 (default) |  |  | 872373b647ed | 2026-12-28 | 66f6b028 |
+| README.md | 1, 1 | [case] J311 R1022: whether a plain later fact under datums that ends a source as the later one of its line comes in its place | claude-sonnet-5-6 | Only what an edit writes, a replacing or a following, ends a source. | J311: a plain fact that comes later in its line ends one too. A test showed that the code did so already, so only the sentence left it out (R1022). | [case] J309 R1022, with R1074 and R1087: whether what a datum under datums ends counts as what an edit ends; [case] J311 R1022: whether a plain later fact under datums that ends a source as the later one of its line comes in its place | 6 (default) |  | Q232, https://github.com/cyberuni/dna/issues/161#issuecomment-8167707346 | a64232e285e2 | 2026-12-28 | 9b21014b |

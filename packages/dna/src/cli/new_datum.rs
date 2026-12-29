@@ -483,6 +483,7 @@ impl Add {
         if !notes.is_empty() {
             add_note(&mut lead, &mut answer, &notes.join(". "));
         }
+        built.lead_to_others(names, &answer, &mut steps);
         cli.told_apart(&answer, &lead, steps);
         Ok(())
     }

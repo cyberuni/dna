@@ -25,7 +25,7 @@ use std::{
     hash::{Hash, Hasher},
 };
 
-const TABLES_IN_WORDS: [(&str, &str); 22] = [
+const TABLES_IN_WORDS: [(&str, &str); 23] = [
     ("datum", "the table of the datums"),
     ("recording", "the table of the recordings"),
     ("attached", "the table of what connects each datum"),
@@ -49,6 +49,7 @@ const TABLES_IN_WORDS: [(&str, &str); 22] = [
     ),
     ("without_effect", "the table of what has no effect in a view"),
     ("apart", "the table of what is listed apart from what is brought in"),
+    ("named_field", "the table of the fields"),
     ("handle", "the table of the aliases"),
     ("erasing", "the table of what is being erased"),
     ("copying", "the table of the copies that are being made"),
@@ -677,6 +678,9 @@ impl Sqlite {
 
         self.check_words(checked, expected)?;
         self.check_view_names(checked)?;
+        if !self.has_every_field()? {
+            checked.note("the table of the fields does not agree with the datums", &[]);
+        }
 
         let aliases = "select count(*) from handle where datum not in (select id from recording)";
         let mut count = self.file.query_row(aliases, [], |row| row.get::<_, i64>(0))? as u64;

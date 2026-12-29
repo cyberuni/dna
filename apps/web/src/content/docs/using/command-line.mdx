@@ -11,6 +11,7 @@ Most commands are a group and then what to do, such as `dna datum add`. Find you
 | --- | --- | --- |
 | [`dna datum`](/dna/commands/datum/) | Things and notes | `add`, `show`, `search`, `remove`, `erase` |
 | [`dna fact`](/dna/commands/fact/) | What you know about a thing | `add`, `change`, `correct`, `remove`, `show` |
+| [`dna field`](/dna/commands/field/) | Which kinds of facts there are, and what each is for | `list`, `show`, `add`, `change` |
 | [`dna alias`](/dna/commands/alias/) | Short texts that find a thing again | `add`, `change`, `remove`, `show`, `list` |
 | [`dna view`](/dna/commands/view/) | What you see, and where you record | `add`, `change`, `remove`, `show`, `list` |
 | [`dna set`](/dna/commands/others/#lists) | Lists and outlines | `show`, `add`, `move` |
@@ -86,9 +87,9 @@ dna fact add Ann city=Rome note="likes strong tea"
 
 The first `=` parts the field from the value, so a value can hold more of them. When a command has several facts, all are recorded or none is.
 
-A field that is new is made. Its name has letters from A to Z, digits, `_`, and `-`, and begins with a letter, as in `due_date`. Any other is refused, and `"due date"=friday` is offered as `due_date=friday`. A field that you made with DNA 0.1.0 keeps its name.
+A field that is new is made. [`dna field list`](/dna/commands/field/#list) shows those that are there, so that you do not make a second one for the same. The name has letters from A to Z, digits, `_`, and `-`, and begins with a letter, as in `due_date`. Any other is refused, and `"due date"=friday` is offered as `due_date=friday`. A field that you made with DNA 0.1.0 keeps its name.
 
-`dna:type` takes no new fact, because a later DNA settles what is said there. Your own field `type` is free.
+`dna:type` takes no new fact, because a later DNA settles what is said there. Neither does `dna:by`, which DNA fills in with [who recorded a thing](/dna/commands/field/#who-recorded-a-thing). Your own fields `type` and `by` are free.
 
 When a field holds several values, [name the one that you mean](/dna/commands/fact/#one-of-several-values).
 

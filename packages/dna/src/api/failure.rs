@@ -163,10 +163,19 @@ pub fn do_not_exist(texts: &[String]) -> String {
     }
 }
 
-/// Why nothing new is said in the field `dna:type` (store#R1294).
-pub const IN_TYPE: &str =
-    "the field `dna:type` takes no new fact, because a later DNA settles what is said there. Say what a \
-                           thing is in a field of your own, such as `type`";
+/// Why nothing new is said in a field of DNA (store#R1294). `None` for any other field.
+pub fn why_no_fact(field: &str) -> Option<&'static str> {
+    match field {
+        "dna:type" => Some(
+            "the field `dna:type` takes no new fact, because a later DNA settles what is said there. Say what a \
+             thing is in a field of your own, such as `type`",
+        ),
+        "dna:by" => Some(
+            "the field `dna:by` takes no new fact, because DNA fills it in. Say it in a field of your own, such as `by`",
+        ),
+        _ => None,
+    }
+}
 
 /// Why nobody allows an erasure (store#R1294).
 const MAY_ERASE: &str = "the role `may_erase` takes nothing new, because it has no effect any more. Anybody can erase";
@@ -289,7 +298,10 @@ impl From<CaptureRefusal> for Failure {
                 Failure::about("replaces-another-fact", &message, &about)
             }
             CaptureRefusal::NoFieldName(why) => Failure::new("not-a-name", why),
-            CaptureRefusal::InType(_) => Failure::new("takes-no-fact", IN_TYPE),
+            CaptureRefusal::TakesNoFact(_, field) => {
+                let why = why_no_fact(crate::datum::vocabulary::named_as(field)).unwrap_or("the field takes no new fact");
+                Failure::new("takes-no-fact", why)
+            }
             CaptureRefusal::MayErase(_) => Failure::new("takes-no-fact", MAY_ERASE),
             CaptureRefusal::OnlyDnaWrites(at) => Failure::new(
                 "only-dna-writes",
@@ -416,10 +428,7 @@ impl From<ChangeRefusal> for Failure {
             ChangeRefusal::Itself { id, includes: true } => {
                 Failure::about("not-understood", "{} is the view, and does not include itself", &[id])
             }
-            ChangeRefusal::Included(id) => Failure {
-                about: vec![id],
-                ..Failure::new(ALREADY_THERE, "the view includes this one already")
-            },
+            ChangeRefusal::Included(id) => Failure::about(ALREADY_THERE, "the view includes {} already", &[id]),
             ChangeRefusal::Both(id) => {
                 Failure::about("not-understood", "{} is named both to include and to exclude", &[id])
             }

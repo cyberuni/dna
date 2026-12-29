@@ -1265,9 +1265,9 @@ The prefix is the name of the store that a name comes from, and `dna` is the sto
 What is built now is the prefixes `dna:` and `dna_log:` (D228), and that names which begin so are kept for DNA (R1279). Stores as things, and other prefixes, such as `github:`, are a direction only. They come with dna#205, after 0.2.0.
 `dna datum add Tom from=Oslo` put the fact in DNA's own word `from`, and said nothing. In the new views each word is in every view (D165), so that fact would be seen everywhere. The rest is the agent's, assumed (K74, R1279, R1280 of the store spec). That a word has `_` in place of a space is D251.
 
-DNA had 55 words, and has 57 with `excludes` and the view of erasures. That one has the prefix `dna_log:`, because it is of one store (D228). All others have `dna:`:
+DNA had 55 words, and has 58 with `description` (D276), `excludes` and the view of erasures. That one has the prefix `dna_log:`, because it is of one store (D228). All others have `dna:`:
 
-- What a thing is called, what a message says, and whom it is about: name, text, mentions.
+- What a thing is called, what it is for, what a message says, and whom it is about: name, description, text, mentions.
 - Facts and recordings: subject, field, value, because, added beside, recorded, by, recorded in, from, why.
 - Time and change: starts at, ends at, follows, timeline, replaces, withdraws, confirms, removes, happened, recorded wrongly.
 - Sets and identity: member, set, claimed in, alias, duplicate, of.
@@ -1531,6 +1531,78 @@ The judge found two offers that would be refused. `view show` offered `set show`
 With a wrong `DNA_VIEW`, what unsets it comes first, because that mends the cause. The other steps are those that are offered without that setting, and are run after it. So none names a view only because of the wrong setting: `view add` with `--view` would make the new view a part of that one.
 Alternative: a rule for each command that offers something, by which each new offer can be wrong again.
 What would change it: an offer that nobody can make so that it works.
+
+**D271. A refusal tries each command before it offers it.** Agent, on 2026-12-28, assumed.
+The review of step 6 found offers that were refused when they were run: `view change m --include dup --include Nob` offered each `dup`, and `Nob` was still not there. Each such offer had a check of its own, or none, and each new offer could be wrong again. D270 has the rule. This is how it is kept.
+The command line now runs each offered command of a refusal in itself, up to the first request that would change the store. That request is not sent, and nothing is printed. A command that would be refused is left out. When no mended form of the typed command is left, the reason that the trial gave is told too (commands#R1318), so nobody mends one fault only to be refused for the next. All trials of one refusal take a second at most, and end when the service does not answer. Then the rest is offered as it is, because an offer that may be refused is better than a refusal that comes late. It took about 20 milliseconds for a refusal with several offers.
+The requests `new-view` and `change-view` find some refusals only when they record, so both take `only_tell`, as `erase`, `remove`, and `drop` do (views#R1317). `capture` and `edit` do not, so a refusal that only they find is not seen. Neither is a command tried that has a placeholder for something that has to be there, one for a store that is not there, or one of a group that does more than ask and record. What a command that was done offers is not tried, because that would make every command slower.
+Alternative: a check for each offer where it is made, which was the way until now.
+What would change it: a store in which the look takes long enough to be felt.
+
+**D275. The fields of a view can be listed, and a field can be made before it is used.** The owner asked for it on 2026-12-27 ([dna#168](https://github.com/cyberuni/dna/issues/168)): "the user can ask within the view what kind of fields there are, and it should get the list of datums that are used as fields inside that view." To the group `dna field` with `list`, `show`, `add`, and `change` (Q129) the owner said "yes".
+The rest is the agent's, on 2026-12-28, assumed. A field is told by its alias or by its use, as before (store#K85), and has no type of its own. So one that nobody used yet is a field by its alias, and a store of 0.1.0 needs no change.
+The list is in the order of the names, because who looks for a field looks for a name, and because an order by use would count every field first. A count stops once more than 100 facts of the field hold. It is there to choose a field by, and 100 or 1,000 makes no difference to that, while most of the time went into the counting.
+A field is listed by the name that a command finds, and not by one that is only shown. Whoever looked first and typed the name from the list made a second field otherwise.
+DNA's own fields are shown apart, and only those that are used there. Who asks which fields there are should learn that `dna:name` is there before making `title`. Between the others they would take places of the 30 that are shown, and all 58 words would hide the few that a person made.
+A field is found from every view, so the list says how many are not in this one.
+Room for the types of [dna#193](https://github.com/cyberuni/dna/issues/193) (D240): no option, column, or word called `type` or `value_type` is used here.
+Alternatives: a datum that says that something is a field, which would be a second way to tell the same; a column `built_in` in one table.
+What would change it: views with hundreds of fields, where words to look for would help more than a list.
+
+**D276. What a field is for is a fact in a word of its own, `dna:description`.** The owner on a field: "you have some description to describe what it is" ([dna#161](https://github.com/cyberuni/dna/issues/161), Q114). That it is a word of DNA is the agent's, on 2026-12-28, assumed.
+The plan had a plain field `description`, because a store of 0.1.0 may have one of that name. Since every word of DNA has its prefix (D227), the two do not meet. A plain field could also be renamed, or exist twice, and DNA would no longer know which one to show.
+Every datum can have a description, because a rule only for fields would be an exception. `datum search` finds a field by the words of its description, as it finds any thing by a fact.
+The store gets a newer form, because an older DNA does not know the word. If it comes in one release with another new word, one new form holds both.
+Alternative: `dna:text`, which needs no new word. But it holds what a message or a note says, so a note that is described would have two texts, and nobody could tell which is which.
+What would change it: a description that has to say more than words, such as an example that DNA checks.
+
+**D277. `dna:by` is a field that DNA fills in.** The owner on 2026-12-27: "What we could do is make the by field one of the built-in fields." To a built-in field that DNA fills in and nobody can change afterwards (Q149 of dna#161), the owner said "yes".
+The rest is the agent's, on 2026-12-28, assumed. The proposal of that day had it as plain `by`, and refused `fact add Milk by=Ben`. A day later the owner said of the prefix: "Let's not do no exceptions. Keep the data consistent." (D227). So the field of DNA is `dna:by`, that one is refused, and plain `by` is a field of the person, as `name` is. Whoever types it is told that DNA has a word of its own, and what it says.
+It is answered from the recording, and not recorded once more as a fact, because two places for one thing could differ. The fact that is shown is the recording, by its identity, because that is what says it.
+What a store of 0.1.0 holds in it stays and is shown beside it, by the rule for every such word (store#R1280).
+The refusal offers `by=Ben`, and not `author=Ben`, because it is the rule that `dna:type` has already.
+`recorded_at` is left out. It is no word of DNA, and a question for a day would need the comparisons of dna#193.
+Alternative: to keep plain `by` from everybody, which would be the one exception to the prefix.
+A search in `dna:by` may take 250 ms and not 100, as the coordinating agent decided. It is a new word, and nobody waits long for that. The alternative was to hold back the release for a faster way.
+What would change it: people who record `by=Ben` and then read it as DNA's.
+
+**D278. A field that gets a new name is still found by the older one, and a second of one name is made only on purpose.** Agent, on 2026-12-28, assumed, but for the last part. To a field that normally exists once in the whole store, with a way to keep two apart on purpose (Q114 of dna#161), the owner said "yes".
+A program or an agent that knows the older name goes on typing it. If it led nowhere, the next `fact add` would make a second field, without a word, and part the facts. So it stays an alias, and `alias remove` frees it. What answers call it is a fact in `dna:name`, as for every thing, so it has a history and is undone as any change.
+`--another` says that a second one is meant. It is refused where the first is in the view, because the text would then lead to several in that view, and no command could use it.
+Alternatives: the older name goes, as `alias change` does it, which is right for the alias of a thing, because a command that names it makes nothing; no `--another`, so that who wants two needs a raw capture.
+What would change it: many people who free the older name each time.
+
+**D279. DNA leads to the fields that are there, and does not ask for a description.** Agent, on 2026-12-28, assumed.
+An agent that records `occupation=nurse` where `job` is in use makes the mistake that costs most, because what is asked by `job` no longer finds it. So the answer that tells of a new field offers the list, where the descriptions are. The instructions say to look first.
+To suggest a description each time would be a line that most people pass over, for fields that are used once.
+Alternatives: to guess which field is meant by how its name is spelled, which does not find `job` for `occupation`; to refuse a new field until it is made with `field add`, which the owner's way to say a fact in one step speaks against (D123).
+What would change it: stores in which few fields have a description.
+
+**D280. What one person recorded in a view is removed by one command.** The owner on 2026-12-27 to the command `dna datum remove --recorded-by Bot --view mission-42 --by Ada` (Q120 of [dna#161](https://github.com/cyberuni/dna/issues/161)): "good idea". The proposal had it tell first how much that is, need `--yes`, be one removal that one command undoes, and leave alone what Bot recorded in other views.
+Before D221, a view that excluded Bot also hid what Bot had recorded. Now it takes out only Bot, so this command is for the rest.
+The rest is the agent's, on 2026-12-28, assumed. Without `--yes` it tells also what stays and why, and from which other views something goes, because that is what a person would be surprised by afterwards. The tool for agents has `yes`, as for an erasure (D239).
+A removal names 100,000 datums at most, because a store cannot be held up for as long as somebody wants. Whoever has more types the command again.
+`--all` is not taken with it. What a person recorded in the whole store is seldom one mistake, and one view at a time can be looked at first.
+On `datum show`, `fact show`, and `datum search`, `--recorded-by` takes a moment, and here it takes a person. This is the option as it was agreed, and a moment given here is refused, because nobody has that name. It is still one word for two things.
+Alternative: `--only Bot`, which means the same person everywhere else, but `datum remove --only Bot` reads as if Bot was removed.
+What would change it: the owner preferring another word, or people who give a date here.
+
+**D281. What one person changed is as it was before, and what others said stays.** The owner on 2026-12-28 (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). Asked "When everything Bot recorded in a view is removed, should the earlier values that Bot had changed come back (O73, now my recommendation)?", the owner: "q231 yep".
+Without it, a list of Ada that Bot had renamed would have no name afterwards, and a value of Ada that Bot had changed would be gone with that of Bot.
+The rest is assumed, by the agent and the coordinating agent. DNA has `withdraws` for it already: what is withdrawn ends nothing. So the one removal names each datum in that role too, and no new word is needed. It was tried on 2026-12-28 with captures of that form: a change, a correction, a removal, a rename, a move between lists, and a merge by Bot were each as before, and a second capture that took back the first undid each.
+One thing DNA could not do. When Ben had changed what Bot said, the value from before Bot held beside that of Ben, because the fact of Ben follows only that of Bot. So what is taken back is passed over when a field is read (ask#R1344). Nothing is put in between, and the removal is recorded last. It holds only for a removal that also withdraws, so that a store of 0.1.0 is read as before. An older DNA would read such a removal otherwise, so it needs the newer form of the store that D276 brings.
+It takes back also what Bot took away, merged, included, or took out of the view, because each is something that Bot recorded, and an exception for one of them would leave half of what Bot did.
+`fact remove` and `datum remove` of one datum withdraw nothing. They say that something is no longer so, and not that it was never said (D147).
+What somebody else built on stays, and things and sayings differ in that. A thing of Bot stays when anything of somebody else names it, because a thing is not wrong, and what points to it would point to nothing. So a thing that Ada linked to, a list on which Ada put something, a field that Ada uses, and a story in which Ada's facts hold stay. What Bot said can be wrong, so it stays only when somebody else said something about it. One rule for both failed: a summary by Ada that was worked out from a wrong value of Bot kept that value in place. Now the value goes, and the summary is told as stale. That was tried on 2026-12-28.
+That a view includes a thing does not keep it, because the owner decided that a change is seen in every view that holds the thing (Q117).
+The rule begins at what others recorded. A first one, that a datum stays while something that stays is about it, went in a circle: two facts about each other kept each other.
+What Bot said of a thing in another view does not keep it. It goes out of sight there with the thing, and nobody else loses anything by that.
+Whoever recorded something stays, because the command that undoes the removal could not name its author otherwise.
+When Bot removed smith and Ada then added jones, both hold afterwards. DNA cannot know that jones was meant in the place of smith, and `also_changes` tells it before.
+The removal names also what Bot corrected or removed since, else king would come back when Bot had corrected it to queen. It does not name what Ben corrected, also not a king under a queen that Ben corrected to captain, because a removal of king takes what stands in its place too, and captain would be gone. Both were tried. The same holds for what Bot corrected by a datum that stays.
+A question about an earlier day answers afterwards as if Bot had not said it, and one as recorded by that day answers as before, as after any withdrawal.
+Alternatives: to leave the fields empty and to count them, which was the first form; to record the earlier values again, which would be said by whoever removes and not by Ada, and would not be undone in one step; to keep what Ben's change follows, which needs no new rule for reading and leaves the cook in the past.
+What would change it: people who want to keep some of what the person changed.
 
 ## Known tensions
 

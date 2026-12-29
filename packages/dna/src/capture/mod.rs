@@ -12,7 +12,7 @@ pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
 pub use view::{
     has_view, is_removed_view, is_view, lasting_among, view_replaced_by, view_to_record_in, views, views_there,
-    would_be_removed, ChangeRefusal, ChangeView, NewView, Who,
+    would_be_removed, ChangeRefusal, ChangeView, Changing, NewView, Who,
 };
 
 use crate::{
@@ -127,8 +127,8 @@ pub enum CaptureRefusal {
     },
     /// A new name for a field that does not fit, and why (store#R1293).
     NoFieldName(String),
-    /// This datum says something in the field `dna:type`, which takes no new fact (store#R1294).
-    InType(usize),
+    /// This datum says something in this field of DNA, which takes no new fact (store#R1294).
+    TakesNoFact(usize, Id),
     /// This datum allows an erasure in the role `may_erase`, as DNA 0.1.0 did, or takes the place of one that does
     /// (store#R1294).
     MayErase(usize),

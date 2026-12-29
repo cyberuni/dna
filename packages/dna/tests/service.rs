@@ -8,7 +8,11 @@ use std::{
     net::TcpStream,
     path::PathBuf,
     process::{Child, Command, Output, Stdio},
-    sync::mpsc::{channel, Receiver},
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        mpsc::{channel, Receiver},
+        Arc,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -509,7 +513,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 28);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 29);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -529,6 +533,18 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(
         (&fact["content"], &fact["recording"]["by"]),
         (&json!("plan"), &json!(me))
+    );
+
+    // reach#R1331: also those that the view does not have, when the agent asks for all.
+    place.dna(&["view", "add", "apart", "--by", &me]).unwrap();
+    place
+        .dna(&["field", "add", "elsewhere", "--by", &me, "--view", "apart"])
+        .unwrap();
+    let has = |told: Value| told["structuredContent"]["fields"].to_string().contains("elsewhere");
+    assert!(!has(agent.call("dna_fields", &json!({}))), "ask#R1331");
+    assert!(
+        has(agent.call("dna_fields", &json!({ "asked": { "all": true } }))),
+        "ask#R1331"
     );
 
     let refused = agent.call("dna_edit", &json!({ "fact": fact["id"], "content": "x" }));
@@ -1877,6 +1893,7 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "changes",
                 "connecting",
                 "derived",
+                "fields",
                 "fresh",
                 "get",
                 "members",
@@ -3281,4 +3298,80 @@ fn an_agent_that_uses_an_old_name_is_told_the_new_one() {
         message.as_str().unwrap().contains("`instance` is now `view`"),
         "{refused}"
     );
+}
+
+/// A stand-in before the service of a store, which passes on so many requests, and then takes them and is silent.
+struct Between {
+    place: Place,
+    passed: Arc<AtomicUsize>,
+    most: Arc<AtomicUsize>,
+}
+
+impl Between {
+    fn new(place: Place) -> Self {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let near = listener.local_addr().unwrap().port();
+        let door = place.door();
+        let far = door["port"].as_u64().unwrap() as u16;
+        // The door is left as long as it was (see `tell`).
+        place.tell("port", &json!(near));
+        let (passed, most) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(usize::MAX)));
+        let (count, limit) = (passed.clone(), most.clone());
+        thread::spawn(move || {
+            let mut held = vec![];
+            for line in listener.incoming().map_while(Result::ok) {
+                if count.fetch_add(1, Ordering::SeqCst) >= limit.load(Ordering::SeqCst) {
+                    held.push(line);
+                    continue;
+                }
+                thread::spawn(move || pass(line, near, far));
+            }
+        });
+        Between { place, passed, most }
+    }
+}
+
+fn pass(mut line: TcpStream, near: u16, far: u16) {
+    let mut service = TcpStream::connect(("127.0.0.1", far)).unwrap();
+    let (mut back, mut to) = (service.try_clone().unwrap(), line.try_clone().unwrap());
+    thread::spawn(move || {
+        let _ = std::io::copy(&mut back, &mut to);
+        let _ = to.shutdown(std::net::Shutdown::Both);
+    });
+    let mut some = [0; 4096];
+    while let Ok(count @ 1..) = line.read(&mut some) {
+        // The service takes only what was sent to its own address.
+        let said = String::from_utf8_lossy(&some[..count]).replace(&format!(":{near}\r"), &format!(":{far}\r"));
+        if service.write_all(said.as_bytes()).is_err() {
+            break;
+        }
+    }
+}
+
+/// commands#R583: a service that stops answering once a refusal is known does not hold it up, and takes no offer away.
+#[test]
+fn a_refusal_does_not_wait_for_what_it_tries() {
+    let place = Place::new();
+    place.me();
+    for _ in 0..2 {
+        place.dna(&["datum", "add", "dup", "--by", "me"]).unwrap();
+    }
+    let between = Between::new(place);
+    let refusal = || {
+        let since = Instant::now();
+        let mut command = between.place.command(&["fact", "change", "dup", "x=1", "--by", "me"]);
+        let refused = told(&command.output().unwrap()).unwrap_err();
+        assert_eq!(refused["cause"], "several-named", "{refused}");
+        (refused, since.elapsed())
+    };
+    let (whole, _) = refusal();
+    let all = between.passed.load(Ordering::SeqCst);
+    assert!(whole["help"].as_array().unwrap().len() > 1, "{whole}");
+    for silent in [1, all / 4] {
+        between.passed.store(0, Ordering::SeqCst);
+        between.most.store(all - silent, Ordering::SeqCst);
+        let (refused, took) = refusal();
+        assert_eq!(refused, whole, "{silent}");
+        assert!(took < Duration::from_secs(5), "{silent}: {took:?}");
+    }
 }

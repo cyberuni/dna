@@ -302,6 +302,8 @@ The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. 
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D276): a description is words too. Updated: text.
+
 ## R1078
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -370,6 +372,8 @@ The review of step 6, 2026-12-28 (decisions#D267): F54: `answer zork` offered th
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
+The mends of step 8, 2026-12-28 (decisions#D277): ask#R1072 has a limit of its own for `dna:by`, and this one would have contradicted it. Updated: text.
+
 ## R1170
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -379,6 +383,8 @@ After the first reading of the switch, 2026-12-27 (decisions#D229): R1181 says i
 ## R1171
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): one removal can bring back thousands. Updated: text.
 
 ## R1173
 
@@ -408,6 +414,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The rethink of facts#R1281, 2026-12-28 (decisions#D253), decided by the coordinating agent: who erases a secret from a field `text` of their own is told that `dna:text` still holds one, as F18 of the review of the switch asked. Updated: text.
 
+The review of step 6, round 2, 2026-12-28 (decisions#D271): F60: who named their field as `field:text` or by its identity was told less than who typed `text`. F61: of two merged datums, the command that was offered named the one that has nothing in the field of DNA, and would erase nothing. Updated: text.
+
 ## R1176
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -425,3 +433,15 @@ Cold judge, 2026-12-27, second round (G3): `set add --name` was not named. Updat
 Cold judge, 2026-12-27, a new judge, first round (F4). Updated through the command: text.
 
 Review of the switch, 2026-12-27 (decisions#D176): F3: `datum add` needs a view now. Updated: text.
+
+## R1343
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.
+
+Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J245, J246: `left_empty` had words of its own, and it was not clear whether `stays` is given when nothing can go. Updated: text.
+
+What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). Updated: text.
+
+Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J253: one table for all that is different then, with a word for each kind. Updated: text.
+
+Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J257: a line for how many are in doubt or stale afterwards. Updated: text.

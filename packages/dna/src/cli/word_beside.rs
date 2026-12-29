@@ -4,12 +4,17 @@
 use super::{
     facts::{self, command, pair, written},
     names::Names,
-    offers::{self, TYPE},
+    offers,
     run::{Stop, Told},
     steps::Word,
 };
-use crate::service::{caseless, word_without_prefix};
+use crate::service::{caseless, why_no_fact, word_without_prefix};
 use serde_json::{json, Value};
+
+/// The word for what a thing is. A text `type` is most often meant as a field of the person.
+const TYPE: &str = "dna:type";
+/// The word for who recorded a thing, which DNA fills in.
+const BY: &str = "dna:by";
 
 /// A text that was typed as a field and is a word of DNA without its prefix, with the value that was typed for it.
 pub struct WordBeside {
@@ -37,6 +42,18 @@ impl WordBeside {
             text: text.into(),
             value: value.map(Into::into),
         })
+    }
+
+    /// The same for a text that names a field of a person in any way: by its alias, with `field:` before it or not, or by
+    /// its identity. The field itself is asked for the alias that DNA would read as its word.
+    pub fn of_field(text: &str, field: &str, names: &Names<'_>) -> Result<Option<Self>, Stop> {
+        if word_without_prefix(text).is_some() {
+            return Ok(Self::of_any(text, None));
+        }
+        let all = names.ask(&json!({ "do": "aliases", "of": field, "asked": { "all": true } }))?;
+        let all = all["aliases"].as_array().into_iter().flatten();
+        let mut all = all.filter_map(|one| one["alias"].as_str()?.strip_prefix("field:"));
+        Ok(all.find_map(|alias| Self::of_any(alias, None)))
     }
 
     /// The same for a text that is typed for a thing.
@@ -94,6 +111,12 @@ impl WordBeside {
                 false => format!(". There this thing is called {}", called.join(" and ")),
             };
         }
+        if let (BY, Some(thing)) = (word, thing) {
+            let known = names.ask(&json!({ "do": "get", "ids": [thing], "view": names.view_if_any() }))?;
+            let by = known["datums"][0]["recording"]["by"].as_str().unwrap_or_default();
+            let who = known["names"][by].as_str().unwrap_or(by);
+            note += &format!(". {who} recorded this thing");
+        }
         Ok(note)
     }
 
@@ -123,7 +146,7 @@ impl WordBeside {
         thing: &str,
         ends: &dyn Fn(Vec<Word>) -> Vec<Word>,
     ) -> Result<Vec<Word>, Stop> {
-        let (Some(value), true) = (&self.value, self.word != TYPE) else {
+        let (Some(value), true) = (&self.value, why_no_fact(self.word).is_none()) else {
             return Ok(self.shows(thing));
         };
         let verb = match offers::verb_for(names, thing, (Some(self.word), true), "change")? {
@@ -168,12 +191,23 @@ pub fn refused(all: &[WordBeside], names: &Names<'_>, thing: Option<&str>, stop:
     }
 }
 
-/// The words of a command with each such field by the name of its word.
-pub fn with_words(words: &[String]) -> Option<Vec<String>> {
+/// The words of a question with each such field by the name of its word. Who recorded something is a link, so a value
+/// that leads to nobody stays as it was typed.
+pub fn with_words(names: &Names<'_>, words: &[String]) -> Option<Vec<String>> {
     let mut is_other = false;
     let all = words.iter().map(|typed| {
         let (text, rest) = pair(typed).map_or((typed.as_str(), None), |(text, value)| (text, Some(value)));
         match (WordBeside::of(text, None).map(|one| one.word), rest) {
+            (Some(BY), Some(value)) => {
+                let to = value.strip_prefix('@').unwrap_or(value);
+                let leads = names.datum(to).is_ok();
+                is_other |= leads;
+                if leads {
+                    format!("{BY}=@{to}")
+                } else {
+                    typed.clone()
+                }
+            }
             (Some(word), Some(value)) => {
                 is_other = true;
                 format!("{word}={value}")

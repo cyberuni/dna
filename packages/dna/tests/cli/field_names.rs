@@ -86,7 +86,7 @@ pub fn offers_only_names_that_fit(told: &Told) {
                 is_other || fits(field) || is_there(&words, field),
                 "R1031: {field:?} in {line}"
             );
-            assert_ne!(field, "dna:type", "R1281: {line}");
+            assert!(!["dna:type", "dna:by"].contains(&field), "R1281: {line}");
         }
     }
 }

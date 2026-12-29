@@ -130,6 +130,8 @@ Cold judge, 2026-12-27, seventh round: J2. The owner accepted the spec with this
 
 The commands on views, 2026-12-28 (decisions#D267): `thread` goes. How the point of `change list` is typed answers a part of Q203. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -220,6 +222,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The commands on views, 2026-12-28 (decisions#D261): What an item of the views shows has one home, and threads have no list. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -267,6 +271,8 @@ The owner asked on 2026-12-26 what a refusal says in a store with 50 views (deci
 Cold judge, 2026-12-26 (decisions#D163): two people could build it in two ways. Updated: text. Updated through the command: text.
 
 The commands on views, 2026-12-28 (decisions#D261): Threads have no list, and rows and views are not the same number in a tree. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
 
 ## R582
 
@@ -316,6 +322,10 @@ The commands on views, round 1 of the judge, 2026-12-28 (decisions#D270): J230 a
 
 The commands on views, round 2 of the judge, 2026-12-28 (decisions#D270): J234: `--view` makes a new view a part of that one, so a wrong setting must not bring it into an offer. Updated: text.
 
+The review of step 6, round 2, 2026-12-28 (decisions#D271): F59: what a refusal offered could be refused for another part of the same command. Updated: text.
+
+The judge and the review of the offers that are tried, 2026-12-28 (decisions#D271): J265: the clause on one part of what is wrong is about the typed command, and not about a step that does something by itself. F90: a service that stopped answering held the refusal up, and good offers were left out. Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -337,6 +347,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 The commands on views, 2026-12-28 (decisions#D267): `thread` goes. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
 
 ## R585
 
@@ -426,6 +438,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The commands on views, 2026-12-28 (decisions#D262): A thing that the view takes out does not come in. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D275): what a field is, is in store#K85. Updated: text.
+
 ## R1282
 
 Review of the switch, 2026-12-27 (decisions#D230): F1, F2: a name fell back to the whole store, so a command that was typed twice erased another Tom. Added.
@@ -437,6 +451,8 @@ Second review of the switch, 2026-12-28 (decisions#D230): F14: as R1285. Updated
 The switch, 2026-12-28 (decisions#D232): The offer took the view that was set up first when several have what the text leads to. Updated: text.
 
 The commands on views, 2026-12-28 (decisions#D264): The words are those of R881. Updated: text.
+
+Round 1 of the judge on the commands on fields, 2026-12-28: J247: it was not clear whether `field change` finds a field only in the view in use. Said once, for each command of `field`. Updated: text.
 
 ## R881
 
@@ -692,6 +708,8 @@ Round 2 of the judge on the switch, 2026-12-28 (decisions#D232): J209, J210: The
 
 The commands on views, 2026-12-28 (decisions#D267): It has the edge that R585 had. Updated: text.
 
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): a second command takes `--yes`, so it is one rule for both. Updated: text.
+
 ## R1240
 
 Agent's choice, 2026-12-27 (decisions#D170). Step 7a of the plan for new views: a command that takes a datum refused the name of a view.
@@ -751,6 +769,12 @@ The commands on views, 2026-12-28 (decisions#D266): Agreed with Q179 of dna#161,
 The commands on views, round 1 of the judge, 2026-12-28 (decisions#D266): J231: both commands are offered, and it is said here only. Updated: text.
 
 The review of step 6, 2026-12-28 (decisions#D266): F48: each change of a view offered to bring back all that it includes and that was removed, whatever the change was about. Updated: text.
+
+## R1318
+
+The review of the offers that are tried, 2026-12-28 (decisions#D271): F91: when every mended form of a command was left out for a second fault, that fault was not told, so whoever mended the first was refused again. Added.
+
+The judge on the offers that are tried, 2026-12-28 (decisions#D271): J266: it could be read as a promise to tell every fault. Updated: text.
 
 ## Q201
 

@@ -53,15 +53,17 @@ fn is_the_text(one: &str, word: &str) -> bool {
     std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len()
 }
 
+static PLACEHOLDERS: [&&str; 12] = [
+    &YOU, &IDENTITY, &DATUM, &FIELD, &ALIAS, &TEXT, &NAME, &TOPIC, &WORDS, &VALUE, &FILE, &VIEW,
+];
+
 fn is_placeholder(word: &str) -> bool {
-    let all = [
-        YOU, IDENTITY, DATUM, FIELD, ALIAS, TEXT, NAME, TOPIC, WORDS, VALUE, FILE, VIEW,
-    ];
-    all.iter().any(|one| is_the_text(one, word))
+    PLACEHOLDERS.iter().any(|one| is_the_text(one, word))
 }
 
 /// The flags of offered commands that take no value, and those that take one.
-const SWITCHES: [&str; 8] = [
+const SWITCHES: [&str; 9] = [
+    "--another",
     "--help",
     "--full",
     "--follow",
@@ -71,7 +73,7 @@ const SWITCHES: [&str; 8] = [
     "--stale",
     "--yes",
 ];
-const VALUED: [&str; 30] = [
+const VALUED: [&str; 31] = [
     "--after",
     "--alias",
     "--at",
@@ -81,6 +83,7 @@ const VALUED: [&str; 30] = [
     "--by",
     "--connect",
     "--depth",
+    "--description",
     "--derived-from",
     "--exclude",
     "--fact",
@@ -413,6 +416,42 @@ fn without(words: &[String], flag: &str) -> Vec<String> {
         }
     }
     kept
+}
+
+/// The words of a line that is offered, after the name of the program, with something in place of each placeholder. `None`
+/// for one that is no command of DNA, or that has a placeholder in whose place `fill` has nothing.
+pub fn read(line: &str, fill: &dyn Fn(&str) -> Option<String>) -> Option<Vec<String>> {
+    let is_open = |word: &str| PLACEHOLDERS.iter().any(|one| word.contains(**one));
+    let mut words = vec![];
+    let mut rest = line.strip_prefix("dna ")?;
+    while !rest.is_empty() {
+        let (mut word, mut is_quoted) = (String::new(), false);
+        while let Some(one) = rest.chars().next().filter(|one| *one != ' ') {
+            rest = &rest[one.len_utf8()..];
+            match one {
+                '\'' => {
+                    let (text, after) = rest.split_once('\'')?;
+                    word += text;
+                    rest = after;
+                    is_quoted = true;
+                }
+                '\\' => {
+                    word.push(rest.chars().next()?);
+                    rest = &rest[1..];
+                }
+                // What `printf` writes has a line break in it.
+                '"' => return None,
+                one => word.push(one),
+            }
+        }
+        words.push(match is_open(&word) {
+            true if is_quoted => return None,
+            true => fill(&word)?,
+            false => word,
+        });
+        rest = rest.trim_start_matches(' ');
+    }
+    Some(words)
 }
 
 /// A word as a shell takes it. A placeholder stays as it is written, to be replaced. Nothing else does, because a

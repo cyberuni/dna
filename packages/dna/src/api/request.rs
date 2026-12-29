@@ -121,6 +121,18 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
+    /// The fields, in the order of their names, or all about one.
+    Fields {
+        #[serde(default)]
+        field: Option<String>,
+        /// Go on after this field, the `next` of the part before.
+        after: Option<String>,
+        most: Option<NonZeroUsize>,
+        /// Only count them, and stop at this number.
+        count_to: Option<NonZeroUsize>,
+        #[serde(default)]
+        asked: Asked,
+    },
     /// The datums whose field `name` holds exactly this text.
     Named {
         name: String,
@@ -271,7 +283,9 @@ impl Request {
             Erase(asked) => !asked.only_tell,
             Drop(asked) => !asked.only_tell,
             Remove(asked) => !asked.only_tell,
-            NewView(_) | ChangeView(_) | Capture(_) | Post(_) | Edit(_) | Copy(_) => true,
+            NewView(asked) => !asked.only_tell,
+            ChangeView(asked) => !asked.only_tell,
+            Capture(_) | Post(_) | Edit(_) | Copy(_) => true,
             _ => false,
         }
     }
@@ -391,6 +405,9 @@ pub struct AskedView {
     /// A name that nobody has exactly is looked for again without regard to letter case.
     #[serde(default)]
     pub any_case: bool,
+    /// Records nothing, and is refused where the same request without it would be.
+    #[serde(default)]
+    pub only_tell: bool,
 }
 
 /// Which views to list. Without any of these, all of them, the one that was set up first first.
@@ -419,9 +436,12 @@ pub struct AskedChange {
     /// The same as for a new view.
     #[serde(default)]
     pub any_case: bool,
+    /// Records nothing, and is refused where the same request without it would be.
+    #[serde(default)]
+    pub only_tell: bool,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NewCapture {
     #[serde(default)]
@@ -538,6 +558,11 @@ pub struct AskedEdit {
     /// More facts that are edited in the same capture, with the same meaning and start: all are kept, or none.
     #[serde(default)]
     pub also: Vec<AskedAlso>,
+    /// Further datums that the same capture makes, as `capture` takes them: all are kept, or none.
+    #[serde(default)]
+    pub datums: Vec<AskedDatum>,
+    #[serde(default)]
+    pub unless: Vec<AskedUnless>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

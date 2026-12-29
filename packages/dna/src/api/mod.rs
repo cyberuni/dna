@@ -1,6 +1,7 @@
 //! One set of requests that every way into DNA carries, so the same request gives the same outcome everywhere.
 
 mod failure;
+mod fields;
 mod names;
 mod part;
 mod people;
@@ -9,8 +10,9 @@ pub mod renamed;
 mod request;
 mod shape;
 
+pub use crate::ask::fields::MOST_USED;
 pub use crate::capture::{field_named_by, why_no_field_name, A_FIELD_NAME};
-pub use failure::{do_not_exist, reserved, Failure, IN_TYPE};
+pub use failure::{do_not_exist, reserved, why_no_fact, Failure};
 pub use reading::for_a_reader;
 pub use request::Request;
 
@@ -154,9 +156,19 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                 )
             };
             // While it is worked out what an edit takes the place of, everybody who captures waits.
+            let beside = request::NewCapture {
+                datums: asked.datums.clone(),
+                unless: asked.unless.clone(),
+                ..request::NewCapture::default()
+            };
+            let mut beside = to_capture(store, &beside, now)?;
+            let unless = std::mem::take(&mut beside.unless);
             let mut edited = None;
-            store.at_one_state(&mut || edited = Some(Edited::of(&*store, &settings, &edits)))?;
-            let edited = edited.ok_or_else(|| Refusal::Trouble("the edit was not looked at".into()))??;
+            store.at_one_state(&mut || {
+                edited = Some(Edited::with(&*store, &settings, &edits, beside.clone()));
+            })?;
+            let mut edited = edited.ok_or_else(|| Refusal::Trouble("the edit was not looked at".into()))??;
+            edited.capture.unless = unless;
             let written = store.capture(&edited.capture, now)?;
             let names = Names::of(store)?;
             let ids = written.ids();
@@ -184,7 +196,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             Ok(told)
         }
         Request::Remove(asked) if !asked.only_tell => remove(store, asked, now),
-        Request::NewView(asked) => {
+        Request::NewView(asked) if !asked.only_tell => {
             let captures = people::to_new_view(store, asked, now)?;
             // Nothing comes between these, so what the first one is written as is known, and the others name it.
             let mut done = store.capture_all(&captures, now).into_iter();
@@ -202,7 +214,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             }
             Ok(told)
         }
-        Request::ChangeView(asked) => people::change_view(store, asked, now),
+        Request::ChangeView(asked) if !asked.only_tell => people::change_view(store, asked, now),
         Request::Erase(asked) if !asked.only_tell => {
             let request = to_erasure(&Names::of(store)?, asked)?;
             let erased = store.erase(&request, now)?;
@@ -731,7 +743,10 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     counted_all = false;
                     break;
                 }
-                let mut state = reader.field_in(thing, one, scope)?;
+                let mut state = match of {
+                    Some(_) => reader.named_field_in(thing, one, scope)?,
+                    None => reader.field_in(thing, one, scope)?,
+                };
                 let others = match (others_too, planned_too) {
                     (true, _) => match &only {
                         Some(only) => reader.others_of(thing, &state, only)?,
@@ -878,6 +893,34 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             }
             used = Some(reader);
             json!({ "answers": answers })
+        }
+        Request::Fields {
+            field,
+            after,
+            most,
+            count_to,
+            asked,
+        } => {
+            let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            if let Some(count_to) = count_to {
+                if field.is_some() || after.is_some() || most.is_some() {
+                    let why = "`count_to` goes without `field`, `after`, and `most`";
+                    return Err(Failure::new("not-understood", why));
+                }
+                return fields::counted(&reader, *count_to);
+            }
+            let told = match field {
+                Some(_) if after.is_some() || most.is_some() => {
+                    return Err(Failure::new(
+                        "not-understood",
+                        "`field` goes without `after` and `most`",
+                    ));
+                }
+                Some(field) => fields::one(&names, &reader, names.id(field)?)?,
+                None => fields::all(&names, &reader, after.as_deref(), *most)?,
+            };
+            used = Some(reader);
+            told
         }
         Request::Alias { alias, any_case, asked } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
@@ -1363,6 +1406,17 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             let next = derived.next.map(|id| names.text(id));
             json!({
                 "answers": shown, "more": next.is_some(), "next": next, "history_dropped": derived.history_dropped,
+            })
+        }
+        Request::NewView(asked) if asked.only_tell => {
+            people::to_new_view(store, asked, now)?;
+            json!({ "only_told": true })
+        }
+        Request::ChangeView(asked) if asked.only_tell => {
+            let (view, exclude, changing) = people::to_change(store, asked, now)?;
+            json!({
+                "only_told": true, "view": names.text(view),
+                "included": names.texts(&changing.included), "excluded": names.texts(&exclude),
             })
         }
         Request::Remove(asked) if asked.only_tell => {

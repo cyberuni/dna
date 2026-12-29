@@ -465,6 +465,10 @@ export interface Fit extends Datum, BecameOf {
 	holds: boolean
 	/** What connects this text as an alias. */
 	alias?: Id
+	/** Of `alias`: who said it, and when. */
+	alias_recording?: Recording | null
+	/** The view sees the alias and not its text. So `connects` is empty and `recording` is null, whatever the text has. */
+	not_in_view?: true
 	/** Of a kept answer, unless the search asked about a moment in the world. */
 	state?: Freshness
 	because?: Reason[]
@@ -489,6 +493,10 @@ export interface Said extends Datum {
 	 * A text that was recorded together with its alias is only an alias. Any other text is also of itself.
 	 */
 	leads_to?: { datum: Id; aliases: string[]; listed: boolean }[]
+	/** The view sees an alias and not its text. So `connects` is empty and `recording` is null, whatever the text has. */
+	not_in_view?: true
+	/** Given with `not_in_view`: what connects this text as an alias. */
+	connections?: Id[]
 	corrected: boolean
 	corrected_by: Id[]
 	/** What removed it. Given when it was removed and not corrected. */

@@ -2,8 +2,9 @@
 //! stores as a program asks.
 
 use dna::{api, sqlite::Sqlite, store::Store};
+use proptest::prelude::*;
 use serde_json::{json, Value};
-use std::{fs, path::Path};
+use std::{collections::BTreeSet, fs, path::Path};
 
 mod both;
 use both::{Both, NOW};
@@ -671,4 +672,337 @@ fn a_drop_leaves_what_its_author_stands_by_again() {
     said.capture(&bo, "main", over(&cook, "pilot", &tom, &job));
     let dropped = said.both.ask(drop)["dropped"].clone();
     assert_eq!(dropped, json!([cook]), "forget#R418: now Bo corrected it too");
+}
+
+/// Two views. Sam records in `quotes`, and Me in `talk`, which sees nothing of the other but what Me connects there.
+struct Quoted {
+    both: Both,
+    me: String,
+    sam: String,
+    talk: String,
+    /// What `talk` has: Homer, Tom and a field.
+    things: Vec<String>,
+    /// All that was recorded in `quotes`, and what of it can be the text of an alias.
+    secrets: Vec<String>,
+    texts: Vec<String>,
+    connections: Vec<String>,
+}
+
+impl Quoted {
+    fn new() -> Quoted {
+        let mut both = Both::new();
+        let mut new_view = |name: &str, by: &str| {
+            let made = both.ask(json!({ "do": "new-view", "name": name, "by": by, "include": [by] }));
+            (text(&made["view"]).to_owned(), text(&both.last()["by"]).to_owned())
+        };
+        let (_, sam) = new_view("quotes", "Sam Secret");
+        let (talk, me) = new_view("talk", "Me");
+        let mut quoted = Quoted {
+            both,
+            me,
+            sam,
+            talk,
+            things: vec![],
+            secrets: vec![],
+            texts: vec![],
+            connections: vec![],
+        };
+        quoted.things = quoted.here(json!([{ "content": "Homer" }, { "content": "Tom" }, { "content": "trade" }]));
+        quoted
+    }
+
+    fn capture(&mut self, by: &str, view: &str, datums: Value, why: Option<&str>) -> Vec<String> {
+        self.both.now += 1_000_000;
+        let asked = json!({ "do": "capture", "by": by, "view": view, "datums": datums, "why": why });
+        let told = self.both.ask(asked);
+        told["ids"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|id| text(id).to_owned())
+            .collect()
+    }
+
+    fn here(&mut self, datums: Value) -> Vec<String> {
+        let me = self.me.clone();
+        self.capture(&me, "talk", datums, None)
+    }
+
+    fn there(&mut self, datums: Value, why: Option<&str>) -> Vec<String> {
+        let sam = self.sam.clone();
+        let made = self.capture(&sam, "quotes", datums, why);
+        self.secrets.extend(made.clone());
+        made
+    }
+
+    fn step(&mut self, (what, one, other): (usize, usize, usize)) {
+        let at = self.secrets.len();
+        let texts = self.texts.clone();
+        let known = (!texts.is_empty()).then(|| &texts[one % texts.len()]);
+        match (what % 8, known) {
+            // A fact of a secret thing in a secret field, for a secret reason, and worked out from the reason.
+            (0, _) => {
+                let made = self.there(
+                    json!([
+                        { "content": format!("person{at} secret") },
+                        { "content": format!("field{at} secret") },
+                        { "content": format!("source{at} secret") },
+                    ]),
+                    None,
+                );
+                let mut fact = json!({ "subject": made[0], "field": made[1], "because": made[2] });
+                if other.is_multiple_of(2) {
+                    fact["derived_from"] = made[2].as_str().into();
+                }
+                let fact = json!([{ "content": format!("zeta fact{at}"), "connects": fact }]);
+                let said = self.there(fact, Some(&made[2]));
+                self.texts.extend(said);
+                // Then the kept answer is stale.
+                if other.is_multiple_of(4) {
+                    self.there(
+                        json!([{ "content": format!("newer{at} secret"), "connects": { "replaces": made[2] } }]),
+                        None,
+                    );
+                }
+            }
+            (1, _) => {
+                let said = self.there(json!([{ "content": format!("zeta thing{at}") }]), None);
+                self.texts.extend(said);
+            }
+            (2, Some(known)) => {
+                let name = json!({ "subject": known, "field": "dna:name" });
+                self.there(
+                    json!([{ "content": format!("name{at} secret"), "connects": name }]),
+                    None,
+                );
+            }
+            (3, Some(known)) => {
+                let got = self.both.ask(json!({ "do": "get", "ids": [known] }));
+                let mut connects = json!({ "replaces": known });
+                for role in ["subject", "field"] {
+                    if let Some(its) = got["datums"][0]["connects"].get(role) {
+                        connects[role] = its.clone();
+                    }
+                }
+                let said = match other % 3 {
+                    0 => json!({ "connects": { "removes": known } }),
+                    _ => json!({ "content": format!("zeta mended{at}"), "connects": connects }),
+                };
+                let made = self.there(json!([said]), None);
+                if other % 3 != 0 {
+                    self.texts.extend(made);
+                }
+            }
+            (4..=6, Some(known)) => {
+                let alias = json!({ "alias": known, "of": self.things[other % 2] });
+                let made = self.here(json!([{ "connects": alias }]));
+                self.connections.extend(made);
+            }
+            (7, _) if !self.connections.is_empty() => {
+                let gone = self.connections[one % self.connections.len()].clone();
+                self.here(json!([{ "connects": { "withdraws": gone } }]));
+            }
+            _ => {}
+        }
+    }
+
+    fn asked(&mut self, request: &Value) -> Value {
+        let mut request = request.clone();
+        request["asked"]["view"] = "talk".into();
+        self.both.ask(request)
+    }
+
+    fn got(&mut self, id: &str) -> Value {
+        self.both.ask(json!({ "do": "get", "ids": [id] }))["datums"][0].take()
+    }
+
+    /// What no answer in `talk` may tell of `quotes`: all but the text and the identity of an alias that is listed there, or
+    /// was, when the question is for the history.
+    fn hidden(&mut self, history_too: bool) -> Vec<String> {
+        let listed = self.asked(&json!({ "do": "aliases" }));
+        let aliases = listed["aliases"].as_array().unwrap();
+        let connections: Vec<String> = match history_too {
+            true => self.connections.clone(),
+            false => aliases.iter().map(|one| text(&one["connection"]).to_owned()).collect(),
+        };
+        let mut told = BTreeSet::new();
+        for one in &connections {
+            told.insert(text(&self.got(one)["connects"]["alias"][0]).to_owned());
+        }
+        let mut hidden = vec![self.sam.clone(), "quotes".into()];
+        for id in self.secrets.clone() {
+            let got = self.got(&id);
+            hidden.extend(["id", "at"].map(|part| text(&got["recording"][part]).to_owned()));
+            if !told.contains(&id) {
+                hidden.extend(got["content"].as_str().map(str::to_owned));
+                hidden.push(id);
+            }
+        }
+        hidden
+    }
+
+    fn questions(&self) -> Vec<Value> {
+        let mut all = vec![
+            json!({ "do": "aliases" }),
+            json!({ "do": "newest" }),
+            json!({ "do": "aliases", "of": self.things[0] }),
+        ];
+        for words in ["zeta", "secret", "zeta fact", "thing"] {
+            for more in [
+                json!({}),
+                json!({ "corrected_too": true }),
+                json!({ "asked": { "only": [self.me] } }),
+            ] {
+                let mut asked = json!({ "do": "words", "words": words });
+                asked.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+                all.push(asked);
+            }
+            for more in [json!({}), json!({ "history_too": true }), json!({ "stale": true })] {
+                let mut asked = json!({ "do": "search", "words": words });
+                asked.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+                all.push(asked);
+            }
+        }
+        all.push(json!({ "do": "search", "stale": true }));
+        all.push(json!({ "do": "search", "stale": true, "history_too": true }));
+        for thing in &self.things[..2] {
+            all.push(json!({ "do": "search", "derived_from": [thing] }));
+            all.push(json!({ "do": "state", "thing": thing }));
+        }
+        all
+    }
+}
+
+/// How many histories the random test looks at.
+fn histories() -> u32 {
+    std::env::var("HISTORIES").map_or(40, |all| all.parse().unwrap())
+}
+
+proptest! {
+    #![proptest_config(ProptestConfig { cases: histories(), failure_persistence: None, ..Default::default() })]
+
+    /// ask#R1005, store#R1198: no question in a view tells an identity, a name, a person, a time or a text of another one,
+    /// but for the text and the identity of an alias that `aliases` gives there.
+    #[test]
+    fn a_view_tells_nothing_of_another_but_the_text_of_an_alias(
+        steps in prop::collection::vec((0usize..8, 0usize..50, 0usize..50), 1..14),
+    ) {
+        let mut quoted = Quoted::new();
+        for step in steps {
+            quoted.step(step);
+        }
+        let hidden = [false, true].map(|history_too| quoted.hidden(history_too));
+        for question in quoted.questions() {
+            let answer = quoted.asked(&question);
+            let said = answer.to_string();
+            for one in &hidden[usize::from(question["history_too"] == true)] {
+                prop_assert!(!said.contains(&format!("\"{one}\"")), "{}: {} {}", question, one, answer);
+            }
+        }
+    }
+}
+
+/// ask#R1005, R1064, R1066: how a text is told that the view does not see.
+#[test]
+fn an_unseen_text_is_told_only_as_an_alias() {
+    let mut quoted = Quoted::new();
+    quoted.step((0, 0, 4));
+    let (fact, homer) = (quoted.texts[0].clone(), quoted.things[0].clone());
+    // Here the fact goes by another name, which the view does not see either.
+    quoted.step((2, 0, 0));
+    quoted.step((4, 0, 0));
+    let connection = quoted.connections[0].clone();
+    let told = quoted.asked(&json!({ "do": "words", "words": "zeta" }));
+    let as_alias = json!({
+        "id": fact, "content": "zeta fact0", "connects": {}, "recording": null, "not_in_view": true,
+        "corrected": false, "corrected_by": [], "connections": [connection],
+        "leads_to": [{ "datum": homer, "aliases": ["zeta fact0"], "listed": true }],
+    });
+    assert_eq!(told["answers"][0]["datums"], json!([as_alias]), "R1005");
+    assert_eq!(told["names"], json!({ &fact: "zeta fact0", &homer: "Homer" }), "R1198");
+    let by = quoted.got(&connection)["recording"].clone();
+    let found = quoted.asked(&json!({ "do": "search", "words": "zeta" }));
+    let fit = json!({
+        "id": fact, "content": "zeta fact0", "connects": {}, "recording": null, "not_in_view": true, "holds": true,
+        "alias": connection, "alias_recording": by,
+    });
+    assert_eq!(found["answers"][0]["datums"][0]["fits"], json!([fit]), "R1066");
+    for more in [json!({ "stale": true }), json!({ "words": "zeta", "stale": true })] {
+        let mut asked = json!({ "do": "search" });
+        asked.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+        let found = quoted.asked(&asked);
+        assert_eq!(found["answers"][0]["datums"], json!([]), "R1064: {asked}");
+        assert!(
+            found.get("unsure").is_none_or(|unsure| *unsure == json!([])),
+            "R1064: {found}"
+        );
+    }
+}
+
+/// store#R1198: a text that the view took out is still told as an alias, and not as itself.
+#[test]
+fn a_text_that_the_view_took_out_is_still_told_as_an_alias() {
+    let mut quoted = Quoted::new();
+    let own = quoted.here(json!([{ "content": "zeta said here" }])).remove(0);
+    let homer = quoted.things[0].clone();
+    quoted.here(json!([{ "connects": { "alias": own, "of": homer } }]));
+    let words = json!({ "do": "words", "words": "zeta" });
+    let search = json!({ "do": "search", "words": "zeta" });
+    let of = |answer: &Value| -> Vec<String> {
+        let leads = answer["answers"][0]["datums"][0]["leads_to"].as_array().unwrap();
+        leads.iter().map(|lead| text(&lead["datum"]).to_owned()).collect()
+    };
+    let before = quoted.asked(&words);
+    assert_eq!(of(&before).len(), 2);
+    assert!(before["answers"][0]["datums"][0].get("not_in_view").is_none());
+    let (talk, me) = (quoted.talk.clone(), quoted.me.clone());
+    quoted
+        .both
+        .ask(json!({ "do": "change-view", "view": talk, "by": me, "exclude": [own] }));
+    let told = quoted.asked(&words);
+    assert_eq!(of(&told), [homer.clone()], "R1198");
+    let one = &told["answers"][0]["datums"][0];
+    assert_eq!(
+        (&one["not_in_view"], &one["recording"]),
+        (&json!(true), &Value::Null),
+        "R1198"
+    );
+    let found = quoted.asked(&search);
+    let things = found["answers"][0]["datums"].as_array().unwrap();
+    assert_eq!((things.len(), &things[0]["id"]), (1, &json!(homer)), "R1198");
+    assert_eq!(things[0]["fits"][0]["not_in_view"], true, "R1198");
+}
+
+/// store#R31: only a thing that has no name is found by its own words, whatever view made these an alias of something.
+#[test]
+fn a_person_is_named_by_a_text_of_their_own_and_not_by_a_reason() {
+    let mut quoted = Quoted::new();
+    let ann = quoted.here(json!([{ "content": "Ann" }])).remove(0);
+    let other = quoted.there(json!([{ "content": "Kim" }]), None).remove(0);
+    quoted.there(json!([{ "connects": { "alias": ann, "of": other } }]), None);
+    let by = |quoted: &mut Quoted, name: &str| {
+        let said = quoted
+            .capture(name, "talk", json!([{ "content": "a remark" }]), None)
+            .remove(0);
+        text(&quoted.got(&said)["recording"]["by"]).to_owned()
+    };
+    assert_eq!(by(&mut quoted, "Ann"), ann, "R31");
+    // One was recorded for an alias as well, and the other never was.
+    let homer = quoted.things[0].clone();
+    let me = quoted.me.clone();
+    for (reason, more) in [
+        ("tired", json!([])),
+        (
+            "bored",
+            json!([{ "key": "a", "connects": { "alias": "#why", "of": homer } }]),
+        ),
+    ] {
+        let mut datums = json!([{ "key": "why", "content": reason }, { "content": "a remark" }]);
+        datums.as_array_mut().unwrap().extend(more.as_array().unwrap().clone());
+        let made = quoted.capture(&me, "talk", datums, Some("#why"));
+        if let Some(connection) = made.get(2) {
+            quoted.here(json!([{ "connects": { "withdraws": connection } }]));
+        }
+        assert_ne!(by(&mut quoted, reason), made[0], "R31: {reason}");
+    }
 }

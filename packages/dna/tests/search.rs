@@ -376,12 +376,14 @@ struct Plain<'r, 'n, N: Network + ?Sized> {
     without: &'r Reader<'n, N>,
 }
 
-/// What a part reads of a datum: that it is an alias of something, what it says itself, or both.
+/// What a part reads of a datum: that it is an alias of something, what it says itself, or both. A part for kept answers reads
+/// an alias only where its text is seen.
 #[derive(Clone, Copy, PartialEq)]
 enum Read {
     Alias,
     Itself,
     Both,
+    Kept,
 }
 
 /// A datum, whether it holds, and whether it says what the thing is called.
@@ -574,7 +576,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
                 continue;
             }
             let mut told = vec![];
-            if read != Read::Itself {
+            if read != Read::Itself && (read != Read::Kept || self.reader.is_shown(id).unwrap()) {
                 told = self.is_alias_of(datum);
             }
             if read != Read::Alias && self.reader.is_given(id).unwrap() {
@@ -726,7 +728,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
                 let is = |state| judge.borrow_mut().report_on_found(id).unwrap().state == state;
                 self.asked.state.is_none_or(is)
             };
-            parts.push(self.part(scope, Read::Both, &fits, &is_stale));
+            parts.push(self.part(scope, Read::Kept, &fits, &is_stale));
         }
         let mut found = BTreeMap::new();
         for thing in parts[0].keys() {
@@ -925,8 +927,15 @@ fn compare_aliases(
 ) -> Result<(), TestCaseError> {
     let reader = Reader::new(memory as &dyn Store, settings).unwrap();
     let aliases = reader.aliased(None, None, false).unwrap();
+    let is_wanted = |id: Id| {
+        let by = || memory.recording(id).unwrap().unwrap().by;
+        settings.only.as_ref().is_none_or(|only| only.contains(&by()))
+    };
     for one in &aliases {
         let all = reader.merged(one.of).unwrap();
+        if !is_wanted(one.connection) {
+            continue;
+        }
         let is_there = |one: &Id| {
             one.is_vocabulary()
                 || reader.is_shown(*one).unwrap()
@@ -958,6 +967,10 @@ fn compare_aliases(
     }
     let words = Words::of(word).unwrap();
     let is_away = |id: Id| reader.is_away(id).unwrap();
+    let is_about = |datum: &Datum| {
+        let is_of_none = reader.scopes_of(datum.id).unwrap().is_empty();
+        is_of_none || (datum.is_correction() || datum.is_removal()) && !datum.is_fact()
+    };
     let mut expected = BTreeMap::new();
     for one in memory.holding(&words, None, Toward::End, 9999).unwrap() {
         let datum = memory.find(one.datum).unwrap().unwrap();
@@ -966,8 +979,23 @@ fn compare_aliases(
             continue;
         }
         let is_only_an_alias = is_only_an_alias(memory, &datum);
-        let mut leads: BTreeSet<Id> = aliases.iter().filter(|one| one.text == id).map(|one| one.of).collect();
-        let is_shown = reader.is_shown(id).unwrap();
+        let mut leads: BTreeSet<Id> = aliases
+            .iter()
+            .filter(|one| one.text == id && is_wanted(one.connection))
+            .map(|one| one.of)
+            .collect();
+        let is_given = reader.is_given(id).unwrap();
+        let is_spoken_of = memory
+            .attached(id, Some(v::SUBJECT))
+            .unwrap()
+            .into_iter()
+            .any(|(_, fact)| {
+                made(&memory.find(fact).unwrap().unwrap()) == Made::Fact
+                    && reader.is_shown(fact).unwrap()
+                    && reader.scopes_of(fact).unwrap().is_empty()
+                    && reader.stands(fact).unwrap()
+                    && reader.holds_in_time(fact, None).unwrap()
+            });
         // Also one that the view does not show keeps the text of what is removed.
         let (mut is_of_any, mut is_of_removed) = (false, true);
         for (_, alias) in memory.attached(id, Some(v::ALIAS)).unwrap() {
@@ -978,18 +1006,20 @@ fn compare_aliases(
                 }
             }
         }
-        let is_gone = match datum.links.is_empty() {
-            true => is_away(id) || is_only_an_alias && is_of_any && is_of_removed,
-            false => reader.is_gone_along(id, &[]).unwrap(),
-        };
-        let counts = reader.stands(id).unwrap()
-            && (reader.scopes_of(id).unwrap().is_empty()
-                || (datum.is_correction() || datum.is_removal()) && !datum.is_fact())
-            && reader.holds_in_time(id, None).unwrap();
-        if is_gone || !counts || !is_shown && leads.is_empty() {
+        let goes_as_label = is_only_an_alias && is_of_any && is_of_removed && !is_spoken_of;
+        let is_gone = goes_as_label
+            || match datum.links.is_empty() {
+                true => is_away(id),
+                false => reader.is_gone_along(id, &[]).unwrap(),
+            };
+        // Nothing is said of what became of a text that is given only as an alias.
+        let counts = reader.stands(id).unwrap() && is_about(&datum) && reader.holds_in_time(id, None).unwrap();
+        if is_given && (is_gone || !counts)
+            || !is_given && (leads.is_empty() || datum.is_gone() || reader.is_shown(id).unwrap() && !is_about(&datum))
+        {
             continue;
         }
-        if is_shown && !is_only_an_alias {
+        if is_given && (!is_only_an_alias || is_spoken_of) {
             let subjects: Vec<Id> = datum.all(v::SUBJECT).collect();
             let is_name = datum.connects(Some(v::FIELD), v::NAME) && subjects.len() == 1;
             leads.insert(if is_name { subjects[0] } else { id });
@@ -1142,9 +1172,11 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
         }
         hits += compare(&memory, &file, &world, &settings, &asked)?;
         if at.is_multiple_of(4) {
-            settings.only = None;
             settings.scopes = vec![None];
-            compare_aliases(&memory, &file, &settings, pick(&["nurse", "ada", "Éclair"], at / 4))?;
+            for only in [None, Some(vec![world.people[1]])] {
+                settings.only = only;
+                compare_aliases(&memory, &file, &settings, pick(&["nurse", "ada", "Éclair"], at / 4))?;
+            }
         }
     }
     if std::env::var("SHOW").is_ok() {
@@ -1259,31 +1291,48 @@ fn what_only_the_history_shows_of_the_merged_gives_the_first_recorded() {
     }
 }
 
+/// What the search gives, and what the question for words gives, each with what it leads to.
+fn search_and_words(
+    store: &dyn Store,
+    settings: &Settings,
+    said: &'static str,
+) -> (Vec<Id>, Vec<(Id, Option<Vec<Id>>)>) {
+    let asked = Asked {
+        words: Some(said),
+        ..Default::default()
+    };
+    let (found, reader) = searched(store, settings, &asked, Limits::default());
+    let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+    let words = Words::of(said).unwrap();
+    let part = reader
+        .holding_part(&words, false, None, None, Toward::Start, 9999)
+        .unwrap();
+    let mut listing = Listing::default();
+    let leads = part.matches.iter().map(|one| {
+        let leads = reader.leads(&words, one.datum, None, &mut listing).unwrap();
+        let leads = leads.map(|leads| leads.iter().map(|lead| lead.datum).collect::<Vec<Id>>());
+        (one.datum, leads)
+    });
+    let leads = leads.collect();
+    (things, leads)
+}
+
+/// Records some datums together, by the first person.
+fn together(world: &World, store: &mut dyn Store, view: Id, datums: Vec<NewDatum>) -> Vec<Id> {
+    let capture = Capture {
+        datums,
+        by: Some(world.people[0].into()),
+        view: Some(view),
+        ..Default::default()
+    };
+    store.capture(&capture, NOW).unwrap().ids()
+}
+
 /// R1005: what a text is was decided when it was recorded, and a view shows only what is seen in it. A text of its own is
 /// found as itself, whoever makes it an alias and wherever. A text that was recorded for an alias stays that.
 #[test]
 fn a_text_stays_what_it_was_recorded_as() {
-    // What the search gives, and what the question for words gives, each with what it leads to.
-    let found = |store: &dyn Store, view: Id, said: &'static str| {
-        let settings = Settings::of(view, NOW);
-        let asked = Asked {
-            words: Some(said),
-            ..Default::default()
-        };
-        let (found, reader) = searched(store, &settings, &asked, Limits::default());
-        let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
-        let words = Words::of(said).unwrap();
-        let part = reader
-            .holding_part(&words, false, None, None, Toward::Start, 99)
-            .unwrap();
-        let mut listing = Listing::default();
-        let leads = part.matches.iter().map(|one| {
-            let leads = reader.leads(&words, one.datum, None, &mut listing).unwrap();
-            let leads = leads.map(|leads| leads.iter().map(|lead| lead.datum).collect::<Vec<Id>>());
-            (one.datum, leads)
-        });
-        (things, leads.collect::<Vec<_>>())
-    };
+    let found = |store: &dyn Store, view: Id, said| search_and_words(store, &Settings::of(view, NOW), said);
     let alias = |text: Id, of: Id| NewDatum::new().link(v::ALIAS, text).link(v::OF, of);
     in_two_views(|world, other, store, put| {
         let view = world.view;
@@ -1976,4 +2025,103 @@ proptest! {
     fn a_search_finds_what_a_look_at_everything_finds_2(steps in prop::collection::vec(step(), 1..40), seed in 0..9999usize) {
         check(&steps, seed)?;
     }
+}
+
+/// R1141, R1005: a label goes with what it is an alias of, whatever it connects itself, unless something is said of it.
+#[test]
+fn a_label_goes_along_unless_something_is_said_of_it() {
+    in_two_views(|world, _, store, put| {
+        let (view, settings) = (world.view, Settings::of(world.view, NOW));
+        let of = |text: usize| NewDatum::new().link(v::ALIAS, Ref::New(text)).link(v::OF, Ref::New(0));
+        let source = put(store, view, NewDatum::saying("a source"));
+        let text = NewDatum::saying("sigma").link(v::DERIVED_FROM, source);
+        let made = together(world, store, view, vec![NewDatum::saying("Lee"), text, of(1)]);
+        let found = search_and_words(store, &settings, "sigma");
+        assert_eq!(found, (vec![made[0]], vec![(made[1], Some(vec![made[0]]))]), "R1005");
+        put(store, view, NewDatum::new().link(v::REMOVES, made[0]));
+        assert_eq!(search_and_words(store, &settings, "sigma"), (vec![], vec![]), "R1141");
+
+        // Something is said of this one from the start.
+        let said = NewDatum::fact(Ref::New(1), world.fields[0]).with("cook");
+        let datums = vec![NewDatum::saying("Kim"), NewDatum::saying("omega"), of(1), said];
+        let made = together(world, store, view, datums);
+        let (things, leads) = search_and_words(store, &settings, "omega");
+        assert_eq!(BTreeSet::from_iter(things), BTreeSet::from([made[0], made[1]]), "R1063");
+        assert_eq!(leads, [(made[1], Some(vec![made[0], made[1]]))], "R1005");
+        put(store, view, NewDatum::new().link(v::REMOVES, made[0]));
+        let itself = (vec![made[1]], vec![(made[1], None)]);
+        assert_eq!(search_and_words(store, &settings, "omega"), itself, "R1141");
+        put(store, view, NewDatum::new().link(v::REMOVES, made[3]));
+        assert_eq!(search_and_words(store, &settings, "omega"), (vec![], vec![]), "R1141");
+    });
+}
+
+/// R1005, R1064: a question for what some persons recorded goes by who recorded what connects an alias.
+#[test]
+fn an_alias_counts_as_the_word_of_who_connected_it() {
+    in_two_views(|world, _, store, put| {
+        let (view, homer) = (world.view, world.things[0]);
+        let text = put(store, view, NewDatum::saying("sigma"));
+        let alias = NewDatum::new().link(v::ALIAS, text).link(v::OF, homer);
+        let by_other = Capture {
+            datums: vec![alias],
+            by: Some(world.people[1].into()),
+            view: Some(view),
+            ..Default::default()
+        };
+        store.capture(&by_other, NOW).unwrap();
+        for (person, thing) in [(0, text), (1, homer), (2, view)] {
+            let settings = Settings {
+                only: Some(vec![world.people[person]]),
+                ..Settings::of(view, NOW)
+            };
+            let (things, leads) = search_and_words(store, &settings, "sigma");
+            let told: Vec<Id> = leads
+                .iter()
+                .flat_map(|(id, leads)| leads.clone().unwrap_or(vec![*id]))
+                .collect();
+            let expected = if person == 2 { vec![] } else { vec![thing] };
+            assert_eq!((&things, &told), (&expected, &expected), "R1064: {person}");
+        }
+    });
+}
+
+/// R1005: not one is left out of very many texts that are given only as aliases.
+#[test]
+fn very_many_texts_that_only_an_alias_gives_are_all_given() {
+    in_two_views(|world, other, store, _| {
+        let texts = (0..2100).map(|at| NewDatum::saying(&*format!("sigma {at}"))).collect();
+        let texts = together(world, store, other, texts);
+        let homer = world.things[0];
+        let of = |text: &Id| NewDatum::new().link(v::ALIAS, *text).link(v::OF, homer);
+        together(world, store, world.view, texts.iter().map(of).collect());
+        let mut settings = Settings::of(world.view, NOW);
+        for only in [None, Some(vec![world.people[0]])] {
+            settings.only = only;
+            let (_, leads) = search_and_words(store, &settings, "sigma");
+            assert_eq!(leads.len(), 2100, "R1005");
+        }
+    });
+}
+
+/// R1005: a name of two is of none of them, so it lists neither, and the alias does.
+#[test]
+fn a_name_of_two_does_not_take_the_place_of_an_alias() {
+    in_two_views(|world, _, store, put| {
+        let (view, homer) = (world.view, world.things[0]);
+        let alias = NewDatum::new().link(v::ALIAS, Ref::New(0)).link(v::OF, homer);
+        let text = together(world, store, view, vec![NewDatum::saying("sigma"), alias])[0];
+        let name = NewDatum::fact(homer, v::NAME).with("sigma of two");
+        let name = put(store, view, name.link(v::SUBJECT, world.things[1]));
+        let settings = Settings::of(view, NOW);
+        let reader = Reader::new(store as &dyn Store, &settings).unwrap();
+        let (words, mut listing) = (Words::of("sigma").unwrap(), Listing::default());
+        let mut listed = vec![];
+        for one in [name, text] {
+            let leads = reader.leads(&words, one, None, &mut listing).unwrap();
+            let leads = leads.map(|all| all.iter().map(|lead| (lead.datum, lead.listed)).collect::<Vec<_>>());
+            listed.push(leads.unwrap_or(vec![(one, true)]));
+        }
+        assert_eq!(listed, [vec![(name, true)], vec![(homer, true)]], "R1005");
+    });
 }

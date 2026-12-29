@@ -1116,14 +1116,28 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 let mut shown = vec![];
                 for one in &found.matches {
                     let datum = store.find(one.datum)?.ok_or_else(|| Failure::not_held(one.datum))?;
-                    let mut datum = shape::datum(&names, &datum);
+                    let is_seen = !one.only_as_alias || reader.is_shown(one.datum)?;
+                    let mut datum = match is_seen {
+                        true => shape::datum(&names, &datum),
+                        false => shape::only_as_alias(&names, &datum),
+                    };
                     datum["corrected"] = one.corrected.into();
-                    datum["corrected_by"] = names.texts(&reader.corrected_by(one.datum)?).into();
+                    let corrected_by = match one.only_as_alias {
+                        true => vec![],
+                        false => reader.corrected_by(one.datum)?,
+                    };
+                    datum["corrected_by"] = names.texts(&corrected_by).into();
+                    if !is_seen {
+                        let connections = reader.connections_of(one.datum, *corrected_too)?;
+                        datum["connections"] = names.texts(&connections).into();
+                    }
                     if one.removed {
                         datum["removed_by"] = names.texts(&reader.what_removed(one.datum, *scope)?).into();
                     }
-                    let by = store.recording(one.datum)?;
-                    datum["recording"] = by.map(|by| shape::recording(&names, &by)).into();
+                    if is_seen {
+                        let by = store.recording(one.datum)?;
+                        datum["recording"] = by.map(|by| shape::recording(&names, &by)).into();
+                    }
                     if !one.corrected && !one.removed {
                         if let Some(leads) = reader.leads(&words, one.datum, *scope, &mut listing)? {
                             datum["leads_to"] = leads

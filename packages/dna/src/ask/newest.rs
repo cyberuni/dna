@@ -112,6 +112,11 @@ pub(crate) fn is_only_an_alias<N: Network + ?Sized>(network: &N, datum: &Datum) 
     Ok(is_for_itself(datum) && made_for(network, datum.id)? == Some(v::ALIAS))
 }
 
+/// Whether a thing can be named by its own text (store#R31): it is no part, or it is a field.
+pub(crate) fn is_named_by_its_text<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
+    Ok(made_for(network, id)?.is_none_or(|role| [v::FIELD, v::OF].contains(&role)))
+}
+
 /// The role in which a datum was recorded as a part of what was recorded together with it. A field that only an alias names
 /// has the role `of`. `None` when it is no part.
 fn made_for<N: Network + ?Sized>(network: &N, id: Id) -> Result<Option<Id>, Refusal> {

@@ -751,7 +751,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             return Ok(vec![]);
         }
         let mut told = vec![];
-        if !matches!(part, Part::Fact(..)) {
+        // Of a text that is not seen only the alias is told, so nothing but its words fits.
+        if matches!(part, Part::Word(..) | Part::Alias(_)) || matches!(part, Part::Kept(_)) && self.is_shown(id)? {
             self.tells_as_alias(&datum, &mut told)?;
         }
         if !matches!(part, Part::Alias(_)) && self.is_given(id)? {
@@ -983,7 +984,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 }));
             }
         }
-        if !is_a_part(self.network, id)? || self.is_spoken_of(id, work)? {
+        if !is_a_part(self.network, id)? || self.is_spoken_of(id, work.scope, work.history)? {
             told.push(Told {
                 thing: id,
                 is_name: datum.links.is_empty(),
@@ -1005,16 +1006,16 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     /// Whether a fact that is shown is about a part of something, such as a field.
-    fn is_spoken_of(&self, id: Id, work: &Work) -> Result<bool, Refusal> {
+    pub(super) fn is_spoken_of(&self, id: Id, scope: Option<Id>, history: bool) -> Result<bool, Refusal> {
         for fact in self.attached(id, v::SUBJECT)? {
             let datum = self.held(fact)?;
             if Made::of_datum(&datum) != Made::Fact || !self.is_shown(fact)? {
                 continue;
             }
             // A name of no scope counts in every scope (R1064).
-            let is_of_none = work.scope.is_some() && is_of_every_scope(&datum) && self.in_scope(fact, None)?;
-            let scope = work.scope.filter(|_| !is_of_none);
-            if self.is_about(fact, scope)? && (work.history || self.stands(fact)? && self.holds_then(fact, scope)?) {
+            let is_of_none = scope.is_some() && is_of_every_scope(&datum) && self.in_scope(fact, None)?;
+            let scope = scope.filter(|_| !is_of_none);
+            if self.is_about(fact, scope)? && (history || self.stands(fact)? && self.holds_then(fact, scope)?) {
                 return Ok(true);
             }
         }

@@ -26,6 +26,8 @@ pub struct Said {
     pub corrected: bool,
     /// Something removed it (R1032). Only a question for what was corrected too gives such a datum.
     pub removed: bool,
+    /// It is given only for what it is an alias of. What became of the text itself is not regarded.
+    pub only_as_alias: bool,
 }
 
 /// A datum that a match leads to (R1005).
@@ -139,16 +141,17 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                 if holds {
                     // Whatever follows a part that is full only shows that there is more.
                     let is_full = part.matches.len() == most;
-                    let is_given = self.is_given(id)? || {
+                    let said = if self.is_given(id)? {
+                        self.says_as_given(id, corrected_too, scope)?
+                    } else {
                         if at >= aliases.0 {
                             let next = &proposed[at..proposed.len().min(at + AT_ONCE)];
                             aliases = (at + next.len(), self.network.aliases_among(next)?);
                         }
-                        aliases.1.contains(&id) && self.is_given_as_alias(id, corrected_too)?
-                    };
-                    let said = match is_given {
-                        true => self.says_as_given(id, corrected_too, scope)?,
-                        false => None,
+                        match aliases.1.contains(&id) {
+                            true => self.says_as_alias(id, corrected_too, scope)?,
+                            false => None,
+                        }
                     };
                     match said.map(|said| wanted(said).map(|is| is.then_some(said))).transpose()? {
                         Some(Some(_)) if is_full => {
@@ -188,18 +191,14 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
     ) -> Result<Option<Vec<Lead>>, Refusal> {
         // What the alias connections say, as far as they count in the view and by the moment that is asked about.
         let mut targets = BTreeSet::new();
-        if self.has_role(id, v::ALIAS)? {
-            for connection in self.attached(id, v::ALIAS)? {
-                if self.leads_somewhere(connection)? {
-                    for of in self.held(connection)?.all(v::OF) {
-                        if !self.is_away(of)? {
-                            targets.insert(of);
-                        }
-                    }
+        for connection in self.connections_of(id, false)? {
+            for of in self.held(connection)?.all(v::OF) {
+                if !self.is_away(of)? {
+                    targets.insert(of);
                 }
             }
         }
-        let by_itself = self.leads_by_itself(id)?;
+        let by_itself = self.leads_by_itself(id, scope)?;
         targets.extend(by_itself);
         let mut datums = BTreeSet::new();
         for datum in targets {
@@ -232,11 +231,14 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
     }
 
     /// The datum that a match is of, whatever it is an alias of: what it is the name of, or else itself. `None` for a text that
-    /// was recorded only for an alias, and where only an alias shows it.
-    fn leads_by_itself(&self, id: Id) -> Result<Option<Id>, Refusal> {
+    /// was recorded only for an alias, unless something is said of it, and where only an alias gives it.
+    fn leads_by_itself(&self, id: Id, scope: Option<Id>) -> Result<Option<Id>, Refusal> {
         let held = self.held(id)?;
         let is_alias = self.has_role(id, v::ALIAS)?;
-        if is_alias && (!self.is_shown(id)? || is_only_an_alias(self.network, &held)?) {
+        if is_alias
+            && (!self.is_given(id)?
+                || is_only_an_alias(self.network, &held)? && !self.is_spoken_of(id, scope, false)?)
+        {
             return Ok(None);
         }
         let mut subjects = held.all(v::SUBJECT);
@@ -246,22 +248,25 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         })
     }
 
-    /// Whether a text is given where it is not seen itself, because it is an alias there of what is not
-    /// removed, or of anything when the question asks for that too (R1005).
-    fn is_given_as_alias(&self, id: Id, removed_too: bool) -> Result<bool, Refusal> {
-        if !self.has_role(id, v::ALIAS)? || !self.is_wanted(id)? {
-            return Ok(false);
+    /// What connects a text as an alias here, and was recorded by one whom the question names (R1064), when it leads to
+    /// something that is not removed, or to anything when the question asks for that too (R1005).
+    pub fn connections_of(&self, id: Id, removed_too: bool) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        if !self.has_role(id, v::ALIAS)? {
+            return Ok(found);
         }
         for connection in self.attached(id, v::ALIAS)? {
-            if self.leads_somewhere(connection)? {
-                for of in self.held(connection)?.all(v::OF) {
-                    if removed_too || !self.is_away(of)? {
-                        return Ok(true);
-                    }
+            if !self.is_wanted(connection)? || !self.leads_somewhere(connection)? {
+                continue;
+            }
+            for of in self.held(connection)?.all(v::OF) {
+                if removed_too || !self.is_away(of)? {
+                    found.push(connection);
+                    break;
                 }
             }
         }
-        Ok(false)
+        Ok(found)
     }
 
     /// The aliases of a datum, and of all merged into it, that hold the words, and the one match that lists the datum:
@@ -289,7 +294,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         let mut aliases: Vec<String> = held.iter().map(|at| group.aliases[*at].alias.clone()).collect();
         // Ordered by the text already, as the answer is.
         aliases.dedup();
-        if holds(datum)? && self.leads_by_itself(datum)? == Some(datum) {
+        if holds(datum)? && self.leads_by_itself(datum, scope)? == Some(datum) {
             return Ok((aliases, Some(datum)));
         }
         let mut matches = vec![];
@@ -300,12 +305,12 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             }
         }
         for &merged in own {
-            if merged != datum && holds(merged)? && self.leads_by_itself(merged)? == Some(merged) {
+            if merged != datum && holds(merged)? && self.leads_by_itself(merged, scope)? == Some(merged) {
                 matches.push(merged);
             }
         }
         for name in own.iter().filter_map(|one| group.names_of.get(one)).flatten() {
-            if holds(*name)? && self.leads_by_itself(*name)?.is_some_and(|of| own.contains(&of)) {
+            if holds(*name)? && self.leads_by_itself(*name, scope)?.is_some_and(|of| own.contains(&of)) {
                 matches.push(*name);
             }
         }
@@ -323,6 +328,13 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         }
         group.aliases = self.aliases_seen(None, Some(datum), false)?;
         group.aliases.retain(|one| words.held_by(&one.alias));
+        let mut wanted = vec![];
+        for one in group.aliases {
+            if self.is_wanted(one.connection)? {
+                wanted.push(one);
+            }
+        }
+        group.aliases = wanted;
         for (at, one) in group.aliases.iter().enumerate() {
             group.aliases_of.entry(one.of).or_default().push(at);
         }
@@ -343,10 +355,28 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         if corrected_too {
             self.for_history();
         }
-        if !self.is_given(id)? && !self.is_given_as_alias(id, corrected_too)? {
+        match self.is_given(id)? {
+            true => self.says_as_given(id, corrected_too, scope),
+            false => self.says_as_alias(id, corrected_too, scope),
+        }
+    }
+
+    /// The same of one that the question does not give for itself. Nothing says what became of it.
+    fn says_as_alias(&self, id: Id, corrected_too: bool, scope: Option<Id>) -> Result<Option<Said>, Refusal> {
+        // The view does not say in which story a text is that it does not show.
+        let is_there = match self.is_shown(id)? {
+            true => self.is_about(id, scope)?,
+            false => scope.is_none(),
+        };
+        if !is_there || self.held(id)?.is_gone() || self.connections_of(id, corrected_too)?.is_empty() {
             return Ok(None);
         }
-        self.says_as_given(id, corrected_too, scope)
+        Ok(Some(Said {
+            datum: id,
+            corrected: false,
+            removed: false,
+            only_as_alias: true,
+        }))
     }
 
     /// The same of one that the question gives.
@@ -364,6 +394,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             datum: id,
             corrected,
             removed,
+            only_as_alias: false,
         }))
     }
 

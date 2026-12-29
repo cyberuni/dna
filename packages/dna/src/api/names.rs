@@ -252,6 +252,15 @@ impl<'s> Names<'s> {
         mentioned.sort_unstable();
         mentioned.dedup();
         let (mut names, mut removed) = (Map::new(), Map::new());
+        // A text that is told only as an alias is called by nothing else.
+        let mut aliases = vec![];
+        self.told_as_alias(&answer, &mut aliases);
+        for id in &aliases {
+            if let Some(name) = self.store.find(*id)?.and_then(|text| as_text(text.content()?)) {
+                names.insert(self.text(*id), name.into());
+            }
+        }
+        mentioned.retain(|id| !aliases.contains(id));
         // What something is called is told whoever said it, and wherever (reach#R1102).
         let whole = reader.map(Reader::of_everybody).transpose()?;
         let reader = whole.as_ref();
@@ -281,6 +290,20 @@ impl<'s> Names<'s> {
             answer["removed"] = removed.into();
         }
         Ok(answer)
+    }
+
+    /// The texts that `shape::only_as_alias` gave.
+    fn told_as_alias(&self, value: &Value, found: &mut Vec<Id>) {
+        match value {
+            Value::Array(all) => all.iter().for_each(|one| self.told_as_alias(one, found)),
+            Value::Object(all) => {
+                if all.get("not_in_view") == Some(&Value::Bool(true)) {
+                    found.extend(all.get("id").and_then(Value::as_str).and_then(|id| self.given(id)));
+                }
+                all.values().for_each(|one| self.told_as_alias(one, found));
+            }
+            _ => {}
+        }
     }
 
     /// What an answer mentions, and apart from that, what it mentions as the datum that another follows,

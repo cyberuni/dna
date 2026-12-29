@@ -171,6 +171,19 @@ fn a_name_goes_with_its_thing_and_that_of_somebody_elses_thing_is_as_before() {
     });
 }
 
+/// D301: a sentence is a thing of its own, also after its own author quoted it.
+#[test]
+fn a_sentence_that_its_author_made_an_alias_later_is_taken_back_as_itself() {
+    both(|mut w| {
+        let sentence = w.put(w.bot, NewDatum::saying("s"));
+        let milk = w.named(w.bot, "Milk");
+        w.put(w.bot, NewDatum::new().link(v::ALIAS, sentence).link(v::OF, milk));
+        assert_eq!(w.taking_back(w.bot).names, [sentence, milk], "R1339");
+        w.take_back(w.bot).unwrap();
+        assert!(w.reader(None).is_away(sentence).unwrap(), "R1339");
+    });
+}
+
 /// The example of datums#R1343.
 #[test]
 fn what_somebody_else_built_on_stays() {

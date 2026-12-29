@@ -57,6 +57,14 @@ pub fn datum(names: &Names<'_>, datum: &Datum) -> Value {
     shown
 }
 
+/// A text that is told only as an alias, because the view does not see it (ask#R1005).
+pub fn only_as_alias(names: &Names<'_>, text: &Datum) -> Value {
+    json!({
+        "id": names.text(text.id), "content": content(text.content()), "connects": {}, "recording": null,
+        "not_in_view": true,
+    })
+}
+
 /// Adds what a datum has in some roles from what it replaced, so that nobody has to follow a long chain for it
 /// (ask#R1110).
 pub fn put_takes_over<N: Network + ?Sized>(
@@ -273,7 +281,14 @@ pub fn found<N: Network + ?Sized>(
     }
     let mut fits = vec![];
     for fit in &found.fits {
-        let mut shown = captured(fit.datum)?;
+        let is_seen = fit.alias.is_none() || reader.is_shown(fit.datum)?;
+        let mut shown = match is_seen {
+            true => captured(fit.datum)?,
+            false => {
+                let text = reader.network().find(fit.datum)?;
+                only_as_alias(names, &text.ok_or_else(|| Failure::not_held(fit.datum))?)
+            }
+        };
         if let (Some(thing), Some(recording)) = (fit.recorded, reader.network().recording(fit.datum)?) {
             let held = by_recording(thing, fit.datum, recording.by);
             shown = datum(names, &held);
@@ -282,10 +297,12 @@ pub fn found<N: Network + ?Sized>(
         shown["holds"] = fit.holds.into();
         if let Some(connection) = fit.alias {
             shown["alias"] = names.text(connection).into();
+            let by = reader.network().recording(connection)?;
+            shown["alias_recording"] = by.map(|by| recording(names, &by)).into();
         }
         if !fit.holds {
             became(&mut shown, fit.alias.unwrap_or(fit.datum), scope)?;
-        } else if let Some(judge) = judge {
+        } else if let Some(judge) = judge.filter(|_| is_seen) {
             if derive::is_kept(reader, fit.datum)? {
                 let report = judge.borrow_mut().report_on_found(fit.datum)?;
                 (shown["state"], shown["because"]) = judged(names, &report);

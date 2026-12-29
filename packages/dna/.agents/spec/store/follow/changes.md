@@ -170,6 +170,8 @@ Agent's choice, 2026-12-24, from the independent spec judge's findings. This inp
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The endpoint for agents does not take it. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R982
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. R314 covered only a question with no point, and no criterion gave the default. It says what the program did already.

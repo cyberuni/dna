@@ -130,6 +130,8 @@ Cold judge, 2026-12-27, seventh round: J2. The owner accepted the spec with this
 
 The commands on views, 2026-12-28 (decisions#D267): `thread` goes. How the point of `change list` is typed answers a part of Q203. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -139,6 +141,8 @@ Updated through the command: text.
 Revised on 2026-12-24 after the cold judge's first round. Updated through the command: text.
 
 The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R576
 
@@ -169,6 +173,8 @@ The brief of the work moved the search and the kept answers to other commands, 2
 The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
 
 The commands on views, 2026-12-28 (decisions#D263): The new notes and parts are in JSON too. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R577
 
@@ -220,6 +226,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The commands on views, 2026-12-28 (decisions#D261): What an item of the views shows has one home, and threads have no list. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -267,6 +275,8 @@ The owner asked on 2026-12-26 what a refusal says in a store with 50 views (deci
 Cold judge, 2026-12-26 (decisions#D163): two people could build it in two ways. Updated: text. Updated through the command: text.
 
 The commands on views, 2026-12-28 (decisions#D261): Threads have no list, and rows and views are not the same number in a tree. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R582
 
@@ -430,6 +440,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The commands on views, 2026-12-28 (decisions#D262): A thing that the view takes out does not come in. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R1282
 
 Review of the switch, 2026-12-27 (decisions#D230): F1, F2: a name fell back to the whole store, so a command that was typed twice erased another Tom. Added.
@@ -494,6 +506,8 @@ Round 1 of the judge on the switch, 2026-12-28: J205: the exception was lost. Up
 
 Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): Nobody could ask for all that Hanna said in the store. The reason to refuse it was that `--only` needed a view. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R883
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an instance, so each command that reads one must be able to name it.
@@ -540,6 +554,8 @@ The commands on views, 2026-12-28 (decisions#D263): One rule in place of a list 
 
 The commands on views, round 1 of the judge, 2026-12-28 (decisions#D263): J233: `--all` takes the rules from the view in use. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -549,6 +565,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's finding. Upda
 Agent's choice, 2026-12-24 (decisions#D123). `mcp` takes `--by` and needs none. Updated through the command: text.
 
 The judge of the joined text with dna#129, 2026-12-27 (J38): the question for the views, which a command that does not say who acts can send, was not told of here. The words are the agent's. Updated through the command: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R898
 
@@ -648,6 +666,8 @@ The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/
 
 The review of [dna#144](https://github.com/cyberuni/dna/pull/144), 2026-12-27, decided by the coordinating agent. Only the reason changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R1184
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -695,6 +715,8 @@ Round 1 of the judge on the switch, 2026-12-28 (decisions#D230): J201: an offer 
 Round 2 of the judge on the switch, 2026-12-28 (decisions#D232): J209, J210: The offer picked the view that was set up first, also for `fact remove`, `alias remove`, and `set move`, and for `DNA_VIEW`. A person who follows it changes something in a view that nobody chose. One rule for each command takes the place of the one for two of them. Updated: text.
 
 The commands on views, 2026-12-28 (decisions#D267): It has the edge that R585 had. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R1240
 
@@ -755,6 +777,8 @@ The commands on views, 2026-12-28 (decisions#D266): Agreed with Q179 of dna#161,
 The commands on views, round 1 of the judge, 2026-12-28 (decisions#D266): J231: both commands are offered, and it is said here only. Updated: text.
 
 The review of step 6, 2026-12-28 (decisions#D266): F48: each change of a view offered to bring back all that it includes and that was removed, whatever the change was about. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R1318
 

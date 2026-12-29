@@ -300,6 +300,8 @@ Round 1 of the judge on the switch, 2026-12-28: J207: a command that was stopped
 
 The owner answered Q230, 2026-12-28 (decisions#D269): `--include` with a name that nobody has is refused. Only the author can be new. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R1258
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -318,6 +320,8 @@ The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in p
 
 The commands on views, 2026-12-28 (decisions#D261): One statement for what four commands show. Added.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R1311
 
 The commands on views, 2026-12-28 (decisions#D261): The list as a tree, and the view of erasures in it. Added.
@@ -325,6 +329,8 @@ The commands on views, 2026-12-28 (decisions#D261): The list as a tree, and the 
 ## R1312
 
 The commands on views, 2026-12-28 (decisions#D262): One statement for each command that shows or records something. Added.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R1316
 

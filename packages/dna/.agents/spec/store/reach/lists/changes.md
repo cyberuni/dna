@@ -24,6 +24,8 @@ The review of step 6, 2026-12-28 (decisions#D267): F44: the offer for `x=1` reco
 
 The review of step 6, round 2, 2026-12-28 (decisions#D271): F58: a text of several, somebody who is not there after `--by`, `--awaits`, `--only`, or `--after`, and a view that is not there or was removed were still part of what was offered. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R899
 
 Agent's choice, 2026-12-24 (decisions#D123). `set` is the model's word, and a list is read with a command about sets. It replaces `datum members`.
@@ -40,11 +42,15 @@ The switch, 2026-12-28 (decisions#D232): The offer took the view that was set up
 
 The commands on views, 2026-12-28 (decisions#D266): `thread read` goes, and the line for the views that include the set. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R900
 
 Agent's choice, 2026-12-24 (decisions#D123). What is left on a list is asked for often, and the condition had to be written as JSON.
 
 The commands on views, 2026-12-28 (decisions#D266): A value can be named, and one option takes the place of two. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R901
 
@@ -55,6 +61,8 @@ Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's second round.
 Agent's choice, 2026-12-24 (decisions#D123). From the spec judge's third round. Updated through the command: text.
 
 Agent's choice, 2026-12-24 (decisions#D123). A fresh spec judge showed that a member within the depth could be lost without a word, so each set is now gone into at its least depth. Text changed, in the words of that judge for its last sentence.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R902
 
@@ -117,6 +125,8 @@ The review of step 6, 2026-12-28 (decisions#D266): F43: the answer said that not
 The judge on the review of step 6, 2026-12-28 (decisions#D266): J260: it was not said whether an end that was undone still ends a place. `before` tells who was on the set and is there no longer, so it does not. Updated: text.
 
 The review of step 6, round 2, 2026-12-28 (decisions#D271): F62: what was removed and then put on the set by its identity had a row that ended before it began. F63: what was removed and then merged with something that is there was shown both on the set and in `before`. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## Q202
 

@@ -318,7 +318,7 @@ flowchart TD
 
 ### UC18
 
-- **R515** (assumed) A request that reads or changes a store and carries no key (K28), or a wrong one, is refused, and the refusal tells nothing that the store holds. Only the page that says how to open the dashboard, which holds nothing of the store, and the address that opens the dashboard once need no key (E510, E511).
+- **R515** (assumed) A request that reads or changes a store and carries no key (K28), or a wrong one, is refused, and the refusal tells nothing that the store holds. Only the page that says how to open the GUI, which holds nothing of the store, and the address that opens the GUI once need no key (E510, E511).
   <!-- ail sdd.from: UC18; sdd.decided-by: decisions#D32 -->
 - **R516** (induced) A request sent from another machine gets no answer (E512).
   <!-- ail sdd.from: UC18, store#N11; sdd.decided-by: decisions#D42 -->

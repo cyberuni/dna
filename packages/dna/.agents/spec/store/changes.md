@@ -752,6 +752,8 @@ decisions#D89: the inbox adds two marks. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## K27
 
 D32.
@@ -767,6 +769,8 @@ Agent wording. The four settings are those of the specification, "Asking".
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
 
 Independent spec judge, 2026-12-25, after the rename (decisions#D144). The wording was circular.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## K30
 
@@ -857,6 +861,8 @@ Second judge round, 2026-12-22. Updated through the command: text.
 ## N23
 
 Written for the capability of copying a store, D70 to D72.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## N24
 
@@ -957,6 +963,8 @@ Agent choice, 2026-12-23. No decision names it, and a reader of the install spec
 ## N32
 
 Agent choice, 2026-12-23, as for copies (N23). D105 to D109 name only commands.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## K42
 
@@ -1616,6 +1624,8 @@ After the first reading of the switch, 2026-12-27 (decisions#D229): To remove a 
 
 After the review of the switch, 2026-12-27 (decisions#D176): which of them records in a store without a view. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R1201
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G9 of the plan.
@@ -2021,3 +2031,15 @@ Round 3 of the judge on the names of fields, 2026-12-28: J136: letter case makes
 The names of fields, 2026-12-28 (decisions#D254): The first of the [three refusals](https://github.com/cyberuni/dna/issues/161#issuecomment-8145884102) for the types of fields. Added.
 
 The commands on views, 2026-12-28 (decisions#D268): `may_erase` has no effect any more (F28 of the review of the switch). The same rule as for `dna:type`, so no new statement. Updated: text.
+
+## Q26
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+## Q27
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+## Q29
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.

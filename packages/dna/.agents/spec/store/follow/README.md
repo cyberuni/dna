@@ -90,7 +90,7 @@ flowchart TD
   <!-- ail sdd.from: UC12 -->
 - **R306** (induced) A capture is given as one change, with all its datums and their recording, unless the request asks for fewer datums (R981) (E300).
   <!-- ail sdd.from: UC12, dna-spec; sdd.decided-by: decisions#D30 -->
-- **R981** (assumed) A request to the local service for changes, also one sent with `dna do`, can say how many datums of each change to give. Each change then has at most that many, the first ones, and how many it has in all (E300, E304, E305).
+- **R981** (assumed) A request to the local service for changes, also one sent with `dna request`, can say how many datums of each change to give. Each change then has at most that many, the first ones, and how many it has in all (E300, E304, E305).
   <!-- ail sdd.from: UC12, UC16 -->
 - **R307** (assumed) An erasure is given as one change that names every datum it erased, and a drop as one change that names every fact it removed (E300).
   <!-- ail sdd.from: UC12 -->

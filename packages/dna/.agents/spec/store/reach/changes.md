@@ -224,6 +224,8 @@ The machine lets every user and every web page try the address of the service.
 
 Finding of the second cold judge, 2026-12-22. It names the two exceptions, which are in Browse. Updated through the command: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R516
 
 A store belongs to one machine for now.

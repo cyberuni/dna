@@ -1536,6 +1536,17 @@ The requests `new-view` and `change-view` find some refusals only when they reco
 Alternative: a check for each offer where it is made, which was the way until now.
 What would change it: a store in which the look takes long enough to be felt.
 
+**D290. `list`, `log`, `request`, `gui`, and `service` take the place of `set`, `change`, `do`, `open`, and `service status`.** Owner, on 2026-12-25 and 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221)). On the GUI, the owner: "about the portal/dashboard, I think we should name it `dna gui`". The thing itself is called the GUI everywhere. The rest is the agent's, on 2026-12-28, assumed.
+
+- `gui --code` is not in 0.2.0. It shows a code that the GUI asks for before it restores or erases, and the GUI of 0.2.0 does neither. An option that shows a code that nothing asks for would puzzle people.
+- `service restart` goes. After `service stop` the next command starts a service of the current program, so one step does it. What `restart` was refused for, a store whose file was deleted, goes with it. An update goes on restarting services by itself.
+- Without `--format` or `DNA_FORMAT`, every command answers in TOON, also `gui`, `update`, and `service`. These three answered as text, so who set nothing had to know two rules.
+- `serve`, `door`, `speaks`, and `install-this` keep their names, because an older program runs them of a newer one.
+- `list show --sort` is not there yet. An order of values needs the types of fields ([dna#193](https://github.com/cyberuni/dna/issues/193)), and the later word on [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8145884102) keeps the option out of 0.2.0.
+
+Alternative: old names that still work beside the new ones, by which each help page and each playbook could show either.
+What would change it: a GUI that restores or erases, for `--code`, and a service that hangs and that `stop` does not end, for `restart`.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

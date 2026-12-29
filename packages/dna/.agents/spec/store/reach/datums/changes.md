@@ -176,6 +176,8 @@ The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in p
 
 The commands on views, 2026-12-28 (decisions#D261): Two lines more. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R1047
 
 The brief of the work asked that a long list stops at 30 with the total, 2026-12-25 (decisions#D148). The limits of the count and of JSON are the agent's choice. Added.
@@ -231,6 +233,8 @@ The owner approved that the old forms go, and that each is refused with the new 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R1051
 
@@ -353,6 +357,8 @@ The review of [dna#143](https://github.com/cyberuni/dna/pull/143), 2026-12-27, d
 The judge's round of 2026-12-27 after J31: the statement did not say how an erased member or list that is itself a source is named (J33), and DNA left out a changed value in a field of a thing of which only the content was erased (J32). J32 is mended in the code, and the words say it now. Q67 is new. The words are the agent's. Updated through the command: text.
 
 The judge's fourth round, 2026-12-27: the statement did not say where an erased thing without a name is called in words and where by its identity (J34), and it left open more than Q67 asked (J36). It says now also what DNA does when an erased source tells of an erased thing, and Q68 asks whether that is right (J35). No behavior changed. The words are the agent's. Updated through the command: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R1082
 

@@ -1,7 +1,7 @@
 //! What a store offers to every way into DNA. Each adapter provides it.
 
 use crate::{
-    ask::{Network, Refusal},
+    ask::{Network, Refusal, Toward},
     capture::{Capture, CaptureRefusal, Written},
     check::Checked,
     datum::Id,
@@ -31,6 +31,10 @@ pub trait Store: Network {
     fn changes(&self, after: Id, most: usize) -> Result<Vec<Change>, Refusal>;
     /// The changes before a point, or the newest ones, the latest first.
     fn changes_before(&self, before: Option<Id>, most: usize) -> Result<Vec<Change>, Refusal>;
+
+    /// The changes recorded after one identity and before another, whether or not these are points, from the end that the
+    /// direction begins at.
+    fn changes_between(&self, after: Id, before: Id, way: Toward, most: usize) -> Result<Vec<Change>, Refusal>;
 
     fn erase(&mut self, request: &Request, now: i64) -> Result<Erased, EraseRefusal>;
     fn erasure(&self, id: Id) -> Result<Option<Erasure>, Refusal>;

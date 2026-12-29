@@ -862,6 +862,8 @@ The commands on views, 2026-12-28 (decisions#D263): Answered by R883 and R1184. 
 
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
 
+The commands of 0.2.0, part 4, 2026-12-29 (decisions#D300): a point as a cursor, what JSON has, and a search that stopped. Updated: text.
+
 ## R1371
 
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.

@@ -96,34 +96,32 @@ impl Store for Memory {
         if after != BEGINNING && !self.recordings.contains_key(&after) {
             return Err(Refusal::NotHeld(after));
         }
-        let mut first = after.later(1);
-        let mut changes = vec![];
-        for recording in self
-            .recordings
-            .values()
-            .filter(|recording| recording.id > after)
-            .take(most)
-        {
-            let datums = self
-                .datums
-                .range(first..recording.id)
-                .map(|(_, datum)| datum.clone())
-                .collect();
-            changes.push(Change::new(recording.clone(), datums));
-            first = recording.id.later(1);
-        }
-        Ok(changes)
+        self.changes_between(after, Id::AFTER_ALL, Toward::End, most)
     }
 
     fn changes_before(&self, before: Option<Id>, most: usize) -> Result<Vec<Change>, Refusal> {
-        let mut changes = self.changes(BEGINNING, usize::MAX)?;
-        if let Some(before) = before {
-            if before != BEGINNING && !self.recordings.contains_key(&before) {
-                return Err(Refusal::NotHeld(before));
-            }
-            changes.retain(|change| change.point() < before);
+        if let Some(before) = before.filter(|before| *before != BEGINNING && !self.recordings.contains_key(before)) {
+            return Err(Refusal::NotHeld(before));
         }
-        changes.reverse();
+        self.changes_between(BEGINNING, before.unwrap_or(Id::AFTER_ALL), Toward::Start, most)
+    }
+
+    fn changes_between(&self, after: Id, before: Id, way: Toward, most: usize) -> Result<Vec<Change>, Refusal> {
+        let mut first = BEGINNING.later(1);
+        let mut changes = vec![];
+        for recording in self.recordings.values() {
+            if recording.id > after && recording.id < before {
+                let datums = self.datums.range(first..recording.id);
+                changes.push(Change::new(
+                    recording.clone(),
+                    datums.map(|(_, datum)| datum.clone()).collect(),
+                ));
+            }
+            first = recording.id.later(1);
+        }
+        if way == Toward::Start {
+            changes.reverse();
+        }
         changes.truncate(most);
         Ok(changes)
     }

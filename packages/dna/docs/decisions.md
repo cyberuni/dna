@@ -1728,6 +1728,19 @@ What would change it: large removals that become routine, or a user to whom such
 Alternative for the first: each of the merged things an item of its own, as the memberships have it. Then a search and a list would tell a different number of things.
 What would change it: people who use a list to review what was merged.
 
+**D300. How a change is taken apart into steps.** Agent, on 2026-12-29, assumed. D293 says that `log` shows steps. To build it, these were settled.
+
+- Every change has at least one step. One that fits no word is `recorded`, so nobody reads that nothing happened.
+- Each datum that a removal, an erasure, or a drop names is a step of its own, judged by itself. So the steps of Ann have her part of a removal of several, and not the others.
+- What stops being in a view because its inclusion was taken back is `excluded`, since that is what somebody sees. The same goes for `included`.
+- An alias that moves to another datum is two steps, `removed` and `added`, as an item that moves to another list is.
+- When something is placed on a list, others can get a number only to keep their place. These are no steps. Where it cannot be told from the numbers which one was meant, it is the reading with the fewest moves.
+- What was done to something that was erased since is in no view. A view cannot say any more whether it had it.
+- MCP has no tool for it, because nobody asked for one. `log` is a request of the service and a command.
+
+Alternative: to record a word with each change. Then old changes would have none, and the word could disagree with what was recorded.
+What would change it: a use in which the changes of numbers on a list matter.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

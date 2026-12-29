@@ -20,7 +20,7 @@ const MAY_USE: &[(&str, &[&str])] = &[
     ("check", &["datum"]),
     ("copy", &["datum", "ask", "capture"]),
     ("derive", &["datum", "ask"]),
-    ("follow", &["datum"]),
+    ("follow", &["datum", "ask"]),
     ("forget", &["datum", "ask", "capture"]),
     (
         "memory",

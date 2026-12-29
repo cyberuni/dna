@@ -37,7 +37,7 @@ pub fn version() -> &'static str {
 /// One from before 14 does not know `built_in_too` in the request `views`, `views_too` in one for datums, `ended_too` in one
 /// for what connects a datum, `only_tell` in one that sets up or changes a view, nor `content` in a condition. Nor does it
 /// know `recorded_by` in a request to remove, and what is taken back so is passed over only from form 9 on (D281). One from
-/// before 15 does not know the requests `lists` and `change-list`, and does not tell whether a set is a list.
+/// before 15 does not know the requests `lists`, `change-list` and `log`, and does not tell whether a set is a list.
 const OLDEST_SERVICE: u32 = 15;
 /// The lowest number of a program that a service of this DNA can work with.
 /// One from before 4 looks every text up by the old name of an alias, so it could name nothing by a text (D145).

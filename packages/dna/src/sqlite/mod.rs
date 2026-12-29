@@ -1430,17 +1430,25 @@ impl Store for Sqlite {
 
     fn changes(&self, after: Id, most: usize) -> Result<Vec<Change>, Refusal> {
         self.is_point(after)?;
-        let most = i64::try_from(most).unwrap_or(i64::MAX);
-        let after = [stored(after), most];
-        self.whole_changes(self.recordings("select * from recording where id > ? order by id limit ?", after)?)
+        self.changes_between(after, Id::AFTER_ALL, Toward::End, most)
     }
 
     fn changes_before(&self, before: Option<Id>, most: usize) -> Result<Vec<Change>, Refusal> {
         before.map(|before| self.is_point(before)).transpose()?;
+        self.changes_between(BEGINNING, before.unwrap_or(Id::AFTER_ALL), Toward::Start, most)
+    }
+
+    fn changes_between(&self, after: Id, before: Id, way: Toward, most: usize) -> Result<Vec<Change>, Refusal> {
+        // Going up, damage that gave a recording the largest number is met, and told.
+        let sql = match way {
+            Toward::End if before == Id::AFTER_ALL => {
+                "select * from recording where id > ? and id <= ? order by id limit ?"
+            }
+            Toward::End => "select * from recording where id > ? and id < ? order by id limit ?",
+            Toward::Start => "select * from recording where id > ? and id < ? order by id desc limit ?",
+        };
         let most = i64::try_from(most).unwrap_or(i64::MAX);
-        let before = [before.map_or(i64::MAX, stored), most];
-        let found = self.recordings("select * from recording where id < ? order by id desc limit ?", before)?;
-        self.whole_changes(found)
+        self.whole_changes(self.recordings(sql, [stored(after), stored(before), most])?)
     }
 
     fn erase(&mut self, request: &Request, now: i64) -> Result<Erased, EraseRefusal> {

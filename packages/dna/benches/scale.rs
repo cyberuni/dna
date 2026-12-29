@@ -179,7 +179,8 @@ impl Loader {
         let started = Instant::now();
         let written = self.store.capture_all(&captures, START);
         let last = written.last().expect("a batch is never empty");
-        assert!(written.iter().all(Result::is_ok));
+        let refused = written.iter().find_map(|one| one.as_ref().err());
+        assert!(refused.is_none(), "{refused:?}");
         assert_eq!(
             last.as_ref().unwrap().recording.id.later(1),
             Id::minted(self.next).unwrap()
@@ -214,11 +215,9 @@ fn load(folder: &Path, count: usize) {
         include: vec![me],
         ..Default::default()
     };
-    let me = store
-        .capture(&first.capture(&store).unwrap(), START)
-        .unwrap()
-        .recording
-        .by;
+    let written = store.capture(&first.capture(&store).unwrap(), START).unwrap();
+    // A store that has a view records nothing without one.
+    let (me, first) = (written.recording.by, written.ids()[0]);
     let next = minted(store.last().unwrap().unwrap().id.later(1));
     let mut loader = Loader {
         store,
@@ -227,7 +226,7 @@ fn load(folder: &Path, count: usize) {
         waiting: vec![],
         waiting_from: next,
         me,
-        view: None,
+        view: Some(first),
         agents: vec![],
     };
     loader.agents = loader.named("agent", AGENTS);
@@ -243,6 +242,8 @@ fn load(folder: &Path, count: usize) {
         ..Default::default()
     };
     let working = working.capture(&loader.store).unwrap();
+    // A new view is recorded in itself.
+    loader.view = None;
     let view = loader.put(working.datums);
     loader.view = Some(view);
 
@@ -476,6 +477,14 @@ fn ask(folder: &Path) {
                 assert_eq!(state.len(), 40);
                 state.len()
             }),
+        ),
+        (
+            "R1379 newest 100 steps, some of the hub",
+            Box::new(|store, _| logged(store, view, None)),
+        ),
+        (
+            "R1379 steps of a thing with 100 facts",
+            Box::new(|store, at| logged(store, view, Some(names["things"][at]))),
         ),
         (
             "R251 thread of 100 messages",
@@ -718,6 +727,25 @@ fn ask(folder: &Path) {
             );
         }
     }
+}
+
+/// The newest 100 steps in the view, or those of one thing.
+fn logged(store: &Sqlite, view: Id, about: Option<Id>) -> usize {
+    use dna::follow::{steps, BEGINNING};
+    let settings = Settings::of(view, START);
+    let reader = reading(store, &settings);
+    let asked = steps::Question {
+        about: about.map(steps::About::Datum),
+        only: None,
+        since: BEGINNING,
+        way: Toward::Start,
+        from: steps::From::TheEnd,
+        most: 100,
+    };
+    let feed = |after, before, way, most| store.changes_between(after, before, way, most);
+    let found = steps::log(&reader, &settings, &feed, &asked).unwrap();
+    assert_eq!(found.steps.len(), 100);
+    found.steps.len()
 }
 
 fn reading<'n>(store: &'n Sqlite, settings: &Settings) -> Reader<'n, Sqlite> {

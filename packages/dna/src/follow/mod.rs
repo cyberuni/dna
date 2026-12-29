@@ -2,6 +2,8 @@
 //!
 //! An erasure and a drop are recorded as datums too, so every change has a recording. A point is the last one seen.
 
+pub mod steps;
+
 use crate::datum::{vocabulary as v, Datum, Id, Recording};
 
 /// The point before the first change.

@@ -90,6 +90,8 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
+    /// What was done, step by step, the one recorded last first.
+    Log(AskedLog),
     /// Makes a list, or changes what is on one, in one capture or not at all.
     ChangeList(AskedListChange),
     /// The points of the timeline that a scope has of its own, in order.
@@ -362,6 +364,22 @@ impl<'de> Deserialize<'de> for OneOrMany {
             value => OneOrMany::One(one(value)?),
         })
     }
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedLog {
+    /// A datum, for what was done to it, or a point, for all that was done in that change.
+    pub about: Option<String>,
+    /// Only what was recorded from this date on, or after this point.
+    pub since: Option<String>,
+    /// The other way round, also from a point.
+    #[serde(default)]
+    pub oldest_first: bool,
+    /// 100 steps without it. `from` can be a point too, for what comes beyond that change.
+    pub part: Option<AskedPart>,
+    #[serde(default)]
+    pub asked: Asked,
 }
 
 /// Which part of a long list to give. Without it, the whole list is given.

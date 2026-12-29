@@ -139,7 +139,7 @@ flowchart TD
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D151 -->
 - **R1178** (assumed) Wherever a person or an agent reads when something was recorded, it is called `recorded_at`: in TOON, text, and JSON of every command, and in the answers of the tools for agents. The answers of the service to a program keep `at`, and so do `request` as JSON and the commands of R573 other than `mcp`, so that a program does not have to change how it reads times when it takes a newer DNA. `request` as TOON and text is read by a person, and has `recorded_at`. When something was removed is `removed_at` (datums#R1173), and when it holds in the world is `since` and `until`. What a user named `at`, such as a field, a role, or a key, keeps its name (E514, reach#E521).
   <!-- ail sdd.from: UC19; sdd.decided-by: decisions#D160 -->
-- **R1370** (assumed) `log` shows what was done in the view in use, the newest first (follow#R1375), in a table `steps` with a row for each step: `recorded_at`, `by`, `did`, `about`, `field`, `value`, `was`, and `point` (follow#R1376). A datum is shown there by its name and identity, any other value as it is, and nothing is put into a sentence. A column with nothing in it is left out. What one command recorded has one `point` in each of its rows. `log <datum>` shows what was done to that datum (follow#R1377), and `log <point>` all that was done with that one command. `--only` shows the steps of these people, and `--since`, with a date or a point as `--recorded-by` takes them, those from that date on or after that point. `not_in_view` says how many steps were passed over because they are not seen in the view, and `--all` is offered, which shows them. With no step it says so in words that name what was asked. It records nothing, and needs a view in use, unless `--all` is given (R1182) (E514, E554, E555).
+- **R1370** (assumed) `log` shows what was done in the view in use, the newest first (follow#R1375), in a table `steps` with a row for each step: `recorded_at`, `by`, `did`, `about`, `field`, `value`, `was`, and `point` (follow#R1376). A datum is shown there by its name and identity, any other value as it is, and nothing is put into a sentence. A column with nothing in it is left out. What one command recorded has one `point` in each of its rows. `log <datum>` shows what was done to that datum (follow#R1377), and `log <point>` all that was done with that one command. `--only` shows the steps of these people, and `--since`, with a date or a point as `--recorded-by` takes them, those from that date on or after that point. `not_in_view` says how many steps were passed over because they are not seen in the view, and `--all` is offered, which shows them. With no step it says so in words that name what was asked. `--cursor` also takes a point in place of a cursor (follow#R1375). JSON has what the request answers, with a datum in `value` or `was` as its `id`, and anything else as its `content`. When DNA stopped looking (follow#R1375), `more` says so in words. It records nothing, and needs a view in use, unless `--all` is given (R1182) (E514, E554, E555).
   <!-- ail sdd.from: UC19, axi, follow#UC55; sdd.decided-by: decisions#D293 -->
 - **R1371** (assumed) `log --follow` writes each step that fits as it is recorded, the earliest first and each once, until it is ended, and goes on after DNA stopped and runs again (reach#R547). It takes a datum, `--only`, `--view`, and `--all` as `log` does, and with `--since` begins with what was recorded from then on. Each step is one line of JSON with the fields of R1370, and before the first comes a line that holds only the `point` from which it follows. With `--format text` it is a line for a person in place of JSON. TOON says first how many rows come, so `--format toon` is not understood with it, and `DNA_FORMAT` changes nothing. `--limit`, `--cursor`, and `--reverse` are not understood. Its refusals are JSON on standard error, and it offers no next steps. A program that needs each datum whole asks with the request `changes` (follow#R300) (E514, E515, E516).
   <!-- ail sdd.from: UC19, follow#{UC12, UC55}; sdd.decided-by: decisions#{D141, D293} -->
@@ -287,7 +287,7 @@ steps[3]{recorded_at,by,did,about,field,value,was,point}:
 more: true
 not_in_view: 4
 help[2]:
-  dna log --limit 3 --view general --cursor x/35.1
+  dna log --limit 3 --view general --cursor 'x/40_1798487462000000_e...31.32.f0e1'
   dna log --limit 3 --view general --all
 
 $ dna log Ann --since 2026-12-29 --view general
@@ -295,7 +295,7 @@ steps: "0 steps about Ann since 2026-12-29 in general"
 
 $ dna log --follow --only Ben --view general
 {"point":"x/40"}
-{"recorded_at":"2026-12-28T19:55:10Z","by":"x/5","did":"removed","about":"x/8","field":"x/9","value":null,"was":"Oslo","point":"x/42","names":{"x/5":"Ben","x/8":"Ann","x/9":"city"}}
+{"recorded_at":"2026-12-28T19:55:10Z","by":"x/5","did":"removed","about":"x/8","field":"x/9","value":null,"was":{"content":"Oslo"},"datum":"x/41","point":"x/42","names":{"x/5":"Ben","x/8":"Ann","x/9":"city"}}
 ```
 
 What is gone, and what is not understood (R1369, R575, R581):

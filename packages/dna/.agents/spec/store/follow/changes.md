@@ -204,9 +204,13 @@ The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D293): J301: 
 
 The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D293): J308: a removal that is removed while another one still holds. Updated: text.
 
+The commands of 0.2.0, part 4, 2026-12-29 (decisions#D300): what a step names, a removal of several, and a change of which nothing is a step; in the table, what takes out of a view by withdrawing, what `changed` and `corrected` are, and what a copy is about. Updated: text.
+
 ## R1377
 
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
+
+The commands of 0.2.0, part 4, 2026-12-29 (decisions#D300): which keys count for a datum that has some of both kinds, and a datum that is several steps. Updated: text.
 
 ## R1378
 

@@ -1080,6 +1080,20 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(found)
     }
 
+    /// Whether something was said about a thing in a field before a fact, by whomever, whether or not it holds.
+    pub fn has_fact_before(&self, thing: Id, field: Id, fact: Id) -> Result<bool, Refusal> {
+        for one in self.all_merged(thing)?.iter() {
+            if self
+                .facts(*one, v::SUBJECT, field)?
+                .iter()
+                .any(|earlier| *earlier < fact)
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
     /// A correction counts whatever scope it is in (K18), and so does a removal (R1032).
     pub(crate) fn is_about(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         let datum = self.held(id)?;

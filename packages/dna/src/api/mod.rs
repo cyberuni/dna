@@ -3,6 +3,7 @@
 mod failure;
 mod fields;
 mod lists;
+mod log;
 mod names;
 mod part;
 mod people;
@@ -1499,6 +1500,13 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             let settings = to_settings(&names, asked, now)?;
             let reader = Reader::new(store, &settings)?;
             let told = lists::all(store, &names, &reader, &settings, part.as_ref())?;
+            used = Some(reader);
+            told
+        }
+        Request::Log(asked) => {
+            let settings = to_settings(&names, &asked.asked, now)?;
+            let reader = Reader::new(store, &settings)?;
+            let told = log::asked(store, &names, &reader, &settings, asked)?;
             used = Some(reader);
             told
         }

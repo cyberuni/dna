@@ -65,6 +65,11 @@ impl Id {
         Id(self.0.max(0).saturating_add_unsigned(by as u64))
     }
 
+    /// The one before it, which can be no datum of a store.
+    pub fn earlier(self) -> Id {
+        Id((self.0 - 1).max(0))
+    }
+
     /// Every identity that a store mints from this one on, up to `end` and without it.
     pub fn until(self, end: Id) -> impl Iterator<Item = Id> {
         (self.0.max(1)..end.0).map(Id)

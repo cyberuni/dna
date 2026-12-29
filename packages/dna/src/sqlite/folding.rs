@@ -609,7 +609,7 @@ pub struct Folding {
 #[derive(Default)]
 struct Spare(Mutex<Vec<Connection>>);
 
-/// A connection that goes back once it is dropped, and reads nothing then.
+/// A connection that goes back once it is dropped, and reads nothing then. One that was opened later is closed.
 pub(super) struct Lent {
     file: Option<Connection>,
     to: Arc<Spare>,
@@ -689,13 +689,17 @@ impl Sqlite {
         if let Some(lent) = spare.lend() {
             return Ok(Some(lent));
         }
-        let lent = Lent {
-            file: Some(open_whole(&self.path)?),
-            to: spare,
-        };
-        // Asked once it has a log, so that it is about that one.
-        let is_own = self.folding.as_ref().is_none_or(|one| one.watched.has_log_in_place());
-        Ok(is_own.then_some(lent))
+        // Asked before and after, because the log can be moved in between.
+        let is_own = || self.folding.as_ref().is_none_or(|one| one.watched.has_log_in_place());
+        if !is_own() {
+            return Ok(None);
+        }
+        let file = open_whole(&self.path)?;
+        // It goes back to nobody. Only those that were opened together with the store are lent again.
+        Ok(is_own().then(|| Lent {
+            file: Some(file),
+            to: Arc::default(),
+        }))
     }
 
     /// Has the file say that it needs its log, before anything is confirmed that only the log holds. Another program that
@@ -895,5 +899,77 @@ impl Sqlite {
             Some(folding) => folding.watched.clone(),
             None => Arc::new(Watched::of(&self.path)),
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::{
+        capture::{NewView, Who},
+        store::Store,
+    };
+
+    fn open(path: &Path) -> Sqlite {
+        Sqlite::open_alone(path, &|| true, false).unwrap()
+    }
+
+    fn say(store: &mut Sqlite, text: &str) {
+        let new = NewView {
+            name: text.into(),
+            by: Some(Who::Named("me".into())),
+            ..Default::default()
+        };
+        store.capture(&new.capture(&*store).unwrap(), 1).unwrap();
+    }
+
+    fn said(file: &Connection) -> Vec<String> {
+        let mut find = file
+            .prepare("select content from datum where content like 'said%' order by id")
+            .unwrap();
+        let found = find.query_map([], |row| row.get(0)).unwrap();
+        found.collect::<Result<_, _>>().unwrap()
+    }
+
+    /// The log of another store, which began as a duplicate of this one, is at the place of the log when a third copy
+    /// begins. That one is refused, and leaves nothing that a later copy could read with.
+    ///
+    /// copy#R700
+    #[test]
+    fn a_connection_that_was_opened_after_the_log_was_moved_is_never_lent() {
+        let folder = tempfile::tempdir().unwrap();
+        let place = |name: &str| folder.path().join(name);
+        Sqlite::open(&place("a.dna")).unwrap();
+        let mut ours = open(&place("a.dna"));
+        say(&mut ours, "said before");
+        assert!(ours.fold(Instant::now() + PATIENCE).unwrap());
+        drop(ours);
+        std::fs::copy(place("a.dna"), place("b.dna")).unwrap();
+        let (mut ours, mut theirs) = (open(&place("a.dna")), open(&place("b.dna")));
+        say(&mut ours, "said by us");
+        say(&mut theirs, "said by them");
+        assert_eq!(said(&theirs.file), ["said before", "said by them"]);
+
+        let lent = [ours.to_copy().unwrap().unwrap(), ours.to_copy().unwrap().unwrap()];
+        std::fs::rename(place("a.dna-wal"), place("kept-wal")).unwrap();
+        std::fs::copy(place("b.dna-wal"), place("a.dna-wal")).unwrap();
+        // The other store would be read in place of this one.
+        assert_eq!(said(&open_whole(&place("a.dna")).unwrap()), said(&theirs.file));
+        assert!(ours.to_copy().unwrap().is_none());
+        drop(lent);
+        let again = [ours.to_copy().unwrap().unwrap(), ours.to_copy().unwrap().unwrap()];
+        for file in &again {
+            assert_eq!(said(file), ["said before", "said by us"]);
+        }
+        assert_eq!(said(&ours.file), ["said before", "said by us"]);
+
+        // With its log back, a third is made, and that one is not lent again either.
+        std::fs::rename(place("kept-wal"), place("a.dna-wal")).unwrap();
+        let third = ours.to_copy().unwrap().unwrap();
+        assert_eq!(said(&third), ["said before", "said by us"]);
+        drop(again);
+        drop(third);
+        let spare = &ours.folding.as_ref().unwrap().spare;
+        assert_eq!(spare.0.lock().unwrap().len(), SPARE);
     }
 }

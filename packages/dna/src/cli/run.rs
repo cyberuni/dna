@@ -1720,6 +1720,7 @@ fn show_newest(client: &Client, out: &Out<'_>, request: &Value, answer: &Value, 
     let said = |id: &str| text_of(client, request, id);
     let typed = str::to_owned;
     let how = How {
+        leads: &typed,
         texts: &out.texts,
         most: out.rows(),
         request,
@@ -1892,7 +1893,9 @@ fn answer(
     let action = request["do"].as_str().unwrap_or_default().to_owned();
     let said = |id: &str| text_of(client, &request, id);
     let typed = |id: &str| names.map_or_else(|| id.to_owned(), |names| names.typed(id));
+    let leads = |id: &str| names.map_or_else(|| id.to_owned(), |names| names.said(id));
     let how = How {
+        leads: &leads,
         texts: &out.texts,
         most: out.rows(),
         request: &request,
@@ -2061,6 +2064,7 @@ fn group(client: &Client, out: &Out<'_>, what: &What) -> Result<(), Stop> {
     let said = |id: &str| text_of(client, &request, id);
     let typed = str::to_owned;
     let how = How {
+        leads: &typed,
         texts: &out.texts,
         most: out.rows(),
         request: &request,
@@ -2142,6 +2146,7 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     let said = |id: &str| text_of(client, &recent_request, id);
     let typed = str::to_owned;
     let how = How {
+        leads: &typed,
         texts: &out.texts,
         most: out.rows(),
         request: &recent_request,

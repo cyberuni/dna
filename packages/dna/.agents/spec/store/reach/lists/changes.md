@@ -176,6 +176,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 
 The review of the built commands on lists, 2026-12-28 (decisions#D299): `list add` takes no facts, so the note of datums#R1045 did not fit. Updated: text.
 
+The judge of parts 3 to 5, 2026-12-29 (decisions#D292): J1: a list whose name is an alias of another thing was offered by that name, which changed the other thing. Updated: text.
+
 ## R1363
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.

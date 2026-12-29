@@ -125,6 +125,37 @@ fn a_list_that_cannot_be_made_is_told_of() {
     }
 }
 
+/// lists#R1362: what is offered means the list that the refusal tells of, and an alias is read before a name.
+#[test]
+fn a_list_whose_name_is_an_alias_of_something_else_is_offered_by_its_identity() {
+    let ada = Ada::new();
+    ada.done(&["datum", "add", "groceries", "--alias", "gg"]);
+    let list = ada.json(&["list", "add", "gg"])["list"].as_str().unwrap().to_owned();
+    for name in ["gg", "GG"] {
+        let refused = ada.run(&["list", "add", name]);
+        assert!(refused.out.contains("is a list already"), "R1362: {}", refused.out);
+        let offered = refused.help();
+        assert_eq!(offered.len(), 2, "R1362: {offered:?}");
+        assert!(offered[0].contains(&format!("list show {list}")), "R1362: {offered:?}");
+        assert!(
+            offered[1].contains(&format!("list change {list} --add <item>")),
+            "R1362: {offered:?}"
+        );
+        ada.follow_all(&refused);
+    }
+    let told = ada.run(&["list", "add", "gg", "Milk"]);
+    let offered = told.help();
+    assert_eq!(offered.len(), 1, "R1362: {offered:?}");
+    assert!(
+        offered[0].contains(&format!("list change {list} --add Milk")),
+        "R1362: {offered:?}"
+    );
+    // An alias of what is no list does not make it one.
+    ada.done(&["datum", "add", "Tea", "--alias", "tt"]);
+    let told = ada.run(&["list", "add", "tt", "Milk"]);
+    assert!(told.help()[0].contains("list add tt"), "R1362: {:?}", told.help());
+}
+
 /// lists#{R902, R1363, R1364}
 #[test]
 fn a_change_adds_and_removes_in_one_capture() {

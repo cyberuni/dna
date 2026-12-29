@@ -22,6 +22,8 @@ pub struct How<'a> {
     pub said: &'a dyn Fn(&str) -> Vec<Value>,
     /// How the command named a datum, to name it the same way in the next one.
     pub typed: &'a dyn Fn(&str) -> String,
+    /// The same for a command that is offered: as it was typed only when that leads to this datum.
+    pub leads: &'a dyn Fn(&str) -> String,
     /// A person reads it, so views are shown as a tree.
     pub text: bool,
 }
@@ -616,7 +618,7 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let mut may_go: Vec<&str> = vec!["marks", "text"];
     may_go.extend(labels.iter().map(String::as_str));
     shown.fields = labels.clone();
-    let list = (how.typed)(&set);
+    let list = (how.leads)(&set);
     shown.list(
         "items",
         filled(items, &may_go),
@@ -875,7 +877,7 @@ fn words(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     if let Some(first) = first {
         shown
             .steps
-            .offer(&["datum", "show", &written(&(how.typed)(&first))], view);
+            .offer(&["datum", "show", &written(&(how.leads)(&first))], view);
     }
     if more {
         shown.put("more", true);
@@ -1004,7 +1006,7 @@ fn state(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         &format!("0 facts about {thing}"),
     );
     shown.steps.offer(
-        &["datum", "show", &written(&(how.typed)(&thing))],
+        &["datum", "show", &written(&(how.leads)(&thing))],
         how.request["asked"]["view"].as_str(),
     );
 }
@@ -1030,7 +1032,7 @@ fn get(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         if view.is_some() {
             shown
                 .steps
-                .offer(&["datum", "show", &written(&(how.typed)(&text(&one["id"])))], view);
+                .offer(&["datum", "show", &written(&(how.leads)(&text(&one["id"])))], view);
         }
         return;
     }

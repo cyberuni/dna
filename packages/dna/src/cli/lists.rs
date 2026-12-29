@@ -617,21 +617,32 @@ impl Add {
             let add = [command(&["list", "add"]), written(&[name])].concat();
             by(add)
         };
-        let there = names.having(&self.name, false)?;
-        let mut is_there = false;
-        for one in &there {
-            is_there |= is_list(names, one)?;
-        }
-        let offered = match is_there || !names.alias(&self.name)?.is_empty() {
-            true => {
-                let mut change = [command(&["list", "change"]), written(&[&self.name])].concat();
-                for one in &self.more {
-                    change.push("--add".into());
-                    change.extend(written(&[one]));
+        let there = match a_list(names, names.datum(&self.name)) {
+            Ok(one) if is_list(names, &one)? => vec![self.name.clone()],
+            // The text leads elsewhere, so each list that has it as its name is told by its identity.
+            _ => {
+                let mut lists = vec![];
+                for one in names.having(&self.name, false)? {
+                    if is_list(names, &one)? {
+                        lists.push(one);
+                    }
                 }
-                vec![by(change)]
+                lists
             }
+        };
+        let offered = match there.is_empty() {
             false => {
+                let change = |list: &String| {
+                    let mut change = [command(&["list", "change"]), written(&[list])].concat();
+                    for one in &self.more {
+                        change.push("--add".into());
+                        change.extend(written(&[one]));
+                    }
+                    by(change)
+                };
+                there.iter().take(MOST_OFFERED).map(change).collect()
+            }
+            true => {
                 let all = [std::slice::from_ref(&self.name), &self.more[..]].concat().join(" ");
                 vec![add(&self.name), add(&all)]
             }
@@ -709,25 +720,30 @@ impl Add {
         Ok(())
     }
 
+    /// How the next command names a list that has the name that was typed. An alias is read before a name, so the name can
+    /// lead to something else, and then it is the identity.
+    fn said_of(&self, names: &Names<'_>, list: &str) -> String {
+        match a_list(names, names.datum(&self.name)) {
+            Ok(one) if one == list => self.name.clone(),
+            _ => list.to_owned(),
+        }
+    }
+
     fn is_a_list(&self, names: &Names<'_>, view: &str, refused: Value) -> Stop {
         let found: Vec<String> = strings(&refused["found"]).map(Into::into).collect();
         let message = format!("{:?} is a list already: {}", self.name, listed(&found));
         let refused = json!({ "cause": "already-there", "message": message, "found": found });
-        // An alias is read before a name.
-        let list = match found.as_slice() {
-            [one] if names.alias(&self.name).is_ok_and(|all| !all.is_empty()) => one.clone(),
-            _ => self.name.clone(),
-        };
-        let change = [
-            command(&["list", "change"]),
-            written(&[&list]),
-            vec!["--add".into(), ITEM.into()],
-        ]
-        .concat();
-        let offered = vec![
-            [command(&["list", "show"]), written(&[&list])].concat(),
-            with_by(change, &self.by),
-        ];
+        let mut offered = vec![];
+        for list in found.iter().take(MOST_OFFERED) {
+            let list = self.said_of(names, list);
+            let change = [
+                command(&["list", "change"]),
+                written(&[&list]),
+                vec!["--add".into(), ITEM.into()],
+            ];
+            offered.push([command(&["list", "show"]), written(&[&list])].concat());
+            offered.push(with_by(change.concat(), &self.by));
+        }
         Stop::offered(refused, Told::Commands(offered, Some(view.into())))
     }
 }

@@ -1274,6 +1274,8 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 
 The review of step 8, 2026-12-28 (decisions#D275): who looks for a field should not wait (F85). Updated: text.
 
+The mends of step 8, 2026-12-28 (decisions#D277): a search in `dna:by` takes 140 ms at p50 and 196 at p99, and the coordinating agent gave it a limit of its own. Updated: text.
+
 ## UC49.5
 
 A cold judge of the spec found the refusal missing, 2026-12-25 (decisions#D150). Added.
@@ -1433,6 +1435,8 @@ The review of step 8, 2026-12-28 (decisions#D275): `fact add` asked for the whol
 The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
 
 The review of step 8, 2026-12-28 (decisions#D275): a field was listed by a name that no command finds, so whoever looked first still made a second one (F83). To choose a field, 100 facts and 1,000 are the same, and to count them took most of the time (F85). Updated: text.
+
+The judge on the mends of step 8, 2026-12-28 (decisions#D275), and the coordinating agent: the alias is matched with `dna:name` in any letter case (J286). Updated: text.
 
 ## R1333
 

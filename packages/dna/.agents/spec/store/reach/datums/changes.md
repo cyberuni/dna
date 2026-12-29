@@ -372,6 +372,8 @@ The review of step 6, 2026-12-28 (decisions#D267): F54: `answer zork` offered th
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
+The mends of step 8, 2026-12-28 (decisions#D277): ask#R1072 has a limit of its own for `dna:by`, and this one would have contradicted it. Updated: text.
+
 ## R1170
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.

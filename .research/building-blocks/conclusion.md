@@ -77,7 +77,8 @@ Each gives a set, and each can stand wherever a set can.
 
 Two more end a question, because they give a table: which **columns** to show, and what to **add up**.
 
-This was built as a [trial](prototype.py) of 250 lines, outside of DNA, and run on the same stores. The blocks can ask 63 of the 68 questions that one command does not answer, so 95 of 100 in all. 62 of the 63 were run.
+This was built as a [trial](prototype.py) of 250 lines, outside of DNA, and run on the same stores. The blocks can ask 63 of the 68 questions that one command does not answer, so 95 of 100 in all. 62 of the 63 were run. One of these, Q100, is thin: it lists
+the ancestors with their parents, and the reader still finds the way between two people.
 
 **A worked example.** Q85: who may open the club house? The board and the trainers, but nobody who is suspended. Ivo is a trainer, and suspended.
 

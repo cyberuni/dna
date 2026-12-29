@@ -13,7 +13,7 @@ pub use remove::{RemoveRefusal, Removing};
 pub use unless::{Question, Unless};
 pub use view::{
     has_view, is_removed_view, is_view, lasting_among, view_replaced_by, view_to_record_in, views, views_there,
-    would_be_removed, ChangeRefusal, ChangeView, NewView, Who,
+    would_be_removed, ChangeRefusal, ChangeView, Changing, NewView, Who,
 };
 
 use crate::{

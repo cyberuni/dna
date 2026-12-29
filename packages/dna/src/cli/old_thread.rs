@@ -2,7 +2,7 @@
 //! from what was typed (reach#R894).
 
 use super::{
-    facts::{command, with_by, written},
+    facts::{command, written},
     links::typed_as_text,
     names::{is_identity, Names},
     run::{Stop, Told},
@@ -84,9 +84,16 @@ fn threads(most: Option<usize>, asked: Map<String, Value>) -> Vec<Word> {
 
 /// The settings of the request. Without a view it asks the whole store.
 fn asked(of: &Asked, names: Option<&Names<'_>>, is_aside: bool) -> Map<String, Value> {
-    let asked = names
-        .and_then(|names| of.resolved(names).ok())
-        .unwrap_or_else(|| of.json());
+    let mut asked = of.json();
+    if let Some(names) = names {
+        for part in ["only", "scopes"] {
+            for one in asked[part].as_array_mut().into_iter().flatten() {
+                if let Some(text) = one.as_str() {
+                    *one = led(names, text).unwrap_or_else(|| DATUM.into()).into();
+                }
+            }
+        }
+    }
     let said = asked
         .as_object()
         .into_iter()
@@ -116,6 +123,14 @@ fn list(names: Option<&Names<'_>>, text: Option<&String>) -> Vec<Word> {
     }
 }
 
+/// The value of an option, with a placeholder where it leads to nothing.
+fn or_open(names: Option<&Names<'_>>, text: &str, open: &'static str) -> Word {
+    match names.is_none_or(|names| led(names, text).is_some()) {
+        true => text.to_owned().into(),
+        false => open.into(),
+    }
+}
+
 /// The group typed alone.
 pub fn alone(view: Option<&String>) -> Stop {
     let asked = match view {
@@ -127,40 +142,54 @@ pub fn alone(view: Option<&String>) -> Stop {
 
 impl ThreadDo {
     /// `names` finds what was named, for a request, which takes identities. With `is_aside`, the view that the
-    /// environment names is none, so none is offered.
-    pub fn told(&self, names: Option<&Names<'_>>, is_aside: bool) -> Stop {
+    /// environment names is none, so none is offered. With `is_lost`, the view that was typed is none, and a placeholder
+    /// takes its place.
+    pub fn told(&self, names: Option<&Names<'_>>, is_aside: bool, is_lost: bool) -> Stop {
         match self {
-            ThreadDo::List(list) => gone(vec![threads(list.most, asked(&list.asked, names, is_aside))], None),
-            ThreadDo::Read(read) => read.told(names),
-            ThreadDo::Post(post) => post.told(names, is_aside),
+            ThreadDo::List(list) => {
+                let mut asked = asked(&list.asked, names, is_aside);
+                if is_lost {
+                    asked.insert("view".into(), VIEW.into());
+                }
+                gone(vec![threads(list.most, asked)], None)
+            }
+            ThreadDo::Read(read) => read.told(names, is_lost),
+            ThreadDo::Post(post) => post.told(names, is_aside, is_lost),
         }
     }
 }
 
 impl Read {
-    fn told(&self, names: Option<&Names<'_>>) -> Stop {
+    fn told(&self, names: Option<&Names<'_>>, is_lost: bool) -> Stop {
         if self.thread.is_none() {
             return gone(vec![command(&["set", "show", "--help"])], None);
         }
         let mut words = [command(&["set", "show"]), list(names, self.thread.as_ref())].concat();
         if let Some(after) = &self.after {
-            words.extend(command(&["--after", after]));
+            words.extend(["--after".into(), or_open(names, after, DATUM)]);
         }
         words.extend(self.part.words());
-        words.extend(self.asked.words());
-        gone(vec![words], self.asked.view.as_ref())
+        let mut is_named = false;
+        for word in self.asked.words() {
+            let is_open = is_named && word != "none";
+            is_named = word == "--only" || word == "--scope";
+            words.push(if is_open { or_open(names, &word, DATUM) } else { word });
+        }
+        gone(vec![words], self.asked.view.as_ref().filter(|_| !is_lost))
     }
 }
 
 impl Post {
-    fn told(&self, names: Option<&Names<'_>>, is_aside: bool) -> Stop {
-        let view = self.view.as_ref().filter(|_| !is_aside);
-        let by = |words: Vec<Word>| match &self.by {
-            Some(by) => with_by(words, by),
-            None => [words, vec!["--by".into(), IDENTITY.into()]].concat(),
+    fn told(&self, names: Option<&Names<'_>>, is_aside: bool, is_lost: bool) -> Stop {
+        let view = self.view.as_ref().filter(|_| !is_aside && !is_lost);
+        let by = |words: Vec<Word>| {
+            let by = self.by.as_ref().map(|by| or_open(names, by, IDENTITY));
+            [words, vec!["--by".into(), by.unwrap_or(IDENTITY.into())]].concat()
         };
         let is_plain = !self.direction && self.answers.is_none() && self.claimed_in.is_none() && self.unless.is_empty();
         if !is_plain {
+            let lost = VIEW.to_owned();
+            let view = if is_lost { Some(&lost) } else { view };
             return gone(vec![self.captured(names, view)], None);
         }
         let mut words = [command(&["datum", "add"]), vec![NAME.into()]].concat();
@@ -169,7 +198,16 @@ impl Post {
             None => return gone(vec![command(&["datum", "add", "--help"])], None),
         }
         for person in &self.awaits {
-            words.extend(written(&[&format!("dna:awaits=@{person}")]));
+            // Two `@` begin a text, so somebody whose name begins with one is named by identity.
+            let to = match names {
+                Some(names) => match led(names, person) {
+                    Some(id) if person.starts_with('@') => id,
+                    Some(_) => person.clone(),
+                    None => DATUM.into(),
+                },
+                None => person.clone(),
+            };
+            words.extend(written(&[&format!("dna:awaits=@{to}")]));
         }
         let thread = list(names, self.thread.as_ref());
         let add = [command(&["set", "add"]), thread, vec![DATUM.into()]].concat();

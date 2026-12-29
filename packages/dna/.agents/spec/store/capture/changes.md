@@ -364,6 +364,8 @@ The review of step 8, 2026-12-28 (decisions#D278): `field change` gives a field 
 
 The judge on the mends of step 8, 2026-12-28 (decisions#D147), and the coordinating agent: a kept answer named a source that the same capture ended (J309). Updated: text.
 
+The judge on the mends of step 8, 2026-12-28 (decisions#D147), and the coordinating agent: a plain later fact was not named (J311). Updated: text.
+
 ## R1034
 
 An independent review found that a change and a removal at once were both kept, 2026-12-25 (decisions#D147). The agent chose to refuse the later one. Added.

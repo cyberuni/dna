@@ -277,7 +277,12 @@ fn an_exit_status_and_a_stream_tell_what_happened() {
     let done = place.run(&["store", "show"]);
     let refused = place.run(&["datum", "show", "nothing/1"]);
     let unknown = place.run(&["datum", "stat"]);
-    assert_eq!([done.status, refused.status, unknown.status], [0, 1, 2], "R523");
+    assert_eq!(
+        [done.status, refused.status, unknown.status],
+        [0, 1, 2],
+        "R523: {}",
+        done.out
+    );
 
     assert_eq!(
         refused.out,

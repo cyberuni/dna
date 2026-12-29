@@ -200,7 +200,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             TakeAway::Datum(id) => remove(store, asked, id, now),
             TakeAway::RecordedBy(person) => taking_back::take_back(store, asked, person, now),
         },
-        Request::NewView(asked) => {
+        Request::NewView(asked) if !asked.only_tell => {
             let captures = people::to_new_view(store, asked, now)?;
             // Nothing comes between these, so what the first one is written as is known, and the others name it.
             let mut done = store.capture_all(&captures, now).into_iter();
@@ -218,7 +218,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             }
             Ok(told)
         }
-        Request::ChangeView(asked) => people::change_view(store, asked, now),
+        Request::ChangeView(asked) if !asked.only_tell => people::change_view(store, asked, now),
         Request::Erase(asked) if !asked.only_tell => {
             let request = to_erasure(&Names::of(store)?, asked)?;
             let erased = store.erase(&request, now)?;
@@ -1461,6 +1461,17 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             let next = derived.next.map(|id| names.text(id));
             json!({
                 "answers": shown, "more": next.is_some(), "next": next, "history_dropped": derived.history_dropped,
+            })
+        }
+        Request::NewView(asked) if asked.only_tell => {
+            people::to_new_view(store, asked, now)?;
+            json!({ "only_told": true })
+        }
+        Request::ChangeView(asked) if asked.only_tell => {
+            let (view, exclude, changing) = people::to_change(store, asked, now)?;
+            json!({
+                "only_told": true, "view": names.text(view),
+                "included": names.texts(&changing.included), "excluded": names.texts(&exclude),
             })
         }
         Request::Remove(asked) if asked.only_tell => match to_take_away(asked)? {

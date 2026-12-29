@@ -414,6 +414,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The rethink of facts#R1281, 2026-12-28 (decisions#D253), decided by the coordinating agent: who erases a secret from a field `text` of their own is told that `dna:text` still holds one, as F18 of the review of the switch asked. Updated: text.
 
+The review of step 6, round 2, 2026-12-28 (decisions#D271): F60: who named their field as `field:text` or by its identity was told less than who typed `text`. F61: of two merged datums, the command that was offered named the one that has nothing in the field of DNA, and would erase nothing. Updated: text.
+
 ## R1176
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.

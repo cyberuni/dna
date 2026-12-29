@@ -43,9 +43,6 @@ const TOO_MANY: i64 = 4 * MANY;
 const SHORT: Duration = Duration::from_millis(20);
 /// After it waited in vain, it does not do so again for so long. The log grows meanwhile, and nothing is lost by that.
 const REST: Duration = Duration::from_secs(60);
-/// How long the questions of this process are asked to give way to the first write. What reads and is no question, as a copy,
-/// does not, and the others are not kept out for it.
-const GIVES_WAY: Duration = Duration::from_secs(5);
 /// How long it waits for them.
 pub const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -600,6 +597,8 @@ pub struct Folding {
     held: RefCell<Option<Connection>>,
     /// The note is in the log too, so the next change takes it back.
     is_said: Cell<bool>,
+    /// Nothing was written yet, so a long question gives way. Only once, or it could be broken off again and again.
+    is_first: Cell<bool>,
     /// Another program was waited for in vain. Until then, nobody waits for it again.
     rests: Cell<Option<Instant>>,
     watched: Arc<Watched>,
@@ -611,6 +610,7 @@ impl Folding {
         Folding {
             held: RefCell::default(),
             is_said: Cell::default(),
+            is_first: Cell::new(true),
             rests: Cell::default(),
             watched: Arc::new(Watched::of(path)),
         }
@@ -626,8 +626,9 @@ impl Sqlite {
         };
         let until = Instant::now() + patience;
         // Not even when a service of before left a note. An older copy of the log would fit that one.
-        let folded = self.fold_whole(folding, until, until + 12 * patience, GIVES_WAY);
+        let folded = self.fold_whole(folding, until, until + 12 * patience);
         self.gate.want(false);
+        folding.is_first.set(folding.is_first.get() && patience.is_zero());
         if folded?.is_none() {
             let process = folding.watched.reads_earlier(i64::MAX).unwrap_or(0);
             return Err(Refusal::Read(process));
@@ -677,16 +678,13 @@ impl Sqlite {
 
     /// Puts everything into the file, together with a note that it needs its log. `None` when another program still reads
     /// after `until`, or this process after `until_own`. Questions are answered while it waits for that,
-    /// but give way for as long as `gives_way`.
+    /// but before the first change they give way until `until`.
     fn fold_whole<'a>(
         &'a self,
         folding: &Folding,
         until: Instant,
         until_own: Instant,
-        gives_way: Duration,
     ) -> Result<Option<Closed<'a>>, Refusal> {
-        // When the questions were asked to give way.
-        let mut wanted: Option<Instant> = None;
         loop {
             let mut waits_for_own = false;
             if folding.watched.reads_earlier(i64::MAX).is_none() {
@@ -697,8 +695,7 @@ impl Sqlite {
                     None if left.is_zero() => return Ok(None),
                     None => {
                         waits_for_own = true;
-                        let is_wanted = wanted.get_or_insert_with(Instant::now).elapsed() < gives_way;
-                        self.gate.want(is_wanted);
+                        self.gate.want(folding.is_first.get() && Instant::now() < until);
                     }
                 }
             } else {
@@ -768,7 +765,7 @@ impl Sqlite {
         } else {
             (now, now)
         };
-        let closed = self.fold_whole(folding, until, until_own, Duration::ZERO)?;
+        let closed = self.fold_whole(folding, until, until_own)?;
         if closed.is_some() {
             self.hold(folding)?;
         } else if waits {
@@ -797,7 +794,9 @@ impl Sqlite {
         if !watched.has_its_log() || watched.is_lost() {
             return Ok(false);
         }
-        let Some(_closed) = self.fold_whole(folding, until, until, Duration::ZERO)? else {
+        // What was asked before the end is answered (R553).
+        folding.is_first.set(false);
+        let Some(_closed) = self.fold_whole(folding, until, until)? else {
             return Ok(false);
         };
         // Only this is left to be written. It is in one piece, so the file is never without a part and without a note.

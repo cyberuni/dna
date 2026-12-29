@@ -169,7 +169,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// The things and notes that fit, in each scope that the question is about.
     pub fn search(&self, search: &Search<'_>) -> Result<Vec<FoundIn>, Refusal> {
         if search.history_too {
-            self.for_history();
+            self.history_too();
         }
         self.scopes.iter().map(|scope| self.search_in(search, *scope)).collect()
     }
@@ -659,6 +659,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             return Ok(None);
         }
         let holds = !corrected && self.holds_then(id, if of_none { None } else { scope })?;
+        if !holds {
+            // It can hold all the same in a scope of its own, such as a note of a story that also withdraws something, and so
+            // counts here too (R1069).
+            work.elsewhere.extend(self.scopes_of(id)?);
+        }
         Ok((holds || work.history).then_some(holds))
     }
 
@@ -677,7 +682,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     fn tells_of(
         &self,
         datum: &Datum,
-        work: &Work,
+        work: &mut Work,
         seen: &mut HashSet<Id>,
         told: &mut Vec<Told>,
     ) -> Result<(), Refusal> {
@@ -737,7 +742,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     fn tells_of_itself(
         &self,
         datum: &Datum,
-        work: &Work,
+        work: &mut Work,
         seen: &mut HashSet<Id>,
         told: &mut Vec<Told>,
     ) -> Result<(), Refusal> {
@@ -759,7 +764,10 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 holds,
             }));
         }
-        if was_alias && datum.links.is_empty() && !self.is_shown_in_other_use(id, work.scope)? {
+        if was_alias && datum.links.is_empty() && !self.is_used_otherwise(id, work.scope)? {
+            for role in self.network.roles(id)?.into_iter().filter(|role| *role != v::ALIAS) {
+                self.note_scopes(&self.attached(id, role)?, work)?;
+            }
             return Ok(());
         }
         if !is_for_itself(datum) {
@@ -785,6 +793,16 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 alias: None,
                 holds: true,
             });
+        } else {
+            self.note_scopes(&self.attached(id, v::SUBJECT)?, work)?;
+        }
+        Ok(())
+    }
+
+    /// Notes the scopes of what is said of a text that is no thing here. In one of these it can be a thing (R1069).
+    fn note_scopes(&self, those: &[Id], work: &mut Work) -> Result<(), Refusal> {
+        for one in those {
+            work.elsewhere.extend(self.scopes_of(*one)?);
         }
         Ok(())
     }
@@ -848,23 +866,29 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(given)
     }
 
-    /// Whether the newest things and notes would have it, but for others that it was merged with.
+    /// Whether the newest things and notes would have it, but for others that it was merged with. That is another question, so
+    /// what is in the view only because the search itself names it is not there.
     fn is_listed(&self, id: Id) -> Result<bool, Refusal> {
         let datum = self.held(id)?;
-        Ok(self.is_shown(id)?
-            && !datum.is_gone()
+        Ok(!datum.is_gone()
             && self.stands(id)?
             && self.can_be_given(id, false)?
             && is_for_itself(&datum)
-            && !is_a_part(self.network, id)?)
+            && !is_a_part(self.network, id)?
+            && self.is_shown_among_newest(id)?)
     }
 
-    /// Whoever recorded it, as something that is seen says something of it.
+    /// Whoever recorded it, as something that is seen says something of it. Without `history` it says whether the search would
+    /// give it that does not ask for the history, so what only the history shows is not given then.
     fn can_be_given(&self, id: Id, history: bool) -> Result<bool, Refusal> {
         if id.is_vocabulary() {
             return Ok(true);
         }
-        if !self.is_shown(id)? || self.held(id)?.is_dropped() {
+        let is_shown = match history {
+            true => self.is_shown(id)?,
+            false => self.is_shown_without_history_too(id)?,
+        };
+        if !is_shown || self.held(id)?.is_dropped() {
             return Ok(false);
         }
         if history {

@@ -361,10 +361,15 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
 
     /// Whether it is in the view, or seen there, also without the question that names it.
     pub fn is_seen_unnamed(&self, id: Id) -> Result<bool, Refusal> {
-        if self.named.borrow().is_empty() {
+        self.is_seen_naming(HashSet::new(), id)
+    }
+
+    /// Whether it is in the view, or seen there, for a question that names only these.
+    pub fn is_seen_naming(&self, these: HashSet<Id>, id: Id) -> Result<bool, Refusal> {
+        if *self.named.borrow() == these {
             return self.is_seen(id);
         }
-        let named = self.named.take();
+        let named = self.named.replace(these);
         self.known.borrow_mut().clear();
         self.seen.borrow_mut().clear();
         let is_seen = self.is_seen(id);

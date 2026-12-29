@@ -1754,6 +1754,7 @@ fn a_text_does_not_rest_on_what_a_datum_beside_its_edit_ends() {
         ("replaces", true),
         ("follows", true),
         ("comes later in its line", true),
+        ("is a plain later one", true),
         ("follows later", false),
         ("has nothing to do with it", false),
         ("removes", false),
@@ -1777,6 +1778,7 @@ fn a_text_does_not_rest_on_what_a_datum_beside_its_edit_ends() {
                 connects["starts_at"] = "#date".into();
             }
             "comes later in its line" => connects["starts_at"] = "#recording".into(),
+            "is a plain later one" => {}
             "has nothing to do with it" => connects["added_beside"] = job.clone(),
             _ => connects = json!({ how: nurse }),
         }

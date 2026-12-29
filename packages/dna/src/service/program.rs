@@ -35,8 +35,8 @@ pub fn version() -> &'static str {
 /// one for datums (D162). One from before 12 does not know `view` in a request that captures, posts, copies, or sets up a
 /// view (D182). One from before 13 calls each word without its prefix, and does not know what is seen in a view (D234).
 /// One from before 14 does not know `built_in_too` in the request `views`, `views_too` in one for datums, `ended_too` in one
-/// for what connects a datum, nor `content` in a condition. Nor does it know `recorded_by` in a request to remove, and what is
-/// taken back so is passed over only from form 9 on (D281).
+/// for what connects a datum, `only_tell` in one that sets up or changes a view, nor `content` in a condition. Nor does it
+/// know `recorded_by` in a request to remove, and what is taken back so is passed over only from form 9 on (D281).
 const OLDEST_SERVICE: u32 = 14;
 /// The lowest number of a program that a service of this DNA can work with.
 /// One from before 4 looks every text up by the old name of an alias, so it could name nothing by a text (D145).

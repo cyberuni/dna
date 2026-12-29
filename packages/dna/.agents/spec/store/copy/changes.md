@@ -388,6 +388,8 @@ The review of step 8, 2026-12-28 (F85): the first change of a service waited for
 
 The judge on the mends of step 8, 2026-12-28 (decisions#D158), and the coordinating agent: it did not say that only a change that needs it breaks questions off, so a question could seem to begin again for ever (J287). Updated: text.
 
+The judge on the mends of step 8, 2026-12-28 (decisions#D158), and the coordinating agent: changes that tried again while another program read could have broken the same question off each time (J289). Updated: text.
+
 ## R1117
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A whole copy was refused. Added.

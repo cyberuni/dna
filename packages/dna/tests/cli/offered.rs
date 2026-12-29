@@ -761,7 +761,7 @@ fn an_offer_that_would_be_refused_is_not_made() {
         (&["--include", "dup", "--include", "Nob"][..], "\"Nob\" does not exist"),
         (
             &["--include", "dup", "--include", "inner"],
-            "The view includes \"inner\" already",
+            ". Besides, the view includes \"inner\" already",
         ),
         (&["--include", "dup", "--include", "kim"], "\"kim\" stands for 2"),
         (
@@ -771,7 +771,7 @@ fn an_offer_that_would_be_refused_is_not_made() {
         (&["--exclude", "dup"], "\"dup\" does not exist in m"),
         (
             &["--include", "Nob", "--include", "inner"],
-            "The view includes \"inner\" already",
+            ". Besides, the view includes \"inner\" already",
         ),
         (&["--include", "Nob", "--include", "dup"], "\"Nob\" does not exist"),
     ] {
@@ -779,7 +779,13 @@ fn an_offer_that_would_be_refused_is_not_made() {
         assert_eq!(said.matches(why).count(), 1, "{more:?}: {said}");
     }
     let said = message(&change(&["--include", "dup"]));
-    assert!(!said.contains(". The view") && !said.contains("exist"), "{said}");
+    assert!(!said.contains("Besides") && !said.contains("exist"), "{said}");
+    // A reason that begins with an identity or a word of DNA keeps each letter of it.
+    let view = text(&ada.json(&["view", "show", "m"])["view"]);
+    let said = message(&change(&["--include", "dup", "--include", "m"]));
+    assert!(said.contains(&format!(". Besides, {view} is the view")), "{said}");
+    let said = message(&change(&["--include", "dup", "--include", "dna:name"]));
+    assert!(said.contains(". Besides, dna:name is a word of DNA"), "{said}");
     ada.done(&["set", "add", "tom", "--name", "tea"]);
     ada.done(&["fact", "add", "tea", "state=done"]);
     for typed in [
@@ -874,6 +880,65 @@ fn a_command_that_is_gone_tells_why_the_one_in_its_place_would_be_refused() {
     assert!(message(&told).ends_with("\"Pool\" does not exist in m"), "{}", told.out);
     assert_eq!(told.help().len(), 1, "{}", told.out);
     assert!(told.help()[0].ends_with("fact change --help"), "{}", told.out);
+}
+
+/// commands#R1318: a command that is offered in another view, and would be refused there, tells nothing of it.
+#[test]
+fn what_is_wrong_in_another_view_only_is_not_told() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "m"]);
+    ada.done(&["datum", "add", "Pool", "tag=1"]);
+    ada.done(&["fact", "add", "Pool", "tag=2"]);
+    for typed in [
+        &["fact", "remove", "Pool", "tag"][..],
+        &["fact", "change", "Pool", "tag=3"],
+        &["fact", "correct", "Pool", "tag=3"],
+        &["fact", "add", "Pool", "with=@Nob"],
+        &["datum", "erase", "Pool", "--field", "tag", "--yes"],
+        &["datum", "erase", "Pool", "--field", "nofield", "--yes"],
+        &["datum", "remove", "Pool"],
+        &["fact", "edit", "Pool", "tag", "3"],
+        &["fact", "withdraw", "Pool", "tag"],
+    ] {
+        let named = ada.run(&[typed, &["--view", "m"]].concat());
+        let set = ada.place.run_in("m", &[typed, &["--by", &ada.me]].concat());
+        for told in [named, set] {
+            let said = message(&told);
+            assert!(!said.contains("facts hold"), "{typed:?}: {said}");
+            assert!(
+                !said.contains("Besides, ") || said.ends_with("in m"),
+                "{typed:?}: {said}"
+            );
+        }
+    }
+    // The same view by its identity is no other one.
+    let m = text(&ada.json(&["view", "show", "m"])["view"]);
+    let told = ada
+        .place
+        .run_in(&m, &["fact", "edit", "Pool", "tag", "1", "--by", &ada.me]);
+    assert!(
+        message(&told).contains("Besides, \"Pool\" does not exist in m"),
+        "{}",
+        told.out
+    );
+}
+
+/// reach#R1031: what is left out of the offers is said only when something is offered.
+#[test]
+fn nothing_is_left_out_of_offers_that_are_none() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "m"]);
+    ada.done(&["datum", "add", "Pool", "tag=2"]);
+    ada.done(&["fact", "add", "Pool", "tag=3"]);
+    let told = ada.run(&["fact", "edit", "Pool", "tag", "1", "--view", "m"]);
+    assert!(!told.out.contains("left out"), "{}", told.out);
+    // Here something is offered.
+    let told = ada.run(&["fact", "edit", "Pool", "tag", "1"]);
+    assert!(
+        told.help()[0].contains("fact show") && told.out.contains("left out"),
+        "{}",
+        told.out
+    );
 }
 
 /// commands#R583: a wrong `DNA_VIEW` is set aside first, also after a request, which does not look at it.

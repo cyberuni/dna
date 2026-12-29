@@ -123,7 +123,7 @@ fn offering(stop: Stop, commands: Vec<Vec<Word>>, view: Option<&str>) -> Stop {
     }
 }
 
-fn strings(all: &Value) -> Vec<String> {
+pub fn strings(all: &Value) -> Vec<String> {
     let all = all.as_array().into_iter().flatten();
     all.filter_map(Value::as_str).map(Into::into).collect()
 }

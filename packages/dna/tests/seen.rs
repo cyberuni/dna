@@ -899,9 +899,9 @@ impl Quoted {
 /// What a text belongs to.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Of {
-    NoStory,
-    TheStory,
-    AnotherStory,
+    None,
+    Asked,
+    Another,
 }
 
 /// One case of the table below.
@@ -938,7 +938,7 @@ impl Case {
             ] {
                 for (connected_by_named, of) in [None, Some(true), Some(false)]
                     .into_iter()
-                    .flat_map(|by| [Of::NoStory, Of::TheStory, Of::AnotherStory].map(|of| (by, of)))
+                    .flat_map(|by| [Of::None, Of::Asked, Of::Another].map(|of| (by, of)))
                 {
                     all.push(Case {
                         is_fact: bit(0),
@@ -973,7 +973,7 @@ impl Case {
 
     /// Whether it is a match for what it says itself. That goes by the scope as well.
     fn is_match(&self) -> bool {
-        let of = if self.asks_story { Of::TheStory } else { Of::NoStory };
+        let of = if self.asks_story { Of::Asked } else { Of::None };
         self.stands() && self.of == of
     }
 
@@ -1000,9 +1000,9 @@ fn world_of(case: Case) -> (Quoted, String, Option<String>, Option<String>, Stri
     }
     let another = quoted.here(json!([{ "content": "another story" }])).remove(0);
     match case.of {
-        Of::NoStory => {}
-        Of::TheStory => connects["claimed_in"] = story.as_str().into(),
-        Of::AnotherStory => connects["claimed_in"] = another.as_str().into(),
+        Of::None => {}
+        Of::Asked => connects["claimed_in"] = story.as_str().into(),
+        Of::Another => connects["claimed_in"] = another.as_str().into(),
     }
     let by = if case.by_named { &me } else { &sam };
     let text = json!([{ "content": "zeta", "connects": connects }]);
@@ -1072,7 +1072,7 @@ fn a_text_is_told_as_itself_where_it_stands_and_else_only_as_an_alias() {
             );
             assert_eq!(
                 one["connects"] == json!({}),
-                !case.is_fact && case.of == Of::NoStory,
+                !case.is_fact && case.of == Of::None,
                 "{case:?}"
             );
         } else if is_alias {
@@ -1125,7 +1125,7 @@ fn a_text_is_told_as_itself_where_it_stands_and_else_only_as_an_alias() {
             assert_eq!(is_none, !stands, "{case:?} {nothing_else}");
         }
         // The text of a thing counts in a story too, when it belongs to none (R1064).
-        let counts = is_match || stands && !case.is_fact && case.of == Of::NoStory;
+        let counts = is_match || stands && !case.is_fact && case.of == Of::None;
         assert_eq!(
             fits.iter().any(|(_, fit)| fit.get("alias").is_none()),
             counts,

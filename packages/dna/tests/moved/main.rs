@@ -145,6 +145,68 @@ fn a_store_that_is_moved_while_a_copy_is_made_finishes_the_copy() {
     place.holds("b/x.dna", &said);
 }
 
+/// Copies the store while its log is elsewhere, and says whether the copy holds all of `said`. The service still has the
+/// log open, so it knows every capture.
+fn is_copied_without_its_log(place: &Place, said: &Said) {
+    let found = place.dna("a/x.dna", &["view", "show", "home"]).unwrap();
+    let by = found["recording"]["by"].as_str().unwrap();
+    // The second goes the way of the first, and the others are made at the same time.
+    for round in [vec!["1"], vec!["2"], vec!["3", "4"]] {
+        thread::scope(|scope| {
+            for name in round {
+                let (store, to) = (format!("b/copy-{name}.dna"), place.text(&format!("b/copy-{name}.dna")));
+                scope.spawn(move || {
+                    place.dna("a/x.dna", &["store", "copy", &to, "--by", by]).unwrap();
+                    let told = place.dna(&store, &["change", "list"]).unwrap().to_string();
+                    let lost: Vec<_> = said.iter().filter(|text| !told.contains(text.as_str())).collect();
+                    assert!(lost.is_empty(), "{store} lacks {lost:?}");
+                    assert_eq!(place.dna(&store, &["store", "check"]).unwrap()["whole"], true);
+                });
+            }
+        });
+    }
+}
+
+/// The store was moved with its log, and only its file came back. A copy failed then with "disk I/O error". The random test
+/// of `any_order` found it with the seed 1798509615617650.
+///
+/// reach#R1103 copy#R700
+#[test]
+fn a_store_whose_log_is_elsewhere_is_copied() {
+    let (place, mut said) = Place::new();
+    place.moves("a/x.dna", "b/x.dna", WITH_LOG);
+    place.moves("b/x.dna", "a/x.dna", FILE);
+    is_copied_without_its_log(&place, &said);
+    said.extend(place.say("a/x.dna", "after", 3).unwrap());
+    // Once its log is back, no connection that a copy had keeps it from being put into the file.
+    place.moves("b/x.dna-wal", "a/x.dna-wal", FILE);
+    place.dna("a/x.dna", &["service", "stop"]).unwrap();
+    assert_eq!(place.log("a/x.dna"), 0);
+    place.holds("a/x.dna", &said);
+}
+
+/// Another store began as a duplicate of this one and was used in the same way, so its log has the same parts at the same
+/// places. A copy held what was said in that store, and a check called it whole.
+///
+/// reach#R1103 copy#R700
+#[test]
+fn a_copy_holds_nothing_from_the_log_of_another_store() {
+    let (place, mut said) = Place::new();
+    place.stop();
+    fs::create_dir(place.at("c")).unwrap();
+    place.copies("a/x.dna", "c/x.dna", FILE);
+    said.extend(place.say("a/x.dna", "ours", 3).unwrap());
+    let theirs = place.say("c/x.dna", "them", 3).unwrap();
+    assert_eq!(theirs.len(), 3);
+    let found = place.dna("c/x.dna", &["view", "show", "home"]).unwrap();
+    let by = found["recording"]["by"].as_str().unwrap();
+    let to = place.text("c/copy.dna");
+    place.dna("c/x.dna", &["store", "copy", &to, "--by", by]).unwrap();
+    place.moves("a/x.dna-wal", "b/x.dna-wal", FILE);
+    place.copies("c/x.dna-wal", "a/x.dna-wal", FILE);
+    is_copied_without_its_log(&place, &said);
+}
+
 /// Whoever asks through another name of the file ends the service of the first one, but not before its copy is made.
 ///
 /// reach#R507

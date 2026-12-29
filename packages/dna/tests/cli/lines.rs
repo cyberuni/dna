@@ -203,7 +203,7 @@ fn a_plain_fact_in_a_store_of_0_1_0_ends_only_the_plain_one() {
 #[test]
 fn an_erased_value_is_nowhere_also_when_somebody_removed_it() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Bo"]);
+    ada.take_in(&["Bo"]);
     let ann = ada.add(&["Ann"]);
     let fact = added(&ada, &[&ann, "note=xyzzy-secret"]);
     ada.done(&["fact", "remove", &fact, "--by", "Bo"]);

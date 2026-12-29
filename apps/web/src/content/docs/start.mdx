@@ -1,6 +1,6 @@
 ---
 title: Get started
-description: Install the dna program, capture what you know about a person, correct it, ask about the past, and talk in a thread.
+description: Install the dna program, capture what you know about a person, correct it, ask about the past, and keep a list.
 ---
 
 In this tutorial you make a store, put a person in it, change what you know about her, and ask what was true before. It takes a few minutes. You need a Linux or macOS machine with curl, and a terminal with bash or zsh. Under Windows, use WSL2.
@@ -33,20 +33,20 @@ dna init --by Ada
 
 ```text
 store: /tmp/practice.dna
-view: main (4dqyj5t9/1)
-by: Ada (4dqyj5t9/3)
+view: general (y70zv1f2/1)
+by: Ada (y70zv1f2/3)
 help[3]:
-  export DNA_VIEW=main
+  export DNA_VIEW=general
   export DNA_BY=Ada
-  dna datum add 'Buy milk' --by Ada --view main
+  dna datum add 'Buy milk' --by Ada --view general
 ```
 
-This made you and a view, each a datum. A **view** is a way of using DNA: you record in one, and you see what is in it. This one is called `main`.
+This made you and a view, each a datum. A **view** is a way of using DNA: you record in one, and you see what is in it. This one is called `general`.
 
-Everything in DNA has an identity, such as `4dqyj5t9/3` for Ada. Yours will differ. The `help` lines offer commands that may come next. Take the first two, which say once which view you use and who is speaking:
+Everything in DNA has an identity, such as `y70zv1f2/3` for Ada. Yours will differ. The `help` lines offer commands that may come next. Take the first two, which say once which view you use and who is speaking:
 
 ```sh
-export DNA_VIEW=main
+export DNA_VIEW=general
 export DNA_BY=Ada
 ```
 
@@ -66,15 +66,15 @@ dna fact show Mara job
 
 ```text
 facts[1]{value,by,fact}:
-  nurse,Ada (4dqyj5t9/3),4dqyj5t9/12
+  nurse,Ada (y70zv1f2/3),y70zv1f2/12
 help[1]:
-  dna fact show Mara job --history --view main
+  dna fact show Mara job --history --view general
 ```
 
 The answer has one fact, with the value `nurse`. It says who recorded it, and the identity of the fact. Keep that identity for step 7:
 
 ```sh
-FACT=4dqyj5t9/12
+FACT=y70zv1f2/12
 ```
 
 ## 5. Correct a mistake
@@ -107,9 +107,9 @@ Ask three questions, and look at the `value` in each answer.
 
 The second answer is not `nurse`, because that was a mistake and never true. The third is `nurse`, because that is what you had written down. The [Time](/dna/concepts/time/) page explains the two.
 
-## 8. Link, and talk in a thread
+## 8. Link, and keep a list
 
-A thread is a set of messages in order, and any datum can be one. Make one that is about Mara. An `@` before a value links to a datum:
+A list is a datum with others on it, in an order, and any datum can be one. Make one that is about Mara. An `@` before a value links to a datum:
 
 ```sh
 dna datum add Plans about=@Mara
@@ -122,37 +122,35 @@ dna datum show Mara
 ```
 
 ```text
-datum: 4dqyj5t9/7
+datum: y70zv1f2/7
 name: Mara
-by: Ada (4dqyj5t9/3)
-recorded_at: "2026-12-28T12:58:59.220997Z"
+by: Ada (y70zv1f2/3)
+recorded_at: "2026-12-28T21:16:26.359016Z"
 facts[2]{field,value,since,by,fact}:
-  "dna:name",Mara,"",Ada (4dqyj5t9/3),4dqyj5t9/8
-  job (4dqyj5t9/9),surgeon,2026-09-01,Ada (4dqyj5t9/3),4dqyj5t9/16
+  "dna:name",Mara,"",Ada (y70zv1f2/3),y70zv1f2/8
+  job (y70zv1f2/9),surgeon,2026-09-01,Ada (y70zv1f2/3),y70zv1f2/16
 linked_by[1]{from,field,by,fact}:
-  Plans (4dqyj5t9/19),about (4dqyj5t9/21),Ada (4dqyj5t9/3),4dqyj5t9/24
+  Plans (y70zv1f2/19),about (y70zv1f2/21),Ada (y70zv1f2/3),y70zv1f2/24
 help[1]:
-  dna datum show Mara --history --view main
+  dna datum show Mara --history --view general
 ```
 
-Post a message, and read the thread:
+Put something on the list, and read it:
 
 ```sh
-dna thread post Plans "Book the train" --direction
-dna thread read Plans
+dna set add Plans --name "Book the train"
+dna set show Plans
 ```
-
-`--direction` marks a message that asks agents to act.
 
 ```text
-members[1]{id,by,"dna:text"}:
-  4dqyj5t9/26,Ada (4dqyj5t9/3),Book the train
+members[1]{id,by,"dna:name"}:
+  y70zv1f2/26,Ada (y70zv1f2/3),Book the train
 help[2]:
-  dna datum show 4dqyj5t9/26 --view main
-  dna thread post Plans <text> --by <your-identity> --view main
+  dna datum show y70zv1f2/26 --view general
+  dna set add Plans --name <name> --by <your-identity> --view general
 ```
 
-Each message comes with its identity, who recorded it, and its text.
+Each thing on it comes with its identity, who put it there, and its name.
 
 ## 9. See it all
 
@@ -160,11 +158,11 @@ Each message comes with its identity, who recorded it, and its text.
 dna open
 ```
 
-This opens the [dashboard](/dna/using/dashboard/) in your browser. If your machine has none, `dna open --no-browser` prints the address instead. Find the thread, open Mara, and look at what was recorded last.
+This opens the [dashboard](/dna/using/dashboard/) in your browser. If your machine has none, `dna open --no-browser` prints the address instead. Find Plans, open Mara, and look at what was recorded last.
 
 ## Next
 
 - Put it to use: [keep a project's decisions](/dna/playbooks/decisions/), and let your agents look them up.
-- Give the store to [an agent](/dna/using/agents/), and let it answer in the thread.
+- Give the store to [an agent](/dna/using/agents/), and let it work through the list.
 - Read what a [datum](/dna/concepts/datum/) is, and how [facts and edits](/dna/concepts/facts-and-edits/) work.
 - Run the [example applications](https://github.com/cyberuni/dna/tree/main/packages/dna/examples).

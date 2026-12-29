@@ -151,10 +151,16 @@ impl World {
         let mut by = json!("ada");
         for name in ["main", "work", "home"] {
             let include = match world.people.is_empty() {
-                true => json!(["ada", "bob", "cy"]),
+                true => json!(["ada"]),
                 false => json!([by]),
             };
             let made = world.done(&json!({ "do": "new-view", "name": name, "by": by, "include": include }));
+            if world.people.is_empty() {
+                let two = json!([{ "content": "bob" }, { "content": "cy" }]);
+                let two = world.done(&json!({ "do": "capture", "by": made["by"], "view": name, "datums": two }))["ids"]
+                    .clone();
+                world.done(&json!({ "do": "change-view", "view": name, "by": made["by"], "include": two }));
+            }
             let mut view = View::new(name, &made["view"]);
             let shown = world.told(&json!({ "do": "view", "view": view.id }));
             for one in shown["includes"].as_array().unwrap() {
@@ -290,13 +296,22 @@ impl World {
                 let context = format!("{ask}: {told:?}, {named:?}");
                 match told {
                     Ok(told) => {
-                        assert!(named.len() < 2, "R31: {context}");
-                        let new = texts(&told["new"]);
-                        assert_eq!(new.len(), 1 - named.len(), "R31: {context}");
-                        self.people.extend(new.iter().map(|id| (id.clone(), said.to_owned())));
-                        let view = &mut self.views[at];
-                        view.said_of.extend(new.iter().cloned());
-                        view.words.extend(new.into_iter().chain(named).map(|id| (id, true)));
+                        assert_eq!(named.len(), 1, "R31, reach#R1316: {context}");
+                        assert_eq!(texts(&told["included"]), Vec::from_iter(named.clone()), "{context}");
+                        self.views[at].words.extend(named.into_iter().map(|id| (id, true)));
+                    }
+                    // No name makes a datum here, so one is recorded for the later turns.
+                    Err(why) if named.is_empty() => {
+                        assert_eq!(why.cause, "not-found", "reach#R1316: {context}");
+                        assert_eq!(
+                            serde_json::to_value(&why).unwrap()["missing"],
+                            json!([said]),
+                            "{context}"
+                        );
+                        let new = json!({ "do": "capture", "by": by, "view": view, "datums": [{ "content": said }] });
+                        let new = text(&self.done(&new)["ids"][0]);
+                        self.people.push((new.clone(), said.to_owned()));
+                        self.views[at].said_of.insert(new);
                     }
                     Err(why) => {
                         let is_there_already = named.iter().any(|one| self.views[at].words.get(one) == Some(&true));
@@ -453,4 +468,55 @@ fn a_view_can_include_nothing() {
     assert_eq!(shown["includes"], json!([]), "{shown}");
     // It still records.
     world.done(&json!({ "do": "capture", "by": ada, "view": home, "datums": [{ "content": "a note" }] }));
+}
+
+/// store#R33: what has an end tells until when, and what ran out by it was ended by nobody.
+#[test]
+fn what_a_view_includes_for_a_time_ends_by_itself() {
+    const DAY: i64 = 86_400_000_000;
+    let day = |at: i64| dna::ask::moment::format(START + at * DAY);
+    let mut store = Memory::default();
+    let mut ask = |request: Value, at: i64| {
+        let request: api::Request = serde_json::from_value(request).unwrap();
+        api::run(&mut store, &request, START + at * DAY).unwrap()
+    };
+    let main = ask(json!({ "do": "new-view", "name": "main", "by": "Ada" }), 0);
+    let (view, ada) = (&main["view"], &main["by"]);
+    let tom = ask(
+        json!({ "do": "capture", "by": ada, "view": "main", "datums": [{ "content": "Tom" }] }),
+        1,
+    );
+    let tom = &tom["ids"][0];
+    let includes = json!({ "do": "capture", "by": ada, "view": "main", "datums": [
+        { "key": "from", "content": day(3) }, { "key": "to", "content": day(5) },
+        { "connects": { "view": view, "includes": tom, "starts_at": "#from", "ends_at": "#to" } },
+    ] });
+    ask(includes, 2);
+    let mut shown = |at: i64| ask(json!({ "do": "view", "view": "main" }), at);
+    assert_eq!(shown(2)["includes"], json!([]), "it did not start yet");
+    let row = shown(4)["includes"][0].clone();
+    let is = json!({ "datum": tom, "kind": "thing", "since": day(3), "by": ada, "until": day(5) });
+    assert_eq!(row, is);
+    let after = shown(6);
+    assert_eq!(after["includes"], json!([]));
+    let is = json!([{
+        "datum": tom, "kind": "thing", "since": day(3), "by": ada, "until": day(5), "was": "included",
+    }]);
+    assert_eq!(after["before"], is, "nobody ended it");
+    // What was taken out before it, is out again after it.
+    let exclude = json!({ "do": "change-view", "view": "main", "exclude": [tom], "by": ada });
+    ask(exclude, 7);
+    let again = json!({ "do": "capture", "by": ada, "view": "main", "datums": [
+        { "key": "to", "content": day(9) },
+        { "connects": { "view": view, "includes": tom, "ends_at": "#to" } },
+    ] });
+    ask(again, 8);
+    let mut shown = |at: i64| ask(json!({ "do": "view", "view": "main" }), at);
+    assert_eq!(shown(8)["includes"][0]["until"], json!(day(9)));
+    let after = shown(10);
+    assert_eq!(
+        (&after["excludes"][0]["since"], &after["excludes"][0]["by"]),
+        (&json!(day(9)), ada)
+    );
+    assert!(after["before"][2]["ended_by"].is_null(), "{after}");
 }

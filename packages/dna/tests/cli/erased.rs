@@ -16,7 +16,7 @@ fn capture(ada: &Ada, by: &str, datums: &Value) -> Value {
 
 /// Somebody whom the view includes and who may erase only what they recorded.
 fn bot(ada: &Ada) -> String {
-    ada.done(&["view", "change", "chat", "--include", "Bot"]);
+    ada.take_in(&["Bot"]);
     let views = ada.json(&["view", "list"]);
     let includes = views["views"][0]["includes"].as_array().unwrap().clone();
     includes.iter().map(text).find(|one| *one != ada.me).unwrap()
@@ -270,11 +270,11 @@ fn a_field_that_a_merged_thing_still_has_is_named() {
 
 /// F107, R1172
 #[test]
-fn a_removed_person_is_marked_in_the_list_of_views() {
+fn a_removed_person_is_marked_in_the_view() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Zed"]);
+    ada.take_in(&["Zed"]);
     ada.done(&["datum", "remove", "Zed"]);
-    let out = ada.done(&["view", "list"]);
+    let out = ada.done(&["view", "show", "chat"]);
     assert!(out.contains("Zed (removed) ("), "R1172: {out}");
 }
 

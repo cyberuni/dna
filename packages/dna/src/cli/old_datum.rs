@@ -5,7 +5,7 @@ use super::{
     names::is_identity,
     run::{Stop, Told},
     steps::{Word, REST},
-    Asked, Only, Part,
+    Asked, Part,
 };
 use crate::service::is_a_word;
 use clap::Args;
@@ -22,6 +22,15 @@ pub struct Get {
 pub struct Find {
     #[arg(allow_hyphen_values = true)]
     words: Vec<String>,
+}
+
+/// What was left out, by a role or by a condition as JSON.
+#[derive(Args)]
+struct Only {
+    #[arg(long)]
+    without: Vec<String>,
+    #[arg(long)]
+    after: Option<String>,
 }
 
 #[derive(Args)]

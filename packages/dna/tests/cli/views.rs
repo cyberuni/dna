@@ -25,18 +25,19 @@ fn help(told: &Told) -> Vec<String> {
 /// The names of the views that are listed.
 fn listed(place: &Place) -> Vec<String> {
     let views = place.json(&["view", "list"])["views"].clone();
-    views.as_array().unwrap().iter().map(|one| text(&one["name"])).collect()
+    let all = views.as_array().unwrap().iter().map(|one| text(&one["name"]));
+    all.filter(|name| name != "dna_log:erasures").collect()
 }
 
 fn asked(place: &Place, request: &Value) -> Value {
     place.json(&["do", &request.to_string()])
 }
 
-/// A store that `init` made, with its view `main` in use.
+/// A store that `init` made, with its view `general` in use.
 fn started() -> (Place, String) {
     let place = Place::new();
     let ada = text(&place.json(&["init", "--by", "Ada"])["by"]);
-    place.view.set("main").unwrap();
+    place.view.set("general").unwrap();
     (place, ada)
 }
 
@@ -52,10 +53,9 @@ fn a_person_of_one_name_is_one_person_in_each_view() {
     assert_eq!((&c["by"], &c["new"]), (&ada, &Value::Null), "{c}");
     let told = place.run_in("d", &["view", "add", "d", "--by", "ada"]).done();
     assert!(told.contains(&format!("by: Ada ({})", text(&ada))), "{told}");
-    let request = json!({ "do": "new-view", "name": "e", "by": "Ada", "include": ["Ada", "Bo"] });
+    let request = json!({ "do": "new-view", "name": "e", "by": "Ada", "include": ["Ada"] });
     let e = asked(&place, &request);
-    assert_eq!(e["by"], ada);
-    assert_eq!(e["new"].as_array().unwrap().len(), 1, "{e}");
+    assert_eq!((&e["by"], &e["new"]), (&ada, &Value::Null), "{e}");
     // Letter case counts for a program that does not say otherwise.
     let f = asked(
         &place,
@@ -95,7 +95,7 @@ fn a_name_of_two_in_two_views_is_refused_with_each() {
 #[test]
 fn a_new_view_starts_with_nothing_and_is_a_part_of_the_view_in_use() {
     let ada = Ada::new();
-    let bo = text(&ada.json(&["view", "change", "chat", "--include", "Bo"])["new"][0]);
+    let bo = ada.take_in(&["Bo"]).remove(0);
     let chat = ada.json(&["view", "show", "chat"])["view"].clone();
     let rules = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": [
         { "connects": { "view": chat, "reads": "dna:text", "by_rule": "dna:every" } },
@@ -103,7 +103,7 @@ fn a_new_view_starts_with_nothing_and_is_a_part_of_the_view_in_use() {
     ada.done(&["do", &rules.to_string()]);
 
     let told = ada.json(&["view", "add", "work"]);
-    assert_eq!(told["part_of"], chat, "{told}");
+    assert_eq!(told["included_in"], json!([chat]), "R1179: {told}");
     let work = ada.json(&["view", "show", "work"]);
     assert_eq!((&work["includes"], &work["reads"]), (&json!([]), &json!({})), "{work}");
     // It is recorded in itself, and that the other one includes it is recorded there (store#R1274).
@@ -126,7 +126,7 @@ fn a_new_view_starts_with_nothing_and_is_a_part_of_the_view_in_use() {
     assert_eq!(solo["includes"], json!([ada.me]), "{solo}");
     // Without a view in use it is a part of none, and a view that is not there is refused.
     let alone = ada.place.json_in("", &["view", "add", "alone", "--by", "Ada"]);
-    assert!(alone["part_of"].is_null(), "{alone}");
+    assert!(alone["included_in"].is_null(), "{alone}");
     let told = ada.run(&["view", "add", "more", "--view", "nowhere"]);
     refused(&told, "not-a-view");
 }
@@ -157,8 +157,14 @@ fn what_is_taken_out_is_out_from_then_on() {
     };
     assert!(there(&[]));
 
+    ada.add(&["Cy"]);
     let told = ada.run(&["view", "change", "chat", "--include", "Cy", "--exclude", "Car"]);
-    assert!(told.out.contains(&format!("excluded[1]: Car ({car})")), "{}", told.out);
+    assert!(
+        told.out
+            .contains(&format!("excluded[1]{{datum,kind}}:\n  Car ({car}),thing")),
+        "{}",
+        told.out
+    );
     assert!(told.out.contains("stays in the store"), "{}", told.out);
     assert!(!there(&[]));
     let search = |more: &[&str]| ada.done(&[&["datum", "search", "Car"][..], more].concat());
@@ -176,7 +182,8 @@ fn what_is_taken_out_is_out_from_then_on() {
 #[test]
 fn a_change_of_a_view_happens_as_a_whole() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Bo"]);
+    ada.take_in(&["Bo"]);
+    ada.add(&["Cy"]);
     ada.place.run(&["view", "add", "other", "--by", "Ada"]).done();
     ada.add(&["Zoe", "--view", "other"]);
     let count = || {
@@ -184,7 +191,7 @@ fn a_change_of_a_view_happens_as_a_whole() {
         shown["includes"].as_array().unwrap().len() + shown["excludes"].as_array().unwrap().len()
     };
     let change = |more: &[&str]| ada.run(&[&["view", "change", "chat"], more].concat());
-    refused(&change(&["--include", "Cy", "--exclude", "Nobody"]), "not-found");
+    refused(&change(&["--include", "Cy", "--exclude", "Nobody"]), "not-named");
     refused(&change(&["--include", "Cy", "--exclude", "Zoe"]), "not-in-view");
     refused(&change(&["--include", "Cy", "--include", "Bo"]), "already-there");
     assert_eq!(count(), 1);
@@ -202,20 +209,20 @@ fn a_view_is_shown() {
     for part in ["includes", "excludes", "--history", "reads"] {
         assert!(!shown.contains(part), "{shown}");
     }
-    ada.done(&["view", "change", "chat", "--include", "Bo"]);
+    ada.take_in(&["Bo"]);
     let shown = ada.done(&["view", "show", "chat"]);
     assert!(
-        shown.contains("includes[1]{datum,since,by}:") && !shown.contains("--history"),
+        shown.contains("includes[1]{datum,kind,since,by}:") && !shown.contains("--history"),
         "{shown}"
     );
     ada.done(&["view", "change", "chat", "--exclude", "Bo"]);
     let told = ada.run(&["view", "show", "chat"]);
     assert_eq!(help(&told)[0], "dna view show chat --history");
-    assert!(told.out.contains("excludes[1]{datum,since,by}:"), "{}", told.out);
+    assert!(told.out.contains("excludes[1]{datum,kind,since,by}:"), "{}", told.out);
     assert!(!told.out.contains("includes["), "{}", told.out);
     let shown = ada.place.follow(&told.help()[0], &ada.me).done();
     assert!(
-        shown.contains("before[1]{datum,since,by,until,ended_by,was}:") && shown.contains(",included"),
+        shown.contains("before[1]{datum,kind,was,since,by,until,ended_by}:") && shown.contains("thing,included,"),
         "{shown}"
     );
     // It needs no view in use, also with several views.
@@ -234,15 +241,13 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
     let ada = Ada::new();
     ada.done(&["view", "add", "work"]);
     let milk = ada.add(&["Milk"]);
+    ada.add(&["Bo"]);
     let fact = ada.json(&["fact", "add", &milk, "size=small"])["keys"]["fact"].clone();
     let (milk, fact, me) = (milk.as_str(), fact.as_str().unwrap(), ada.me.as_str());
     let copy = ada.place.folder.path().join("copy.dna");
     for typed in [
         &[][..],
         &["view"],
-        &["fact"],
-        &["set"],
-        &["change"],
         &["view", "list"],
         &["view", "show", "work"],
         &["view", "change", "work", "--include", "Bo", "--by", me],
@@ -257,21 +262,35 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
         &["service"],
         &["service", "status"],
     ] {
-        ada.place.run_in("nothing", typed).done();
+        let told = ada.place.run_in("nothing", typed).done();
+        let looks_at_it = !typed
+            .first()
+            .is_some_and(|one| ["do", "open", "docs", "skill", "service"].contains(one));
+        let says = told.contains("note: \"DNA_VIEW names \\\"nothing\\\", which is no view of this store\"");
+        assert_eq!(says, looks_at_it, "{typed:?}: {told}");
+        assert_eq!(
+            told.contains("  unset DNA_VIEW\n"),
+            looks_at_it,
+            "R583: {typed:?}: {told}"
+        );
     }
+    ada.place
+        .run_in("nothing", &["store", "copy", copy.to_str().unwrap(), "--by", me])
+        .done();
     for typed in [["change", "list"], ["change", "recent"]] {
         ada.place.run(&typed).done();
     }
     for typed in [
         &["datum"][..],
+        &["fact"],
+        &["set"],
+        &["change"],
         &["alias"],
-        &["thread"],
         &["change", "list"],
         &["change", "recent"],
         &["change", "list", "--follow"],
         &["inbox", "--by", me],
         &["view", "add", "new", "--by", me],
-        &["store", "copy", copy.to_str().unwrap(), "--by", me],
         &["datum", "show", milk],
         &["datum", "show", milk, "--all"],
         &["datum", "search", "Milk"],
@@ -291,14 +310,18 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
         &["fact", "change", fact, "big", "--by", me],
         &["fact", "correct", fact, "big", "--by", me],
         &["fact", "remove", fact, "--by", me],
-        &["thread", "list"],
-        &["thread", "read", milk],
-        &["thread", "post", milk, "Hello", "--by", me],
     ] {
         let told = ada.place.run_in("nothing", typed);
         assert!(
             told.status == 1 && format!("{}{}", told.out, told.err).contains("not-a-view"),
             "{typed:?}"
+        );
+        let says = "\\\"nothing\\\" does not exist, and DNA_VIEW names it as the view to use";
+        assert!(
+            format!("{}{}", told.out, told.err).contains(says),
+            "{typed:?}: {}{}",
+            told.out,
+            told.err
         );
     }
     // It is recorded in the view that it removes (R1181).
@@ -326,7 +349,7 @@ fn a_view_is_removed_and_brought_back() {
     let shown = asked(&place, &json!({ "do": "view", "view": side }));
     let removal = asked(
         &place,
-        &json!({ "do": "get", "ids": [shown["removed_by"][0]], "view": "main" }),
+        &json!({ "do": "get", "ids": [shown["removed_by"][0]], "view": "general" }),
     );
     assert_eq!(
         removal["datums"][0]["recording"]["view"], *side,
@@ -358,7 +381,7 @@ fn a_view_that_was_made_by_hand_is_listed_and_can_be_removed() {
     ] });
     let odd = text(&asked(&place, &odd)["keys"]["odd"]);
     let list = place.run(&["view", "list"]).done();
-    assert!(list.contains("odd") && list.contains("main"), "{list}");
+    assert!(list.contains("odd") && list.contains("general"), "{list}");
     let shown = place.run(&["view", "show", "odd"]);
     for one in shown.help() {
         place.follow(&one, "Ada").done();
@@ -393,16 +416,16 @@ fn what_is_offered_for_a_view_works_whatever_view_is_in_use() {
     ] });
     let old = asked(&place, &made)["keys"]["old"].clone();
     // One that was replaced is not removed, so that is not offered.
-    let replaced = json!({ "do": "capture", "by": ada, "view": "main", "datums": [
+    let replaced = json!({ "do": "capture", "by": ada, "view": "general", "datums": [
         { "content": "new", "connects": { "replaces": old } },
     ] });
     asked(&place, &replaced);
     let asked = [
-        ("main", "main", "view change main"),
-        ("team", "main", "view change main"),
+        ("general", "general", "view change general"),
+        ("team", "general", "view change general"),
         ("team", "team", "view change team"),
         ("", "team", "view change team"),
-        ("main", &gone, "datum remove"),
+        ("general", &gone, "datum remove"),
         ("gone", "gone", "datum remove"),
         ("", &gone, "datum remove"),
     ];
@@ -411,12 +434,14 @@ fn what_is_offered_for_a_view_works_whatever_view_is_in_use() {
             place.run(&["view", "remove", "gone", "--by", "Ada"]).done();
         }
         let told = place.run_in(used, &["view", "show", shown]);
-        let last = told.help().pop().unwrap();
-        assert!(last.contains(offers), "{used}, {shown}: {}", told.out);
+        let is_offered = told.help().iter().any(|one| one.contains(offers));
+        assert!(is_offered, "{used}, {shown}: {}", told.out);
+        let new = format!("new-{at}");
+        place
+            .run(&["datum", "add", &new, "--by", "Ada", "--view", "general"])
+            .done();
         for one in told.help() {
-            place
-                .follow_in(used, &one.replace("<name>", &format!("new-{at}")), &ada)
-                .done();
+            place.follow_in(used, &one.replace("<datum>", &new), &ada).done();
         }
     }
     let told = place.run_in("team", &["view", "remove", "team", "--by", &ada]);
@@ -438,18 +463,18 @@ fn init_makes_the_first_view_and_says_how_to_go_on() {
     let again = place.run(&["init", "--by", "ada"]);
     assert_eq!(first.out.lines().next(), Some("store: ~/a.dna"), "{}", first.out);
     assert!(
-        first.out.contains("view: main (") && first.out.contains("by: Ada ("),
+        first.out.contains("view: general (") && first.out.contains("by: Ada ("),
         "{}",
         first.out
     );
     assert_eq!(first.out.replace("Ada", "ada"), again.out.replace("Ada", "ada"));
-    assert_eq!(place.json(&["view", "list"])["views"].as_array().unwrap().len(), 1);
+    assert_eq!(listed(&place).len(), 1);
     let offers = first.help();
-    assert_eq!(offers[..2], ["export DNA_VIEW=main", "export DNA_BY=Ada"]);
+    assert_eq!(offers[..2], ["export DNA_VIEW=general", "export DNA_BY=Ada"]);
     for offered in &offers {
         place.follow(offered, "Ada").done();
     }
-    let shown = place.json(&["view", "show", "main"]);
+    let shown = place.json(&["view", "show", "general"]);
     assert_eq!(
         shown["includes"],
         json!([]),
@@ -473,14 +498,7 @@ fn a_store_without_a_view_leads_to_init() {
     assert!(told.out.contains("--by") && told.out.contains("DNA_BY"), "{}", told.out);
     assert_eq!(help(&told)[0], INIT);
     assert!(!place.store().exists(), "nothing was made to find that out");
-    for typed in [
-        &[][..],
-        &["view"],
-        &["view", "list"],
-        &["datum"],
-        &["alias"],
-        &["thread"],
-    ] {
+    for typed in [&[][..], &["view"], &["view", "list"], &["datum"], &["alias"]] {
         let told = place.run(typed);
         assert_eq!(told.status, 0, "{typed:?}: {}", told.out);
         assert!(help(&told).contains(&INIT.into()), "{typed:?}: {}", told.out);
@@ -493,11 +511,10 @@ fn a_store_without_a_view_leads_to_init() {
         &["fact", "show", "x"],
         &["set", "show", "x"],
         &["alias", "list"],
-        &["thread", "list"],
         &["inbox", "--by", "Ada"],
-        &["datum", "add", "milk", "--by", "Ada", "--view", "main"],
-        &["view", "show", "main"],
-        &["view", "change", "main", "--include", "Bo", "--by", "Ada"],
+        &["datum", "add", "milk", "--by", "Ada", "--view", "general"],
+        &["view", "show", "general"],
+        &["view", "change", "general", "--include", "Bo", "--by", "Ada"],
     ] {
         let told = place.run(typed);
         assert_eq!(told.status, 1, "{typed:?}: {}", told.out);
@@ -527,7 +544,6 @@ fn the_only_view_is_named_too() {
         &["fact", "change", "Milk", "price=3", "--by", "Ada"],
         &["alias", "add", "Milk", "n", "--by", "Ada"],
         &["set", "add", "m", "--name", "Oat milk", "--by", "Ada"],
-        &["thread", "post", "m", "Buy it", "--by", "Ada"],
         &["fact", "show", "m"],
         &["set", "show", "m"],
         &["inbox", "--by", "Ada"],
@@ -538,11 +554,11 @@ fn the_only_view_is_named_too() {
     ] {
         let told = place.run_in("", typed);
         refused(&told, "no-view");
-        assert!(told.out.contains("views[1]: main"), "R1183: {}", told.out);
+        assert!(told.out.contains("views[1]: general"), "R1183: {}", told.out);
         let offers = help(&told);
-        assert_eq!(offers[0], "export DNA_VIEW=main", "R1183");
+        assert_eq!(offers[0], "export DNA_VIEW=general", "R1183");
         assert!(
-            offers[1].ends_with("--view main") && !offers[1].contains("--yes"),
+            offers[1].ends_with("--view general") && !offers[1].contains("--yes"),
             "R1183: {offers:?}"
         );
         assert_eq!(offers[2], "dna view list", "R1183");
@@ -550,7 +566,7 @@ fn the_only_view_is_named_too() {
     assert_eq!(place.json(&["store", "show"]), before, "nothing was recorded");
     let told = place.run(&["datum", "remove", "Milk", "--by", "Ada"]);
     assert!(told.out.contains(&milk), "{}", told.out);
-    place.follow_in("main", &told.help()[0], "Ada").done();
+    place.follow_in("general", &told.help()[0], "Ada").done();
 }
 
 /// R1182: what anybody recorded can be read without a view.
@@ -569,8 +585,6 @@ fn all_needs_no_view() {
         &["fact", "show", "Car", "color", "--history"],
         &["set", "show", "my-car"],
         &["set", "show", "my-car", "--depth", "2"],
-        &["thread", "read", "my-car"],
-        &["thread", "list"],
         &["alias", "list"],
         &["inbox", "--by", &ada.me],
     ] {
@@ -596,8 +610,8 @@ fn a_view_says_what_it_includes_that_was_named_elsewhere() {
     ada.place
         .run(&["view", "add", "hers", "--by", "Ada", "--include", &zoe])
         .done();
-    let list = ada.done(&["view", "list"]);
-    assert_eq!(list.matches(&format!("Zoe ({zoe})")).count(), 1, "{list}");
+    let shown = ada.done(&["view", "show", "hers"]);
+    assert_eq!(shown.matches(&format!("Zoe ({zoe})")).count(), 1, "{shown}");
     let run = |typed: &[&str]| ada.place.run_in("hers", typed);
     let told = run(&["datum", "add", "tea", "--by", "Zoe"]).done();
     assert!(told.contains("tea"), "{told}");
@@ -636,7 +650,7 @@ fn a_new_view_says_how_to_choose_it() {
     assert_eq!(third.help()[0], "export DNA_VIEW=third", "{}", third.out);
     // The name of the new one counts as not set.
     let own = place.run_in("own", &["view", "add", "own", "--by", "Ada", "--include", "Ada"]);
-    assert!(own.status == 0 && !own.out.contains("part_of"), "{}", own.out);
+    assert!(own.status == 0 && !own.out.contains("included_in"), "{}", own.out);
 
     let told = place.run(&["datum", "add", "Tea", "price=2", "--by", "Ada"]);
     refused(&told, "no-view");
@@ -708,13 +722,13 @@ fn many_views_are_not_all_named() {
     // A list of views stops, says how many there are, and offers all of them.
     for typed in [&["view", "list"][..], &["view"], &[]] {
         let list = place.run(typed).done();
-        assert!(list.contains("views_count: 50\nviews[30]"), "{list}");
+        assert!(list.contains("views_count: 50\nviews[31]"), "{list}");
         assert!(list.contains("view list --full"), "{list}");
     }
     let all = place.run(&["view", "list", "--full"]).done();
-    assert!(all.contains("views[50]") && !all.contains("views_count"), "{all}");
+    assert!(all.contains("views[51]") && !all.contains("views_count"), "{all}");
     let all = place.json(&["view", "list"]);
-    assert_eq!(all["views"].as_array().unwrap().len(), 50);
+    assert_eq!(all["views"].as_array().unwrap().len(), 51, "and the one of erasures");
 }
 
 /// R1179: the name of a removed view stays taken, and the refusal offers to bring that view back.
@@ -742,6 +756,8 @@ fn a_name_of_a_removed_view_offers_that_view_again() {
 fn the_time_of_a_view_is_recorded_at() {
     let ada = Ada::new();
     ada.done(&["view", "add", "side"]);
+    ada.add(&["Bo"]);
+    ada.add(&["Cy"]);
     for typed in [
         &["view", "change", "chat", "--include", "Bo"][..],
         &["view", "show", "chat"],
@@ -762,7 +778,7 @@ fn the_time_of_a_view_is_recorded_at() {
 fn an_alias_makes_no_second_person() {
     let (place, ada) = started();
     place.run(&["alias", "add", "Ada", "boss", "--by", "Ada"]).done();
-    for (typed, name, view) in [("boss", "b", "main"), ("Boss", "c", ""), ("boss", "d", "b")] {
+    for (typed, name, view) in [("boss", "b", "general"), ("Boss", "c", ""), ("boss", "d", "b")] {
         let made = place.json_in(view, &["view", "add", name, "--by", "Ada", "--include", typed]);
         assert_eq!(made["includes"], json!([ada]), "{made}");
     }
@@ -787,12 +803,14 @@ fn an_alias_makes_no_second_person() {
 }
 
 /// A store that is made in this process, since that is much quicker for many views or people.
-fn made(place: &Place, requests: impl Iterator<Item = Value>) {
+fn made(place: &Place, requests: impl Iterator<Item = Value>) -> Value {
     let mut store = dna::sqlite::Sqlite::open(&place.store()).unwrap();
+    let mut last = Value::Null;
     for (request, at) in requests.zip(1..) {
         let read: dna::api::Request = serde_json::from_value(request).unwrap();
-        dna::api::run(&mut store, &read, 1_800_000_000_000_000 + at).unwrap();
+        last = dna::api::run(&mut store, &read, 1_800_000_000_000_000 + at).unwrap();
     }
+    last
 }
 
 /// reach#R1177, R1183: a name is found with one question, however many views or people there are.
@@ -811,10 +829,11 @@ fn many_views_and_many_people_are_read_at_once() {
 
     let place = Place::new();
     let people: Vec<String> = (1..=1000).map(|at| format!("P{at}")).collect();
-    made(
-        &place,
-        [json!({ "do": "new-view", "name": "big", "by": "P1", "include": people })].into_iter(),
-    );
+    let one = |request: Value| made(&place, [request].into_iter());
+    let by = one(json!({ "do": "new-view", "name": "big", "by": "P1", "include": ["P1"] }))["by"].clone();
+    let others: Vec<Value> = people[1..].iter().map(|name| json!({ "content": name })).collect();
+    let others = one(json!({ "do": "capture", "by": by, "view": "big", "datums": others }))["ids"].clone();
+    one(json!({ "do": "change-view", "view": "big", "by": by, "include": others }));
     let since = std::time::Instant::now();
     place.view.set("big").unwrap();
     place.run(&["datum", "add", "Tea", "--by", "P500"]).done();
@@ -832,7 +851,7 @@ fn a_removed_view_is_said_to_be_removed() {
     place.run(&["init", "--by", "Ada"]).done();
     let work = text(&place.json(&["view", "add", "work", "--by", "Ada"])["view"]);
     place
-        .run(&["view", "remove", "work", "--by", "Ada", "--view", "main"])
+        .run(&["view", "remove", "work", "--by", "Ada", "--view", "general"])
         .done();
     for view in ["work", work.as_str()] {
         for typed in [
@@ -927,7 +946,7 @@ fn init_again_finds_who_is_there() {
     // The view that is asked about comes first, and then the whole store.
     let again = place.run(&["init", "--by", "Ada"]).done();
     assert!(
-        again.contains("view: main (") && again.contains(&format!("by: Ada ({ada})")),
+        again.contains("view: general (") && again.contains(&format!("by: Ada ({ada})")),
         "{again}"
     );
     let again = place.run_in("other", &["init", "--by", "Ada"]).done();
@@ -945,7 +964,7 @@ fn init_again_finds_who_is_there() {
     );
     for (one, who) in offers.iter().zip([&ada, &other]) {
         let told = place.follow(one, "").done();
-        assert!(told.contains("views[2]: main,other"), "R1177: {told}");
+        assert!(told.contains("views[2]: general,other"), "R1177: {told}");
         assert!(told.contains(&format!("by: Ada ({who})")), "{told}");
         assert!(told.contains("export DNA_VIEW=<view>"), "{told}");
         assert!(told.contains(&format!("--by {who} --view <view>")), "{told}");
@@ -995,7 +1014,6 @@ fn nothing_is_recorded_in_a_removed_view() {
         &["fact", "remove", &price],
         &["alias", "add", &milk, "m"],
         &["set", "add", &milk, "--name", "Oat"],
-        &["thread", "post", &milk, "hello"],
         &["datum", "remove", &milk],
         &["view", "add", "new", "--include", &ada],
     ] {
@@ -1022,13 +1040,13 @@ fn nothing_is_recorded_in_a_removed_view() {
 fn the_first_view_always_stays() {
     let place = Place::new();
     place.run(&["init", "--by", "Ada"]).done();
-    let shown = place.json(&["view", "show", "main"]);
-    let (main, ada) = (text(&shown["view"]), text(&shown["recording"]["by"]));
-    let erase = json!({ "do": "erase", "datums": [main], "by": ada, "what": "whole" }).to_string();
-    let capture = json!({ "do": "capture", "by": ada, "datums": [{ "connects": { "removes": main } }] }).to_string();
+    let shown = place.json(&["view", "show", "general"]);
+    let (general, ada) = (text(&shown["view"]), text(&shown["recording"]["by"]));
+    let erase = json!({ "do": "erase", "datums": [general], "by": ada, "what": "whole" }).to_string();
+    let capture = json!({ "do": "capture", "by": ada, "datums": [{ "connects": { "removes": general } }] }).to_string();
     let check = |told: Told, asked: &str| {
         refused(&told, "view-stays");
-        let said = format!("main ({main}) is a built-in view and cannot be {asked}");
+        let said = format!("general ({general}) is a built-in view and cannot be {asked}");
         assert!(told.out.contains(&said), "{}", told.out);
         for one in told.help() {
             place.follow(&one, "Ada").done();
@@ -1036,12 +1054,12 @@ fn the_first_view_always_stays() {
     };
     let stays = || {
         for typed in [
-            &["view", "remove", "main", "--by", "Ada"][..],
-            &["view", "remove", &main, "--by", "Ada"],
-            &["view", "remove", "main", "--by", "Ada", "--view", "main"],
-            &["datum", "remove", "main", "--by", "Ada", "--view", "main"],
-            &["datum", "erase", &main, "--by", "Ada", "--view", "main"],
-            &["datum", "erase", &main, "--by", "Ada", "--view", "main", "--yes"],
+            &["view", "remove", "general", "--by", "Ada"][..],
+            &["view", "remove", &general, "--by", "Ada"],
+            &["view", "remove", "general", "--by", "Ada", "--view", "general"],
+            &["datum", "remove", "general", "--by", "Ada", "--view", "general"],
+            &["datum", "erase", &general, "--by", "Ada", "--view", "general"],
+            &["datum", "erase", &general, "--by", "Ada", "--view", "general", "--yes"],
             &["do", &erase],
             &["do", &capture],
         ] {
@@ -1052,7 +1070,7 @@ fn the_first_view_always_stays() {
     stays();
     let work = text(&place.json(&["view", "add", "work", "--by", "Ada"])["view"]);
     stays();
-    let remove = ["view", "remove", "main", "--by", "Ada"];
+    let remove = ["view", "remove", "general", "--by", "Ada"];
     check(place.run_in("work", &remove), "removed");
     check(place.run(&[&remove[..], &["--view", "work"]].concat()), "removed");
     place.run(&["view", "remove", "work", "--by", "Ada"]).done();
@@ -1060,9 +1078,9 @@ fn the_first_view_always_stays() {
     // The environment is ignored when it names a removed view, but `--view` is not (R1181).
     check(place.run_in(&work, &remove), "removed");
     place
-        .run(&["view", "add", "side", "--by", "Ada", "--view", "main"])
+        .run(&["view", "add", "side", "--by", "Ada", "--view", "general"])
         .done();
-    for goes in ["side", "main"] {
+    for goes in ["side", "general"] {
         let remove = ["view", "remove", goes, "--by", "Ada"];
         refused(&place.run(&[&remove[..], &["--view", &work]].concat()), "removed-view");
     }
@@ -1074,17 +1092,17 @@ fn of_two_views_removed_at_once_the_first_one_stays() {
     let place = Place::new();
     place.run(&["init", "--by", "Ada"]).done();
     let there = || text(&asked(&place, &json!({ "do": "views" }))["views"][0]["id"]);
-    let main = there();
+    let general = there();
     for turn in 0..10 {
-        let other = text(&place.json(&["view", "add", &format!("v{turn}"), "--by", "Ada", "--view", &main])["view"]);
+        let other = text(&place.json(&["view", "add", &format!("v{turn}"), "--by", "Ada", "--view", &general])["view"]);
         let go = |goes: &str, used: &str| place.run(&["view", "remove", goes, "--by", "Ada", "--view", used]);
         let told = std::thread::scope(|scope| {
-            let first = scope.spawn(|| go(&main, &other));
-            let second = scope.spawn(|| go(&other, &main));
+            let first = scope.spawn(|| go(&general, &other));
+            let second = scope.spawn(|| go(&other, &general));
             [first.join().unwrap(), second.join().unwrap()]
         });
         assert_eq!(told[0].status, 1, "{}", told[0].out);
-        assert_eq!((told[1].status, there()), (0, main.clone()), "{}", told[1].out);
+        assert_eq!((told[1].status, there()), (0, general.clone()), "{}", told[1].out);
     }
 }
 
@@ -1096,13 +1114,13 @@ fn an_erased_view_is_not_offered_back() {
     let made = place.json(&["view", "add", "work", "--by", "Ada"]);
     let (work, ada) = (text(&made["view"]), text(&made["by"]));
     place
-        .run(&["datum", "erase", &work, "--by", &ada, "--view", "main", "--yes"])
+        .run(&["datum", "erase", &work, "--by", &ada, "--view", "general", "--yes"])
         .done();
     for told in [
         place.run(&["view", "show", &work]),
         place.run(&["datum", "add", "Tea", "--by", &ada, "--view", &work]),
         place.run(&["view", "change", &work, "--include", "Bo", "--by", &ada]),
-        place.run(&["view", "remove", &work, "--by", &ada, "--view", "main"]),
+        place.run(&["view", "remove", &work, "--by", &ada, "--view", "general"]),
     ] {
         assert!(told.out.contains("erased for good"), "{}", told.out);
         assert!(!told.out.contains("datum remove"), "{}", told.out);
@@ -1112,7 +1130,7 @@ fn an_erased_view_is_not_offered_back() {
     }
     // R1179: its name went with it, so another view can have it.
     place
-        .run(&["view", "add", "work", "--by", "Ada", "--view", "main"])
+        .run(&["view", "add", "work", "--by", "Ada", "--view", "general"])
         .done();
 }
 
@@ -1131,7 +1149,7 @@ fn what_init_offers_is_done_as_the_same_person() {
         let told = place.run(&["init", "--by", typed]);
         assert!(told.out.contains(&format!("({who})")), "{typed}: {}", told.out);
         let add = told.help().pop().unwrap();
-        let added = place.follow_in("main", &add, "").done();
+        let added = place.follow_in("general", &add, "").done();
         let id = added.lines().find_map(|line| line.strip_prefix("datum: ")).unwrap();
         let shown = place.json(&["datum", "show", id.trim_matches('"')]);
         assert_eq!(shown["by"], **who, "{add}: {shown}");
@@ -1145,12 +1163,12 @@ fn nothing_offers_to_remove_the_first_view() {
     place.run(&["init", "--by", "Ada"]).done();
     let work = text(&place.json(&["view", "add", "work", "--by", "Ada"])["view"]);
     for typed in [
-        &["view", "show", "main"][..],
-        &["view", "change", "main", "--exclude", "Ada", "--by", "Ada"],
-        &["view", "remove", "main", "--by", "Ada"],
+        &["view", "show", "general"][..],
+        &["view", "change", "general", "--exclude", "Ada", "--by", "Ada"],
+        &["view", "remove", "general", "--by", "Ada"],
     ] {
         let told = place.run(typed);
-        assert!(!told.out.contains("remove main"), "{}", told.out);
+        assert!(!told.out.contains("remove general"), "{}", told.out);
         for one in told.help() {
             place.follow(&one, "Ada").done();
         }

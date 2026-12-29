@@ -216,6 +216,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             others: vec![(Some(v::FIELD), v::TEXT)],
             step: None,
             author: None,
+            content: None,
         };
         // Mostly the last member is a message, and shows it.
         for most in [1, 100] {

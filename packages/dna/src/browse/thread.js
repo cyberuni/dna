@@ -5,7 +5,7 @@ import { ask, unkept } from './ask.js'
 import { CHANGED, comparer } from './marks.js'
 import { moments } from './moments.js'
 import { chooser, whoIs } from './person.js'
-import { content, el, fill, know, link, nameOf, note, quiet, say, tag, time } from './show.js'
+import { content, el, fill, know, link, nameOf, note, ofViews, quiet, say, tag, time } from './show.js'
 import { markRead, waitingFor } from './waits.js'
 
 export const settings = 'all'
@@ -21,6 +21,7 @@ export async function open(screen) {
 	let seen
 	const marks = comparer(screen.before)
 	const missing = el('div')
+	const views = el('div')
 	const scopes = scopesOf(screen.settings)
 	const title = el('h1', { dir: 'auto' })
 	const parts = el('div')
@@ -65,8 +66,14 @@ export async function open(screen) {
 		}
 		if (!screen.isCurrent()) return
 		know(answer)
-		const named = await ask({ do: 'state', thing: screen.id, field: 'dna:name', asked: asked(screen.settings) })
+		const [named, about] = await Promise.all([
+			ask({ do: 'state', thing: screen.id, field: 'dna:name', asked: asked(screen.settings) }),
+			ask({ do: 'get', ids: [screen.id], view: screen.settings.view, views_too: true }),
+		])
 		if (!screen.isCurrent()) return
+		// It tells the names of now, so those of the settings come after it.
+		know(about)
+		know(answer)
 		know(named)
 		// A name in a scope that has none changes nothing, so only the names themselves count.
 		name = named.state.flatMap((state) => state.facts?.map((fact) => fact.id) ?? []).join()
@@ -79,6 +86,9 @@ export async function open(screen) {
 			['name', screen.id, () => link(screen.id)],
 			...(marks.isRenamed ? [['mark', 0, () => el('span', {}, ' ', tag(CHANGED, 'warn'))]] : []),
 		])
+		const [{ included_in, excluded_at, excluded_by }] = about.datums
+		const told = { included_in, excluded_at, excluded_by }
+		fill(views, [['views', told, () => el('div', {}, ofViews(told))]])
 		earlier.hidden = !answer.sets.some((one) => one.more)
 		fill(
 			parts,
@@ -111,7 +121,7 @@ export async function open(screen) {
 			)
 			none.hidden = members.length > 0
 		})
-		if (isFirst) screen.main.replaceChildren(title, missing, earlier, parts, post.node)
+		if (isFirst) screen.main.replaceChildren(title, views, missing, earlier, parts, post.node)
 		post.shown(answer.sets[0]?.members.find(({ id }) => !inView || inView.has(id))?.id)
 		const newest = answer.sets.map((one) => one.members[0]?.id).join()
 		if (last !== undefined && newest !== last) say('A new message')

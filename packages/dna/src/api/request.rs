@@ -40,6 +40,9 @@ pub enum Request {
         /// Tells for each datum that replaced another what it takes over in these roles. For a question with a view.
         #[serde(default)]
         takes_over: Vec<String>,
+        /// Tells for each datum which views include it, and whether the view takes it out, with who said so and when.
+        #[serde(default)]
+        views_too: bool,
     },
     /// What holds for a thing.
     State {
@@ -175,6 +178,9 @@ pub enum Request {
         /// Gives also what connects a datum that was merged with the one that is named.
         #[serde(default)]
         merged_too: bool,
+        /// With `corrected_too`, gives also what ran out by its own end.
+        #[serde(default)]
+        ended_too: bool,
         /// Only what was recorded after this datum.
         after: Option<String>,
         part: Option<AskedPart>,
@@ -395,6 +401,9 @@ pub struct AskedViews {
     pub most: Option<NonZeroUsize>,
     #[serde(default)]
     pub newest_first: bool,
+    /// Gives also the view of erasures, which is part of every store that has a view. It comes last, and is not counted.
+    #[serde(default)]
+    pub built_in_too: bool,
 }
 
 /// A change of whom a view includes.
@@ -559,6 +568,8 @@ pub struct AskedWithout {
     /// Count only what was captured by one that the member or match itself connects in this role, or by one merged
     /// with such a one.
     pub author: Option<String>,
+    /// Count only a fact that has this value, as a search finds it. It goes with a datum in the role `field`.
+    pub content: Option<Value>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

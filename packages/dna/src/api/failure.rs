@@ -14,6 +14,15 @@ use serde::Serialize;
 
 const ALREADY_THERE: &str = "already-there";
 
+/// What a view was to include or to take out, and does not exist.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+struct Missing {
+    /// Each text that leads to nothing.
+    missing: Vec<String>,
+    /// Whether the same request without these texts would be done.
+    done_without: bool,
+}
+
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct Failure {
     pub cause: &'static str,
@@ -24,6 +33,8 @@ pub struct Failure {
     /// What was found, where nothing may be.
     #[serde(skip_serializing_if = "Option::is_none")]
     found: Option<Vec<String>>,
+    #[serde(flatten, skip_serializing_if = "Option::is_none")]
+    missing: Option<Box<Missing>>,
     /// The datums that stand for each `{}` in the message, or that were found, until they are named.
     #[serde(skip)]
     about: Vec<Id>,
@@ -41,6 +52,7 @@ impl Failure {
             is_in_the_way: false,
             question: None,
             found: None,
+            missing: None,
         }
     }
 
@@ -101,6 +113,19 @@ impl Failure {
         }
     }
 
+    /// Refuses to include or to take out what does not exist (reach#R1316).
+    pub(super) fn missing(texts: Vec<String>, done_without: bool) -> Self {
+        let message = do_not_exist(&texts);
+        let missing = Missing {
+            missing: texts,
+            done_without,
+        };
+        Failure {
+            missing: Some(Box::new(missing)),
+            ..Failure::new("not-found", message)
+        }
+    }
+
     /// Refuses to give anything a name in the form that only the names of DNA have (store#R1279).
     pub(super) fn unless_free(text: &str) -> Result<(), Self> {
         match v::is_reserved(text) {
@@ -119,7 +144,7 @@ impl Failure {
     }
 
     pub fn not_held(id: Id) -> Self {
-        Failure::about("not-held", "the store does not hold {}", &[id])
+        Failure::about("not-held", "\"{}\" does not exist", &[id])
     }
 
     /// The view that nobody can remove or erase (capture#R1141), and which of the two was asked.
@@ -129,10 +154,22 @@ impl Failure {
     }
 }
 
+/// Says of each text that it leads to nothing.
+pub fn do_not_exist(texts: &[String]) -> String {
+    let each: Vec<String> = texts.iter().map(|text| format!("{text:?}")).collect();
+    match each.split_last() {
+        Some((last, before)) if !before.is_empty() => format!("{} and {last} do not exist", before.join(", ")),
+        _ => format!("{} does not exist", each.concat()),
+    }
+}
+
 /// Why nothing new is said in the field `dna:type` (store#R1294).
 pub const IN_TYPE: &str =
     "the field `dna:type` takes no new fact, because a later DNA settles what is said there. Say what a \
                            thing is in a field of your own, such as `type`";
+
+/// Why nobody allows an erasure (store#R1294).
+const MAY_ERASE: &str = "the role `may_erase` takes nothing new, because it has no effect any more. Anybody can erase";
 
 /// Why nobody gives this text to anything.
 pub fn reserved(text: &str) -> String {
@@ -145,7 +182,7 @@ impl From<Refusal> for Failure {
             Refusal::NotHeld(id) => Failure::not_held(id),
             Refusal::NotAPerson(id) => Failure::about(
                 "not-a-person",
-                "{} is a word of DNA itself, and no person. Use another name, or the identity of the person",
+                "{} is a word of DNA itself. Use another name, or the identity of the one you mean",
                 &[id],
             ),
             Refusal::Dropped(id) => Failure::about("dropped", "{} was dropped", &[id]),
@@ -180,7 +217,7 @@ impl From<Refusal> for Failure {
                 "the view of erasures, {}, is built in and only read. DNA records each erasure there, and nothing else is",
                 &[view],
             ),
-            Refusal::NotAView(id) => Failure::about("not-a-view", "{} is not a view", &[id]),
+            Refusal::NotAView(id) => Failure::about("not-a-view", "\"{}\" is no view", &[id]),
             Refusal::NotYetAView(id) => Failure::about("not-a-view-yet", "{} was not set up yet at that moment", &[id]),
             Refusal::NotAMember(id) => Failure::about("not-a-member", "{} never was a member of this set", &[id]),
             Refusal::Read(process) => {
@@ -253,6 +290,7 @@ impl From<CaptureRefusal> for Failure {
             }
             CaptureRefusal::NoFieldName(why) => Failure::new("not-a-name", why),
             CaptureRefusal::InType(_) => Failure::new("takes-no-fact", IN_TYPE),
+            CaptureRefusal::MayErase(_) => Failure::new("takes-no-fact", MAY_ERASE),
             CaptureRefusal::OnlyDnaWrites(at) => Failure::new(
                 "only-dna-writes",
                 format!("datum {at} is a record that only DNA may write"),
@@ -372,7 +410,12 @@ impl From<ChangeRefusal> for Failure {
                 "{} only says something of what is in the view, so it is not taken out. Remove it, or take out what it is about",
                 &[id],
             ),
-            ChangeRefusal::Itself(id) => Failure::about("not-understood", "{} is the view, and is not taken out of itself", &[id]),
+            ChangeRefusal::Itself { id, includes: false } => {
+                Failure::about("not-understood", "{} is the view, and is not taken out of itself", &[id])
+            }
+            ChangeRefusal::Itself { id, includes: true } => {
+                Failure::about("not-understood", "{} is the view, and does not include itself", &[id])
+            }
             ChangeRefusal::Included(id) => Failure {
                 about: vec![id],
                 ..Failure::new(ALREADY_THERE, "the view includes this one already")

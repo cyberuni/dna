@@ -8,6 +8,7 @@ metadata:
   ail.imports.findings: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/model-findings.md
   ail.imports.issue: https://github.com/cyberuni/dna/issues/16
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
+  ail.imports.datums: ../reach/datums/README.md
 ---
 
 # Derive
@@ -60,7 +61,7 @@ An answer is kept by capturing it (UC3) with its sources (K39). This spec says w
 
 - **Trigger:** an actor is about to say again what was worked out from a datum, or to name a source, and the datum may have ended.
 - **Entry node:** `H` for the question.
-- **Entry points:** the local service (primary). The command line asks it for `--derived-from` (reach#R1080) and has no command for it.
+- **Entry points:** the local service (primary). The command line asks it for `--derived-from` (datums#R1080) and has no command for it.
 - **Inputs:** one or more datums; the view in use; and what the question is recorded by.
 - **Success:** for each datum, what holds now in its place, which can be the datum itself.
 - **Extensions:**

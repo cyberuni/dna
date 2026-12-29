@@ -7,6 +7,7 @@ use super::{
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     steps::{written, Steps, ALIAS, IDENTITY},
+    views::cause,
 };
 use crate::service::caseless;
 use clap::Subcommand;
@@ -145,7 +146,10 @@ fn leading(names: &Names<'_>, typed: &str, of: Option<&str>, offer: impl Fn(Stri
             }
             let message = match &of {
                 Some(of) => format!("{typed:?} is no alias of {of}"),
-                None => format!("{typed:?} is no alias of a datum"),
+                None => match names.datum(typed) {
+                    Err(stop) if cause(&stop) == "not-named" => format!("{typed:?} does not exist"),
+                    _ => format!("{typed:?} is no alias"),
+                },
             };
             let refused = json!({ "cause": "not-named", "message": message });
             let view = names.view()?.to_owned();
@@ -282,6 +286,7 @@ fn told(
     datum: &str,
     alias: &str,
     more: Vec<(&str, Value)>,
+    by: &str,
 ) -> Result<(), Stop> {
     let view = names.view()?.to_owned();
     let mut steps = cli.out.steps();
@@ -293,6 +298,7 @@ fn told(
         answer["note"] = note.into();
     }
     cli.tell_entered(names, &mut lead, &mut answer);
+    cli.tell_taken_out(names, (&[datum], by), &mut lead, &mut answer, &mut steps);
     cli.captured(&answer, &lead, steps);
     Ok(())
 }
@@ -373,7 +379,7 @@ fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
             _ => no_alias(refused),
         })
     })?;
-    told(cli, &names, answer, &datum, alias, vec![])
+    told(cli, &names, answer, &datum, alias, vec![], &who.by)
 }
 
 /// A name that does not fit a field, given as its alias, is no alias (reach#R986).
@@ -426,7 +432,7 @@ fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) ->
         more.push(("still_leads_to", shown));
         answer["still_leads_to"] = found;
     }
-    told(cli, &names, answer, &datum, new, more)
+    told(cli, &names, answer, &datum, new, more, &who.by)
 }
 
 fn remove(cli: &Cli<'_>, alias: &str, of: Option<&str>, who: &Who) -> Result<(), Stop> {

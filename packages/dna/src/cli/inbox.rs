@@ -129,11 +129,10 @@ impl Inbox {
             let message = first["id"].as_str().unwrap_or_default();
             match first["threads"][0].as_str() {
                 Some(thread) => {
-                    listing.steps.offer(
-                        &["thread", "post", thread, TEXT, "--by", &self.by, "--answers", message],
-                        Some(&view),
-                    );
-                    listing.steps.offer(&["thread", "read", thread], Some(&view));
+                    listing.steps.offer(&["set", "show", thread], Some(&view));
+                    listing
+                        .steps
+                        .offer(&["do", &answered(&person, message, thread, &view).to_string()], None);
                 }
                 None => listing.steps.offer(&["datum", "show", message], Some(&view)),
             }
@@ -141,6 +140,11 @@ impl Inbox {
         cli.out.shown(listing);
         Ok(())
     }
+}
+
+/// The request that answers a message in its thread. No command says what a datum answers (reach#R894).
+fn answered(by: &str, message: &str, thread: &str, view: &str) -> Value {
+    json!({ "do": "post", "by": by, "thread": thread, "answers": message, "text": TEXT, "view": view })
 }
 
 /// The threads that a message is in: the sets of its memberships that hold a message with a text.

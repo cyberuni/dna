@@ -1,7 +1,7 @@
 //! Sets: what they hold, what is put in them, and what is moved between them.
 
 use super::names::{words, Ada};
-use serde_json::{json, Value};
+use serde_json::Value;
 
 fn members(ada: &Ada, set: &str, more: &[&str]) -> Vec<String> {
     let answer = ada.json(&[&["set", "show", set][..], more].concat());
@@ -47,16 +47,20 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
     ada.done(&["fact", "add", &milk, "done=true"]);
     ada.done(&["fact", "add", &eggs, "done=false"]);
     assert_eq!(
-        members(&ada, "list:todo", &["--without-field", "done"]),
+        members(&ada, "list:todo", &["--without", "done"]),
         [tea.clone(), other.clone()],
         "R900"
     );
     let help = ada.done(&["set", "show", "--help"]);
     assert!(help.contains("false"), "R900: {help}");
-    ada.refused(&["set", "show", "list:todo", "--without-field", "nope"], "not-named");
-    let condition = json!({ "role": "subject", "connects": [{ "role": "field", "to": "dna:name" }] }).to_string();
+    ada.refused(&["set", "show", "list:todo", "--without", "nope"], "not-named");
     assert_eq!(
-        members(&ada, "list:todo", &["--without", &condition]),
+        members(&ada, "list:todo", &["--without", "done=true"]),
+        [eggs.clone(), tea.clone(), other.clone()],
+        "R900: a value leaves out only what has it"
+    );
+    assert_eq!(
+        members(&ada, "list:todo", &["--without", "dna:name"]),
         std::slice::from_ref(&other),
         "R899"
     );
@@ -77,16 +81,6 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
     );
     let shown = ada.done(&["set", "show", "list:todo", "--field", "done"]);
     assert!(shown.starts_with("members[4]{id,by,content,done}:\n"), "R899: {shown}");
-
-    let read = ada.done(&["thread", "read", "list:todo", "--most", "2"]);
-    assert!(read.starts_with("members[2]{id,by,\"dna:name\"}:\n"), "R894: {read}");
-    let read = ada.json(&["thread", "read", "list:todo", "--after", &tea]);
-    assert_eq!(read["sets"][0]["members"][0]["id"], *other, "R894");
-    assert!(
-        ada.done(&["thread", "read", &milk])
-            .starts_with("members: 0 members of "),
-        "R894"
-    );
 
     let refused = ada.refused(&["set", "add", "list:todo", &other], "already-there");
     assert!(
@@ -216,7 +210,7 @@ fn an_outline_goes_into_each_set_once_at_its_least_depth() {
     );
     assert_eq!(outline(&ada, "map/root", "1", &[]), rows(&[("a", 1), ("b", 1)]), "R901");
     ada.done(&["fact", "add", &a, "done=true"]);
-    let left = outline(&ada, "map/root", "3", &["--without-field", "done"]);
+    let left = outline(&ada, "map/root", "3", &["--without", "done"]);
     assert_eq!(
         left,
         rows(&[("b", 1), ("shared", 2), ("below", 3), ("thing", 3)]),
@@ -257,7 +251,7 @@ fn an_outline_goes_into_each_set_once_at_its_least_depth() {
         36,
         "R576"
     );
-    let empty: Value = ada.json(&["set", "show", &shared, "--depth", "1", "--without-field", "done"]);
+    let empty: Value = ada.json(&["set", "show", &shared, "--depth", "1", "--without", "done"]);
     assert!(empty["members"].is_array());
     assert!(
         ada.done(&["set", "show", &ada.me, "--depth", "2"])

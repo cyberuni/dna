@@ -100,7 +100,7 @@ fn a_name_that_others_have_is_kept_and_they_are_listed() {
 #[test]
 fn a_thing_is_shown_with_what_links_to_it_and_the_sets_it_is_in() {
     let ada = Ada::new();
-    ada.done(&["view", "change", "chat", "--include", "Bo"]);
+    ada.take_in(&["Bo"]);
     let ann = ada.add(&["Ann", "--alias", "ann"]);
     let trip = ada.add(&["Trip", "with=@ann"]);
     ada.done(&["fact", "add", &trip, "leader=@ann", "--by", "Bo"]);
@@ -170,7 +170,7 @@ fn a_note_and_a_message_are_shown_with_what_they_say() {
     assert!(told.out.contains("0 facts hold about"), "R1046, R580: {}", told.out);
     ada.follow_all(&told);
     let thread = ada.add(&["Plans"]);
-    let message = text(&ada.json(&["thread", "post", &thread, "Shall we?", "--awaits", "Ada"])["message"]);
+    let message = ada.post(&thread, "Shall we?", json!({ "awaits": [ada.me] }));
     let told = ada.run(&["datum", "show", &message]);
     assert!(
         table(&told.out, "facts")[0].starts_with("\"dna:text\",Shall we?,"),

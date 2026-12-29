@@ -89,7 +89,7 @@ fn the_old_variable_is_refused_unless_the_new_one_or_the_option_names_the_view()
     };
     for typed in [
         &["datum", "search", "a"][..],
-        &["thread"],
+        &["datum"],
         &["answer"],
         &["change", "recent"],
         &["view", "add", "other", "--by", "me"],
@@ -107,7 +107,7 @@ fn the_old_variable_is_refused_unless_the_new_one_or_the_option_names_the_view()
 
 /// In a store of 0.1.0 a person could name a field `view`. No plain word is a word of DNA, so it is that field (K74, R983).
 #[test]
-fn a_field_of_a_person_that_is_called_as_a_word_of_dna_stays_theirs_and_the_answer_names_the_word() {
+fn a_field_of_a_person_that_is_called_as_a_word_of_dna_stays_theirs() {
     let place = Place::new();
     let (me, _) = place.chat();
     let run = |typed: &[&str]| place.run(&[typed, &["--view", "chat"]].concat());
@@ -119,6 +119,9 @@ fn a_field_of_a_person_that_is_called_as_a_word_of_dna_stays_theirs_and_the_answ
     );
     let answer = place.json(&["do", &made]);
     let field = answer["keys"]["field"].as_str().unwrap();
+    // The answer names the word of DNA until the thing holds a value in the field.
+    let told = run(&["fact", "show", "srv", "view"]);
+    assert!(told.out.contains("dna:view"), "R1281: {}", told.out);
     run(&["fact", "add", "srv", &format!("{field}=north"), "--by", &me]).done();
     for typed in [
         &["fact", "show", "srv", "view"][..],
@@ -127,7 +130,7 @@ fn a_field_of_a_person_that_is_called_as_a_word_of_dna_stays_theirs_and_the_answ
         &["fact", "add", "srv", "view=west", "--by", &me],
     ] {
         let told = run(typed).done();
-        assert!(told.contains("dna:view"), "R1281 {typed:?}: {told}");
+        assert!(!told.contains("dna:view"), "R1281 {typed:?}: {told}");
     }
     let shown = run(&["fact", "show", "srv", field, "--history"]).done();
     assert!(
@@ -165,6 +168,9 @@ fn an_old_way_to_include_leads_to_a_command_that_works() {
     let told = place.run(&["view", "change", "chat", "--voice", "Kim", "--by", "me"]);
     assert!(told.out.contains("`--voice` is now `--include`"), "{}", told.out);
     place
+        .run(&["datum", "add", "Kim", "--view", "chat", "--by", "me"])
+        .done();
+    place
         .run(&["view", "change", "chat", "--include", "Kim", "--by", "me"])
         .done();
 }
@@ -190,7 +196,7 @@ fn a_name_beside_the_datum_that_has_it_is_that_datum() {
         &me,
     ]);
     assert!(
-        told.status == 0 && told.out.contains("included[1]: Gus ("),
+        told.status == 0 && told.out.contains("included[1]{datum,kind}:\n  Gus ("),
         "{}",
         told.out
     );
@@ -211,7 +217,10 @@ fn a_name_beside_the_datum_that_has_it_is_that_datum() {
         &me,
     ];
     let told = place.run(&typed).done();
-    assert!(told.contains("included[1]: Mia (") && !told.contains("new["), "{told}");
+    assert!(
+        told.contains("included[1]{datum,kind}:\n  Mia (") && !told.contains("new["),
+        "{told}"
+    );
 }
 
 /// `words-0.1.0.dna` was written by the program of the release 0.1.0. Tom has a value in a field `recorded in` and one in a

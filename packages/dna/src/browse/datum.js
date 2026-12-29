@@ -13,6 +13,7 @@ import {
 	linkRole,
 	nameOf,
 	note,
+	ofViews,
 	quiet,
 	recording,
 	tag,
@@ -88,7 +89,7 @@ export async function open(screen) {
 			draw()
 		}
 		const about = asked(screen.settings)
-		await ask({ do: 'get', ids: [id], view }).then(take((answer) => ([datum] = answer.datums)))
+		await ask({ do: 'get', ids: [id], view, views_too: true }).then(take((answer) => ([datum] = answer.datums)))
 		if (!hasView || !screen.isCurrent()) return
 		await Promise.all([
 			ask({ do: 'state', thing: id, asked: about }).then(take((answer) => (states = answer.state))),
@@ -130,6 +131,7 @@ function head(screen, datum) {
 			connects(datum),
 			el('div', { class: 'links' }, 'Recorded by ', recording(by)),
 		),
+		ofViews(datum),
 		by &&
 			el(
 				'p',

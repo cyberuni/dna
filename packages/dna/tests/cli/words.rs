@@ -155,11 +155,11 @@ fn the_time_of_a_recording_is_called_recorded_at() {
     ada.done(&["set", "add", "Things", &ann]);
     let thread = ada.json(&["datum", "add", "Talk", "type=thread"])["datum"].clone();
     let thread = thread.as_str().unwrap();
-    ada.done(&["thread", "post", thread, "May I?", "--awaits", "Ada"]);
+    ada.post(thread, "May I?", json!({ "awaits": [ada.me] }));
     let request = json!({ "do": "recent", "most": 5 }).to_string();
     let copy = ada.place.folder.path().join("copy.dna");
     ada.done(&["store", "copy", copy.to_str().unwrap()]);
-    let typed: [&[&str]; 24] = [
+    let typed: [&[&str]; 22] = [
         &[],
         &["store"],
         &["store", "show"],
@@ -175,9 +175,7 @@ fn the_time_of_a_recording_is_called_recorded_at() {
         &["set"],
         &["set", "show", "Things"],
         &["set", "show", "Things", "--depth", "2"],
-        &["thread"],
-        &["thread", "list"],
-        &["thread", "read", thread],
+        &["set", "show", thread, "--history"],
         &["change", "recent"],
         &["change", "list"],
         &["inbox"],

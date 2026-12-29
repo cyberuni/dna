@@ -50,12 +50,12 @@ fn who_acts_is_named_without_regard_to_case_and_is_one_that_the_view_includes() 
     ada.done(&["alias", "add", &ada.me, "Boss", "--by", "ada"]);
     ada.done(&["datum", "add", "three", "--by", "bOSS"]);
     ada.refused(&["datum", "add", "x", "--by", "DNA:Type"], "not-a-person");
-    let out = ada.done(&["view", "change", "chat", "--include", "ADA2"]);
-    assert!(out.contains("new[1]: ADA2"), "{out}");
-    // It is there now, under any case, so no second one is made.
+    ada.take_in(&["ADA2"]);
+    // It is there now, under any case.
     ada.refused(&["view", "change", "chat", "--include", "ada2"], "already-there");
-    let out = ada.done(&["view", "change", "chat", "--include", "Bo", "--include", "BO"]);
-    assert!(out.contains("new[1]: Bo"), "{out}");
+    let bo = ada.add(&["Bo"]);
+    let told = ada.json(&["view", "change", "chat", "--include", "Bo", "--include", "BO"]);
+    assert_eq!(told["included"], json!([bo]), "{told}");
     let new = ada.json(&["view", "add", "third", "--by", "Cy", "--include", "cy"]);
     assert_eq!(new["new"].as_array().unwrap().len(), 1, "{new}");
 }
@@ -418,12 +418,12 @@ fn an_edit_and_a_withdrawal_name_the_field_that_differs_only_by_case() {
 #[test]
 fn a_new_view_is_set_up_by_the_datum_of_the_exact_name() {
     let ada = Ada::new();
-    let bob = ada.json(&["view", "change", "chat", "--include", "bob"])["new"][0].clone();
+    let bob = ada.take_in(&["bob"]).remove(0);
     let other = ada.add(&["Bob"]);
     let new = ada.json(&["view", "add", "one", "--by", "Bob", "--include", "Bob"]);
     assert_eq!(new["by"], *other, "{new}");
     let new = ada.json(&["view", "add", "two", "--by", "bob", "--include", "bob"]);
-    assert_eq!(new["by"], bob, "{new}");
+    assert_eq!(new["by"], *bob, "{new}");
     // One that matches only by case is taken.
     let new = ada.json(&["view", "add", "three", "--by", "BOB2", "--include", "Ada"]);
     assert_eq!(new["new"].as_array().unwrap().len(), 1, "{new}");

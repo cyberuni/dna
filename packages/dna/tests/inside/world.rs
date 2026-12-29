@@ -4,7 +4,7 @@ use crate::model::{self, Answers, At, Kind, Moment, Role};
 use dna::{
     ask::{
         inside::{about, is_in, is_seen, members_seen, Looked, Whole},
-        moment, AsOf, Inside, Reader, RecordedBy, Refusal, Settings, WorldTime,
+        is_view, moment, AsOf, Including, Inside, Reader, RecordedBy, Refusal, Settings, WorldTime,
     },
     capture::{Capture, CaptureRefusal, NewDatum, Ref, Written},
     datum::{vocabulary as v, Content, Datum, Id},
@@ -436,6 +436,28 @@ impl World {
                 assert_eq!(members, answers.members_shown(at, &seen), "K66, members: {whether}");
             }
             self.check_fast(moment, *view, &answers, &seen, context);
+        }
+    }
+
+    /// The views that include something are found from the thing on (views#R1310). They are those whose last word on it says
+    /// so, asked of each view.
+    pub fn check_including(&self, views: &[At], context: &str) {
+        let now = self.now();
+        let (moment, date) = (now, now.date);
+        for store in self.stores() {
+            let store: &Held = store;
+            let mut including = Including::new(store, date).unwrap();
+            for (at, id) in self.ids.iter().enumerate() {
+                let found = including.views_with(*id).unwrap();
+                for view in views {
+                    let view_id = self.ids[*view];
+                    if !is_view(store, view_id, Id::AFTER_ALL).unwrap() {
+                        continue;
+                    }
+                    let says = self.inside_of(store, *view, moment).last_word(*id).unwrap() == Some(true);
+                    assert_eq!(found.contains(&view_id), says, "R1310: {at} in {view}\n{context}");
+                }
+            }
         }
     }
 

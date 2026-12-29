@@ -2,13 +2,16 @@
 
 use super::{
     alias::tell_also_name_of,
-    facts::{command, with_by},
+    facts::{self, command, pair, with_by},
+    included::Placed,
+    links::{all_lead, meant, Meant, Reads},
     names::Names,
     new_datum::{differing_by_case, hinted, name_is_alias_of, New},
     run::{hides_members, tell_outside, Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
-    steps::written,
-    word_beside, Asked, Only, Part,
+    steps::{written, Word},
+    was_member::Before,
+    word_beside, Asked, Part,
 };
 use crate::service::for_a_reader;
 use clap::{Args, Subcommand};
@@ -32,23 +35,18 @@ pub struct Show {
     #[arg(long = "field")]
     fields: Vec<String>,
     /// Leave out each member that has a fact in this field, whatever its value: a field `done` with the value false
-    /// hides it too
-    #[arg(long = "without-field", value_name = "FIELD")]
+    /// hides it too. With `=<value>`, only those that have this value there
+    #[arg(long, value_name = "FIELD[=VALUE]")]
+    without: Vec<String>,
+    /// What `--without` was called in 0.1.0
+    #[arg(long = "without-field", hide = true)]
     without_fields: Vec<String>,
+    /// Show also what was on it before: since when, until when, and by whom
+    #[arg(long, conflicts_with_all = ["at", "recorded_by", "after", "from", "most", "depth"])]
+    history: bool,
     /// List the members of members too, down to this many levels, as an outline
     #[arg(long, conflicts_with_all = ["after", "from", "most"])]
     depth: Option<NonZeroUsize>,
-    #[command(flatten)]
-    only: Only,
-    #[command(flatten)]
-    part: Part,
-    #[command(flatten)]
-    pub asked: Asked,
-}
-
-#[derive(Args)]
-pub struct Read {
-    thread: String,
     /// Begin after this datum, such as the last message you read
     #[arg(long, value_name = "DATUM")]
     after: Option<String>,
@@ -92,6 +90,68 @@ pub struct Move {
     /// The view in use, by name or identity
     #[arg(long, env = "DNA_VIEW")]
     pub view: Option<String>,
+}
+
+impl Show {
+    pub fn understood(&self) -> Result<(), Stop> {
+        let is_json = |text: &&String| text.trim_start().starts_with('{');
+        if self.without.iter().any(|text| is_json(&text)) {
+            let why = "--without takes a field, or <field>=<value>. A condition as JSON goes into a request, such as \
+                       one that `do` sends";
+            return Err(Stop::NotUnderstood(why.into()));
+        }
+        if self.without_fields.is_empty() {
+            return Ok(());
+        }
+        let words = self.typed(&[&self.without[..], &self.without_fields].concat());
+        let refused = json!({ "cause": "not-understood", "message": "`--without-field` is now `--without`" });
+        Err(Stop::misread(
+            refused,
+            Told::Commands(vec![words], self.asked.view.clone()),
+        ))
+    }
+
+    /// This command with these in `--without`.
+    fn typed(&self, without: &[String]) -> Vec<Word> {
+        let mut words = [command(&["set", "show"]), facts::written(&[&self.set])].concat();
+        for (flag, all) in [("--field", &self.fields[..]), ("--without", without)] {
+            for one in all {
+                words.extend(command(&[flag, one]));
+            }
+        }
+        if let Some(depth) = self.depth {
+            words.extend(command(&["--depth", &depth.to_string()]));
+        }
+        if let Some(after) = &self.after {
+            words.extend(command(&["--after", after]));
+        }
+        words.extend(self.history.then(|| "--history".into()));
+        words.extend(self.part.words());
+        words.extend(self.asked.words());
+        words
+    }
+
+    /// What leaves a member out: a fact in this field, or one with this value there, read as `fact add` reads it.
+    fn condition(&self, names: &Names<'_>, text: &str) -> Result<Value, Stop> {
+        let (field, value) = match pair(text) {
+            Some((field, value)) => (field, Some(value)),
+            None => (text, None),
+        };
+        let field = names.field(field)?;
+        let mut connects = vec![json!({ "role": "field", "to": field })];
+        let mut content = None;
+        match value.map(|value| meant(names, Some(&field), value)).transpose()? {
+            Some(Ok(Meant::Links(to))) => connects.push(json!({ "role": "value", "to": to })),
+            Some(Ok(Meant::Holds(held))) => content = Some(held),
+            // It was looked at before.
+            Some(Err(_)) | None => {}
+        }
+        let mut condition = json!({ "role": "subject", "connects": connects });
+        if let Some(content) = content {
+            condition["content"] = content;
+        }
+        Ok(condition)
+    }
 }
 
 /// The place after the members that the set has now. `None` when the last one has no number, so that the new one comes
@@ -224,6 +284,7 @@ impl Add {
         }
         hinted(cli, &names, "name_is_alias_of", taken, &mut lead, &mut answer);
         hinted(cli, &names, "name_differs_by_case_from", like, &mut lead, &mut answer);
+        cli.tell_taken_out(&names, (&[&id, &set], &self.by), &mut lead, &mut answer, &mut steps);
         cli.captured(&answer, &lead, steps);
         Ok(())
     }
@@ -295,7 +356,7 @@ impl Move {
         }
         let capture =
             json!({ "do": "capture", "by": by, "datums": datums, "unless": unless, "view": names.view_if_any() });
-        let answer = names.ask(&capture).map_err(|stop| {
+        let mut answer = names.ask(&capture).map_err(|stop| {
             stop.map_refused(|refused| match refused["question"].as_u64() {
                 Some(0) if refused["cause"] == "already-there" => member_already(&names, &datum, &to, &self.by),
                 Some(_) if refused["cause"] == "already-there" => not_a_member(&datum, &from),
@@ -304,11 +365,12 @@ impl Move {
         })?;
         let mut steps = cli.out.steps();
         steps.offer(&["set", "show", &written(&names.said(&to))], Some(&view));
-        let lead = [
+        let mut lead = vec![
             ("datum", datum.clone().into()),
             ("withdrawn", old.into()),
             ("membership", answer["keys"]["place"].clone()),
         ];
+        cli.tell_taken_out(&names, (&[&datum, &to], &self.by), &mut lead, &mut answer, &mut steps);
         cli.captured(&answer, &lead, steps);
         Ok(())
     }
@@ -319,35 +381,52 @@ impl Show {
         let names = cli.asking(&self.asked);
         let asked = self.asked.resolved(&names)?;
         let set = names.datum(&self.set)?;
-        let instead = |stop| word_beside::again(stop, cli.out.words(), &["--field", "--without-field"], &names);
+        let instead = |stop| word_beside::again(stop, cli.out.words(), &["--field", "--without"], &names);
         let fields = names.fields(&self.fields).map_err(instead)?;
         let mut request = json!({
             "do": "members", "set": set, "fields": fields, "part": self.part.json(), "asked": asked,
+            "after": names.optional(self.after.as_ref())?,
         });
-        self.only.put(&mut request, &names, &cli.conditions)?;
-        for field in &self.without_fields {
-            let condition = json!({ "role": "subject", "connects": [{ "role": "field", "to": names.field(field).map_err(instead)? }] });
-            if let Value::Array(all) = &mut request["without"] {
-                all.push(condition);
-            }
+        // A field that is not there is told before what a value of it leads to.
+        for text in &self.without {
+            names
+                .field(pair(text).map_or(text.as_str(), |(field, _)| field))
+                .map_err(instead)?;
+        }
+        let with_values: Vec<String> = self
+            .without
+            .iter()
+            .filter(|text| pair(text).is_some())
+            .cloned()
+            .collect();
+        all_lead(
+            &names,
+            &with_values,
+            Reads::Asked,
+            "",
+            &|others| {
+                let mut others = others.iter();
+                let all = self.without.iter().map(|text| match pair(text) {
+                    Some(_) => others.next().unwrap_or(text).clone(),
+                    None => text.clone(),
+                });
+                self.typed(&all.collect::<Vec<_>>())
+            },
+            &|_| true,
+        )?;
+        let without = self
+            .without
+            .iter()
+            .map(|text| self.condition(&names, text).map_err(instead));
+        request["without"] = without.collect::<Result<Vec<_>, Stop>>()?.into();
+        if self.history {
+            let before = Before::of(cli, &names, &set, &asked)?;
+            return cli.answer_with(request, &names, Some(before));
         }
         match self.depth {
             Some(depth) => outline(cli, &names, &request, depth.get()),
-            None => cli.answer(request, &names, false),
+            None => cli.answer(request, &names),
         }
-    }
-}
-
-impl Read {
-    pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = cli.asking(&self.asked);
-        let asked = self.asked.resolved(&names)?;
-        let thread = names.datum(&self.thread)?;
-        let after = names.optional(self.after.as_ref())?;
-        let request = json!({
-            "do": "members", "set": thread, "part": self.part.json(), "after": after, "asked": asked,
-        });
-        cli.answer(request, &names, true)
     }
 }
 
@@ -441,6 +520,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
         }
         Value::Object(item)
     };
+    let placed = Placed::of(names, &root)?;
     if cli.out.is_json() {
         let members: Vec<_> = order
             .iter()
@@ -450,6 +530,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
         if !removed.is_empty() {
             answer["removed"] = removed.into();
         }
+        placed.put_json(&mut answer);
         cli.out.json(&answer);
         return Ok(());
     }
@@ -494,6 +575,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
     let mut may_go: Vec<&str> = vec!["marks", "content"];
     may_go.extend(labels.iter().map(String::as_str));
     let mut listing = Shown::new(cli.out.steps());
+    placed.put(&mut listing, asked["view"].as_str());
     listing.list(
         "members",
         shown::filled(shown::alike(items), &may_go),
@@ -518,14 +600,8 @@ impl SetDo {
     pub fn understood(&self) -> Result<(), Stop> {
         match self {
             SetDo::Add(add) => add.understood(),
-            _ => Ok(()),
-        }
-    }
-
-    pub fn conditions(&self) -> Option<&Only> {
-        match self {
-            SetDo::Show(show) => Some(&show.only),
-            _ => None,
+            SetDo::Show(show) => show.understood(),
+            SetDo::Move(_) => Ok(()),
         }
     }
 

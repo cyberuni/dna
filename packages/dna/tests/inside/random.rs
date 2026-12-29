@@ -592,6 +592,7 @@ fn check_world(seed: u64, store: Box<dyn Store>, met: &mut Met) {
     for moment in asked {
         maker.world.check(moment, &maker.views, &context);
     }
+    maker.world.check_including(&maker.views, &context);
     met.compared += maker.world.compared.get();
     met.note(&kinds(&maker, asked[4]));
 }

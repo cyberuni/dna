@@ -658,9 +658,11 @@ fn what_is_left(store: &dyn Store, settings: &Settings, thing: Id, cast: &Cast) 
                 others: others.clone(),
                 step: None,
                 author: None,
+                content: None,
             }],
             which: None,
             merged_too: false,
+            ended_too: false,
             after: None,
         };
         let Ok(asked) = Reader::new(store, settings).unwrap().only(only) else {

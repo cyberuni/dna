@@ -1,20 +1,22 @@
 //! What a view includes: found by name (store#R31), changed (store#R30), and shown (store#R33).
 
 use super::{
-    held_or_named,
+    do_not_exist, held_or_named,
     names::Names,
     request::{AskedChange, AskedView, AskedViews},
     shape, to_meaning, Answer, Failure,
 };
 use crate::{
-    ask::{moment, said_by_view, words::caseless, Reader, Refusal, Settings, Toward, Words},
+    ask::{moment, said_by_view, words::caseless, Including, Reader, Refusal, Settings, Toward, Turn, Words},
     capture::{
-        is_removed_view, views_there, Capture, CaptureRefusal, ChangeView, NewDatum, NewView, Ref, Who, Written,
+        is_removed_view, views_there, Capture, CaptureRefusal, ChangeRefusal, ChangeView, NewDatum, NewView, Ref, Who,
+        Written,
     },
     datum::{vocabulary as v, Content, Id},
     store::Store,
 };
 use serde_json::{json, Map, Value};
+use std::collections::HashSet;
 
 fn in_order(all: impl IntoIterator<Item = Id>) -> Vec<Id> {
     let mut all: Vec<Id> = all.into_iter().collect();
@@ -170,28 +172,39 @@ impl<'a> Looking<'a> {
         Ok(Who::Named(text.into()))
     }
 
-    /// What is to be included. New ones whose names differ only by case are one, where case is not regarded.
-    fn all(&self, texts: &[String]) -> Result<Vec<Who>, Failure> {
-        let mut new: Vec<&String> = vec![];
+    /// What is to be included or taken out, and each text that leads to nothing. None of them makes a datum, but the text of
+    /// the new author of a view is that author (reach#R1316). The name of a removed view is refused, because that view can
+    /// come back (commands#R1242).
+    fn all(&self, texts: &[String], by: Option<&Who>, missing: &mut Vec<String>) -> Result<Vec<Who>, Failure> {
         let mut all = vec![];
         for text in texts {
-            if let Some(id) = self.find_with_views(text)? {
-                all.push(Who::Held(id));
-                continue;
-            }
-            let is_it = |one: &&&String| **one == text || self.any_case && caseless(one) == caseless(text);
-            let name = match new.iter().find(is_it) {
-                Some(first) => *first,
-                None => {
-                    Failure::unless_free(text)?;
-                    new.push(text);
-                    text
-                }
+            let is_author = |by: &&Who| match by {
+                Who::Named(name) => name == text || self.any_case && caseless(name) == caseless(text),
+                Who::Held(_) => false,
             };
-            all.push(Who::Named(name.clone()));
+            match self.find_with_views(text)? {
+                Some(id) if id.is_vocabulary() || self.store.find(id)?.is_some() => all.push(Who::Held(id)),
+                Some(_) => missing.push(text.clone()),
+                None => match by.filter(is_author) {
+                    Some(by) => all.push(by.clone()),
+                    None => {
+                        if self.store.view_called(text)?.is_some() {
+                            self.names.view_to_record_in(Some(text))?;
+                        }
+                        Failure::unless_free(text)?;
+                        missing.push(text.clone());
+                    }
+                },
+            }
         }
         Ok(all)
     }
+}
+
+/// Each text once, in the order in which it came.
+fn once(texts: Vec<String>) -> Vec<String> {
+    let mut seen = HashSet::new();
+    texts.into_iter().filter(|text| seen.insert(text.clone())).collect()
 }
 
 /// The things that have no name, and whose own content is this text (store#R31).
@@ -237,6 +250,18 @@ pub(super) fn things_saying(
 /// How many datums a refusal tells of.
 const MOST_TOLD: usize = 5;
 
+/// Refuses to include a view that was removed, by its identity as by its name (store#R32, reach#R1242).
+fn no_removed_view(store: &dyn Store, include: &[Who]) -> Result<(), Failure> {
+    for who in include {
+        if let Who::Held(id) = who {
+            if crate::capture::is_view(store, *id)? && is_removed_view(store, *id)? {
+                return Err(Names::of(store)?.removed_view(*id, None));
+            }
+        }
+    }
+    Ok(())
+}
+
 /// A new view, with each person that a name stands for.
 pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<Vec<Capture>, Failure> {
     if asked.name.trim().is_empty() {
@@ -250,10 +275,12 @@ pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<Vec
     let names = Names::of(store)?;
     names.view_to_record_in(asked.view.as_deref())?;
     let looking = Looking::of(store, None, asked.any_case, now)?;
+    let by = asked.by.as_ref().map(|text| looking.who(text)).transpose()?;
+    let mut missing = vec![];
     let mut new = NewView {
         name: asked.name.clone(),
-        by: asked.by.as_ref().map(|text| looking.who(text)).transpose()?,
-        include: looking.all(&asked.include)?,
+        include: looking.all(&asked.include, by.as_ref(), &mut missing)?,
+        by,
         ..Default::default()
     };
     for (field, rule) in &asked.reads {
@@ -265,7 +292,12 @@ pub fn to_new_view(store: &dyn Store, asked: &AskedView, now: i64) -> Result<Vec
     let may_drop = asked.may_drop.iter().map(|field| names.id(field));
     new.may_drop = may_drop.collect::<Result<_, _>>()?;
     let part_of = names.view_to_record_in(asked.part_of.as_deref())?;
-    let new = new.capture(store).map_err(|refusal| name_taken(store, refusal))?;
+    let new = no_removed_view(store, &new.include)
+        .and_then(|()| new.capture(store).map_err(|refusal| name_taken(store, refusal)));
+    if !missing.is_empty() {
+        return Err(Failure::missing(once(missing), new.is_ok()));
+    }
+    let new = new?;
     let beside = beside_new_view(store, asked, &new, part_of)?;
     Ok([vec![new], beside].concat())
 }
@@ -335,6 +367,18 @@ pub fn new_ones(written: &Written, capture: &Capture) -> Vec<Id> {
         .collect()
 }
 
+/// Whether a text that names no view leads to something else (reach#R881).
+pub fn is_something_else(store: &dyn Store, text: &str) -> Result<bool, Failure> {
+    let now = store.last()?.map_or(0, |last| last.at);
+    let looking = Looking::of(store, None, true, now)?;
+    let is_a_view = |id: Id| crate::capture::is_view(store, id);
+    Ok(match looking.find(text) {
+        Ok(Some(id)) => (id.is_vocabulary() || store.find(id)?.is_some()) && !is_a_view(id)?,
+        Ok(None) => false,
+        Err(refused) => refused.cause == "several-named",
+    })
+}
+
 /// Includes and takes out, all or nothing. One request that changes the store is done after the other, so nothing comes
 /// between looking and capturing.
 pub fn change_view(store: &mut dyn Store, asked: &AskedChange, now: i64) -> Answer {
@@ -342,38 +386,64 @@ pub fn change_view(store: &mut dyn Store, asked: &AskedChange, now: i64) -> Answ
         let store = &*store;
         let view = Names::of(store)?.view(Some(&asked.view))?.ok_or(Refusal::NoView)?;
         let looking = Looking::of(store, Some(view), asked.any_case, now)?;
-        let there = |found: Option<Id>, text: &String| {
-            found.ok_or_else(|| Failure::new("not-found", format!("nothing has the name {text:?}")))
-        };
         let by = asked.by.as_ref().ok_or_else(Failure::no_author)?;
-        let exclude = asked
-            .exclude
-            .iter()
-            .map(|text| there(looking.find_with_views(text)?, text));
+        let by = looking.find(by)?;
+        let by =
+            by.ok_or_else(|| Failure::new("not-found", do_not_exist(&asked.by.iter().cloned().collect::<Vec<_>>())))?;
+        let mut missing = vec![];
+        let mut held = |texts: &[String]| -> Result<Vec<Id>, Failure> {
+            let all = looking.all(texts, None, &mut missing)?;
+            let held = all.into_iter().filter_map(|who| match who {
+                Who::Held(id) => Some(id),
+                Who::Named(_) => None,
+            });
+            Ok(held.collect())
+        };
         let change = ChangeView {
             view,
-            by: there(looking.find(by)?, by)?,
-            include: looking.all(&asked.include)?,
-            exclude: exclude.collect::<Result<_, _>>()?,
+            by,
+            include: held(&asked.include)?,
+            exclude: held(&asked.exclude)?,
         };
-        let changing = change.capture(store)?;
+        let include: Vec<Who> = change.include.iter().copied().map(Who::Held).collect();
+        let is_there = no_removed_view(store, &include);
+        if !missing.is_empty() {
+            let is_done = is_there.is_ok() && change.capture(store).is_ok();
+            return Err(Failure::missing(once(missing), is_done));
+        }
+        is_there?;
+        let changing = change.capture(store).map_err(|refusal| match &refusal {
+            // It is told as it was named (reach#R881).
+            ChangeRefusal::NotInside(id) => {
+                let at = change.exclude.iter().position(|one| one == id);
+                let text = at.map_or("", |at| &asked.exclude[at]);
+                let of = looking.names.said(view).ok().flatten();
+                let of = of.unwrap_or_else(|| looking.names.text(view));
+                Failure::new("not-in-view", format!("{text:?} does not exist in {of}"))
+            }
+            _ => refusal.into(),
+        })?;
         (view, change.exclude, changing)
     };
     let written = store.capture(&changing.capture, now)?;
     let store = &*store;
     let names = Names::of(store)?;
-    let ids = written.ids();
-    let new: Vec<Id> = changing.new.iter().map(|at| ids[*at]).collect();
     let mut excluded = exclude;
     excluded.sort_unstable();
     excluded.dedup();
     let reader = Reader::new(store, &Settings::of(view, now))?;
+    let includes = included(&reader)?;
+    let about = Including::new(store, now)?;
+    let mut kinds = Map::new();
+    for id in [&changing.included, &excluded, &includes].into_iter().flatten() {
+        kinds.insert(names.text(*id), about.kind(*id)?.text().into());
+    }
     let told = json!({
         "view": names.text(view),
-        "included": names.texts(&[changing.held, new.clone()].concat()),
-        "new": names.texts(&new),
+        "included": names.texts(&changing.included),
         "excluded": names.texts(&excluded),
-        "includes": names.texts(&included(&reader)?),
+        "includes": names.texts(&includes),
+        "kinds": kinds,
         "point": names.text(written.recording.id),
         "at": moment::format(written.recording.at),
     });
@@ -387,10 +457,77 @@ fn included(reader: &Whole<'_>) -> Result<Vec<Id>, Failure> {
     Ok(words.filter(|(_, includes)| *includes).map(|(id, _)| id).collect())
 }
 
+/// The views that were not removed, and which of them include something (views#R1310).
+pub struct AboutViews<'s> {
+    /// In the order in which they were set up.
+    there: Vec<Id>,
+    including: Including<'s, dyn Store + 's>,
+}
+
+impl<'s> AboutViews<'s> {
+    pub fn of(store: &'s dyn Store, now: i64) -> Result<Self, Failure> {
+        Ok(AboutViews {
+            there: views_there(store)?,
+            including: Including::new(store, now)?,
+        })
+    }
+
+    /// Each view that includes this by its last word, in the order in which they were set up.
+    /// What it is to a view that includes it (reach#R1180).
+    pub fn kind(&mut self, id: Id) -> Result<&'static str, Failure> {
+        Ok(self.including.kind(id)?.text())
+    }
+
+    pub fn including(&mut self, id: Id) -> Result<Vec<Id>, Failure> {
+        let with = self.including.views_with(id)?;
+        Ok(self.there.iter().filter(|view| with.contains(view)).copied().collect())
+    }
+
+    /// Whether this is the view that always stays (capture#R1141), or the one of erasures.
+    fn is_built_in(&self, id: Id) -> bool {
+        id == v::ERASURES || self.there.first() == Some(&id)
+    }
+}
+
+/// That the view of the question takes this out by its last word, who said so, and when (views#R1312).
+pub fn put_taken_out(
+    store: &dyn Store,
+    names: &Names<'_>,
+    reader: &Whole<'_>,
+    id: Id,
+    now: i64,
+    shown: &mut Value,
+) -> Result<(), Failure> {
+    let Some(inside) = reader.sees()? else { return Ok(()) };
+    let (Some(view), Some(false)) = (reader.view(), inside.last_word(id)?) else {
+        return Ok(());
+    };
+    let is_same = |one: Id| Ok::<_, Failure>(one == id || inside.are_one(one, id)?);
+    for one in said_by_view(store, view, now)? {
+        if !one.includes && one.until.is_none() && is_same(one.datum)? {
+            shown["excluded_at"] = moment::format(one.since.at).into();
+            shown["excluded_by"] = author_of(store, names, one.since)?;
+        }
+    }
+    Ok(())
+}
+
+/// Who recorded what began or ended a time in which a view said something. Nobody did when it ran out by itself.
+fn author_of(store: &dyn Store, names: &Names<'_>, turn: Turn) -> Answer {
+    let Some(recording) = turn.by else {
+        return Ok(Value::Null);
+    };
+    let found = store
+        .recording(recording)?
+        .ok_or_else(|| Failure::not_held(recording))?;
+    Ok(names.text(found.by).into())
+}
+
 /// The views that were not removed, each with what it includes. Only those that it gives are read.
 pub fn all_views(store: &dyn Store, names: &Names<'_>, asked: &AskedViews, now: i64) -> Answer {
     let mut found = vec![];
-    let mut there = views_there(store)?;
+    let mut about = AboutViews::of(store, now)?;
+    let mut there = about.there.clone();
     let count = there.len();
     let mut told = json!({});
     if asked.newest_first {
@@ -400,11 +537,26 @@ pub fn all_views(store: &dyn Store, names: &Names<'_>, asked: &AskedViews, now: 
         told["count"] = count.into();
         there.truncate(most.get());
     }
+    if asked.built_in_too && count > 0 {
+        there.push(v::ERASURES);
+    }
     for id in there {
         let reader = Reader::new(store, &Settings::of(id, now))?;
         let includes = names.texts(&included(&reader)?);
-        let named = names.with_names(json!({ "includes": includes }), Some(&reader), false)?;
-        let mut view = json!({ "id": names.text(id), "name": names.said(id)?, "includes": includes });
+        let within = names.texts(&about.including(id)?);
+        let mentioned = json!({ "includes": includes, "included_in": within });
+        let named = names.with_names(mentioned, Some(&reader), false)?;
+        let name = match id {
+            v::ERASURES => Some(names.text(id)),
+            _ => names.said(id)?,
+        };
+        let mut view = json!({
+            "id": names.text(id),
+            "name": name,
+            "built_in": about.is_built_in(id),
+            "included_in": within,
+            "includes": includes,
+        });
         // Views can differ about who is removed and how somebody is called, so each says it for itself.
         for part in ["names", "removed"] {
             if named[part].as_object().is_some_and(|all| !all.is_empty()) {
@@ -422,23 +574,25 @@ pub fn one_view(store: &dyn Store, names: &Names<'_>, view: &str, now: i64) -> A
     let id = names.view(Some(view))?.ok_or(Refusal::NoView)?;
     let reader = Reader::new(store, &Settings::of(id, now))?;
     let schema = reader.schema();
-    let recorded = |recording: Id| -> Result<(String, String), Failure> {
-        let found = store
-            .recording(recording)?
-            .ok_or_else(|| Failure::not_held(recording))?;
-        Ok((moment::format(found.at), names.text(found.by)))
-    };
+    let mut about = AboutViews::of(store, now)?;
+    let recorded = |turn: Turn| Ok::<_, Failure>((moment::format(turn.at), author_of(store, names, turn)?));
     let (mut includes, mut excludes, mut before) = (vec![], vec![], vec![]);
     for one in said_by_view(store, id, now)? {
         let (since, by) = recorded(one.since)?;
-        let mut row = json!({ "datum": names.text(one.datum), "since": since, "by": by });
+        let kind = about.including.kind(one.datum)?.text();
+        let mut row = json!({ "datum": names.text(one.datum), "kind": kind, "since": since, "by": by });
+        if let Some(ends) = one.ends {
+            row["until"] = moment::format(ends).into();
+        }
         match one.until {
             None if one.includes => includes.push(row),
             None => excludes.push(row),
             Some(until) => {
                 let (until, by) = recorded(until)?;
                 row["until"] = until.into();
-                row["ended_by"] = by.into();
+                if !by.is_null() {
+                    row["ended_by"] = by;
+                }
                 row["was"] = if one.includes { "included" } else { "excluded" }.into();
                 before.push(row);
             }
@@ -451,7 +605,8 @@ pub fn one_view(store: &dyn Store, names: &Names<'_>, view: &str, now: i64) -> A
     let told = json!({
         "view": names.text(id),
         "name": names.said(id)?,
-        "built_in": id == v::ERASURES,
+        "built_in": about.is_built_in(id),
+        "included_in": names.texts(&about.including(id)?),
         "recording": store.recording(id)?.map(|by| shape::recording(names, &by)),
         "includes": includes,
         "excludes": excludes,

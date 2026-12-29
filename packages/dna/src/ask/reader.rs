@@ -398,6 +398,11 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         self.seeing.is_for_history.set(true);
     }
 
+    /// The view of the question, unless it asks the whole store.
+    pub fn view(&self) -> Option<Id> {
+        self.seeing.view
+    }
+
     /// The view, as this question sees it. `None` when it asks the whole store.
     pub fn sees(&self) -> Result<Option<&Inside<'n, N>>, Refusal> {
         let Some(view) = self.seeing.view else { return Ok(None) };

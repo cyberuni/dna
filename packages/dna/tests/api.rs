@@ -551,15 +551,14 @@ fn a_question_with_no_number_has_a_stated_one() {
 
 /// A store with a message in a thread, whose words were corrected once, and what others attached to it.
 fn a_message(store: &mut Memory) -> (Value, Value, Value) {
-    let new_view = json!({ "do": "new-view", "name": "chat", "by": "me", "include": ["me", "other"] });
+    let new_view = json!({ "do": "new-view", "name": "chat", "by": "me", "include": ["me"] });
     let me = ok(store, new_view)["by"].clone();
-    let includes = ok(store, json!({ "do": "views" }))["views"][0]["includes"].clone();
     let thread = ok(
         store,
-        json!({ "do": "capture", "by": me, "datums": [{ "content": "launch" }] }),
+        json!({ "do": "capture", "by": me, "datums": [{ "content": "launch" }, { "content": "other" }] }),
     );
     let post = json!({ "do": "post", "thread": thread["ids"][0], "by": me, "text": "the key is 1234" });
-    (me, includes[1].clone(), ok(store, post)["message"].clone())
+    (me, thread["ids"][1].clone(), ok(store, post)["message"].clone())
 }
 
 fn the_text(store: &mut Memory, message: &Value) -> Value {
@@ -1412,7 +1411,7 @@ fn a_word_of_dna_is_never_a_person() {
     ok(store, json!({ "do": "capture", "by": me, "datums": wait }));
     ok(
         store,
-        json!({ "do": "new-view", "name": "third", "by": "mentioned", "include": ["Awaits"] }),
+        json!({ "do": "new-view", "name": "third", "by": "mentioned", "include": ["mentioned"] }),
     );
 }
 
@@ -1869,16 +1868,14 @@ fn a_replacement_tells_what_it_takes_over() {
 #[test]
 fn an_edit_leaves_a_value_beside_it_that_was_corrected() {
     let store = &mut Memory::default();
-    let everybody = json!(["Ann", "Bob", "Cleo"]);
     let made = ok(
         store,
-        json!({ "do": "new-view", "name": "work", "by": "Ann", "include": everybody }),
+        json!({ "do": "new-view", "name": "work", "by": "Ann", "include": ["Ann"] }),
     );
     let ann = made["by"].clone();
-    let views = ok(store, json!({ "do": "views" }));
-    let people: Vec<Value> = views["views"][0]["includes"].as_array().unwrap().clone();
-    let others: Vec<&Value> = people.iter().filter(|one| **one != ann).collect();
-    let (bob, cleo) = (others[0], others[1]);
+    let others = json!([{ "content": "Bob" }, { "content": "Cleo" }]);
+    let others = ok(store, json!({ "do": "capture", "by": ann, "datums": others }))["ids"].clone();
+    let (bob, cleo) = (&others[0], &others[1]);
     let named = ok(
         store,
         json!({ "do": "capture", "by": ann, "datums": [{ "key": "dan", "content": "Dan" }, { "key": "job", "content": "job" }] }),
@@ -2200,6 +2197,6 @@ fn a_request_gives_no_name_in_the_form_of_a_name_of_dna() {
     assert_eq!(Network::last(store).unwrap(), before, "nothing was recorded");
     ok(
         store,
-        json!({ "do": "new-view", "name": "DNA: The Secret of Life", "by": me, "include": ["dna_notes"] }),
+        json!({ "do": "new-view", "name": "DNA: The Secret of Life", "by": me, "include": [me] }),
     );
 }

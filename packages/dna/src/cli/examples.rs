@@ -15,14 +15,14 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "view add",
         &[
             "dna view add notebook --by <you>",
-            "dna view add team --include <you> --include helper --by <you>",
+            "dna view add team --include <you> --include <datum> --by <you>",
         ],
     ),
     (
         "view change",
         &[
-            "dna view change <view> --include helper --by <you>",
-            "dna view change <view> --include Cy --exclude helper --by <you>",
+            "dna view change <view> --include <datum> --by <you>",
+            "dna view change <view> --include <datum> --exclude <datum> --by <you>",
         ],
     ),
     ("view remove", &["dna view remove <view> --by <you>"]),
@@ -83,7 +83,7 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "set show",
         &[
             "dna set show list:groceries --view <view>",
-            "dna set show list:groceries --without-field done --view <view>",
+            "dna set show list:groceries --without done --view <view>",
             "dna set show <set> --depth 3 --view <view>",
         ],
     ),
@@ -136,19 +136,6 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         ],
     ),
     ("inbox", &["dna inbox --by <you> --view <view>"]),
-    ("thread", &["dna thread --view <view>"]),
-    ("thread list", &["dna thread list --view <view>"]),
-    (
-        "thread read",
-        &["dna thread read <thread> --part last --most 20 --view <view>"],
-    ),
-    (
-        "thread post",
-        &[
-            "dna thread post <thread> 'Shall we ship?' --awaits <person> --by <you> --view <view>",
-            "dna thread post <thread> 'Yes' --answers <message> --by <you> --view <view>",
-        ],
-    ),
     ("change", &["dna change recent"]),
     (
         "change list",

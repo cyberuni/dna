@@ -7,6 +7,7 @@ metadata:
   ail.imports.ask: ../ask/README.md
   ail.imports.copy: ../copy/README.md
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
+  ail.imports.views: ../reach/views/README.md
 ---
 
 # Capture
@@ -269,8 +270,8 @@ flowchart TD
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1139** (assumed) The checks of a request to remove and the capture are one step, so of two such requests for one datum at once, one is refused (E912).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
-- **R1140** (approved) The view `main`, which began the store, is never removed or erased (forget#R1166). Whatever would do so is refused, whoever asks and in whatever way, and nothing is recorded (E913).
-  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D162 -->
+- **R1140** (approved) The view that began the store, `general` in a new one (views#R1177), is never removed or erased (forget#R1166). Whatever would do so is refused, whoever asks and in whatever way, and nothing is recorded (E913).
+  <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D162, D265} -->
 - **R1141** (assumed) What R1140 keeps is the view itself, known by its identity: the one that was set up first in the store, whatever it is called. In a store whose first view an earlier DNA let somebody remove, it is the one that was set up first of those that are not removed (ask#R1147). A request to remove is refused, and so is any capture when it names that view as removed, or when it removes, withdraws, or corrects a removal without which that view would be removed, whatever the correction says. The refusal has a cause of its own. It names the view, whatever it is called, and says that it is a built-in view and cannot be removed, or, when it was to be erased (forget#R1166), that it cannot be erased (E913, E925).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D162, D222} -->
 

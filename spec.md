@@ -311,7 +311,7 @@ datum that stands for both.
 | Sets and scope | member, set, claimed_in |
 | Identity | alias, duplicate, of |
 | Reading | reads, by_rule, includes, excludes |
-| Schema | view, edits_as, may_drop, may_erase |
+| Schema | view, edits_as, may_drop |
 | Other stores | observed, version, seen_at |
 | Forgetting | erased, dropped |
 | Copies | copied |
@@ -320,6 +320,8 @@ datum that stands for both.
 | Common fields | name, text |
 | Attention | awaits, read_to, dealt_with |
 | Reference | mentions |
+
+An older store can hold one more word of a schema, may_erase. It has no effect any more, and nothing new is recorded with it.
 
 As a datum or a field, each word has a name that begins with the prefix of the store that it is in, `dna:` or
 `dna_log:`, such as `dna:from` and `dna_log:erasures`. So it never meets a name that a person gave.

@@ -21,15 +21,6 @@ pub struct WordBeside {
     only_held: bool,
 }
 
-/// What a value is typed for.
-#[derive(Clone, Copy, PartialEq)]
-pub enum For {
-    /// The command adds or changes a value, by this verb.
-    Value(&'static str),
-    /// The command takes a value away.
-    Removal,
-}
-
 impl WordBeside {
     /// None for one that is told only where a fact is in the field of the word.
     pub fn of(text: &str, value: Option<&str>) -> Option<Self> {
@@ -50,13 +41,18 @@ impl WordBeside {
 
     /// The same for a text that is typed for a thing.
     pub fn of_thing(text: &str, names: &Names<'_>, thing: impl FnOnce() -> Option<String>) -> Option<Self> {
-        Self::of_any(text, None).filter(|one| !one.only_held || one.is_of(names, thing().as_deref()))
+        Self::of_any(text, None).filter(|one| one.is_of(names, thing().as_deref()))
     }
 
-    /// Whether anything is said of it for this thing (reach#R1281).
+    /// Whether anything is said and offered of it for this thing, by what the thing holds now (reach#R1281). A command asks
+    /// before it records. A field of the person that holds a value is one like any other.
     pub fn is_of(&self, names: &Names<'_>, thing: Option<&str>) -> bool {
-        let has_one = |thing| facts::holding(names, thing, self.word).is_ok_and(|held| !held.is_empty());
-        !self.only_held || thing.is_some_and(has_one)
+        let holds = |field: &str| {
+            let held = thing.map(|thing| facts::holding(names, thing, field));
+            held.is_some_and(|held| held.is_ok_and(|held| !held.is_empty()))
+        };
+        let of_person = names.field_if_any(&self.text).ok().flatten();
+        !of_person.is_some_and(|field| holds(&field)) && (!self.only_held || holds(self.word))
     }
 
     /// Whether it is told only where a fact is in the field of the word.
@@ -64,12 +60,12 @@ impl WordBeside {
         self.only_held
     }
 
-    /// Those of some `field=value`, each text once.
-    pub fn all_of(pairs: &[String]) -> Vec<Self> {
+    /// Those of some `field=value` for a thing, each text once.
+    pub fn all_of(pairs: &[String], names: &Names<'_>, thing: impl Fn() -> Option<String>) -> Vec<Self> {
         let mut found: Vec<Self> = vec![];
         for (text, value) in pairs.iter().filter_map(|word| pair(word)) {
             if let Some(one) = WordBeside::of_any(text, Some(value)) {
-                if !found.iter().any(|known| known.text == one.text) {
+                if !found.iter().any(|known| known.text == one.text) && one.is_of(names, thing().as_deref()) {
                     found.push(one);
                 }
             }
@@ -114,20 +110,24 @@ impl WordBeside {
         ))
     }
 
-    /// The command that puts the value where it was meant, or shows what is there. `ends` adds the options that were typed.
-    pub fn instead(
+    /// The command that shows what is in the field of the word.
+    pub fn shows(&self, thing: &str) -> Vec<Word> {
+        [command(&["fact", "show"]), written(&[thing, self.word])].concat()
+    }
+
+    /// The command that puts a value that was added where it was meant, or shows what is there. `ends` adds the options that
+    /// were typed.
+    fn instead(
         &self,
         names: &Names<'_>,
         thing: &str,
-        what: For,
         ends: &dyn Fn(Vec<Word>) -> Vec<Word>,
     ) -> Result<Vec<Word>, Stop> {
-        let shows = || [command(&["fact", "show"]), written(&[thing, self.word])].concat();
-        let (For::Value(verb), Some(value), true) = (what, &self.value, self.word != TYPE) else {
-            return Ok(shows());
+        let (Some(value), true) = (&self.value, self.word != TYPE) else {
+            return Ok(self.shows(thing));
         };
-        let verb = match offers::verb_for(names, thing, (Some(self.word), true), verb)? {
-            "show" => return Ok(shows()),
+        let verb = match offers::verb_for(names, thing, (Some(self.word), true), "change")? {
+            "show" => return Ok(self.shows(thing)),
             verb => verb,
         };
         let word = format!("{}={value}", self.word);
@@ -135,31 +135,23 @@ impl WordBeside {
     }
 }
 
-/// What is said of all of them, and what is offered.
+/// What is said of all of them once their values were added, and what is offered.
 pub fn told(
     all: &[WordBeside],
     names: &Names<'_>,
     thing: &str,
-    what: For,
     ends: &dyn Fn(Vec<Word>) -> Vec<Word>,
 ) -> Result<(Vec<String>, Vec<Vec<Word>>), Stop> {
-    let all: Vec<&WordBeside> = all.iter().filter(|one| one.is_of(names, Some(thing))).collect();
-    let notes = all
-        .iter()
-        .map(|one| one.note(names, Some(thing)))
-        .collect::<Result<_, _>>()?;
-    let offered = all
-        .iter()
-        .map(|one| one.instead(names, thing, what, ends))
-        .collect::<Result<_, _>>()?;
-    Ok((notes, offered))
+    let notes = all.iter().map(|one| one.note(names, Some(thing)));
+    let offered = all.iter().map(|one| one.instead(names, thing, ends));
+    Ok((notes.collect::<Result<_, _>>()?, offered.collect::<Result<_, _>>()?))
 }
 
 /// A refusal that says it too, unless it does already.
 pub fn refused(all: &[WordBeside], names: &Names<'_>, thing: Option<&str>, stop: Stop) -> Stop {
     let say = |mut refused: Value| {
         let mut message = refused["message"].as_str().unwrap_or_default().to_owned();
-        let is_said = |one: &&WordBeside, message: &str| !message.contains(one.word) && one.is_of(names, thing);
+        let is_said = |one: &&WordBeside, message: &str| !message.contains(one.word);
         for one in all.iter().filter(|one| is_said(one, &message)).collect::<Vec<_>>() {
             // What the thing is called is only a help. The refusal stands without it.
             let note = one.note(names, thing).or_else(|_| one.note(names, None));
@@ -218,9 +210,14 @@ pub fn again(stop: Stop, typed: &[String], options: &[&str], names: &Names<'_>) 
                 continue;
             }
         };
-        let with = WordBeside::of(text, None).map(|one| one.word);
+        let (field, value) = pair(text).map_or((text, None), |(field, value)| (field, Some(value)));
+        let with = WordBeside::of(field, None).map(|one| one.word);
         is_other |= with.is_some();
-        words.push(format!("{before}{}", with.unwrap_or(text)));
+        words.push(match (with, value) {
+            (Some(word), Some(value)) => format!("{before}{word}={value}"),
+            (Some(word), None) => format!("{before}{word}"),
+            (None, _) => word.clone(),
+        });
     }
     match stop {
         Stop::Refused(refused) | Stop::Offered(refused, _) if is_other => {

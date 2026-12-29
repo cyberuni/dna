@@ -471,8 +471,7 @@ and not answered are one kind of question, and a caller had to read everything t
 conditions that each say what must not be attached, in the words of `connecting`. A condition may look one step away, because "who still waits
 for me" is a fact about a message, and the answer is attached to the message. As a recording is a datum too, "not said by me" is a
 condition like any other. Beginning after a datum is what a reading position needs. Alternatives: a state "unread" kept by DNA, rejected because
-what counts as read or dealt with is the application's; and a query language, rejected because these two additions cover every case that
-the trial found.
+what counts as read or dealt with is the application's. How questions are put together is decided in D304.
 
 **D88. DNA can check a store (G5).** Agent, on 2026-12-22. A check reads the whole file and says whether its parts agree and whether everything
 that is connected is held. It changes nothing: repairing would mean guessing. The file holds no checksums, so content that turned into other
@@ -1772,6 +1771,16 @@ It is decided, and not built. Left to the build, for the agent to settle: how th
 Not decided here: whether an old name leads to a thing that was renamed ([dna#226](https://github.com/cyberuni/dna/issues/226)), and which name is shown where somebody gave two people one identity ([dna#170](https://github.com/cyberuni/dna/issues/170)).
 Alternative: the request only, which few would find.
 What would change it: people who merge in the wrong direction often.
+
+**D304. Questions are put together from parts in the request, and `/dna` turns plain words into them.** Owner, on 2026-12-29, after a study of 100 everyday questions ([dna#244](https://github.com/cyberuni/dna/pull/244)). It found that no answer of DNA can be a part of the next question. The agent proposed a small language for questions in `dna datum search`. The owner answered: "I think that query language is a good idea, but it should go to the skill (`/dna`) where the agent will be able to help. The CLI should remain creating commands for building blocks." The agent then sketched commands that pass a question on through a pipe. The owner said: "The pipe idea is interesting, not sure if it is possible yet. Another thing is we can do that through the raw request. Or in better words, improve the raw request to support compositions."
+
+- The request comes first, because commands, MCP, programs, and the skill can all stand on it.
+- The CLI gets no language for questions. It has commands for the parts.
+- Open: which parts there are, how a question gets a name, which commands there are, and pipes. The owner sees a design before it is built ([dna#245](https://github.com/cyberuni/dna/issues/245)).
+
+It takes the place of what D87 said against composing, whose trial was of cynapse only.
+Alternatives: commands that only print, named after union, intersection, and difference, which answered 1 of 10 questions in the study in one go; or more flat conditions in a search, which answered 5.
+What would change it: a design that stays slow on a large store, or that people and agents get wrong more often than several plain requests.
 
 ## Known tensions
 

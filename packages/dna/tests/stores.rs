@@ -1164,6 +1164,52 @@ proptest! {
     }
 }
 
+/// copy#R725: a random case. An answer to something that also withdraws and has no text is no note, and it is erased. Nothing
+/// is damaged by that, so the check finds nothing.
+#[test]
+fn an_erased_answer_without_a_text_leaves_the_store_whole() {
+    let steps = [
+        Step::Derive {
+            by: 0,
+            from: vec![0],
+            about: None,
+            scope: false,
+            seen: None,
+        },
+        Step::Read {
+            by: 0,
+            thing: 0,
+            part: None,
+            start: None,
+            scope: false,
+            seen: None,
+        },
+        Step::Note {
+            by: 1,
+            links: vec![(12, 2), (25, 1)],
+            text: false,
+        },
+        Step::Read {
+            by: 1,
+            thing: 3,
+            part: Some(8),
+            start: Some(3),
+            scope: true,
+            seen: None,
+        },
+        Step::Read {
+            by: 2,
+            thing: 1,
+            part: Some(8),
+            start: None,
+            scope: true,
+            seen: Some(805),
+        },
+        Step::Erase { by: 1, what: 932 },
+    ];
+    alike(&steps).unwrap();
+}
+
 #[test]
 fn a_thing_with_many_facts_is_found_alike() {
     let folder = tempfile::tempdir().unwrap();

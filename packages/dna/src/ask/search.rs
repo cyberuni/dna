@@ -299,7 +299,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         there: &mut Work,
     ) -> Result<bool, Refusal> {
         for &(at, id) in those {
-            if !self.is_told(id, there.scope)? {
+            if !self.is_given(id)? {
                 continue;
             }
             for (thing, _) in self.evidence(&parts[at], id, there)? {
@@ -341,7 +341,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     fn is_fitted(&self, part: &Part<'_, '_>, of_it: &[Id], thing: Id, work: &mut Work) -> Result<bool, Refusal> {
         for id in of_it {
-            if self.is_told(*id, work.scope)? && self.evidence(part, *id, work)?.iter().any(|(of, _)| *of == thing) {
+            if self.is_given(*id)? && self.evidence(part, *id, work)?.iter().any(|(of, _)| *of == thing) {
                 return Ok(true);
             }
         }
@@ -610,7 +610,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let may_be_plain = !matches!(part, Part::Alias(_));
         for (one, told) in proposed.iter().zip(self.network.telling(proposed)?) {
             // When nothing bears on it, it holds, so only this is asked.
-            if !self.is_told(one.datum, work.scope)? {
+            if !self.is_given(one.datum)? {
                 continue;
             }
             if let Some((thing, is_name)) = told
@@ -656,16 +656,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     ) -> Result<Vec<Evidence>, Refusal> {
         let mut found = vec![];
         for id in of_it {
-            if self.is_told(*id, work.scope)? {
+            if self.is_given(*id)? {
                 let evidence = self.evidence(part, *id, work)?;
                 found.extend(evidence.into_iter().filter(|(of, _)| *of == thing).map(|(_, one)| one));
             }
         }
         Ok(found)
-    }
-
-    fn is_told(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
-        Ok(self.is_given(id)? || self.is_given_as_alias(id, scope)?)
     }
 
     /// The things that a datum that is shown tells of, when it fits a part and counts for them.
@@ -835,11 +831,10 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let id = datum.id;
         let mut was_alias = false;
         for connection in self.attached(id, v::ALIAS)? {
-            // Whether it is an alias is so in the whole store, and what it leads to is as the view has it (R1005).
-            was_alias |= self.is_recorded(connection)?;
             if !self.is_shown(connection)? {
                 continue;
             }
+            was_alias = true;
             if self.held(connection)?.is_erased() {
                 continue;
             }

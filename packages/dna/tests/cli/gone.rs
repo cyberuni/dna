@@ -601,6 +601,8 @@ fn an_option_that_led_to_nothing_says_why() {
         ),
         (&["set", "remove", "todo", "Nob"], &["\"Nob\" does not exist"]),
         (&["set", "add", "todo", "Eggs"], &[]),
+        // The message is offered with the same text.
+        (&["thread", "post", "Nolist", "Nolist"], &["\"Nolist\" does not exist"]),
         (&["instance", "set-up", "w", "--voice", "every"], &[]),
     ] {
         let told = ada.run(typed);

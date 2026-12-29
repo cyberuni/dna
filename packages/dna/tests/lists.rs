@@ -668,6 +668,25 @@ fn naming_what_was_removed_shows_nothing_that_the_view_does_not() {
     }
 }
 
+/// lists#R904: also what the view had once, when the request names something that was removed.
+#[test]
+fn what_the_view_had_once_is_told_when_it_comes_back() {
+    let mut own = Lists::new();
+    let (list, other) = (own.list("L"), own.list("K"));
+    let a = own.capture(json!([{ "key": "a" }]))[0].clone();
+    let main = own.second_view("side", &[&list, &a]);
+    let made = own.capture(json!([{ "key": "hid" }, { "connects": { "member": [a, "#hid"], "set": list } }]));
+    let hidden = made[0].clone();
+    own.view = main;
+    let put = own.change(json!({ "list": other, "add": [hidden] }));
+    own.remove(&put["added"][0]["membership"]);
+    own.remove(&json!(a));
+    assert!(!own.is_seen(&hidden));
+    let changed = own.change(json!({ "list": list, "remove": [a] }));
+    assert_eq!(changed["now_in_view"], json!([hidden]), "R904: {changed}");
+    assert!(own.is_seen(&hidden));
+}
+
 /// lists#R1365: also when the list itself was removed.
 #[test]
 fn a_removed_list_shows_nothing_that_the_view_does_not() {
@@ -782,6 +801,21 @@ fn it_is_told_when_equal_numbers_bring_it_back_elsewhere() {
     assert_eq!(changed["comes_back_elsewhere"], true, "R1364: {changed}");
     own.remove(&changed["removal"]);
     assert_eq!(own.on(&list), [&made[0], &made[2], &ada, &made[1]].map(Clone::clone));
+    // Another one gets the number that it had, and is recorded later.
+    let list = own.list("M");
+    let datums = json!([
+        { "key": "p" }, { "key": "r" }, { "key": "s" },
+        { "content": 5, "connects": { "member": "#p", "set": list } },
+        { "content": 5, "connects": { "member": "#r", "set": list } },
+        { "content": 7, "connects": { "member": "#s", "set": list } },
+    ]);
+    let made = own.capture(datums);
+    let place = json!({ "after": made[0] });
+    let changed = own.change(json!({ "list": list, "remove": [made[2]], "add": [ada], "place": place }));
+    assert_eq!(own.places(&list), [5, 6, 7].map(|one| json!(one)));
+    assert_eq!(changed["comes_back_elsewhere"], true, "R1364: {changed}");
+    own.remove(&changed["removal"]);
+    assert_eq!(own.on(&list), [&made[0], &ada, &made[2], &made[1]].map(Clone::clone));
     // What was behind all that get a number comes back behind them.
     let (list, on) = own.with("abc", &["a", "b", "c", "d"]);
     let place = json!({ "after": on[1] });

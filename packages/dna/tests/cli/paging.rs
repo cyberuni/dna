@@ -787,8 +787,11 @@ fn pages_hold_what_was_recorded_later_than_the_clock_says() {
         .unwrap()
         .to_owned();
     let list = ask(json!({ "do": "change-list", "name": "plans", "by": by, "view": made["view"] }))["list"].clone();
-    let add = json!([{ "new": "a" }, { "new": "b" }, { "new": "c" }]);
-    ask(json!({ "do": "change-list", "list": list, "add": add, "by": by, "view": made["view"] }));
+    let add = json!([{ "new": "a" }, { "new": "b" }, { "new": "c" }, { "new": "d" }]);
+    let added = ask(json!({ "do": "change-list", "list": list, "add": add, "by": by, "view": made["view"] }));
+    // It is taken off from that time on, which the clock here has not reached.
+    let off = &added["added"][3]["item"];
+    ask(json!({ "do": "change-list", "list": list, "remove": [off], "by": by, "view": made["view"] }));
     drop(store);
     let typed = ["list", "show", "plans", "--limit", "2"];
     let first = place.json_in("v", &typed);

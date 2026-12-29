@@ -13,7 +13,7 @@ use super::{
     old_set::{self, SetDo},
     old_thread::{self, led, ThreadDo},
     run::{valued, walk, Stop, Told},
-    steps::{unwritten, Word, DATUM, IDENTITY, REST, VIEW},
+    steps::{Word, DATUM, IDENTITY, REST, VIEW},
     Format, Typed, What,
 };
 use crate::service::Client;
@@ -475,23 +475,13 @@ impl Inbox {
     }
 }
 
-/// The refusal, with why each of these texts leads to nothing, where the text is in no command that is offered.
+/// The refusal, with why each of these texts leads to nothing. A placeholder takes the place of each.
 pub fn saying_why(stop: Stop, nowhere: impl Iterator<Item = (String, String)>) -> Stop {
     let Stop::Misread(mut refused, next) = stop else {
         return stop;
     };
-    let is_offered = |text: &str| match &*next {
-        Told::Commands(commands, view) => {
-            let mut words = commands.iter().flatten().map(|word| unwritten(word).unwrap_or(word));
-            words.any(|word| word == text) || view.as_deref() == Some(text)
-        }
-        _ => true,
-    };
     // This word was no name, but stood for everybody.
-    let nowhere: Vec<_> = nowhere
-        .filter(|(text, _)| text != "every" && !is_offered(text))
-        .collect();
-    gone_options::besides(&mut refused, nowhere);
+    gone_options::besides(&mut refused, nowhere.filter(|(text, _)| text != "every"));
     Stop::misread(refused, *next)
 }
 

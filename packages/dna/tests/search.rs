@@ -1511,6 +1511,64 @@ fn a_story_is_named_in_a_search_for_what_somebody_recorded() {
     });
 }
 
+/// R1344: a search passes over what was taken back, also where it asks whether a story has more, and whether a text is
+/// more than an alias. What it had ended holds again.
+#[test]
+fn a_search_passes_over_what_was_taken_back() {
+    in_two_views(|world, _, store, put| {
+        let (view, story, field) = (world.view, world.stories[0], world.fields[0]);
+        let me = world.people[0];
+        let take_back = |store: &mut dyn Store, what: Id| {
+            put(
+                store,
+                view,
+                NewDatum::new().link(v::WITHDRAWS, what).link(v::REMOVES, what),
+            );
+        };
+        let found = |store: &dyn Store, words: &'static str, facts: &[(Id, Is)]| {
+            let asked = Asked {
+                words: Some(words),
+                facts: facts.to_vec(),
+                ..Default::default()
+            };
+            let (found, ..) = searched(store, &Settings::of(view, NOW), &asked, Limits::default());
+            let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+            (things, found[0].also_in.clone())
+        };
+        let by_me = [(v::BY, Is::Datum(me))];
+        let of_story = |saying: &str| {
+            NewDatum::fact(world.things[0], field)
+                .with(saying)
+                .link(v::CLAIMED_IN, story)
+        };
+        let first = put(store, view, of_story("zebra"));
+        let next = put(store, view, of_story("lion").link(v::FOLLOWS, first));
+        for facts in [&[][..], &by_me] {
+            assert_eq!(found(store, "zebra", facts), (vec![], vec![]));
+            assert_eq!(found(store, "lion", facts), (vec![], vec![story]));
+        }
+        take_back(store, next);
+        for facts in [&[][..], &by_me] {
+            assert_eq!(found(store, "zebra", facts), (vec![], vec![story]), "R1069");
+            assert_eq!(found(store, "lion", facts), (vec![], vec![]), "R1069");
+        }
+
+        // The text of an alias is a thing while it has a name, and the name was taken back.
+        let kim = put(store, view, NewDatum::saying("Kim"));
+        let text = put(store, view, NewDatum::saying("omega"));
+        put(store, view, NewDatum::new().link(v::ALIAS, text).link(v::OF, kim));
+        assert_eq!(found(store, "omega", &by_me).0, [kim], "R1005");
+        let name = put(store, view, NewDatum::fact(text, v::NAME).with("Omega"));
+        assert_eq!(found(store, "omega", &by_me).0, [text, kim], "R1005");
+        take_back(store, name);
+        assert_eq!(found(store, "omega", &by_me).0, [kim], "R1005");
+
+        // A thing that was taken back is in no story.
+        take_back(store, world.things[0]);
+        assert_eq!(found(store, "zebra", &by_me), (vec![], vec![]));
+    });
+}
+
 /// Nothing in a search may need more room for each step of a chain, or a service would stop.
 #[test]
 fn a_remark_at_the_end_of_a_long_chain_tells_of_its_thing() {

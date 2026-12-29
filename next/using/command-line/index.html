@@ -95,11 +95,6 @@
 <td><code dir="auto">show</code>, <code dir="auto">add</code>, <code dir="auto">move</code></td>
 </tr>
 <tr>
-<td><a href="/dna/next/commands/others/#ask-somebody"><code dir="auto">dna thread</code>, <code dir="auto">dna inbox</code></a></td>
-<td>Messages, and those that wait for you</td>
-<td><code dir="auto">list</code>, <code dir="auto">read</code>, <code dir="auto">post</code></td>
-</tr>
-<tr>
 <td><a href="/dna/next/commands/others/#what-changed"><code dir="auto">dna change</code></a></td>
 <td>What was recorded, and when</td>
 <td><code dir="auto">recent</code>, <code dir="auto">list</code></td>
@@ -127,6 +122,10 @@
 <tr>
 <td><a href="/dna/next/commands/others/#begin"><code dir="auto">dna init</code></a></td>
 <td>Yourself and the first view of a new store</td>
+</tr>
+<tr>
+<td><a href="/dna/next/commands/others/#ask-somebody"><code dir="auto">dna inbox</code></a></td>
+<td>The messages that wait for you</td>
 </tr>
 <tr>
 <td><a href="/dna/next/using/dashboard/"><code dir="auto">dna open</code></a></td>
@@ -263,7 +262,7 @@
 <ul>
 <li><strong>A person,</strong> as in <code dir="auto">--by</code>, <code dir="auto">--awaits</code> and <code dir="auto">--only</code>, is found by name in the view that you use. Otherwise the refusal offers what may help.</li>
 <li><strong>A field</strong> is found by its name, such as <code dir="auto">job</code>. The name of a thing is never taken for a field.</li>
-<li><strong>A new person</strong> is made by <code dir="auto">dna init</code>, or by <code dir="auto">--include</code> with <code dir="auto">dna view add</code> and <code dir="auto">dna view change</code>, which list each new one under <code dir="auto">new</code>. <code dir="auto">dna datum add Ben</code> makes one too.</li>
+<li><strong>A new person</strong> or agent is made by <code dir="auto">dna datum add Ben</code>. <code dir="auto">dna init</code> and <code dir="auto">dna view add</code> make the one after <code dir="auto">--by</code>, when nobody has that name. <code dir="auto">--include</code> makes nobody: what it names has to exist.</li>
 <li><strong><code dir="auto">dna do</code></strong> takes identities, as its JSON has them.</li>
 </ul>
 <div class="sl-heading-wrapper level-h2"><h2 id="say-who-speaks-and-in-which-view">Say who speaks, and in which view</h2><a class="sl-anchor-link" href="#say-who-speaks-and-in-which-view"><span aria-hidden="true" class="sl-anchor-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="m12.11 15.39-3.88 3.88a2.52 2.52 0 0 1-3.5 0 2.47 2.47 0 0 1 0-3.5l3.88-3.88a1 1 0 1 0-1.42-1.42l-3.88 3.89a4.48 4.48 0 0 0 6.33 6.33l3.89-3.88a1 1 0 0 0-1.42-1.42m8.58-12.08a4.49 4.49 0 0 0-6.33 0l-3.89 3.88a1 1 0 1 0 1.42 1.42l3.88-3.88a2.52 2.52 0 0 1 3.5 0 2.47 2.47 0 0 1 0 3.5l-3.88 3.88a1 1 0 0 0 0 1.42 1 1 0 0 0 1.42 0l3.88-3.89a4.49 4.49 0 0 0 0-6.33M8.83 15.17a1 1 0 0 0 .71.29 1 1 0 0 0 .71-.29l4.92-4.92a1 1 0 1 0-1.42-1.42l-4.92 4.92a1 1 0 0 0 0 1.42"></path></svg></span><span class="sr-only" data-pagefind-ignore>Section titled “Say who speaks, and in which view”</span></a></div>

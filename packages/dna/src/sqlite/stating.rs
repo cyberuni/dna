@@ -10,6 +10,7 @@ use super::{
 };
 use crate::{
     ask::{
+        newest::MADE_FOR_OTHERS,
         search::{as_whole, is_equal},
         words::caseless,
         Is, Network, Proposed, Refusal, Telling,
@@ -23,9 +24,6 @@ use std::collections::HashMap;
 const LONGEST: usize = 64;
 /// So many bytes of a number are read in the index. One that takes more is kept under no field, and looked at itself.
 const BYTES: usize = 5;
-
-/// What connects nothing is a part of something when a datum connects it in one of these roles, or it may be one.
-const MAKES_A_PART: [Id; 7] = [v::ALIAS, v::FIELD, v::STARTS_AT, v::ENDS_AT, v::READS, v::VIEW, v::WHY];
 
 /// `stating` holds the facts by their field and their value, with small ASCII letters. SQLite knows no other letters, so
 /// the texts with others are in `stating_beyond` too, and are compared one by one. `amounting` holds the numbers in any
@@ -292,9 +290,14 @@ impl Sqlite {
             read.query_row([id], |row| Ok((row.get::<_, Vec<u8>>(0)?, row.get::<_, i64>(1)?)))
                 .optional()
         };
-        let roles = MAKES_A_PART.map(|role| stored(role).to_string()).join(", ");
+        // What connects nothing can be a part of something when a datum connects it as `newest::is_a_part` says. Each that an
+        // alias names as a field is in the list of the fields.
+        let roles = MADE_FOR_OTHERS.into_iter().chain([v::WHY]);
+        let roles: Vec<String> = roles.map(|role| stored(role).to_string()).collect();
         let mut is_part = self.file.prepare_cached(&format!(
-            "select 1 from attached where target = ? and role in ({roles})"
+            "select 1 from attached where target = ?1 and role in ({})
+             union all select 1 from named_field where datum = ?1",
+            roles.join(", ")
         ))?;
         // Whether a thing connects nothing, was not dropped, and nothing bears on it.
         let mut things: HashMap<i64, bool> = HashMap::new();

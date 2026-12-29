@@ -1272,6 +1272,8 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
+The review of step 8, 2026-12-28 (decisions#D275): who looks for a field should not wait (F85). Updated: text.
+
 ## UC49.5
 
 A cold judge of the spec found the refusal missing, 2026-12-25 (decisions#D150). Added.
@@ -1423,6 +1425,8 @@ The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [
 The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
 
 The review of step 8, 2026-12-28 (decisions#D275): a list that goes on after an erased field began again, because such a field has no place in the order (F88). Updated: text.
+
+The review of step 8, 2026-12-28 (decisions#D275): `fact add` asked for the whole list only to know whether there is another field, and took 0.2 s for it (F85). Updated: text.
 
 ## R1332
 

@@ -65,8 +65,8 @@ fn is_of_a_view(has: &impl Fn(Id) -> bool) -> bool {
 }
 
 /// What is connected in one of these roles can have been made only for the datum that connects it: the text of an alias, a
-/// field, a date and a view.
-const MADE_FOR_OTHERS: [Id; 6] = [v::ALIAS, v::FIELD, v::STARTS_AT, v::ENDS_AT, v::READS, v::VIEW];
+/// field, a date and a view. What an alias that names a field leads to is one too (`fields::fields_in`), and so is a reason.
+pub const MADE_FOR_OTHERS: [Id; 6] = [v::ALIAS, v::FIELD, v::STARTS_AT, v::ENDS_AT, v::READS, v::VIEW];
 
 /// The aliases of one capture that are looked at, to tell whether they name a field.
 const MOST_ALIASES: usize = 100;

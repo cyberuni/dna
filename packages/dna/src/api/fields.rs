@@ -35,34 +35,42 @@ pub(super) fn all<'s>(
     most: Option<NonZeroUsize>,
 ) -> Answer {
     let fields = Fields::of(names, reader)?;
-    let (found, outside) = reader.fields()?;
+    let (found, outside) = reader.fields(usize::MAX)?;
     let count = found.len();
+    // In the order of the names, without regard to letter case, and those of one name in recorded order.
     let mut found = found
         .into_iter()
-        .map(|id| Ok((fields.place(id)?, id)))
+        .map(|id| {
+            let name = fields.names(id)?.0;
+            Ok((caseless(name.as_deref().unwrap_or_default()).into_owned(), id, name))
+        })
         .collect::<Result<Vec<_>, Failure>>()?;
     found.sort_unstable();
     if let Some(after) = after {
-        // It can be gone by now, and still has its place.
         let id = names.id(after)?;
-        let last = (fields.place(id)?, id);
-        found.drain(..found.partition_point(|one| *one <= last));
+        // What was erased has no name any more, and so no place in the order.
+        let Some(last) = found.iter().position(|one| one.1 == id) else {
+            let why =
+                "is not among these fields any more, so the list cannot go on after it. Begin again without `after`";
+            return Err(Failure::new("not-named", format!("{} {why}", names.text(id))));
+        };
+        found.drain(..=last);
     }
     let most = most.map_or(MOST, NonZeroUsize::get).min(AT_MOST);
     let more = found.len() > most;
     found.truncate(most);
-    let next = found.last().filter(|_| more).map(|(_, id)| names.text(*id));
-    let found: Vec<Id> = found.into_iter().map(|(_, id)| id).collect();
+    let next = found.last().filter(|_| more).map(|(_, id, _)| names.text(*id));
+    let ids: Vec<Id> = found.iter().map(|(_, id, _)| *id).collect();
     let mut shown = vec![];
-    for (id, used) in used(reader, &found)? {
-        shown.push(fields.one(id, &used)?);
+    for ((_, id, name), (_, used)) in found.into_iter().zip(used(reader, &ids)?) {
+        shown.push(fields.one(id, name, &used)?);
     }
     let mut words: Vec<Id> = v::ALL.iter().map(|(word, _)| *word).collect();
     words.sort_unstable_by_key(|word| v::named_as(*word));
     let mut built_in = vec![];
     for (word, used) in used(reader, &words)? {
         if word == v::BY || used.count > 0 {
-            built_in.push(fields.one(word, &used)?);
+            built_in.push(fields.one(word, Some(v::named_as(word).into()), &used)?);
         }
     }
     let mut told = json!({ "fields": shown, "count": count, "next": next, "built_in": built_in });
@@ -70,6 +78,12 @@ pub(super) fn all<'s>(
         told["not_in_view"] = outside.into();
     }
     Ok(told)
+}
+
+/// Only how many there are, as far as a number. It looks at no more, so it is quick also where there are very many.
+pub(super) fn counted(reader: &Reads<'_>, count_to: NonZeroUsize) -> Answer {
+    let found = reader.fields(count_to.get())?.0;
+    Ok(json!({ "count": found.len() }))
 }
 
 fn used(reader: &Reads<'_>, fields: &[Id]) -> Result<Vec<(Id, Used)>, Failure> {
@@ -96,7 +110,11 @@ pub(super) fn one<'s>(names: &Names<'s>, reader: &Reads<'s>, id: Id) -> Answer {
     }
     let fields = Fields::of(names, reader)?;
     let used = reader.used(id, NEWEST)?;
-    let mut told = fields.one(id, &used)?;
+    let (name, called) = fields.names(id)?;
+    let mut told = fields.one(id, name, &used)?;
+    if let Some(called) = called {
+        told["called"] = called.into();
+    }
     told["in_view"] = in_view.into();
     told["built_in"] = id.is_vocabulary().into();
     let mut aliases: Vec<String> = fields
@@ -133,22 +151,30 @@ impl<'n, 's> Fields<'n, 's> {
         Ok(Fields { names, reader, whole })
     }
 
-    fn called(&self, id: Id) -> Result<Option<String>, Failure> {
+    /// The name by which a command finds it, and what answers call it when that is another one (ask#R1332).
+    fn names(&self, id: Id) -> Result<(Option<String>, Option<String>), Failure> {
         if id.is_vocabulary() {
-            return Ok(Some(v::named_as(id).into()));
+            return Ok((Some(v::named_as(id).into()), None));
         }
-        self.names.called(&self.whole, id)
+        let called = self.names.called(&self.whole, id)?;
+        let given = self.whole.names_given(id)?;
+        let is_called_so = |name: &str| {
+            called
+                .as_deref()
+                .is_some_and(|called| caseless(called) == caseless(name))
+        };
+        let leading = given.iter().max_by_key(|(name, by)| (is_called_so(name), *by));
+        match leading {
+            // As it is called, also when the alias has another letter case.
+            Some((name, _)) if !is_called_so(name) => Ok((Some(name.clone()), called)),
+            _ => Ok((called, None)),
+        }
     }
 
-    /// Where it comes in the order of the names, without regard to letter case. Those of one name are in recorded order.
-    fn place(&self, id: Id) -> Result<String, Failure> {
-        Ok(caseless(&self.called(id)?.unwrap_or_default()).into_owned())
-    }
-
-    fn one(&self, id: Id, used: &Used) -> Result<Value, Failure> {
+    fn one(&self, id: Id, name: Option<String>, used: &Used) -> Result<Value, Failure> {
         let mut told = json!({
             "id": self.names.text(id),
-            "name": self.called(id)?,
+            "name": name,
             "description": self.description(id)?,
             "used": used.count,
             "counted_all": used.counted_all,

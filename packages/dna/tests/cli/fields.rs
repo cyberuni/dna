@@ -206,8 +206,168 @@ fn a_list_of_fields_stops_at_30_and_full_shows_all() {
         "",
     );
     assert!(full.done().contains("fields[31]"), "R1334");
+    // A program gets as many, and is told that there are more.
     let json = world.json("mission", &["field", "list"]);
+    assert_eq!(json["fields"].as_array().unwrap().len(), 30, "R1334");
+    assert_eq!((&json["count"], json["next"].is_null()), (&31.into(), false), "R1334");
+    let json = world.json("mission", &["field", "list", "--full"]);
     assert_eq!(json["fields"].as_array().unwrap().len(), 31, "R1334");
+}
+
+/// reach#R1334, ask#R1332
+#[test]
+fn a_field_with_very_many_facts_says_more_than_100_or_at_least() {
+    let world = World::new();
+    let (job, view) = (world.id("mission", "job"), "mission");
+    let tom = world.json(view, &["datum", "search", "Tom"]);
+    let tom = tom["answers"][0]["datums"][0]["id"].clone();
+    let ada = world.json(view, &["fact", "show", "Tom", "dna:by"]);
+    let ada = ada["state"][0]["facts"][0]["connects"]["value"][0].clone();
+    let put = |many: usize, starts: Option<&str>| {
+        let mut connects = serde_json::json!({ "subject": tom, "field": job, "added_beside": job });
+        let mut datums = vec![];
+        if let Some(starts) = starts {
+            datums.push(serde_json::json!({ "key": "start", "content": starts }));
+            connects["starts_at"] = "#start".into();
+        }
+        datums.extend((0..many).map(|at| serde_json::json!({ "content": at, "connects": connects })));
+        let capture = serde_json::json!({ "do": "capture", "by": ada, "view": view, "datums": datums });
+        world.place.run(&["do", &capture.to_string()]).done();
+    };
+    put(110, None);
+    let shown = world.done(view, &["field", "show", "job"]);
+    assert_eq!(line(&shown, "used"), "more than 100", "R1335: {shown}");
+    let listed = world.done(view, &["field", "list"]);
+    assert!(listed.contains(",more than 100,"), "R1334: {listed}");
+    // Those that start later do not hold, and 3 others are among the 1,000 that are looked at.
+    put(997, Some("2999-01-01"));
+    let shown = world.done(view, &["field", "show", "job"]);
+    assert_eq!(line(&shown, "used"), "at least 3", "R1335: {shown}");
+}
+
+/// reach#R1336, facts#R1281
+#[test]
+fn a_name_that_does_not_fit_is_offered_as_one_that_does() {
+    let world = World::new();
+    let (_, cause, help) = world.refused(&["field", "add", "due date", "--description", "When it is due"]);
+    assert_eq!(cause, "not-a-name", "R1336");
+    assert_eq!(
+        help,
+        ["dna field add due_date --description 'When it is due' --by Ada --view mission"],
+        "R1336"
+    );
+    let (_, cause, help) = world.refused(&["field", "change", "job", "--name", "paid work"]);
+    assert_eq!(cause, "not-a-name", "R1337");
+    assert_eq!(
+        help,
+        ["dna field change job --name paid_work --by Ada --view mission"],
+        "R1337"
+    );
+}
+
+/// reach#R1337
+#[test]
+fn an_older_name_is_freed_whatever_letter_case_its_alias_has() {
+    let world = World::new();
+    let told = world.done("mission", &["field", "change", "job", "--name", "JOB"]);
+    assert!(
+        !told.contains("still leads"),
+        "R1337: it is the same but for letter case: {told}"
+    );
+    let told = world.done("mission", &["field", "change", "JOB", "--name", "Profession"]);
+    assert_eq!(line(&told, "note"), r#""\"JOB\" still leads to it""#, "R1337");
+    let free = "dna alias remove field:job --by Ada --view mission".to_owned();
+    assert!(offers(&world, &told).contains(&free), "R1337: {told}");
+    world.done("mission", &["alias", "remove", "field:job"]);
+    assert_eq!(world.refused(&["field", "show", "JOB"]).1, "not-named", "R1337");
+}
+
+/// reach#R1334, R1335, ask#R1332, R1333
+#[test]
+fn a_field_is_shown_by_the_name_that_one_types() {
+    let world = World::new();
+    world.done("mission", &["fact", "add", "job", "dna:name=Profession"]);
+    let listed = world.done("mission", &["field", "list"]);
+    assert!(listed.contains("\n  job,"), "R1334: {listed}");
+    assert!(!listed.contains("Profession"), "R1334: {listed}");
+    assert_eq!(offers(&world, &listed)[0], "dna field show job --view mission", "R1334");
+    let shown = world.done("mission", &["field", "show", "job"]);
+    assert_eq!(
+        (line(&shown, "name"), line(&shown, "called")),
+        ("job", "Profession"),
+        "R1335"
+    );
+}
+
+/// ask#R1330
+#[test]
+fn who_recorded_a_thing_is_told_of_those_that_are_asked_for_alone() {
+    let world = World::new();
+    world.done("mission", &["datum", "add", "Tea", "--by", "Bot"]);
+    let show = |who: &str| world.done("mission", &["fact", "show", "Tea", "dna:by", "--only", who]);
+    assert!(show("Bot").contains("  Bot ("), "R1330: {}", show("Bot"));
+    assert!(!show("Ada").contains("  Bot ("), "R1330: {}", show("Ada"));
+    let find = |who: &str| world.done("mission", &["datum", "search", "dna:by=@Bot", "--only", who]);
+    assert!(find("Bot").contains(",Tea,"), "R1330: {}", find("Bot"));
+    assert!(!find("Ada").contains(",Tea,"), "R1330: {}", find("Ada"));
+}
+
+/// Runs commands at one moment, each in its view, and gives how each ended.
+fn at_once(world: &World, all: &[(&str, Vec<String>)]) -> Vec<Told> {
+    let start = std::sync::Barrier::new(all.len());
+    let run = |view: &str, typed: &[String]| {
+        start.wait();
+        world.run(view, &typed.iter().map(String::as_str).collect::<Vec<_>>())
+    };
+    std::thread::scope(|scope| {
+        let all: Vec<_> = all
+            .iter()
+            .map(|(view, typed)| scope.spawn(|| run(view, typed)))
+            .collect();
+        all.into_iter().map(|one| one.join().unwrap()).collect()
+    })
+}
+
+/// reach#R1336, R1337
+#[test]
+fn of_those_that_make_or_change_a_field_at_one_moment_nobody_makes_a_second() {
+    let world = World::new();
+    let words = |all: &[&str]| all.iter().map(|one| (*one).to_owned()).collect::<Vec<_>>();
+    for round in 0..4 {
+        let name = format!("new{round}");
+        let views = ["mission", "general"].into_iter().cycle().take(8);
+        let all: Vec<_> = views.map(|view| (view, words(&["field", "add", &name]))).collect();
+        let told = at_once(&world, &all);
+        assert_eq!(told.iter().filter(|one| one.status == 0).count(), 1, "R1336");
+        assert!(
+            told.iter()
+                .all(|one| one.status == 0 || one.out.contains("already-there") || one.err.contains("already-there")),
+            "R1336"
+        );
+    }
+    let all: Vec<_> = (0..8)
+        .map(|at| {
+            let text = format!("Work {at}");
+            ("mission", words(&["field", "change", "job", "--description", &text]))
+        })
+        .collect();
+    for one in at_once(&world, &all) {
+        let told = format!("{}{}", one.out, one.err);
+        assert!(
+            one.status == 0
+                || told.contains("others recorded something about this field at the same moment")
+                    && told.contains("Send the command again")
+                    && told.contains("field change job --description"),
+            "R1337: {told}"
+        );
+    }
+    // Each took the place of the one before, so one holds.
+    let shown = world.json("mission", &["fact", "show", "job", "dna:description"]);
+    assert_eq!(
+        shown["state"][0]["facts"].as_array().unwrap().len(),
+        1,
+        "R1337: {shown}"
+    );
 }
 
 /// reach#R1338

@@ -9,6 +9,10 @@ const START: &str = "field:";
 
 /// The most facts of a field that are looked at to tell how often it is used, the newest ones (R1332).
 pub const MOST_FACTS: usize = 1000;
+/// Once more hold than this, no more are looked at. Whoever chooses a field by it needs no greater number.
+pub const MOST_USED: usize = 100;
+/// So many facts are found first, and all others together when these are not enough.
+const FIRST_FACTS: usize = 128;
 
 /// The name that an alias gives a field: what follows `field:`, in whatever letter case that is.
 pub fn field_named_by(alias: &str) -> Option<&str> {
@@ -69,8 +73,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     }
 
     /// The fields that are there and that somebody made, those of a view or all of the store, in recorded order. Of those that
-    /// were merged it gives one. Then how many there are that the view does not have (R1331).
-    pub fn fields(&self) -> Result<(Vec<Id>, usize), Refusal> {
+    /// were merged it gives one. Then how many there are that the view does not have (R1331). It stops at `most`.
+    pub fn fields(&self, most: usize) -> Result<(Vec<Id>, usize), Refusal> {
         let (mut seen, mut found, mut outside) = (BTreeSet::new(), vec![], 0);
         for id in self.network().fields()? {
             if id.is_vocabulary() || seen.contains(&id) {
@@ -99,7 +103,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 }
             }
             match shown {
-                Some(one) => found.push(one),
+                Some(one) => {
+                    found.push(one);
+                    if found.len() >= most {
+                        break;
+                    }
+                }
                 None => outside += 1,
             }
         }
@@ -119,33 +128,54 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     /// How many facts in a field hold now, in whatever scope, and are given, and the newest `most` of them (R1332).
     pub fn used(&self, field: Id, most: usize) -> Result<Used, Refusal> {
+        let mut used = Used::default();
+        let mut before = self.moment_cut().later(1);
+        for at_once in [FIRST_FACTS, MOST_FACTS - FIRST_FACTS] {
+            let facts = self.facts_in(field, before, at_once + 1)?;
+            for (at, &id) in facts.iter().take(at_once).enumerate() {
+                before = id;
+                if self.is_fact_in_use(id)? {
+                    used.count += 1;
+                    if used.newest.len() < most {
+                        used.newest.push(id);
+                    }
+                }
+                if used.count > MOST_USED {
+                    used.counted_all = at + 1 == facts.len();
+                    return Ok(used);
+                }
+            }
+            used.counted_all = facts.len() <= at_once;
+            if used.counted_all {
+                break;
+            }
+        }
+        Ok(used)
+    }
+
+    /// The newest datums before one that name a field, or one that was merged with it.
+    fn facts_in(&self, field: Id, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
         let mut facts = vec![];
         for &one in self.all_merged(field)?.iter() {
-            let before = Some(self.moment_cut().later(1));
-            facts.extend(self.network().together_part(
-                &[(Some(v::FIELD), one)],
-                before,
-                Toward::Start,
-                MOST_FACTS + 1,
-                None,
-            )?);
+            let named = [(Some(v::FIELD), one)];
+            facts.extend(
+                self.network()
+                    .together_part(&named, Some(before), Toward::Start, most, None)?,
+            );
         }
         facts.sort_unstable();
         facts.dedup();
         facts.reverse();
-        let mut used = Used {
-            counted_all: facts.len() <= MOST_FACTS,
-            ..Used::default()
-        };
-        for id in facts.into_iter().take(MOST_FACTS) {
-            if self.is_fact_in_use(id)? {
-                used.count += 1;
-                if used.newest.len() < most {
-                    used.newest.push(id);
-                }
-            }
-        }
-        Ok(used)
+        facts.truncate(most);
+        Ok(facts)
+    }
+
+    /// The names that aliases give a field, each with the datum that connects the alias (store#K85).
+    pub fn names_given(&self, field: Id) -> Result<Vec<(String, Id)>, Refusal> {
+        let all = self.aliased(None, Some(field), false)?.into_iter();
+        Ok(all
+            .filter_map(|one| Some((field_named_by(&one.alias)?.to_owned(), one.connection)))
+            .collect())
     }
 
     fn is_fact_in_use(&self, id: Id) -> Result<bool, Refusal> {

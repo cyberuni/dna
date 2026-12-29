@@ -810,14 +810,16 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(given)
     }
 
-    /// Whether the newest things and notes would have it, but for others that it was merged with.
+    /// Whether the newest things and notes would have it, but for others that it was merged with. That is another question, so
+    /// what is in the view only because this one names it is not there.
     fn is_listed(&self, id: Id) -> Result<bool, Refusal> {
         let datum = self.held(id)?;
         Ok(!datum.is_gone()
             && self.stands(id)?
             && self.can_be_given(id, false)?
             && is_for_itself(&datum)
-            && !is_a_part(self.network, id)?)
+            && !is_a_part(self.network, id)?
+            && self.is_shown_unnamed(id)?)
     }
 
     /// Whoever recorded it, as something that is seen says something of it. Without `history` it says whether the search would

@@ -1207,6 +1207,57 @@ fn a_story_is_named_where_a_note_that_was_ended_here_still_holds() {
     }
 }
 
+/// R1064: of the merged, the one is given that the newest things and notes would give. That question names nothing, so one
+/// that is seen only because the search names it is not given for one that is there.
+#[test]
+fn one_of_the_merged_that_is_seen_only_as_it_is_named_is_not_given() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        let world = new_world(store.as_mut());
+        let me = world.people[0];
+        let other = NewView {
+            name: "other".into(),
+            by: Some(Who::Held(me)),
+            ..Default::default()
+        };
+        let other = store.capture(&other.capture(&**store).unwrap(), NOW).unwrap().ids()[0];
+        let mut put = |view: Id, datum: NewDatum| {
+            let capture = Capture {
+                datums: vec![datum],
+                by: Some(me.into()),
+                view: Some(view),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().ids()[0]
+        };
+        let ours = put(world.view, NewDatum::saying("ours"));
+        // It says something of a thing that the view does not have, so it is not seen there.
+        let theirs = put(other, NewDatum::saying("theirs").link(v::MEMBER, world.things[1]));
+        put(other, NewDatum::new().link(v::DUPLICATE, ours).link(v::OF, theirs));
+        let job = NewDatum::fact(ours, world.fields[0]).with("cook");
+        put(world.view, job.link(v::DERIVED_FROM, ours));
+        let settings = Settings::of(world.view, NOW);
+        let newest = Reader::new(store.as_ref(), &settings)
+            .unwrap()
+            .newest(None, 99)
+            .unwrap();
+        assert!(newest.contains(&ours) && !newest.contains(&theirs), "{newest:?}");
+        for named in [ours, theirs] {
+            let asked = Asked {
+                from: vec![named],
+                ..Default::default()
+            };
+            let (found, ..) = searched(store.as_ref(), &settings, &asked, Limits::default());
+            let found: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+            assert_eq!(found, [ours], "R1064");
+        }
+    }
+}
+
 /// Nothing in a search may need more room for each step of a chain, or a service would stop.
 #[test]
 fn a_remark_at_the_end_of_a_long_chain_tells_of_its_thing() {

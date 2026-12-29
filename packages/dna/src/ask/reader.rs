@@ -575,6 +575,16 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             })
     }
 
+    /// Is it shown to a question that names nothing, such as one for the newest things and notes, and asks for no history.
+    pub(super) fn is_shown_unnamed(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(id.is_vocabulary()
+            || self.is_recorded(id)?
+                && match self.sees_as(false)? {
+                    Some(inside) => inside.is_seen_unnamed(id)?,
+                    None => true,
+                })
+    }
+
     /// Is it shown, whether or not it was recorded by the moment of this one.
     pub fn is_shown_whenever_recorded(&self, id: Id) -> Result<bool, Refusal> {
         match self.sees()? {

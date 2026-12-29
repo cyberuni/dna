@@ -549,8 +549,11 @@ fn reaches(store: &dyn Store, cast: &Cast, before: &[Report], after: &[Report], 
             );
         }
     }
+    // What a question names counts as in the view (store#R12), and so it gives one that the view does not have.
+    let reader = Reader::new(store, &Settings::of(cast.view, NOW)).unwrap();
     for report in &found {
-        assert!(after.contains(report));
+        let is_let_in = change.contains(&report.answer) && !reader.is_shown(report.answer).unwrap();
+        assert!(is_let_in || after.contains(report), "{change:?}: {report:?}");
     }
 }
 

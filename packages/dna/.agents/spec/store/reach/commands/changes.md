@@ -522,6 +522,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 
 Round 1 of the judge on the commands on fields, 2026-12-28: J247: it was not clear whether `field change` finds a field only in the view in use. Said once, for each command of `field`. Updated: text.
 
+The last round of the judge of step 6, 2026-12-29: with two of one name in the other view nothing is offered, because it would be refused. Updated: text.
+
 ## R881
 
 Agent's choice, 2026-12-24 (decisions#D123). A wrong or a shared handle must not change, or erase, some other datum.
@@ -923,3 +925,5 @@ The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D29
 The third round of the judge of step 6, 2026-12-29 (decisions#D291): J26 and J27: a view was offered twice, and only an option told why there is a placeholder. Updated: text.
 
 The third round of the review of the lists, 2026-12-29 (decisions#D291): S1, S2, and S5: the same view or person typed twice gave a placeholder, a refusal said of a placeholder that it does not exist, and not every reason was told. Updated: text.
+
+The last round of the judge of step 6, 2026-12-29: `datum get nothing` and some others offer the help of the new command, and not a placeholder. The coordinating agent kept that: the refusal says why, and the help shows what to type. Updated: text.

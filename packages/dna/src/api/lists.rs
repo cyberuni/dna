@@ -24,6 +24,28 @@ const MOST_NUMBERED: usize = 1000;
 /// More than any list has.
 const EVERY: usize = 1 << 40;
 
+/// The lists that were merged with this one and have items that are not on it, with how many those are. A list is shown
+/// with its own items alone (ask#R1360), so without this nobody would look for the others.
+pub fn merged(names: &Names<'_>, reader: &Whole<'_>, list: Id) -> Result<Vec<Value>, Failure> {
+    let others = reader.all_merged(list)?;
+    if others.len() < 2 {
+        return Ok(vec![]);
+    }
+    let on = |one: Id, most: usize| -> Result<Vec<Id>, Failure> {
+        let part = reader.members_part(one, None, None, Toward::End, most)?;
+        Ok(part.members.into_iter().map(|(_, member)| member.datum).collect())
+    };
+    let own: HashSet<Id> = on(list, EVERY)?.into_iter().collect();
+    let mut merged = vec![];
+    for one in others.iter().filter(|one| **one != list) {
+        let more = on(*one, EVERY)?.iter().filter(|item| !own.contains(item)).count();
+        if more > 0 {
+            merged.push(json!({ "id": names.text(*one), "items": more }));
+        }
+    }
+    Ok(merged)
+}
+
 /// The lists that are seen, the one recorded last first, a part at a time.
 pub fn all(
     store: &dyn Store,
@@ -50,12 +72,17 @@ pub fn all(
         let members = reader
             .members_part(*list, None, None, Toward::End, COUNT_TO + 1)?
             .members;
-        shown.push(json!({
+        let mut one = json!({
             "id": names.text(*list),
             "items": members.len().min(COUNT_TO),
             "counted_all": members.len() <= COUNT_TO,
             "recording": store.recording(*list)?.map(|by| shape::recording(names, &by)),
-        }));
+        });
+        let merged = merged(names, reader, *list)?;
+        if !merged.is_empty() {
+            one["merged"] = merged.into();
+        }
+        shown.push(one);
     }
     let next = lists.last().filter(|_| more).map(|last| {
         part.next(&After {
@@ -84,8 +111,12 @@ struct Plan {
     moved: Vec<(Id, usize)>,
     removed: Vec<Id>,
     removal: Option<usize>,
+    /// What only another view had, and is listed again beside what changes.
+    listed_again: BTreeSet<Id>,
     /// Whether everything that was taken off was taken off by the removal.
     is_all_removed: bool,
+    /// Whether others got a number and what was taken off had none, so that it comes back behind them (lists#R1364).
+    comes_back_later: bool,
 }
 
 impl Plan {
@@ -109,6 +140,14 @@ impl<'a> Here<'a> {
     fn held(&self, text: &str) -> Result<Id, Failure> {
         let id = self.names.id(text)?;
         self.reader.named(id)?;
+        Ok(id)
+    }
+
+    /// An item beside which something goes. It does not count as named, because what is named is seen, and then it would get
+    /// a number that brings it into the view (lists#R1365).
+    fn beside(&self, text: &str) -> Result<Id, Failure> {
+        let id = self.names.id(text)?;
+        self.reader.goes_on_after(id)?;
         Ok(id)
     }
 
@@ -537,8 +576,8 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
     let spot = match &asked.place {
         None | Some(AskedPlace::Last) => Spot::End,
         Some(AskedPlace::First) => Spot::First,
-        Some(AskedPlace::Before(anchor)) => Spot::Before(here.held(anchor)?),
-        Some(AskedPlace::After(anchor)) => Spot::After(here.held(anchor)?),
+        Some(AskedPlace::Before(anchor)) => Spot::Before(here.beside(anchor)?),
+        Some(AskedPlace::After(anchor)) => Spot::After(here.beside(anchor)?),
     };
     if let Spot::Before(anchor) | Spot::After(anchor) = spot {
         if meet(here, &[anchor], &[&held[..], &moved].concat())? {
@@ -616,11 +655,23 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
             gone.push(*membership);
         }
         for datum in others {
+            for link in &datum.links {
+                let is_listed = [v::MEMBER, v::SET].map(Ref::Held).contains(&link.role);
+                match link.to {
+                    Ref::Held(id) if is_listed && !here.reader.is_shown(id)? => drop(plan.listed_again.insert(id)),
+                    _ => {}
+                }
+            }
             plan.push(datum);
         }
     }
     let mut ended = removed.iter().flat_map(|item| &memberships[item]);
     plan.is_all_removed = ended.all(|one| gone.contains(one));
+    if !placing.others.is_empty() {
+        for membership in &gone {
+            plan.comes_back_later |= here.datum(*membership)?.content().is_none();
+        }
+    }
     if !gone.is_empty() {
         let removal = gone.iter().fold(NewDatum::new(), |new, one| new.link(v::REMOVES, *one));
         plan.removal = Some(plan.push(removal.link(v::STARTS_AT, Ref::Recording)));
@@ -752,10 +803,22 @@ pub fn change(store: &mut dyn Store, asked: &AskedListChange, now: i64) -> Answe
     }
     if let (Some(at), true) = (plan.removal, plan.is_all_removed) {
         told["removal"] = names.text(ids[at]).into();
+        if plan.comes_back_later {
+            told["comes_back_later"] = true.into();
+        }
     }
     told["ids"] = names.texts(&ids).into();
     told["point"] = names.text(written.recording.id).into();
     told["at"] = moment::format(written.recording.at).into();
     let reader = Reader::new(store, &settings)?;
+    let mut entered = vec![];
+    for id in plan.listed_again {
+        if reader.is_shown(id)? {
+            entered.push(id);
+        }
+    }
+    if !entered.is_empty() {
+        told["now_in_view"] = names.texts(&entered).into();
+    }
     names.with_names(told, Some(&reader), false)
 }

@@ -608,3 +608,84 @@ fn an_outline_goes_into_each_list_once_at_its_least_depth() {
     let none = ada.done(&["list", "show", "empty", "--depth", "2"]);
     assert!(none.starts_with("items: 0 items on empty"), "R901: {none}");
 }
+
+/// lists#R1365: of an item that the view does not show, no more is told than was typed.
+#[test]
+fn a_place_beside_what_the_view_does_not_show_is_refused() {
+    let ada = Ada::new();
+    ada.done(&["list", "add", "todo"]);
+    ada.done(&["list", "change", "todo", "--add", "a", "--add", "b"]);
+    ada.done(&["view", "add", "side", "--by", "Ada", "--include", "todo"]);
+    ada.done(&["view", "change", "chat", "--exclude", "side"]);
+    let made = ada.json(&["list", "change", "todo", "--add", "hid", "--view", "side"]);
+    let hidden = made["added"][0]["item"].as_str().unwrap().to_owned();
+    for typed in [
+        &["list", "change", "todo", "--add", "new", "--after", "hid"][..],
+        &["list", "move", "a", "--in", "todo", "--before", "hid"],
+    ] {
+        let told = ada.refused(typed, "not-a-member").to_string();
+        assert!(told.contains("hid is not on todo"), "R1365: {told}");
+        assert!(!told.contains(&hidden), "R1365: {told}");
+        let offered = ada.run(typed).help();
+        assert!(
+            offered.len() == 2 && offered[0].contains("--first") && offered[1].contains("--last"),
+            "R1365: {offered:?}"
+        );
+    }
+    assert!(!ada.done(&["list", "show", "todo"]).contains(&hidden));
+}
+
+/// lists#{R904, R1364}
+#[test]
+fn what_a_change_does_beside_is_told() {
+    let ada = Ada::new();
+    ada.done(&["list", "add", "todo"]);
+    ada.done(&["list", "change", "todo", "--add", "a", "--add", "b", "--add", "c"]);
+    let told = ada.done(&["list", "change", "todo", "--remove", "a", "--add", "x", "--after", "b"]);
+    assert!(told.contains("would come back behind them"), "R1364: {told}");
+
+    ada.done(&["view", "add", "side", "--by", "Ada"]);
+    ada.done(&["view", "change", "chat", "--exclude", "side"]);
+    let id = |name: &str| ada.json(&["datum", "show", name])["datum"].as_str().unwrap().to_owned();
+    let (todo, tea) = (id("todo"), id("c"));
+    let datums = json!([
+        { "key": "it" }, { "content": "Secret", "connects": { "subject": "#it", "field": "dna:name" } },
+        { "connects": { "member": [tea, "#it"], "set": todo } },
+    ]);
+    let request = json!({ "do": "capture", "by": id("Ada"), "view": "side", "datums": datums });
+    let secret = ada.json(&["request", &request.to_string()])["ids"][0].clone();
+    let secret = secret.as_str().unwrap();
+    let told = ada.done(&["list", "change", "todo", "--remove", "c"]);
+    assert!(
+        told.contains(&format!(
+            "now_in_view: \"Secret ({secret}) was not in the view, and is now"
+        )),
+        "R904: {told}"
+    );
+}
+
+/// lists#{R899, R1361}
+#[test]
+fn the_items_of_a_merged_list_are_not_lost_from_sight() {
+    let ada = Ada::new();
+    let lists: Vec<String> = ["one", "two"]
+        .map(|name| ada.json(&["list", "add", name])["list"].as_str().unwrap().to_owned())
+        .into();
+    ada.done(&["list", "change", "one", "--add", "a"]);
+    ada.done(&["list", "change", "two", "--add", "b", "--add", "c"]);
+    assert!(!ada.done(&["list"]).contains("on_merged_lists"));
+    let merge = json!([{ "connects": { "duplicate": lists[1], "of": lists[0] } }]);
+    let request = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": merge });
+    ada.done(&["request", &request.to_string()]);
+    let all = ada.done(&["list"]);
+    assert!(
+        all.starts_with("lists[1]{list,name,items,on_merged_lists,by}:"),
+        "R1361: {all}"
+    );
+    assert!(all.lines().nth(1).unwrap().contains(",1,2,"), "R1361: {all}");
+    let told = ada.run(&["list", "show", &lists[0]]);
+    let named = format!("on_merged_lists[1]{{list,items}}:\n  {},2\n", lists[1]);
+    assert!(told.out.contains(&named), "R899: {}", told.out);
+    let other = ada.follow(&told.help()[0]).done();
+    assert!(other.contains("items[2]"), "R899: {other}");
+}

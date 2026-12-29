@@ -867,7 +867,11 @@ impl Change {
         cli.tell_taken_out(&names, (&things, &self.by), &mut lead, &mut answer, &mut steps);
         // A text with a `=` can be meant as a fact, and it is a name here.
         let new = read.adds.iter().filter_map(|(_, one)| one["new"].as_str());
-        let notes: Vec<String> = new.filter_map(looks_like_a_fact).collect();
+        let mut notes: Vec<String> = new.filter_map(looks_like_a_fact).collect();
+        if answer["comes_back_later"] == true {
+            let note = "other items got a number for that place, so what was taken off would come back behind them";
+            notes.push(note.into());
+        }
         if !notes.is_empty() {
             add_note(&mut lead, &mut answer, &notes.join(". "));
         }
@@ -991,12 +995,16 @@ fn not_on(names: &Names<'_>, list: &str, refused: &Value, spot: &Spot, typed: &d
     let items: Vec<String> = strings(&refused["found"]).map(|id| names.typed(id)).collect();
     let is = if items.len() == 1 { "is" } else { "are" };
     let message = format!("{} {is} not on {}", items.join(", "), names.typed(list));
-    let told = json!({ "cause": "not-a-member", "message": message, "found": refused["found"] });
+    let mut told = json!({ "cause": "not-a-member", "message": message, "found": refused["found"] });
     let view = names.view_if_any().map(str::to_owned);
     let beside = [&spot.before, &spot.after].into_iter().flatten().next();
     let beside = beside.and_then(|text| names.datum(text).ok());
     let offered = match beside.is_some_and(|id| strings(&refused["found"]).any(|one| one == id)) {
-        true => vec![typed(vec!["--first".into()]), typed(vec!["--last".into()])],
+        true => {
+            // It can be something that the view does not show, of which no more is told than was typed (lists#R1365).
+            told.as_object_mut().map(|told| told.remove("found"));
+            vec![typed(vec!["--first".into()]), typed(vec!["--last".into()])]
+        }
         false => vec![show_of(names, list)],
     };
     Stop::offered(told, Told::Commands(offered, view))

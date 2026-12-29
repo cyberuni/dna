@@ -937,9 +937,14 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     show(found.scope, found.members)?;
                 }
             }
-            let is_list = reader.is_list(set)?;
+            let mut told = json!({ "sets": sets, "is_list": reader.is_list(set)? });
+            // Read apart, so that it counts what `without` leaves out too, and nothing of it counts as named.
+            let merged = lists::merged(&names, &Reader::new(store, &settings)?, set)?;
+            if !merged.is_empty() {
+                told["merged"] = merged.into();
+            }
             used = Some(reader);
-            json!({ "sets": sets, "is_list": is_list })
+            told
         }
         Request::Timeline { scope, asked } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;

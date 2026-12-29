@@ -624,10 +624,24 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         filled(items, &may_go),
         &nothing_of(&how.request["asked"], how.typed, format!("0 items on {list}")),
     );
+    let merged: Vec<_> = each(answer, "merged")
+        .map(|one| Value::Object(row([("list", one["id"].clone()), ("items", one["items"].clone())])))
+        .collect();
+    let is_merged = !merged.is_empty();
+    if is_merged {
+        shown.list("on_merged_lists", merged, "");
+    }
     if more {
         shown.put("more", true);
         for next in nexts {
             shown.steps.go_on("--cursor", next, view);
+        }
+    }
+    if is_merged {
+        let other = text(&answer["merged"][0]["id"]);
+        match view {
+            Some(_) => shown.steps.offer(&["list", "show", &other], view),
+            None => shown.steps.offer(&["list", "show", &other, "--all"], None),
         }
     }
     if let Some(first) = first {
@@ -652,10 +666,12 @@ pub(super) fn lists(answer: &Value, asked: &Value, typed: &dyn Fn(&str) -> Strin
             true => "more than 1000".into(),
             false => one["items"].clone(),
         };
+        let merged = each(one, "merged").filter_map(|one| one["items"].as_u64()).sum::<u64>();
         items.push(row([
             ("list", one["id"].clone()),
             ("name", name_of(answer, &one["id"])),
             ("items", count),
+            ("on_merged_lists", if merged == 0 { Value::Null } else { merged.into() }),
             ("by", who(answer, &one["recording"]["by"])),
         ]));
     }
@@ -664,7 +680,7 @@ pub(super) fn lists(answer: &Value, asked: &Value, typed: &dyn Fn(&str) -> Strin
         Some(view) => format!("0 lists in the view {}", typed(view)),
         None => "0 lists in the store".into(),
     };
-    shown.list("lists", filled(items, &[]), &nothing);
+    shown.list("lists", filled(items, &["on_merged_lists"]), &nothing);
     if answer["more"] == true {
         shown.put("more", true);
         if let Some(next) = answer["next"].as_str() {

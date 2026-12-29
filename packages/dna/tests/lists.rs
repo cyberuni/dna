@@ -413,3 +413,206 @@ fn the_lists_are_given_in_parts() {
     own.capture(json!([{ "connects": { "withdraws": made[2] } }]));
     assert_eq!(ids(&own.lists(json!({}))["lists"], "id"), all);
 }
+
+impl Lists {
+    /// A second view, in which these are included, and which the requests name from now on. Gives the first one.
+    fn second_view(&mut self, name: &str, include: &[&String]) -> String {
+        let made = self
+            .both
+            .ask(json!({ "do": "new-view", "name": name, "by": self.ada, "include": include }));
+        std::mem::replace(&mut self.view, text(&made["view"]))
+    }
+
+    /// The datum that puts an item on a list, as the view shows it.
+    fn place_of(&mut self, list: &str, item: &str) -> Value {
+        let asked = json!({ "view": self.view });
+        let answer = self.both.ask(json!({ "do": "members", "set": list, "asked": asked }));
+        let members = answer["sets"][0]["members"].as_array().unwrap();
+        let place = &members.iter().find(|one| one["id"] == *item).unwrap()["membership"];
+        self.both.ask(json!({ "do": "get", "ids": [place] }))["datums"][0].clone()
+    }
+}
+
+/// lists#R1365: a place beside what the view does not show is refused, and brings nothing into the view.
+#[test]
+fn nothing_goes_beside_what_the_view_does_not_show() {
+    let mut own = Lists::new();
+    let (list, on) = own.with("shared", &["a", "b"]);
+    let main = own.second_view("other", &[&list]);
+    let made = own.change(json!({ "list": list, "add": [{ "new": "hidden" }] }));
+    let hidden = ids(&made["added"], "item").remove(0);
+    own.view = main;
+    let ada = own.ada.clone();
+    for beside in ["before", "after"] {
+        for what in [json!({ "add": [ada] }), json!({ "move": [on[0]] })] {
+            let mut request = json!({ "list": list, "place": { beside: hidden } });
+            for (name, value) in what.as_object().unwrap() {
+                request[name] = value.clone();
+            }
+            assert_eq!(own.refused(request.clone()), "not-a-member", "R1365: {request}");
+        }
+    }
+    let got = own.both.ask(json!({ "do": "get", "ids": [hidden], "view": own.view }));
+    assert_eq!(got["not_in_view"], json!([hidden]));
+}
+
+/// lists#R904: what is listed again is in the view in use then, and the answer says so.
+#[test]
+fn what_comes_into_the_view_by_being_listed_again_is_told() {
+    let mut own = Lists::new();
+    let one = own.list("one");
+    let a = own.capture(json!([{ "key": "a" }]))[0].clone();
+    let main = own.second_view("other", &[]);
+    let made = own.capture(json!([
+        { "key": "two" }, { "key": "secret" },
+        { "connects": { "member": [a, "#secret"], "set": [one, "#two"] } },
+    ]));
+    own.view = main;
+    let [two, secret] = [0, 1].map(|at| made[at].clone());
+    // The view has not the other list, so it does not see that the item is on this one, which it is all the same (R905).
+    assert_eq!(own.on(&one), [] as [&str; 0]);
+    let changed = own.change(json!({ "list": one, "remove": [a] }));
+    assert_eq!(changed["now_in_view"], json!([two, secret]), "R904: {changed}");
+    assert_eq!(own.on(&one), std::slice::from_ref(&secret));
+    let again = own.change(json!({ "list": one, "remove": [secret] }));
+    assert!(again["now_in_view"].is_null(), "{again}");
+}
+
+/// lists#R1364
+#[test]
+fn it_is_told_when_the_undo_puts_something_elsewhere() {
+    let mut own = Lists::new();
+    let (list, on) = own.with("abc", &["a", "b", "c", "d"]);
+    let ada = own.ada.clone();
+    let changed = own.change(json!({ "list": list, "add": [ada], "remove": [on[0]], "place": { "after": on[2] } }));
+    assert_eq!(changed["comes_back_later"], true, "{changed}");
+    own.both
+        .ask(json!({ "do": "remove", "datum": changed["removal"], "by": ada, "view": own.view }));
+    let order = [&on[1], &on[2], &ada, &on[0], &on[3]].map(Clone::clone);
+    assert_eq!(own.on(&list), order);
+    let changed = own.change(json!({ "list": list, "remove": [on[3]] }));
+    assert!(changed["comes_back_later"].is_null(), "{changed}");
+}
+
+/// lists#{R904, R1365}: whatever a place says stays, for what is listed again, gets a number, or goes to another place.
+#[test]
+fn a_place_keeps_all_that_it_says() {
+    let mut own = Lists::new();
+    let list = own.list("list");
+    let made = own.capture(json!([
+        { "key": "why" }, { "key": "a" }, { "key": "b" }, { "key": "c" },
+        { "key": "far", "content": "2200-01-01" },
+        { "content": 3, "connects": {
+            "member": ["#a", "#b"], "set": list, "starts_at": "#recording", "ends_at": "#far", "derived_from": "#why",
+        } },
+        { "connects": { "member": "#c", "set": list, "starts_at": "#recording", "derived_from": "#why" } },
+    ]));
+    let [why, a, b, c, far] = [0, 1, 2, 3, 4].map(|at| made[at].clone());
+    let start = own.place_of(&list, &c)["connects"]["starts_at"].clone();
+    own.change(json!({ "list": list, "remove": [a] }));
+    let place = own.place_of(&list, &b);
+    assert_eq!(place["content"], 3, "R904: {place}");
+    for (role, held) in [
+        ("starts_at", start.clone()),
+        ("ends_at", json!([far])),
+        ("derived_from", json!([why])),
+        ("member", json!([b])),
+        ("set", json!([list])),
+    ] {
+        assert_eq!(place["connects"][role], held, "R904: {role} of {place}");
+    }
+    // One that gets a number, so that another can go behind it.
+    let ada = own.ada.clone();
+    own.change(json!({ "list": list, "add": [ada], "place": { "after": c } }));
+    let place = own.place_of(&list, &c);
+    assert!(place["content"].is_number(), "R1365: {place}");
+    assert_eq!(place["connects"]["starts_at"], start, "R1365: {place}");
+    assert_eq!(place["connects"]["derived_from"], json!([why]), "R1365: {place}");
+
+    // Of two places of one item, the one that is shown is the one that moves.
+    let made = own.capture(json!([
+        { "key": "x" }, { "key": "other" },
+        { "connects": { "member": "#x", "set": list, "derived_from": "#other" } },
+        { "content": 1, "connects": { "member": "#x", "set": list, "derived_from": why } },
+    ]));
+    own.change(json!({ "list": list, "move": [made[0]], "place": "last" }));
+    let place = own.place_of(&list, &made[0]);
+    assert_eq!(place["connects"]["derived_from"], json!([why]), "R1365: {place}");
+}
+
+/// lists#R1365, ask#R1360
+#[test]
+fn a_very_long_list_is_counted_and_numbered_only_so_far() {
+    let mut own = Lists::new();
+    own.both.stores.truncate(1);
+    let list = own.list("long");
+    let mut datums: Vec<Value> = (0..1001).map(|at| json!({ "key": format!("k{at}") })).collect();
+    let all: Vec<String> = (0..1001).map(|at| format!("#k{at}")).collect();
+    datums.push(json!({ "connects": { "member": all, "set": list } }));
+    let made = own.capture(datums.into());
+    let ada = own.ada.clone();
+    let after = |at: usize| json!({ "list": list, "add": [ada], "place": { "after": made[at] } });
+    let row = own.lists(json!({}))["lists"][0].clone();
+    assert_eq!(
+        (&row["items"], &row["counted_all"]),
+        (&json!(1000), &json!(false)),
+        "R1360: {row}"
+    );
+    assert_eq!(own.refused(after(999)), "too-many-to-number", "R1365");
+    let tell = own.whole(json!({ "list": list, "add": [ada], "place": { "after": made[998] }, "only_tell": true }));
+    assert_eq!(own.both.ask(tell)["only_told"], true, "R1365: 1,000 are given");
+
+    // A number that is as large as there can be has none after it.
+    let list = own.list("far");
+    let made =
+        own.capture(json!([{ "key": "a" }, { "content": f64::MAX, "connects": { "member": "#a", "set": list } }]));
+    let request = json!({ "list": list, "add": [own.ada], "place": { "after": made[0] } });
+    assert_eq!(own.refused(request), "too-many-to-number", "R1365");
+}
+
+/// ask#R1360
+#[test]
+fn a_list_that_is_corrected_or_merged_into_another_is_not_given() {
+    let mut own = Lists::new();
+    let [one, two, three] = ["one", "two", "three"].map(|name| own.list(name));
+    own.capture(json!([{ "connects": { "withdraws": one } }]));
+    assert_eq!(ids(&own.lists(json!({}))["lists"], "id"), [three.as_str(), &two]);
+    own.capture(json!([{ "connects": { "duplicate": three, "of": two } }]));
+    assert_eq!(ids(&own.lists(json!({}))["lists"], "id"), [two]);
+}
+
+/// store#K86: that something is a list is said once, whichever view a change is made in.
+#[test]
+fn that_it_is_a_list_is_said_once() {
+    let mut own = Lists::new();
+    let list = own.list("list");
+    own.second_view("other", &[]);
+    let changed = own.change(json!({ "list": list, "add": [own.ada] }));
+    assert_eq!(changed["ids"].as_array().unwrap().len(), 1, "{changed}");
+}
+
+/// ask#R1360: what is on a list that was merged with another is told beside it, and never shown as on it.
+#[test]
+fn what_is_on_a_merged_list_is_told_beside_the_other() {
+    let mut own = Lists::new();
+    let ((one, on), (two, others)) = (own.with("one", &["a", "b"]), own.with("two", &["c", "d", "e"]));
+    own.change(json!({ "list": two, "add": [on[0]] }));
+    let of = |own: &mut Lists, list: &str| {
+        let asked = json!({ "view": own.view });
+        own.both.ask(json!({ "do": "members", "set": list, "asked": asked }))["merged"].clone()
+    };
+    assert!(of(&mut own, &one).is_null());
+    own.capture(json!([{ "connects": { "duplicate": two, "of": one } }]));
+    assert_eq!(of(&mut own, &one), json!([{ "id": two, "items": 3 }]));
+    assert_eq!(of(&mut own, &two), json!([{ "id": one, "items": 1 }]));
+    let row = own.lists(json!({}))["lists"][0].clone();
+    assert_eq!((&row["id"], &row["items"]), (&json!(one), &json!(2)));
+    assert_eq!(row["merged"], json!([{ "id": two, "items": 3 }]));
+    // Only what the view shows is counted.
+    let main = own.second_view("side", &[&one]);
+    own.change(json!({ "list": two, "add": [{ "new": "hidden" }] }));
+    own.view = main;
+    assert_eq!(of(&mut own, &one)[0]["items"], 3);
+    own.change(json!({ "list": two, "remove": others }));
+    assert!(of(&mut own, &one).is_null(), "nothing is there that is not on this one");
+}

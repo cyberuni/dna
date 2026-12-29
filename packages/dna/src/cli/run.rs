@@ -1491,7 +1491,18 @@ impl<'a> Cli<'a> {
     /// Says what was not in the view and is now, because something was recorded about it there (reach#R880). It is told
     /// after the write, so what cannot be asked is left out.
     pub fn tell_entered(&self, names: &Names<'_>, lead: &mut Vec<(&str, Value)>, answer: &mut Value) {
-        let entered = names.entered().unwrap_or_default();
+        let mut entered = names.entered().unwrap_or_default();
+        // The request can say it of what it recorded again.
+        for one in answer["now_in_view"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+        {
+            if !entered.iter().any(|known| known == one) {
+                entered.push(one.to_owned());
+            }
+        }
         if entered.is_empty() {
             return;
         }

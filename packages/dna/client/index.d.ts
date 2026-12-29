@@ -750,10 +750,19 @@ export interface Answers {
 	members: {
 		sets: ({ scope: Id | null; members: Member[]; members_outside: boolean } & Further)[]
 		is_list: boolean
+		/** Lists that were merged with this one, each with how many items it has that are not on this one, in no scope. */
+		merged?: { id: Id; items: number }[]
 	} & Named
 	/** `items` counts up to 1000, and `counted_all` says whether there are no more. */
 	lists: {
-		lists: { id: Id; items: number; counted_all: boolean; recording: Recording | null }[]
+		lists: {
+			id: Id
+			items: number
+			counted_all: boolean
+			recording: Recording | null
+			/** As in the answer to `members`. */
+			merged?: { id: Id; items: number }[]
+		}[]
 		more: boolean
 		next: string | null
 	} & Named
@@ -767,6 +776,10 @@ export interface Answers {
 		removed?: { item: Id }[]
 		/** Given when everything that was taken off was removed. Remove it to put it back. */
 		removal?: Id
+		/** Others got a number for the place, so what was taken off would come back behind them. */
+		comes_back_later?: true
+		/** What only another view had, and is in this one now, because it is listed again beside what changed. */
+		now_in_view?: Id[]
 		ids: Id[]
 		point: Id
 		at: string

@@ -52,6 +52,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D294): J273: more is offered as by any other list, also with `--without`. Updated: text.
 
+The review of the lists, 2026-12-29 (decisions#D299): M3: items of a merged list were lost from sight. Updated: text.
+
 ## R900
 
 Agent's choice, 2026-12-24 (decisions#D123). What is left on a list is asked for often, and the condition had to be written as JSON.
@@ -128,6 +130,8 @@ The switch, 2026-12-27 (decisions#D221): A withdrawal brings nothing into a view
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
 
+The review of the lists, 2026-12-29 (decisions#D292): M2: what is listed again comes into the view, and nobody said so. Updated: text.
+
 ## R905
 
 Agent's choice, 2026-12-24 (decisions#D123). A move of what was moved meanwhile would leave the datum in two lists.
@@ -170,6 +174,8 @@ The commands on views, 2026-12-28 (decisions#D266): Answered by R900 and command
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
 
+The review of the lists, 2026-12-29 (decisions#D299): M3: items of a merged list were lost from sight. Updated: text.
+
 ## R1362
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
@@ -188,6 +194,8 @@ The review of the built commands on lists, 2026-12-28 (decisions#D299): a text t
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
 
+The review of the lists, 2026-12-29 (decisions#D292): M4: where an item comes back to when others got a number; M7: what `--at` shows of an item whose membership was replaced. Updated: text.
+
 ## R1365
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
@@ -195,6 +203,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J272: whether a place beside an item that the view does not show is told. Updated: text.
 
 The review of the built commands on lists, 2026-12-28 (decisions#D299): a place beside an item that the same command takes off kept that item on the list, and could take another one off. Updated: text.
+
+The review of the lists, 2026-12-29 (decisions#D292): M1: a place beside an item that the view does not show was taken, and brought that item into the view; M5: items that one membership lists together. Updated: text.
 
 ## R1366
 

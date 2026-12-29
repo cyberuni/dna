@@ -1,6 +1,6 @@
 //! The members of a set by list, and the datums an alias or a name leads to.
 
-use super::words::caseless;
+use super::{inside::Keys, words::caseless};
 use super::{Condition, Network, Only, Place, Reader, Reading, Refusal, Standing, Toward};
 use crate::datum::{vocabulary as v, Content, Id};
 use std::{
@@ -208,18 +208,24 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// membership, so they do it together.
     pub fn members_in_all(&self, set: Id, scope: Option<Id>, counts: bool) -> Result<(bool, usize), Refusal> {
         let sees = self.sees()?;
-        let has_all = sees.is_none_or(|inside| scope.is_none() && inside.has_all_on(set));
-        if has_all && !counts {
+        if sees.is_none() && !counts {
             return Ok((false, 0));
         }
+        let has_all = sees.is_none_or(|inside| scope.is_none() && inside.has_all_on(set));
         // A member can have one membership that is seen, and another that is not.
         let (mut hidden, mut given) = (HashSet::new(), HashSet::new());
         for membership in self.attached(set, v::SET)? {
             if !self.is_wanted(membership)? || !self.holds(membership, scope)? {
                 continue;
             }
+            let held = self.held(membership)?;
+            // With all on the list, a membership can only be hidden by something else that it is about, such as another list.
+            let is_of_this = |keys: Keys| matches!(keys, Keys::Each { all, .. } if all == [set]);
+            if has_all && !counts && is_of_this(Keys::of(&held)) {
+                continue;
+            }
             let is_seen = self.is_shown(membership)?;
-            for member in self.held(membership)?.all(v::MEMBER) {
+            for member in held.all(v::MEMBER) {
                 match is_seen && (member == set || self.is_shown(member)?) {
                     true => given.insert(member),
                     false => hidden.insert(member),
@@ -231,7 +237,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         };
         let mut hides = false;
         for member in hidden.difference(&given) {
-            hides = hides || !has_all && is_there(*member)?;
+            hides = hides || is_there(*member)?;
         }
         let mut count = 0;
         for member in given.iter().filter(|_| counts) {

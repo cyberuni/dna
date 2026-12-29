@@ -1018,7 +1018,7 @@ Independent review, 2026-12-25 (decisions#D146). A datum merged into two was nam
 
 The switch, 2026-12-27 (decisions#D221): F261 of dna#161: a text is only an alias by what holds in the whole store, and is found in a view by the datum that it leads to. Updated: text.
 
-What a text is stays as it was recorded, 2026-12-29 (decisions#D300): the owner decided it, with the example of a sentence from a talk that somebody else quotes as Homer's. Before, an alias given in any view could hide the text where it was recorded, and other uses of the text decided too. The test is that of R1039. A text was also no match where only its alias is seen. Updated: text.
+What a text is stays as it was recorded, 2026-12-29 (decisions#D301): the owner decided it, with the example of a sentence from a talk that somebody else quotes as Homer's. Before, an alias given in any view could hide the text where it was recorded, and other uses of the text decided too. The test is that of R1039. A text was also no match where only its alias is seen. Updated: text.
 
 ## R1009
 
@@ -1214,7 +1214,7 @@ The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. 
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
-What a text is stays as it was recorded, 2026-12-29 (decisions#D300): a text of its own also tells of itself, whatever it is an alias of. The value of a fact can be an alias too, as the list of aliases has it (agent, assumed). Updated: text.
+What a text is stays as it was recorded, 2026-12-29 (decisions#D301): a text of its own also tells of itself, whatever it is an alias of. The value of a fact can be an alias too, as the list of aliases has it (agent, assumed). Updated: text.
 
 ## R1064
 
@@ -1226,7 +1226,7 @@ The switch, 2026-12-27 (decisions#D221): F262 of dna#161: a reason, or any other
 
 Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a search gave a thing outside of the view by store#R12 and not by this. Updated: text.
 
-What a text is stays as it was recorded, 2026-12-29 (decisions#D300): the list of aliases gave an alias that no search found, because the text was not seen in the view. What connects an alias decides now, also about who said it (agent, assumed). A random test connected a word of DNA as an alias, which is the exception. Updated: text.
+What a text is stays as it was recorded, 2026-12-29 (decisions#D301): the list of aliases gave an alias that no search found, because the text was not seen in the view. What connects an alias decides now, also about who said it (agent, assumed). A random test connected a word of DNA as an alias, which is the exception. Updated: text.
 
 ## R1065
 
@@ -1348,7 +1348,7 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
-What a text is stays as it was recorded, 2026-12-29 (decisions#D300): a text of its own stays when what it is an alias of is removed. Updated: text.
+What a text is stays as it was recorded, 2026-12-29 (decisions#D301): a text of its own stays when what it is an alias of is removed. Updated: text.
 
 ## R1142
 

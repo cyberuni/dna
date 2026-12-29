@@ -294,7 +294,7 @@ The fault report [dna#137](https://github.com/cyberuni/dna/issues/137), 2026-12-
 
 The switch, 2026-12-27 (decisions#D222): Who asks decides nothing about what can be erased. Updated: text.
 
-What a text is stays as it was recorded, 2026-12-29 (decisions#D300): an erasure of a datum of one person took a text for good that somebody else had recorded as something of its own (agent, assumed). Updated: text.
+What a text is stays as it was recorded, 2026-12-29 (decisions#D301): an erasure of a datum of one person took a text for good that somebody else had recorded as something of its own (agent, assumed). Updated: text.
 
 ## R1161
 

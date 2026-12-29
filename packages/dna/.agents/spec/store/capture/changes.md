@@ -746,4 +746,4 @@ Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions
 
 Round 4 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J259: "So does" pointed to the wrong sentence. The meaning is the same. Updated: text.
 
-What a text is stays as it was recorded, 2026-12-29 (decisions#D300): a text or a date of its own that was used as an alias or as a date since was not told among what goes or stays (agent, assumed). Updated: text.
+What a text is stays as it was recorded, 2026-12-29 (decisions#D301): a text or a date of its own that was used as an alias or as a date since was not told among what goes or stays (agent, assumed). Updated: text.

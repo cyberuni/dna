@@ -467,8 +467,11 @@ export interface Fit extends Datum, BecameOf {
 	alias?: Id
 	/** Of `alias`: who said it, and when. */
 	alias_recording?: Recording | null
-	/** The view sees the alias and not its text. So `connects` is empty and `recording` is null, whatever the text has. */
-	not_in_view?: true
+	/**
+	 * The text does not stand as itself for this question, so only the alias is told, and no reason. `connects` is empty and
+	 * `recording` is null, whatever the text has.
+	 */
+	only_as_alias?: true
 	/** Of a kept answer, unless the search asked about a moment in the world. */
 	state?: Freshness
 	because?: Reason[]
@@ -493,12 +496,17 @@ export interface Said extends Datum {
 	 * A text that was recorded together with its alias is only an alias. Any other text is also of itself.
 	 */
 	leads_to?: { datum: Id; aliases: string[]; listed: boolean }[]
-	/** The view sees an alias and not its text. So `connects` is empty and `recording` is null, whatever the text has. */
-	not_in_view?: true
-	/** Given with `not_in_view`: what connects this text as an alias. */
+	/**
+	 * The text does not stand as itself for this question, so only the alias is told, and no reason. `connects` is empty and
+	 * `recording` is null, whatever the text has.
+	 */
+	only_as_alias?: true
+	/** Given with `only_as_alias`: what connects this text as an alias. */
 	connections?: Id[]
-	corrected: boolean
-	corrected_by: Id[]
+	/** Not given with `only_as_alias`. */
+	corrected?: boolean
+	/** Not given with `only_as_alias`. */
+	corrected_by?: Id[]
 	/** What removed it. Given when it was removed and not corrected. */
 	removed_by?: Id[]
 	recording: Recording | null

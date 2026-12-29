@@ -81,7 +81,7 @@ for (const match of answers[0].datums) console.log(match.content, match.connects
 
 `words` gives the datums whose own text holds every word, the one recorded last first, at most 100 for each scope. While an answer has a `next`, ask again with `part: { from: next }`, also when a part has no match.
 
-A text from another view that is only an alias in yours has `not_in_view`. Its `connects` is empty and its `recording` is `null`. `connections` has the datums that connect it as an alias, and `leads_to` what it is an alias of. A match in the `fits` of a `search` has `not_in_view` too, and `alias_recording` says who gave the alias.
+A match with `only_as_alias` is told only as an alias. Its text does not stand as itself in your view: it is of another view, for example, or somebody corrected or removed it. DNA does not say which. Its `connects` is empty and its `recording` is `null`. `connections` has the datums that connect it as an alias, and `leads_to` what it is an alias of. A match in the `fits` of a `search` can have `only_as_alias` too, and `alias_recording` says who gave the alias.
 
 ## Follow
 

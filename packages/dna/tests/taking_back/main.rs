@@ -327,6 +327,23 @@ fn whoever_recorded_something_stays_and_so_does_who_asks() {
     });
 }
 
+/// R1342: a reason is no part of an alias, also when it is the text of one from the start.
+#[test]
+fn a_reason_that_is_an_alias_too_is_told_among_what_stays() {
+    both(|mut w| {
+        let (eve, milk) = (w.things[0], w.named(w.bot, "Milk"));
+        let text = w.send(Capture {
+            datums: alias(milk, "sigma"),
+            by: Some(w.bot.into()),
+            why: Some(Ref::New(0)),
+            view: Some(w.mission),
+            ..Capture::default()
+        })[0];
+        w.put(w.ada, NewDatum::new().link(v::ALIAS, text).link(v::OF, eve));
+        assert_eq!(stays(&w.taking_back(w.bot)), [text], "R1342");
+    });
+}
+
 #[test]
 fn the_reason_and_the_source_of_a_recording_stay() {
     both(|mut w| {

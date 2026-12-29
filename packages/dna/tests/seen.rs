@@ -751,6 +751,11 @@ impl Quoted {
                     None,
                 );
                 let mut fact = json!({ "subject": made[0], "field": made[1], "because": made[2] });
+                if other.is_multiple_of(3) {
+                    fact["claimed_in"] = self.there(json!([{ "content": format!("story{at} secret") }]), None)[0]
+                        .as_str()
+                        .into();
+                }
                 if other.is_multiple_of(2) {
                     fact["derived_from"] = made[2].as_str().into();
                 }
@@ -797,6 +802,10 @@ impl Quoted {
                 let alias = json!({ "alias": known, "of": self.things[other % 2] });
                 let made = self.here(json!([{ "connects": alias }]));
                 self.connections.extend(made);
+            }
+            (4..=6, None) => {
+                let fact = json!({ "subject": self.things[other % 2], "field": self.things[2] });
+                self.here(json!([{ "content": "poet", "connects": fact }]));
             }
             (7, _) if !self.connections.is_empty() => {
                 let gone = self.connections[one % self.connections.len()].clone();
@@ -868,6 +877,8 @@ impl Quoted {
         for thing in &self.things[..2] {
             all.push(json!({ "do": "search", "derived_from": [thing] }));
             all.push(json!({ "do": "state", "thing": thing }));
+            let trade = json!([{ "field": self.things[2], "content": "poet" }]);
+            all.push(json!({ "do": "search", "words": "zeta", "facts": trade }));
         }
         all
     }

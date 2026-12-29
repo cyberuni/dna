@@ -58,9 +58,13 @@ pub struct Reader<'n, N: Network + ?Sized> {
     corrected: Seen<Id, bool>,
     /// Whether a correction, or something that replaced it, stands.
     upheld: Seen<Id, bool>,
-    /// What was captured decides these two, so they never change.
+    /// What was captured decides it, so it never changes.
     pub(super) taken: Rc<Seen<Id, Rc<Taken>>>,
-    pub(super) beside: Rc<Seen<Id, Rc<Beside>>>,
+    /// Whether a removal that also withdraws a datum has it passed over (R1344), and those that are, of all that followed or replaced one.
+    pub(super) passed_over: Seen<Id, bool>,
+    pub(super) passed_over_at: Seen<Id, Rc<Vec<Id>>>,
+    /// What is passed over bears on it, so it is of one moment.
+    pub(super) beside: Seen<Id, Rc<Beside>>,
     /// Where each datum leads that only one other replaced, and after how many steps (`replaced`).
     pub(super) passes: Seen<(Id, bool), (Id, usize)>,
     /// Whether a fact came from one that it follows (R1021).
@@ -184,7 +188,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             corrected: Seen::default(),
             upheld: Seen::default(),
             taken: Rc::default(),
-            beside: Rc::default(),
+            passed_over: Seen::default(),
+            passed_over_at: Seen::default(),
+            beside: Seen::default(),
             came_from: Rc::default(),
             passes: Seen::default(),
             last_corrected: Seen::default(),
@@ -279,7 +285,9 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             corrected: Seen::default(),
             upheld: Seen::default(),
             taken: self.taken.clone(),
-            beside: self.beside.clone(),
+            passed_over: Seen::default(),
+            passed_over_at: Seen::default(),
+            beside: Seen::default(),
             came_from: self.came_from.clone(),
             passes: Seen::default(),
             last_corrected: Seen::default(),
@@ -992,23 +1000,29 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
     pub(super) fn followers(&self, id: Id, scope: Option<Id>, at: i64, most: usize) -> Result<Vec<(Id, i64)>, Refusal> {
         let (mut found, mut seen) = (vec![], HashSet::new());
         for earlier in self.chain_where(id, |taken| taken.followed)? {
-            let followers = self.attached(earlier, v::FOLLOWS)?;
-            for follower in self.standing_for(followers, None)? {
-                if follower != id
-                    && !seen.contains(&follower)
-                    && self.in_scope(follower, scope)?
-                    && self.taken(follower)?.follows.contains(&earlier)
-                {
-                    let span = self.span(follower, scope)?.filter(|span| span.started(at));
-                    let Some(span) = span else { continue };
-                    if !self.never_started(follower, scope, span)? {
-                        seen.insert(follower);
-                        found.push((follower, span.starts));
-                        if found.len() == most {
-                            return Ok(found);
+            let mut open = vec![earlier];
+            let mut met = HashSet::from([earlier]);
+            while let Some(followed) = open.pop() {
+                let followers = self.attached(followed, v::FOLLOWS)?;
+                for follower in self.standing_for(followers, None)? {
+                    if follower != id
+                        && !seen.contains(&follower)
+                        && self.in_scope(follower, scope)?
+                        && self.taken(follower)?.follows.contains(&followed)
+                    {
+                        let span = self.span(follower, scope)?.filter(|span| span.started(at));
+                        let Some(span) = span else { continue };
+                        if !self.never_started(follower, scope, span)? {
+                            seen.insert(follower);
+                            found.push((follower, span.starts));
+                            if found.len() == most {
+                                return Ok(found);
+                            }
                         }
                     }
                 }
+                // What follows one that is passed over follows this in its place.
+                open.extend(self.passed_over_at(followed)?.iter().filter(|one| met.insert(**one)));
             }
         }
         Ok(found)
@@ -1130,6 +1144,19 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         let each = merged.iter().map(|one| (*one, merged.clone()));
         self.merged.borrow_mut().extend(each);
         Ok(merged)
+    }
+
+    /// The merges that count and name this one, in either role.
+    pub fn merges_of(&self, id: Id) -> Result<Vec<Id>, Refusal> {
+        let mut found = vec![];
+        for role in [v::DUPLICATE, v::OF] {
+            for merge in self.attached(id, role)? {
+                if self.held(merge)?.one(v::DUPLICATE).is_some() && self.stands(merge)? && !found.contains(&merge) {
+                    found.push(merge);
+                }
+            }
+        }
+        Ok(found)
     }
 
     /// The same, this one first and then those that are the fewest merges away.

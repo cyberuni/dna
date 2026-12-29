@@ -24,6 +24,7 @@ mod old_thread;
 #[cfg(test)]
 mod options;
 mod paging;
+mod recorded_by;
 mod remove;
 mod run;
 mod search;
@@ -69,7 +70,7 @@ struct Typed {
     /// Cut no text. Without it, one that is longer than 500 characters is cut
     #[arg(long, global = true)]
     no_truncate: bool,
-    /// Whether `--full` was typed with a command that is gone.
+    /// Whether `--full` was typed, which every command had and none has any more.
     #[arg(skip)]
     was_full: bool,
     #[command(subcommand)]
@@ -270,6 +271,10 @@ enum DatumDo {
     ///
     /// From now on it is in no search and no list, and no alias leads to it. Nothing is deleted, and its identity still
     /// shows it. To bring it back, remove the removal that the answer names.
+    ///
+    /// With `--recorded-by` it takes back what one person recorded in the view, and what that person changed is as it was.
+    /// What somebody else built on stays. Without `--yes` it removes nothing, and says what it would remove, what stays,
+    /// and what else would change.
     Remove(remove::Remove),
     /// Erase all about a datum for good
     ///

@@ -832,20 +832,25 @@ export interface Answers {
 	changes: { changes: Change[]; point: Id | 'beginning' } & Named
 	/** `next` goes into `before` for what was removed earlier. */
 	removed: {
-		removals: { removal: Id; removes: Id[]; recording: Recording | null }[]
+		/** `removes` has the 100 recorded last. */
+		removals: { removal: Id; removes: Id[]; removes_count: number; recording: Recording | null }[]
 		more: boolean
 		next: Id | null
 	} & Named
 	remove: {
 		/** Give this to `remove` to take it back. */
 		removal: Id
-		/** What the removal names: the datum with those that it was merged with, or a removal. */
+		/** What the removal names: the datum with those that it was merged with, or a removal. Each list has the 100 recorded last. */
 		removes: Id[]
+		removes_count: number
 		/** What is not there now, of all that the request is about. */
 		taken_away: Id[]
+		taken_away_count: number
 		brought_back: Id[]
+		brought_back_count: number
 		/** By datum, what else removes it. */
 		still_removed_by: Record<Id, Id[]>
+		still_removed_by_count: number
 		/** Aliases of what was brought back that lead to another datum too by now. */
 		also_leads_to: { alias: string; of: Id; also: Id }[]
 		/** How many facts link to it. */
@@ -895,9 +900,76 @@ export interface Answers {
 /** The answer to `remove` with `only_tell`. Nothing was removed. */
 export type OnlyTold = {
 	only_told: true
-	/** What the removal would name: the datum with those that it was merged with, or a removal. */
+	/** What the removal would name: the datum with those that it was merged with, or a removal. The 100 recorded last. */
 	removes: Id[]
+	removes_count: number
 } & Named
+
+/**
+ * The parts of a request `remove` that takes back what one person recorded in a view, but for what somebody else built on.
+ * `view` is needed, unless the program names it as `fixed_view`.
+ */
+export type TakeBack = Omit<Requests['remove'], 'datum' | 'only_tell'> & { recorded_by: Id }
+
+/** What goes and what stays of what one person recorded in a view. Each list has the 100 recorded last, and `…_count` is the number of all. */
+type GoesAndStays = {
+	recorded_by: Id
+	view: Id
+	/** With what goes along, which the removal does not name, such as the name of a thing. */
+	counts: { things: number; facts: number; places: number; others: number }
+	/** What the removal names. `says` is null for a thing and for a note. */
+	goes: { datum: Id; what: 'thing' | 'fact' | 'place' | 'other'; says: string | null }[]
+	goes_count: number
+	/** One removal names 100,000 at most. There is more to remove than that. */
+	more: boolean
+	/** What somebody else built on. `by` is that person, and null for a view that stays. */
+	stays: { datum: Id; by: Id | null; why: string }[]
+	stays_count: number
+} & Named
+
+/** The answer to `remove` with `recorded_by`. */
+export type TakenBack = GoesAndStays & {
+	only_told: false
+	/** Give this to `remove` as `datum` to take all of it back. Null when nothing could go. */
+	removal: Id | null
+	point?: Id
+	at?: string
+}
+
+/** What is there of what changes, before or after. */
+export type There = {
+	/** The fact, the alias or the place on a list that says it. */
+	said_by?: Id
+	content?: Content | null
+	/** The value, the list, the view, or the thing. */
+	datum?: Id
+	/** The position on the list. */
+	at?: Content | null
+	text?: string
+}
+
+/** The answer to `remove` with `recorded_by` and `only_tell`. Nothing was removed. */
+export type WouldTakeBack = GoesAndStays & {
+	only_told: true
+	/** Of the 1,000 things recorded last that go, how many another view has too. */
+	also_gone_from: { view: Id; count: number }[]
+	also_gone_count: number
+	/** What holds again, or no longer, beside what goes. */
+	changes: {
+		kind: 'value' | 'alias' | 'place' | 'thing' | 'inclusion' | 'exclusion' | 'merge' | 'rule'
+		about: Id
+		field?: Id
+		scope?: Id
+		now: There[]
+		then: There[]
+		/** How many things leave the view, or come back. */
+		things?: number
+		things_counted_all?: boolean
+	}[]
+	changes_count: number
+	/** How many facts and kept answers are in doubt or stale then. */
+	left_in_doubt: number
+}
 
 export type Action = keyof Requests
 
@@ -999,6 +1071,16 @@ export class DnaError extends Error {
 }
 
 export interface Dna {
+	/** Asks what would go of what one person recorded in a view, what stays, and what else would change. Nothing is removed. */
+	ask(
+		request: { do: 'remove'; only_tell: true } & TakeBack,
+		how?: { wait?: number; signal?: AbortSignal },
+	): Promise<WouldTakeBack>
+	/** Takes back what one person recorded in a view. */
+	ask(
+		request: { do: 'remove'; only_tell?: false } & TakeBack,
+		how?: { wait?: number; signal?: AbortSignal },
+	): Promise<TakenBack>
 	/** Asks what a removal would name. Nothing is removed. */
 	ask(
 		request: { do: 'remove'; only_tell: true } & Omit<Requests['remove'], 'only_tell'>,

@@ -31,6 +31,13 @@ impl KindInView {
     }
 }
 
+impl<N: Network + ?Sized> Reader<'_, N> {
+    /// All that is one with a datum at this moment (K69).
+    pub fn one_with(&self, id: Id) -> Result<BTreeSet<Id>, Refusal> {
+        as_it_is_now(&AsOf::new(self.of_everybody()?, vec![]), id)
+    }
+}
+
 /// The views that include something, for questions about many things at the present. It reads each view once.
 pub struct Including<'n, N: Network + ?Sized> {
     network: &'n N,

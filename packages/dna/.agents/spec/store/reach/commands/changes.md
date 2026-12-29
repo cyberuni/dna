@@ -316,6 +316,8 @@ The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. U
 
 The merge of the commands on fields, 2026-12-28 (decisions#D294): `field list` takes `--limit`, and `--full` goes. Updated: text.
 
+The merge of the commands of 0.2.0 with the command that takes back what one person recorded, 2026-12-29 (decisions#D294): `datum remove` tells of many datums, so it takes `--limit`. Updated: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.

@@ -39,7 +39,7 @@ const SPEAKS: u32 = 15;
 
 /// Whether a command needs a view and names none.
 fn needs_a_view(typed: &[&str]) -> bool {
-    let of_view = ["datum", "fact", "alias", "set", "thread", "inbox"];
+    let of_view = ["datum", "fact", "alias", "list"];
     typed.first().is_some_and(|first| of_view.contains(first))
         && !typed.iter().any(|one| ["--view", "--all"].contains(one))
 }
@@ -2011,6 +2011,24 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     assert_eq!(would["structuredContent"]["removes"], json!([note]), "{would}");
     let removed = agent.call("dna_removed", &json!({}));
     assert_eq!(removed["structuredContent"]["removals"], json!([]), "{removed}");
+    // What takes back all that one person recorded is told first.
+    let taken = json!({ "recorded_by": keeper, "view": "chat" });
+    let told = agent.call("dna_remove", &taken)["structuredContent"].clone();
+    assert_eq!(told["only_told"], true, "R1283: {told}");
+    assert_eq!(
+        told["note"], "Nothing was removed. Call dna_remove again with `yes` as true to do it",
+        "R1283"
+    );
+    assert!(told["goes_count"].as_u64() > Some(0), "{told}");
+    let refused = agent.call("dna_remove", &json!({}));
+    assert_eq!(refused["structuredContent"]["cause"], "not-understood", "{refused}");
+    let removed = agent.call("dna_removed", &json!({}));
+    assert_eq!(removed["structuredContent"]["removals"], json!([]), "R1283: {removed}");
+    let sure = json!({ "recorded_by": keeper, "view": "chat", "yes": true });
+    let done = agent.call("dna_remove", &sure)["structuredContent"].clone();
+    assert!(done["removal"].is_string() && done["note"].is_null(), "R1283: {done}");
+    let undone = agent.call("dna_remove", &json!({ "datum": done["removal"] }))["structuredContent"].clone();
+    assert_eq!(undone["brought_back_count"], done["goes_count"], "R1132: {undone}");
     // A message goes with its words (forget#R431), and what is left is told (forget#R432).
     let thread = place.note("a thread", keeper).unwrap()["ids"][0].clone();
     let post = json!({ "thread": thread, "text": "a secret" });
@@ -2024,6 +2042,23 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     assert_eq!(whole["structuredContent"]["left"], json!([]), "{whole}");
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
+}
+
+/// commands#R583: a command that a refusal offers is tried first. This one takes away the most, so the trial must not do it.
+#[test]
+fn a_trial_takes_back_nothing_of_a_person() {
+    use dna::service::{Client, Trial};
+    let place = Place::new();
+    let me = place.me();
+    place.note("a note", &me).unwrap();
+    let before = place.dna(&["change", "list"]).unwrap();
+    let trial = Trial::within(Duration::from_secs(60));
+    let client = Client::of(&place.store()).unwrap().on_trial(trial.clone());
+    let request = json!({ "do": "remove", "recorded_by": me, "view": "chat", "by": me, "only_tell": false });
+    let refused = client.ask(&request, Duration::ZERO).unwrap_err();
+    assert_eq!(refused["cause"], "only-tried", "{refused:?}");
+    assert!(trial.take_reached(), "it would be done");
+    assert_eq!(place.dna(&["change", "list"]).unwrap(), before);
 }
 
 #[test]
@@ -2458,7 +2493,8 @@ fn a_service_goes_on_when_it_cannot_work_with_a_program() {
     place.tell("oldest_program", &json!(0));
 
     // The service is too old, and so is the current program: one with a low number, and one that tells none.
-    place.tell("speaks", &json!(0));
+    // One from just before does not know `recorded_by` in a request to remove.
+    place.tell("speaks", &json!(SPEAKS - 1));
     home.lead_to("2");
     for does in [
         "speaks) echo '{\"version\":\"0.0.1\",\"speaks\":0}' ;;",
@@ -3406,5 +3442,36 @@ fn a_refusal_does_not_wait_for_what_it_tries() {
         let (refused, took) = refusal();
         assert_eq!(refused, whole, "{silent}");
         assert!(took < Duration::from_secs(5), "{silent}: {took:?}");
+    }
+}
+
+/// commands#R583: nor does it hold up a refusal of which the cause is known, and that only asks how to word it and what to
+/// offer.
+#[test]
+fn a_refusal_does_not_wait_for_what_it_tells_beside_its_cause() {
+    let place = Place::new();
+    place.me();
+    let between = Between::new(place);
+    let refusal = || {
+        let mut command = between.place.command(&["change", "list", "--after", "nothing"]);
+        let mut child = command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        let since = Instant::now();
+        while child.try_wait().unwrap().is_none() && since.elapsed() < Duration::from_secs(15) {
+            thread::sleep(Duration::from_millis(20));
+        }
+        let is_late = child.try_wait().unwrap().is_none();
+        let _ = child.kill();
+        let said = child.wait_with_output().unwrap();
+        assert!(!is_late, "it still waits");
+        assert_eq!(told(&said).unwrap_err()["cause"], "not-an-identity");
+    };
+    refusal();
+    let all = between.passed.load(Ordering::SeqCst);
+    assert!(all > 1);
+    // The first request is the question itself.
+    for most in [1, all - 1] {
+        between.passed.store(0, Ordering::SeqCst);
+        between.most.store(most, Ordering::SeqCst);
+        refusal();
     }
 }

@@ -4,6 +4,8 @@ use super::{
     facts::{self, command, with_by, written},
     links::MOST_OFFERED,
     names::{is_identity, Names},
+    paging::Limited,
+    recorded_by::RecordedBy,
     run::{Cli, Stop, Told},
     shown::{self, Shown},
     steps::{Word, ERASURES},
@@ -17,13 +19,22 @@ use serde_json::{json, Value};
 #[derive(Args)]
 pub struct Remove {
     /// The thing, note, fact, list or view. To bring one back, the removal that took it away
-    datum: String,
+    #[arg(required_unless_present = "recorded_by")]
+    datum: Option<String>,
+    /// Remove what this person recorded in the view, in place of a datum. What somebody else built on stays
+    #[arg(long, value_name = "PERSON", conflicts_with = "datum")]
+    recorded_by: Option<String>,
+    /// With `--recorded-by`: remove it. Without this, the command only says what would be removed
+    #[arg(long)]
+    yes: bool,
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
     /// The view in use, by name or identity
     #[arg(long, env = "DNA_VIEW")]
     view: Option<String>,
+    #[command(flatten)]
+    limited: Limited,
 }
 
 #[derive(Args)]
@@ -77,18 +88,42 @@ pub fn view_of(names: &Names<'_>, id: &str) -> Result<Option<String>, Stop> {
 
 impl Remove {
     pub fn of(datum: String, by: String, view: Option<String>) -> Self {
-        Remove { datum, by, view }
+        Remove {
+            datum: Some(datum),
+            recorded_by: None,
+            yes: false,
+            by,
+            view,
+            limited: Limited { limit: None },
+        }
     }
 
-    pub fn datum(&self) -> &str {
-        &self.datum
+    pub fn datum(&self) -> Option<&str> {
+        self.datum.as_deref()
     }
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
+        if self.yes && self.recorded_by.is_none() {
+            let why = "`--yes` goes with `--recorded-by`. One datum is removed without it";
+            return Err(Stop::NotUnderstood(why.into()));
+        }
+        match (&self.datum, &self.recorded_by) {
+            (Some(datum), _) => self.one(cli, datum),
+            (None, person) => RecordedBy {
+                person: person.as_deref().unwrap_or_default(),
+                yes: self.yes,
+                by: &self.by,
+                view: self.view.as_deref(),
+            }
+            .run(cli),
+        }
+    }
+
+    fn one(&self, cli: &Cli<'_>, datum: &str) -> Result<(), Stop> {
         // What is done to a view that is named by its identity is recorded in that view, so it needs no other
         // (reach#R1181).
-        let of_view = match is_identity(&self.datum) && !cli.out.names_a_view() {
-            true => view_of(&cli.names(None), &self.datum)?,
+        let of_view = match is_identity(datum) && !cli.out.names_a_view() {
+            true => view_of(&cli.names(None), datum)?,
             false => None,
         };
         let names = match &of_view {
@@ -96,8 +131,8 @@ impl Remove {
             None => cli.names(self.view.as_deref()),
         };
         if let Some(view) = &of_view {
-            if *view == self.datum {
-                not_in_use(&names, view, self.typed(&self.datum))?;
+            if view == datum {
+                not_in_use(&names, view, self.typed(datum))?;
             }
         }
         let by = names.person(&self.by)?;
@@ -105,15 +140,21 @@ impl Remove {
             Some(_) => None,
             None => Some(names.view()?.to_owned()),
         };
-        let id = names.taken_away(&self.datum, false, &|id| self.typed(id))?;
+        let id = names.taken_away(datum, false, &|id| self.typed(id))?;
         if facts::fact(&names, &id)?.is_some() {
             return facts::Remove::one(&id, &self.by, self.view.clone()).run(cli);
         }
         let request = json!({ "do": "remove", "datum": id, "by": by, "view": view });
-        let answer = names
+        let mut answer = names
             .ask(&request)
-            .map_err(|stop| self.refused(&names, stop, view.as_deref()))?;
+            .map_err(|stop| self.refused(&names, stop, datum, view.as_deref()))?;
         if cli.out.is_json() {
+            // Those recorded last are at the end, and how many there are stands beside each.
+            for part in ["removes", "taken_away", "brought_back"] {
+                if let Some(all) = answer[part].as_array_mut() {
+                    all.drain(..all.len().saturating_sub(cli.out.rows()));
+                }
+            }
             cli.out.json(&answer);
             return Ok(());
         }
@@ -131,12 +172,26 @@ impl Remove {
             .filter(|one| !(is_undo && still.contains_key(*one)))
             .map(Value::from)
             .collect();
-        if !gone.is_empty() {
-            told.put("removed", named(&gone.into()));
-        }
-        if !is_none(&answer["brought_back"]) {
-            told.put("brought_back", named(&answer["brought_back"]));
-        }
+        // One removal can take away a hundred thousand, and bring them back (R1171). Those recorded last are at the end.
+        let most = cli.out.rows();
+        let listed = |name: &str, all: &[Value], count: &Value, told: &mut Shown<'_>| {
+            if all.is_empty() {
+                return;
+            }
+            let last = &all[all.len().saturating_sub(most)..];
+            told.put(name, named(&last.to_vec().into()));
+            if count.as_u64().is_some_and(|count| count > last.len() as u64) {
+                told.put(&format!("{name}_count"), count.clone());
+            }
+        };
+        // What is taken away still by another removal is told below.
+        let gone_count = match is_undo && !still.is_empty() {
+            true => gone.len().into(),
+            false => answer["taken_away_count"].clone(),
+        };
+        listed("removed", &gone, &gone_count, &mut told);
+        let back = answer["brought_back"].as_array().cloned().unwrap_or_default();
+        listed("brought_back", &back, &answer["brought_back_count"], &mut told);
         let mut steps = vec![];
         if !still.is_empty() {
             let mut rows = vec![];
@@ -149,7 +204,12 @@ impl Remove {
                     }
                 }
             }
+            let count = answer["still_removed_by_count"].as_u64().unwrap_or_default();
+            rows.truncate(most);
             told.put("still_removed_by", rows);
+            if count > still.len().min(most) as u64 {
+                told.put("still_removed_by_count", count);
+            }
         }
         told.put("removal", removal);
         told.put(
@@ -181,9 +241,9 @@ impl Remove {
         for words in steps {
             told.steps.command(&words, view.as_deref());
         }
-        let about = strings(&answer["brought_back"])
-            .chain(strings(&answer["taken_away"]))
-            .next();
+        let shown =
+            |part: &'static str| strings(&answer[part]).skip(strings(&answer[part]).count().saturating_sub(most));
+        let about = shown("brought_back").chain(shown("taken_away")).next();
         if let Some(one) = about.or_else(|| strings(&answer["removes"]).next()) {
             told.steps.offer(&["datum", "show", one], view.as_deref());
         }
@@ -197,7 +257,7 @@ impl Remove {
     }
 
     /// A refusal with the command that helps: to bring back what is removed, or to show what is in its way.
-    fn refused(&self, names: &Names<'_>, stop: Stop, view: Option<&str>) -> Stop {
+    fn refused(&self, names: &Names<'_>, stop: Stop, datum: &str, view: Option<&str>) -> Stop {
         stop.map_refused(|refused| {
             let found = || strings(&refused["found"]).take(MOST_OFFERED);
             let offered = match refused["cause"].as_str() {
@@ -207,7 +267,7 @@ impl Remove {
                     .collect(),
                 Some("corrected") => found().map(|id| command(&["datum", "show", id])).collect(),
                 Some("field-in-use" | "erased" | "no-end") => {
-                    vec![[command(&["datum", "show"]), written(&[&self.datum])].concat()]
+                    vec![[command(&["datum", "show"]), written(&[datum])].concat()]
                 }
                 Some("view-in-use" | "not-allowed") => {
                     return Stop::offered(refused, Told::Commands(vec![command(&["view", "list"])], None));

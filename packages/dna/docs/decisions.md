@@ -1602,6 +1602,37 @@ A question about an earlier day answers afterwards as if Bot had not said it, an
 Alternatives: to leave the fields empty and to count them, which was the first form; to record the earlier values again, which would be said by whoever removes and not by Ada, and would not be undone in one step; to keep what Ben's change follows, which needs no new rule for reading and leaves the cook in the past.
 What would change it: people who want to keep some of what the person changed.
 
+**D285. What was said beside something that was taken back stands beside what that had replaced or followed.** Agent, on 2026-12-28, assumed.
+ask#R1344 says it of what follows such a datum. A change can also be recorded as beside a value that holds then (D147), and when that value was a correction by Bot, the value of Ada comes back without a word that the two stand beside each other. The later one would end it. capture#R1341 says that it is as it was before, so both hold.
+Alternative: only what follows is passed on, as the words of ask#R1344 have it, and a value of Ada that Bot had corrected ends by something that never took its place.
+What would change it: the spec saying otherwise.
+
+**D286. Where it is in doubt whether something stays, it stays.** Agent, on 2026-12-28, assumed.
+capture#{R1339, R1340} leave some cases open, and nothing of somebody else may go.
+- A merge that the person recorded in the view makes nobody one with them. Else a merge of Ada and Bot by Bot would take back all that Ada recorded. A merge of two views by the person likewise takes nothing from the other view.
+- What somebody else said keeps a thing when it counts now, and also when it counts once the rest is taken back. A bread of Ada that Bot took off a list of Bot is on it again, so the list stays.
+- When Ben corrected what Bot said, a thing of Bot that the correction takes over without naming it stays, such as its cause (store#K64).
+- What is corrected or removed by something that the removal does not name is not named, and keeps nothing. So when Ben removed a fact of Bot about Milk, Milk goes.
+- The reason and the source of a recording of somebody else stay while something that it recorded counts.
+- Whoever takes back what they recorded themselves does not have that removal named the next time, or each request would name all of it again.
+- The text of an alias and a date go with what names them, and are not told as things.
+How the after is known: `AsIf` is the network with one more removal, and the ordinary reader reads it. So the preview cannot say something else than what is read afterwards.
+Alternative: to write the removal and roll it back, which would need the thread that writes for a preview.
+What would change it: the spec saying otherwise.
+
+**D287. The preview reads the store twice, as it is and as it would be, and tells what differs.** Agent, on 2026-12-28, assumed.
+It looks only where the removal takes something back: at the field, the list, the alias, the merge, the thing or the view that each datum is about. So it is as quick for a large store as for a small one. What comes of that further on, such as a list that is there no more because it was one with something, is not followed, as capture#R1342 says.
+
+- A list shows a member once, at the first of its places. So a place tells of the one that is shown, and a position that comes back is told too.
+- What was removed before, and is there only as one with something that goes, is told as a `thing` that is there no more.
+- What a rule changes in the values of a field is told once, as the rule, and not for each value.
+- What is done answers with the counts, and not with what else changed. That was told before, and whoever records waits for less.
+- When there is more than 100,000, the command says so in a line `more`, and offers itself again.
+
+A random test compares what is told with what is read afterwards.
+Alternative: read the whole view before and after and compare, which takes as long as the store is large.
+What would change it: people who want to know what comes of a change further on.
+
 **D290. `list`, `log`, `request`, `gui`, and `service` take the place of `set`, `change`, `do`, `open`, and `service status`.** Owner, on 2026-12-25 and 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221)). On the GUI, the owner: "about the portal/dashboard, I think we should name it `dna gui`". The thing itself is called the GUI everywhere. The rest is the agent's, on 2026-12-28, assumed.
 
 - `gui --code` is not in 0.2.0. It shows a code that the GUI asks for before it restores or erases, and the GUI of 0.2.0 does neither. An option that shows a code that nothing asks for would puzzle people.
@@ -1678,6 +1709,12 @@ In `dna datum` the place is only a datum, so there the cursor also says the view
 The cost: a later page does not show what is new, and the first page is read twice when it is cut. A request, and the GUI, choose for themselves whether to fix the moment.
 Alternatives: say that a list can change between two pages, which makes a program compare them; or a cursor that the service keeps, which has to end some time.
 What would change it: people who page through a list for so long that they miss what is new.
+
+**D298. While very many recordings are taken back or brought back, others who capture wait.** The coordinating agent recommended it, and the owner agreed on 2026-12-28 ("q1 agree"). It is a known limit, accepted for now.
+The review of step 9 measured it with a release build, on a store of 166,899 datums, of which 100,000 were taken back. The removal took 8.5 to 9.0 s, and the captures of others waited up to 8.7 s. During the undo they waited up to 11.3 s. To take back 10,000 took 0.34 s.
+To take back so many at once should be rare. Nothing is refused or lost by it.
+Alternative: to remove in batches, but then others could see it half done.
+What would change it: large removals that become routine, or a user to whom such a wait matters.
 
 **D299. What a list does with merged things, with its last item, and with a place that goes.** Agent, on 2026-12-28, assumed. A review of the commands of D292, once they were built, found these cases, which nobody had decided.
 

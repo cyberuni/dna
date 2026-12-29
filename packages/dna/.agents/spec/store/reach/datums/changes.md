@@ -442,6 +442,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D280): one removal can bring back thousands. Updated: text.
 
+The merge of the commands of 0.2.0 with the command that takes back what one person recorded, 2026-12-29 (decisions#D294): `--limit`, as for `--recorded-by`. Updated: text.
+
 ## R1173
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -506,4 +508,8 @@ Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions
 
 Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J257: a line for how many are in doubt or stale afterwards. Updated: text.
 
+The build of step 9, 2026-12-28 (C1, C2): the coordinating agent decided that a line `more` says that there is more to remove, which no line did. The example has no quotes that DNA does not write. Updated: text, example.
+
 The commands of 0.2.0, 2026-12-28 (decisions#D294): `--limit` takes the place of `--full`. Updated: text.
+
+The merge of the command with the commands of 0.2.0, 2026-12-29 (decisions#D294): the two changes joined. Updated: text.

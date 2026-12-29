@@ -333,6 +333,47 @@ fn questions_do_not_wait_for_a_slow_one() {
     assert!(slowest < Duration::from_secs(1), "{slowest:?}");
 }
 
+/// The first change of a service needs that nobody of it reads. A long question is broken off for it, and asked again.
+///
+/// copy#R1116
+#[test]
+fn the_first_change_does_not_wait_for_a_long_question() {
+    use dna::{ask::Network, capture::*, sqlite::Sqlite, store::Store};
+    let place = Place::empty();
+    place.stop();
+    let mut store = Sqlite::open_alone(&place.at("a/x.dna"), &|| true, false).unwrap();
+    let by = store.changes_before(None, 1).unwrap()[0].recording.by;
+    let capture = Capture {
+        datums: vec![NewDatum::saying("new")],
+        by: Some(by.into()),
+        view: store.view_called("home").unwrap(),
+        ..Default::default()
+    };
+    let slow = store.open_again().unwrap();
+    let (tell, told) = std::sync::mpsc::channel();
+    thread::scope(|scope| {
+        let asks = scope.spawn(move || {
+            let mut rounds = 0;
+            let ask = |slow: &Sqlite| {
+                rounds += 1;
+                tell.send(()).unwrap();
+                let begun = Instant::now();
+                // What breaks off is not regarded, as some questions do.
+                while rounds == 1 && begun.elapsed() < Duration::from_secs(20) && slow.last().is_ok() {}
+                slow.last().ok()
+            };
+            let last = slow.at_one_moment(ask).unwrap();
+            assert!(last.is_some(), "nothing of what was broken off is told");
+            rounds
+        });
+        told.recv().unwrap();
+        let begun = Instant::now();
+        store.capture(&capture, 1).unwrap();
+        assert!(begun.elapsed() < Duration::from_secs(5), "{:?}", begun.elapsed());
+        assert_eq!(asks.join().unwrap(), 2, "it was asked again");
+    });
+}
+
 /// The log is long, and another program reads one state all the time. DNA waits for it once, and then captures go on.
 ///
 /// copy#R1116

@@ -47,7 +47,10 @@ use std::{
     fs::File,
     io::Read,
     path::{Path, PathBuf},
-    sync::Arc,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
     time::{Duration, Instant},
 };
 
@@ -56,6 +59,9 @@ pub const FORM: i64 = 9;
 /// The oldest form that is read. Every form before 5 was written only before the first release. Form 4 is given the newest
 /// one, and forms 1 to 3 are refused (R26, D117).
 const EARLIEST_FORM: i64 = 4;
+
+/// After so many steps of SQLite, far less than a millisecond, a question looks whether somebody waits for it.
+const LOOKS_AFTER: i32 = 1000;
 
 const TABLES: &str = "
 create table datum (id integer primary key, kind integer not null, content, links blob not null);
@@ -142,6 +148,8 @@ pub struct Sqlite {
     folding: Option<Folding>,
     /// Whoever reads in this process goes through it.
     gate: Arc<Gate>,
+    /// Whether a question that this one answers was broken off, because the first write waited for it.
+    gave_way: Arc<AtomicBool>,
     /// So many datums are read one by one before a quicker way is looked for. It changes no answer, and a test makes it
     /// small, so that small stores take the quicker way too.
     pub few: usize,
@@ -226,8 +234,16 @@ impl Sqlite {
 
     /// Opens once more a store that this process has open, to read it.
     pub fn open_again(&self) -> Result<Self, OpenRefusal> {
-        let store = Self::open_as(&self.path, FORM, false, &|| true, false)?;
+        let mut store = Self::open_as(&self.path, FORM, false, &|| true, false)?;
         keep_log(&store.file, true)?;
+        let (gate, gave_way) = (self.gate.clone(), store.gave_way.clone());
+        // SQLite asks this between its own steps, so that a long question gives way at once.
+        let gives_way = move || {
+            let is_wanted = gate.is_wanted();
+            gave_way.fetch_or(is_wanted, Ordering::SeqCst);
+            is_wanted
+        };
+        store.file.progress_handler(LOOKS_AFTER, Some(gives_way))?;
         Ok(Sqlite {
             gate: self.gate.clone(),
             ..store
@@ -400,6 +416,7 @@ impl Sqlite {
             is_raised: form > 0 && form < newest,
             folding: None,
             gate: Arc::default(),
+            gave_way: Arc::default(),
             few: 1000,
             bearing: RefCell::default(),
             last_before: Cell::default(),
@@ -420,13 +437,23 @@ impl Sqlite {
         Ok(store)
     }
 
-    /// Runs a question against one unchanging state of the store, whatever is captured meanwhile.
-    pub fn at_one_moment<T>(&self, ask: impl FnOnce(&Self) -> T) -> Result<T, Refusal> {
-        let _inside = self.gate.enter();
-        self.file.execute_batch("begin")?;
-        let answer = ask(self);
-        self.file.execute_batch("commit")?;
-        Ok(answer)
+    /// Runs a question against one unchanging state of the store, whatever is captured meanwhile. The first write of a service
+    /// needs that nobody reads. A long question gives way to it, and is asked again from the beginning.
+    pub fn at_one_moment<T>(&self, mut ask: impl FnMut(&Self) -> T) -> Result<T, Refusal> {
+        loop {
+            let _inside = self.gate.enter();
+            self.gave_way.store(false, Ordering::SeqCst);
+            let asked = self.file.execute_batch("begin").map(|()| ask(self));
+            let ended = match self.file.is_autocommit() {
+                true => Ok(()),
+                false => self.file.execute_batch("rollback"),
+            };
+            // What was broken off can have left a part out of the answer, so nothing of it is told.
+            if !self.gave_way.load(Ordering::SeqCst) {
+                ended?;
+                return Ok(asked?);
+            }
+        }
     }
 
     fn next(&self) -> Result<Id, Refusal> {

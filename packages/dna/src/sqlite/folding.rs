@@ -43,6 +43,9 @@ const TOO_MANY: i64 = 4 * MANY;
 const SHORT: Duration = Duration::from_millis(20);
 /// After it waited in vain, it does not do so again for so long. The log grows meanwhile, and nothing is lost by that.
 const REST: Duration = Duration::from_secs(60);
+/// How long the questions of this process are asked to give way to the first write. What reads and is no question, as a copy,
+/// does not, and the others are not kept out for it.
+const GIVES_WAY: Duration = Duration::from_secs(5);
 /// How long it waits for them.
 pub const PATIENCE: Duration = Duration::from_secs(5);
 
@@ -385,6 +388,8 @@ pub struct Gate {
     /// How many read, and whether it is closed.
     now: Mutex<(usize, bool)>,
     changed: Condvar,
+    /// Whether whoever asks something gives way, and asks again afterwards.
+    is_wanted: AtomicBool,
 }
 
 /// Somebody who reads.
@@ -396,9 +401,21 @@ struct Closed<'a>(&'a Gate);
 impl Gate {
     pub fn enter(self: &Arc<Self>) -> Inside {
         let now = self.now.lock().unwrap_or_else(PoisonError::into_inner);
-        let open = self.changed.wait_while(now, |(_, is_closed)| *is_closed);
+        let is_shut = |(_, is_closed): &mut (usize, bool)| *is_closed || self.is_wanted();
+        let open = self.changed.wait_while(now, is_shut);
         open.unwrap_or_else(PoisonError::into_inner).0 += 1;
         Inside(self.clone())
+    }
+
+    pub fn is_wanted(&self) -> bool {
+        self.is_wanted.load(Ordering::SeqCst)
+    }
+
+    /// Told while the lock is held, so that whoever waits does not miss it.
+    fn want(&self, is_wanted: bool) {
+        let _now = self.now.lock().unwrap_or_else(PoisonError::into_inner);
+        self.is_wanted.store(is_wanted, Ordering::SeqCst);
+        self.changed.notify_all();
     }
 
     /// `None` when somebody still reads after `patience`. Whoever wants to read waits that long too, so it is short.
@@ -609,7 +626,9 @@ impl Sqlite {
         };
         let until = Instant::now() + patience;
         // Not even when a service of before left a note. An older copy of the log would fit that one.
-        if self.fold_whole(folding, until, until + 12 * patience)?.is_none() {
+        let folded = self.fold_whole(folding, until, until + 12 * patience, GIVES_WAY);
+        self.gate.want(false);
+        if folded?.is_none() {
             let process = folding.watched.reads_earlier(i64::MAX).unwrap_or(0);
             return Err(Refusal::Read(process));
         }
@@ -657,13 +676,17 @@ impl Sqlite {
     }
 
     /// Puts everything into the file, together with a note that it needs its log. `None` when another program still reads
-    /// after `until`, or this process after `until_own`. Questions are answered while it waits for that.
+    /// after `until`, or this process after `until_own`. Questions are answered while it waits for that,
+    /// but give way for as long as `gives_way`.
     fn fold_whole<'a>(
         &'a self,
         folding: &Folding,
         until: Instant,
         until_own: Instant,
+        gives_way: Duration,
     ) -> Result<Option<Closed<'a>>, Refusal> {
+        // When the questions were asked to give way.
+        let mut wanted: Option<Instant> = None;
         loop {
             let mut waits_for_own = false;
             if folding.watched.reads_earlier(i64::MAX).is_none() {
@@ -672,8 +695,15 @@ impl Sqlite {
                     Some(closed) if self.fold_now(folding)? => return Ok(Some(closed)),
                     Some(_) => {}
                     None if left.is_zero() => return Ok(None),
-                    None => waits_for_own = true,
+                    None => {
+                        waits_for_own = true;
+                        let is_wanted = wanted.get_or_insert_with(Instant::now).elapsed() < gives_way;
+                        self.gate.want(is_wanted);
+                    }
                 }
+            } else {
+                // For another program nobody has to give way.
+                self.gate.want(false);
             }
             if folding.watched.is_lost() || (Instant::now() >= until && !waits_for_own) {
                 return Ok(None);
@@ -738,7 +768,7 @@ impl Sqlite {
         } else {
             (now, now)
         };
-        let closed = self.fold_whole(folding, until, until_own)?;
+        let closed = self.fold_whole(folding, until, until_own, Duration::ZERO)?;
         if closed.is_some() {
             self.hold(folding)?;
         } else if waits {
@@ -767,7 +797,7 @@ impl Sqlite {
         if !watched.has_its_log() || watched.is_lost() {
             return Ok(false);
         }
-        let Some(_closed) = self.fold_whole(folding, until, until)? else {
+        let Some(_closed) = self.fold_whole(folding, until, until, Duration::ZERO)? else {
             return Ok(false);
         };
         // Only this is left to be written. It is in one piece, so the file is never without a part and without a note.

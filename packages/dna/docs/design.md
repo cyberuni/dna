@@ -88,6 +88,9 @@ Only a DNA from before the first release wrote the forms 1 to 4. A store of form
 So a unit test plays the later DNA, and nothing can show yet that a service keeps such a store in its list (D115).
 
 One process, the service, owns the file (D32). It gathers waiting captures into one flush, and confirms each only after it (D33).
+Its first capture folds the log into the file, for which nobody of the process may read. So a question that is running then is broken off by SQLite's progress
+handler, and nothing that it found is told. It is asked again from the beginning (copy#R1116). Later captures wait for no question.
+
 
 ## Copying a store
 

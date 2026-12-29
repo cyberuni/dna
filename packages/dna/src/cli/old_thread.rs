@@ -209,9 +209,9 @@ impl ThreadDo {
 impl Read {
     fn told(&self, names: Option<&Names<'_>>, is_lost: bool) -> Stop {
         if self.thread.is_none() {
-            return gone(vec![command(&["set", "show", "--help"])], None);
+            return gone(vec![command(&["list", "show", "--help"])], None);
         }
-        let mut words = [command(&["set", "show"]), list(names, self.thread.as_ref())].concat();
+        let mut words = [command(&["list", "show"]), list(names, self.thread.as_ref())].concat();
         if let Some(after) = &self.after {
             words.extend(["--after".into(), or_open(names, after, DATUM)]);
         }
@@ -252,7 +252,7 @@ impl Post {
             words.extend(written(&[&format!("dna:awaits=@{to}")]));
         }
         let thread = list(names, self.thread.as_ref());
-        let add = [command(&["set", "add"]), thread, vec![DATUM.into()]].concat();
+        let add = [command(&["list", "change"]), thread, vec!["--add".into(), DATUM.into()]].concat();
         gone(vec![by(words), by(add)], view)
     }
 

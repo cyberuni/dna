@@ -30,6 +30,7 @@ pub static WORDS: &str = "<words>";
 pub static VALUE: &str = "<value>";
 pub static FILE: &str = "<file>";
 pub static VIEW: &str = "<view>";
+pub static ITEM: &str = "<item>";
 
 /// Before words that are all taken as they are, also one with a hyphen or a `=`. A command that is offered has it once.
 /// It is known by being this very text, as a placeholder is.
@@ -53,8 +54,8 @@ fn is_the_text(one: &str, word: &str) -> bool {
     std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len()
 }
 
-static PLACEHOLDERS: [&&str; 12] = [
-    &YOU, &IDENTITY, &DATUM, &FIELD, &ALIAS, &TEXT, &NAME, &TOPIC, &WORDS, &VALUE, &FILE, &VIEW,
+static PLACEHOLDERS: [&&str; 13] = [
+    &YOU, &IDENTITY, &DATUM, &FIELD, &ALIAS, &TEXT, &NAME, &TOPIC, &WORDS, &VALUE, &FILE, &VIEW, &ITEM,
 ];
 
 fn is_placeholder(word: &str) -> bool {
@@ -62,7 +63,9 @@ fn is_placeholder(word: &str) -> bool {
 }
 
 /// The flags of offered commands that take no value, and those that take one.
-const SWITCHES: [&str; 12] = [
+const SWITCHES: [&str; 14] = [
+    "--first",
+    "--last",
     "--another",
     "--help",
     "--no-truncate",
@@ -76,7 +79,8 @@ const SWITCHES: [&str; 12] = [
     "--stale",
     "--yes",
 ];
-const VALUED: [&str; 32] = [
+const VALUED: [&str; 36] = [
+    "--add",
     "--after",
     "--alias",
     "--at",
@@ -95,6 +99,7 @@ const VALUED: [&str; 32] = [
     "--find",
     "--format",
     "--from",
+    "--in",
     "--include",
     "--meaning",
     "--limit",
@@ -103,9 +108,11 @@ const VALUED: [&str; 32] = [
     "--of",
     "--only",
     "--recorded-by",
+    "--remove",
     "--replaces",
     "--scope",
     "--since",
+    "--to",
     "--view",
     "--without",
     "--without-field",

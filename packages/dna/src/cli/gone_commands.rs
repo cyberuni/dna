@@ -8,6 +8,7 @@ use super::{
     names::Names,
     old_answer::{self, AnswerDo},
     old_datum,
+    old_set::{self, SetDo},
     old_thread::{self, led, ThreadDo},
     run::{valued, walk, Stop, Told},
     steps::{Word, DATUM, IDENTITY, REST, VIEW},
@@ -52,6 +53,13 @@ pub enum Gone {
         view: Option<String>,
         #[command(subcommand)]
         what: Option<AnswerDo>,
+    },
+    #[command(args_conflicts_with_subcommands = true)]
+    Set {
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
+        #[command(subcommand)]
+        what: Option<SetDo>,
     },
     Inbox(Inbox),
     Do {
@@ -116,7 +124,7 @@ pub fn tree() -> clap::Command {
 /// The command that is gone which these words name, if they name one.
 pub fn path(words: &[String]) -> Option<Vec<String>> {
     let (path, is_whole) = walk(&tree(), words);
-    let is_group = path.len() == 1 && ["thread", "answer"].contains(&path[0].as_str());
+    let is_group = path.len() == 1 && ["thread", "answer", "set"].contains(&path[0].as_str());
     (is_whole || is_group).then_some(path)
 }
 
@@ -348,6 +356,12 @@ impl Gone {
                 let lost = VIEW.to_owned();
                 let view = if here.is_lost { Some(&lost) } else { view.as_ref() };
                 old_thread::alone(view.filter(|_| !here.is_aside))
+            }
+            Gone::Set { what: Some(what), .. } => what.told(here.names, here.is_aside, here.is_lost),
+            Gone::Set { view, .. } => {
+                let lost = VIEW.to_owned();
+                let view = if here.is_lost { Some(&lost) } else { view.as_ref() };
+                old_set::alone(view.filter(|_| !here.is_aside))
             }
             Gone::Answer { what: Some(what), .. } => what.told(here.names),
             Gone::Answer { view, .. } => old_answer::alone(view.as_ref()),

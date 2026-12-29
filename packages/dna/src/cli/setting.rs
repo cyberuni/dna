@@ -154,7 +154,7 @@ fn does(client: &Client, what: Option<&What>, names_a_view: bool, named: &str) -
         Some(
             What::Datum { .. }
             | What::Fact { .. }
-            | What::Set { .. }
+            | What::List { .. }
             | What::Alias { .. }
             | What::Change {
                 what: None | Some(ChangeDo::List { .. } | ChangeDo::Recent { .. }),

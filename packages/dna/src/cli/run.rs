@@ -5,14 +5,13 @@ use super::{
     gone_commands::{self, Here},
     gone_options,
     included::Placed,
-    init,
+    init, lists,
     names::{is_identity, Names},
     offers,
     paging::{Limit, Page, Paged, Texts, EVERY},
-    sets,
     setting::{self, Setting, UNSET},
     shown::{self, who, How, Shown},
-    steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, VALUE, VIEW},
+    steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, ITEM, NAME, VALUE, VIEW},
     teach, views,
     was_member::{self, Before},
     ChangeDo, Control, DatumDo, Format, StoreDo, Typed, ViewDo, What,
@@ -83,8 +82,6 @@ pub enum Told {
     InView(Vec<String>, Option<String>),
     /// The words of a command as they should have been typed, and the view.
     Again(Vec<String>, Option<String>),
-    /// The set, and the view.
-    Show(String, Option<String>),
     /// Commands as their words, and the view.
     Commands(Vec<Vec<Word>>, Option<String>),
     /// The variable that is wrong.
@@ -678,7 +675,6 @@ fn next_steps(next: Told, words: &[String], store: Option<&str>) -> Vec<String> 
             steps.offer(&["view", "list"], None);
         }
         Told::Again(words, view) => steps.again_with(words, view.as_deref()),
-        Told::Show(set, view) => steps.offer(&["set", "show", &written(&set)], view.as_deref()),
         Told::Commands(commands, view) => {
             for words in commands {
                 let words: Vec<&str> = words.iter().map(|word| word.as_ref()).collect();
@@ -886,7 +882,7 @@ fn would_be_done(line: &str, trial: &Arc<Trial>) -> Tried {
         return Tried::Done;
     }
     let path = node(&words);
-    let can_be_tried = ["datum", "fact", "alias", "set", "view", "change", "request"];
+    let can_be_tried = ["datum", "fact", "alias", "list", "view", "change", "request"];
     if !path.first().is_some_and(|group| can_be_tried.contains(&group.as_str())) || is_for_programs(&path, &words) {
         return Tried::Done;
     }
@@ -1129,7 +1125,7 @@ fn understood(what: &What) -> Result<Input, Stop> {
             what: Some(ViewDo::New(old)),
         } => return Err(old.told()),
         What::Init(init) => drop(init.understood()?),
-        What::Set { what: Some(what) } => what.understood()?,
+        What::List { what: Some(what), .. } => what.understood()?,
         What::Request { json } => input.request = Some(from_input(json)?),
         What::Gui { page: Some(page), .. } if is_an_address(page) && !page.contains('#') => {
             return Err(Stop::NotUnderstood("the address of a page has a # in it".into()));
@@ -1626,7 +1622,8 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
         What::Alias { what: Some(what), .. } => what.run(cli)?,
         What::Field { what: Some(what), .. } => what.run(cli)?,
         What::Field { what: None, list } => list.run(cli)?,
-        What::Set { what: Some(what) } => what.run(cli)?,
+        What::List { what: Some(what), .. } => what.run(cli)?,
+        What::List { what: None, listed } => listed.run(cli)?,
         // Refused before anything is asked.
         What::Gone(gone) => return Err(gone.told()),
         What::Change { what: Some(what) } => match what {
@@ -1824,8 +1821,8 @@ fn answer(
     }
     if shows && !as_written {
         // What a member is called and what it says are facts, which are asked for with it.
-        if request["do"] == "members" && request["fields"].as_array().is_none_or(Vec::is_empty) {
-            request["fields"] = json!(["dna:name", "dna:text"]);
+        if request["do"] == "members" {
+            request["fields"] = lists::with_name_and_text(&request["fields"]).into();
         }
     }
     let mut answer = match (names, page) {
@@ -1840,6 +1837,14 @@ fn answer(
     let aliases = aliases.filter(|all| !all.is_empty()).map(Value::from);
     if let (false, Some(aliases)) = (shows, &aliases) {
         answer["aliases"] = aliases.clone();
+    }
+    if let Some(names) = names.filter(|_| !as_written && request["do"] == "members" && answer["is_list"] == false) {
+        let typed = names.typed(request["set"].as_str().unwrap_or_default());
+        return Err(lists::no_list(
+            &typed,
+            &["datum", "show"],
+            request["asked"]["view"].as_str(),
+        ));
     }
     let note = names.map(|names| names.words_beside(None)).transpose()?.flatten();
     if let (false, Some(note)) = (shows, &note) {
@@ -1919,7 +1924,7 @@ fn answer(
         let mut scopes = answer["sets"].as_array().into_iter().flatten();
         let is_whole = request["without"].as_array().is_none_or(Vec::is_empty);
         if is_whole && scopes.any(|scope| scope["more"] == true) {
-            shown.put("members_count", sets::count(names, set, &request["asked"])?);
+            shown.put("items_count", lists::count(names, set, &request["asked"])?);
         }
     }
     shown::show(&action, answer, &how, &mut shown);
@@ -1981,11 +1986,11 @@ pub fn tell_outside(
     let views = names.views_with_more(set, asked)?;
     let of = names.typed(set);
     shown.put(
-        "members_outside",
+        "items_outside",
         match views.is_empty() {
-            true => format!("{of} has members that are not in this view, and in no other"),
+            true => format!("{of} has items that are not in this view, and in no other"),
             false => format!(
-                "{of} has members that are not in this view. They are in {}",
+                "{of} has items that are not in this view. They are in {}",
                 views.join(", ")
             ),
         },
@@ -2032,7 +2037,9 @@ fn group(client: &Client, out: &Out<'_>, what: &What) -> Result<(), Stop> {
     let (request, view) = match what {
         What::Store { .. } => (json!({ "do": "about" }), None),
         What::View { .. } => (all_views(), None),
-        What::Fact { .. } | What::Set { .. } | What::Change { .. } => (json!({ "do": "recent", "most": NEWEST }), None),
+        What::Fact { .. } | What::List { .. } | What::Change { .. } => {
+            (json!({ "do": "recent", "most": NEWEST }), None)
+        }
         What::Alias { view: Some(view), .. } => (
             json!({ "do": "aliases", "without_fields": true, "part": { "most": SHOWN }, "asked": { "view": view } }),
             Some(view.as_str()),
@@ -2082,7 +2089,7 @@ fn group(client: &Client, out: &Out<'_>, what: &What) -> Result<(), Stop> {
             }
             None => steps.command(&init::command(), None),
         },
-        What::Change { .. } | What::Fact { .. } | What::Set { .. } => {
+        What::Change { .. } | What::Fact { .. } | What::List { .. } => {
             // Facts and members are read in a view, so the next command names one.
             let views = ask(&json!({ "do": "views", "most": 1 }))?;
             let first_view = called(&views["views"][0]);
@@ -2100,13 +2107,13 @@ fn group(client: &Client, out: &Out<'_>, what: &What) -> Result<(), Stop> {
                     }
                     _ => steps.offer(&["fact", "add", "--help"], None),
                 },
-                What::Set { .. } => match (set_in(&answer), first_view) {
+                What::List { .. } => match (set_in(&answer), first_view) {
                     (Some(set), Some(view)) => {
-                        steps.offer(&["set", "show", set], Some(view));
-                        let words = ["set", "add", set, "--name", NAME, "--by", IDENTITY];
+                        steps.offer(&["list", "show", set], Some(view));
+                        let words = ["list", "change", set, "--add", ITEM, "--by", IDENTITY];
                         steps.offer(&words, Some(view));
                     }
-                    _ => steps.offer(&["set", "show", "--help"], None),
+                    _ => steps.offer(&["list", "show", "--help"], None),
                 },
                 _ => {
                     steps.offer(&["change", "recent"], None);
@@ -2370,7 +2377,7 @@ fn within(next: Told, named: Option<&str>) -> Told {
 /// Whether a command reads a name or records something, and names neither a view nor the whole store.
 fn needs_a_view(words: &[Word]) -> bool {
     let all: Vec<&str> = words.iter().map(AsRef::as_ref).collect();
-    let is_of_view = ["datum", "fact", "field", "alias", "set"].contains(all.first().unwrap_or(&""));
+    let is_of_view = ["datum", "fact", "field", "alias", "list"].contains(all.first().unwrap_or(&""));
     let is_told = ["--view", "--all", "--help"].iter().any(|flag| all.contains(flag));
     let is_shown = all.get(1) == Some(&"show") && all.len() == 3 && super::names::is_identity(all[2]);
     is_of_view && !is_told && !is_shown

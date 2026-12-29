@@ -63,6 +63,14 @@ impl Failure {
         }
     }
 
+    /// What is there where nothing may be, with the datums that are.
+    pub(super) fn already(message: String, there: Vec<Id>) -> Self {
+        Failure {
+            about: there,
+            ..Failure::new(ALREADY_THERE, message)
+        }
+    }
+
     /// Names the datums as the store does.
     pub(super) fn named(mut self, names: &Names<'_>) -> Self {
         let about = std::mem::take(&mut self.about);

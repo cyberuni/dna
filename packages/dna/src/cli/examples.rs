@@ -98,26 +98,37 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
     ("alias remove", &["dna alias remove ada-work --by <you> --view <view>"]),
     ("alias show", &["dna alias show ada-work --view <view>"]),
     ("alias list", &["dna alias list --view <view>"]),
-    ("set", &["dna set show list:groceries --view <view>"]),
+    ("list", &["dna list --view <view>", "dna list --all"]),
     (
-        "set show",
+        "list add",
         &[
-            "dna set show list:groceries --view <view>",
-            "dna set show list:groceries --without done --view <view>",
-            "dna set show <set> --depth 3 --view <view>",
+            "dna list add groceries --by <you> --view <view>",
+            "dna list add 'Things to pack' --alias trip:packing --by <you> --view <view>",
         ],
     ),
     (
-        "set add",
+        "list show",
         &[
-            "dna set add list:groceries --name Milk --by <you> --view <view>",
-            "dna set add <set> <datum> --by <you> --view <view>",
+            "dna list show groceries --view <view>",
+            "dna list show groceries --field state --without state=done --view <view>",
+            "dna list show <datum> --depth 3 --view <view>",
         ],
     ),
     (
-        "set move",
-        &["dna set move <datum> --from todo --to done --by <you> --view <view>"],
+        "list change",
+        &[
+            "dna list change groceries --add Milk --add Bread --by <you> --view <view>",
+            "dna list change groceries --remove Milk --add Eggs --first --by <you> --view <view>",
+        ],
     ),
+    (
+        "list move",
+        &[
+            "dna list move Milk --from todo --to done --by <you> --view <view>",
+            "dna list move Milk --in groceries --before Bread --by <you> --view <view>",
+        ],
+    ),
+    ("list remove", &["dna list remove groceries --by <you> --view <view>"]),
     ("fact", &["dna fact add <thing> age=30 --by <you> --view <view>"]),
     (
         "fact add",

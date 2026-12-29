@@ -76,6 +76,10 @@ pub fn view_of(names: &Names<'_>, id: &str) -> Result<Option<String>, Stop> {
 }
 
 impl Remove {
+    pub fn of(datum: String, by: String, view: Option<String>) -> Self {
+        Remove { datum, by, view }
+    }
+
     pub fn datum(&self) -> &str {
         &self.datum
     }

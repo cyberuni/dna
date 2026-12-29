@@ -13,11 +13,13 @@ mod gone_options;
 mod included;
 mod init;
 mod links;
+mod lists;
 mod names;
 mod new_datum;
 mod offers;
 mod old_answer;
 mod old_datum;
+mod old_set;
 mod old_thread;
 #[cfg(test)]
 mod options;
@@ -25,7 +27,6 @@ mod paging;
 mod remove;
 mod run;
 mod search;
-mod sets;
 mod setting;
 mod shown;
 mod stale;
@@ -42,10 +43,10 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use facts::FactDo;
 use fields::FieldDo;
 use gone_commands::Gone;
+use lists::ListDo;
 use names::Names;
 use run::Stop;
 use serde_json::{json, Map, Value};
-use sets::SetDo;
 use std::path::PathBuf;
 
 #[derive(Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -110,10 +111,13 @@ enum What {
         #[command(subcommand)]
         what: Option<FieldDo>,
     },
-    /// Sets and their members, such as a list or an outline
-    Set {
+    /// Lists: which there are, what is on one, and what is put on it, taken off, and moved. Alone, it lists them
+    #[command(args_conflicts_with_subcommands = true)]
+    List {
+        #[command(flatten)]
+        listed: lists::Listed,
         #[command(subcommand)]
-        what: Option<SetDo>,
+        what: Option<ListDo>,
     },
     /// What changed in the store
     Change {

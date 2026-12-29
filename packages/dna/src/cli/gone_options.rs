@@ -62,6 +62,10 @@ pub fn told(words: &[String]) -> Option<Stop> {
                 said.push("`--part` is gone here: `--limit` shows more".into());
                 limit.get_or_insert("all".into());
             }
+            "--without-field" if takes(words, "without") => {
+                said.push("`--without-field` is now `--without`".into());
+                kept.extend(["--without".into(), value()]);
+            }
             "--before" if is_datum_alone => {
                 said.push("`--before` is now `--cursor`".into());
                 kept.extend(["--cursor".into(), value()]);

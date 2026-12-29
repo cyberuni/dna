@@ -133,14 +133,16 @@ impl<'a> Here<'a> {
         Ok(self.reader.merged(item)?)
     }
 
-    fn found(&self, cause: &'static str, items: &[Id], list: Id) -> Failure {
+    fn not_on(&self, items: &[Id], list: Id) -> Failure {
         let ids = self.names.texts(items);
-        let (all, list) = (ids.join(", "), self.names.text(list));
-        let message = match cause {
-            "already-there" => format!("{all} is on {list} already"),
-            _ => format!("{all} is not on {list}"),
-        };
-        Failure::found(cause, message, ids)
+        let message = format!("{} is not on {}", ids.join(", "), self.names.text(list));
+        Failure::found("not-a-member", message, ids)
+    }
+
+    fn on_it(&self, items: &[Id], list: Id) -> Failure {
+        let ids = self.names.texts(items);
+        let message = format!("{} is on {} already", ids.join(", "), self.names.text(list));
+        Failure::already(message, items.to_vec())
     }
 
     /// What a membership says beside whom it puts where.
@@ -285,7 +287,7 @@ fn placing(here: &Here<'_>, list: Option<Id>, spot: Spot, moving: &[Id]) -> Resu
     let index = |anchor: Id| -> Result<usize, Failure> {
         let ones = here.ones(anchor)?;
         let found = order.iter().position(|(_, member)| ones.contains(&member.datum));
-        found.ok_or_else(|| here.found("not-a-member", &[anchor], list))
+        found.ok_or_else(|| here.not_on(&[anchor], list))
     };
     let (at, up_to) = match spot {
         Spot::First | Spot::End => (0, 0),
@@ -426,9 +428,8 @@ fn new_list(
     can_be_called(name)?;
     let called = lists_called(here, name)?;
     if !called.is_empty() {
-        let ids = here.names.texts(&called);
-        let message = format!("{name} is a list already: {}", ids.join(", "));
-        return Err(Failure::found("already-there", message, ids));
+        let message = format!("{name} is a list already: {}", here.names.texts(&called).join(", "));
+        return Err(Failure::already(message, called));
     }
     let list = thing(plan, name);
     for alias in &asked.aliases {
@@ -526,7 +527,7 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
         memberships.insert(*item, found);
     }
     if !absent.is_empty() {
-        return Err(here.found("not-a-member", &absent, source));
+        return Err(here.not_on(&absent, source));
     }
     let mut there = vec![];
     for item in &held {
@@ -543,7 +544,7 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
         }
     }
     if !there.is_empty() {
-        return Err(here.found("already-there", &there, list));
+        return Err(here.on_it(&there, list));
     }
     let spot = match &asked.place {
         None | Some(AskedPlace::Last) => Spot::End,

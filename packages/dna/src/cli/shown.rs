@@ -3,7 +3,7 @@
 use super::{
     gone::REMOVED,
     paging::Texts,
-    steps::{called, written, Steps, ERASURES, IDENTITY, NAME, VIEW},
+    steps::{called, written, Steps, ERASURES, IDENTITY, ITEM, NAME, VIEW},
 };
 use crate::service::{for_a_reader, has_word};
 use serde_json::{json, Map, Value};
@@ -76,6 +76,16 @@ pub fn show(action: &str, answer: Value, how: &How<'_>, shown: &mut Shown<'_>) {
         "views" => views(answer, how, shown),
         "threads" => threads(answer, how, shown),
         "members" => members(answer, how, shown),
+        "lists" => lists(answer, &how.request["asked"], how.typed, shown),
+        "change-list" => {
+            let added = change_parts(answer).into_iter();
+            added.for_each(|(name, value)| shown.put(name, value));
+            for part in ["only_told", "point", "recorded_at"] {
+                if !answer[part].is_null() {
+                    shown.put(part, answer[part].clone());
+                }
+            }
+        }
         "connecting" => connecting(answer, how, shown),
         "alias" => alias(answer, how, shown),
         "named" => named(answer, how, shown),
@@ -472,9 +482,9 @@ fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     }
     match first {
         Some(first) => {
-            shown.steps.offer(&["set", "show", &first], view.or(Some(VIEW)));
+            shown.steps.offer(&["list", "show", &first], view.or(Some(VIEW)));
             shown.steps.offer(
-                &["set", "add", &first, "--name", NAME, "--by", IDENTITY],
+                &["list", "change", &first, "--add", ITEM, "--by", IDENTITY],
                 view.or(Some(VIEW)),
             );
         }
@@ -511,7 +521,7 @@ fn field_of(answer: &Value, member: &Value, field: &str, texts: &Texts) -> Value
 }
 
 /// The columns that a row has of itself.
-const COLUMNS: [&str; 7] = ["id", "by", "content", "depth", "set", "scope", "marks"];
+const COLUMNS: [&str; 8] = ["item", "name", "text", "by", "depth", "list", "scope", "marks"];
 
 /// The column of a field, which is not one that the row has of itself.
 pub(super) fn column(field: String) -> String {
@@ -521,21 +531,46 @@ pub(super) fn column(field: String) -> String {
     }
 }
 
-/// What one member shows beside its identity: who captured it, and what its fields hold.
-pub(super) fn member_row(
+/// The columns of the fields that were named. What an item is called and says have columns of their own.
+pub(super) fn columns_of(fields: &[String], typed: &dyn Fn(&str) -> String) -> Vec<String> {
+    let named = fields
+        .iter()
+        .filter(|field| !["dna:name", "dna:text"].contains(&field.as_str()));
+    named.map(|field| column(typed(field))).collect()
+}
+
+/// What one item of a list shows (commands#R578): what it is, what it is called, what it says, the fields that were
+/// named, and who recorded it. One with no name is called by what it says.
+pub(super) fn item_row(
     member: &Value,
     answer: &Value,
     fields: &[String],
     typed: &dyn Fn(&str) -> String,
     texts: &Texts,
 ) -> Map<String, Value> {
-    let mut item = row([("by", who(answer, &member["recording"]["by"]))]);
-    if !member["content"].is_null() {
-        item.insert("content".into(), texts.cut(member["content"].clone()));
-    }
+    let said = match fields.iter().any(|field| field == "dna:text") {
+        true => field_of(answer, member, "dna:text", texts),
+        false => Value::Null,
+    };
+    let content = match member["content"].is_null() {
+        true => said.clone(),
+        false => texts.cut(member["content"].clone()),
+    };
+    let called = match fields.iter().any(|field| field == "dna:name") {
+        true => field_of(answer, member, "dna:name", texts),
+        false => name_of(answer, &member["id"]),
+    };
+    let called = match is_nothing(&called) {
+        true => content,
+        false => called,
+    };
+    let mut item = row([("item", member["id"].clone()), ("name", called), ("text", said)]);
     for field in fields {
-        item.insert(column(typed(field)), field_of(answer, member, field, texts));
+        if !["dna:name", "dna:text"].contains(&field.as_str()) {
+            item.insert(column(typed(field)), field_of(answer, member, field, texts));
+        }
     }
+    item.insert("by".into(), who(answer, &member["recording"]["by"]));
     let mut all = marks(member);
     all.extend(each(member, "state").flat_map(marks));
     all.extend(
@@ -549,22 +584,6 @@ pub(super) fn member_row(
     item
 }
 
-/// Gives every row the column `content` when one has it, because a table has the same columns in every row.
-pub(super) fn alike(mut items: Vec<Map<String, Value>>) -> Vec<Map<String, Value>> {
-    if items.iter().any(|item| item.contains_key("content")) {
-        for item in &mut items {
-            if !item.contains_key("content") {
-                let at = item
-                    .keys()
-                    .position(|name| name == "by")
-                    .map_or(item.len(), |at| at + 1);
-                item.shift_insert(at, "content".into(), Value::Null);
-            }
-        }
-    }
-    items
-}
-
 fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let set = text(&how.request["set"]);
     let view = how.request["asked"]["view"].as_str();
@@ -576,28 +595,23 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         more |= scope["more"] == true;
         nexts.extend(scope["next"].as_str());
         for member in each(scope, "members") {
-            let mut item = row([("id", member["id"].clone())]);
-            item.extend(member_row(member, answer, &fields, how.typed, how.texts));
+            let mut item = item_row(member, answer, &fields, how.typed, how.texts);
             if !scope["scope"].is_null() {
                 item.insert("scope".into(), scope["scope"].clone());
             }
             items.push(item);
         }
     }
-    items = alike(items);
-    // From the member, because a field can be called like a column.
-    let first = each(answer, "sets")
-        .flat_map(|scope| each(scope, "members"))
-        .next()
-        .map(|member| text(&member["id"]));
-    let mut may_go: Vec<&str> = vec!["marks", "content"];
-    let labels: Vec<String> = fields.iter().map(|field| column((how.typed)(field))).collect();
+    let first = items.first().map(|item| text(&item["item"]));
+    let labels = columns_of(&fields, how.typed);
+    let mut may_go: Vec<&str> = vec!["marks", "text"];
     may_go.extend(labels.iter().map(String::as_str));
     shown.fields = labels.clone();
+    let list = (how.typed)(&set);
     shown.list(
-        "members",
+        "items",
         filled(items, &may_go),
-        &nothing_of(&how.request["asked"], how.typed, format!("0 members of {set}")),
+        &nothing_of(&how.request["asked"], how.typed, format!("0 items on {list}")),
     );
     if more {
         shown.put("more", true);
@@ -612,11 +626,91 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         // Without a view, what everybody recorded can be read, and nothing said into it.
         return;
     }
-    let set = (how.typed)(&set);
-    let set = written(&set);
+    let list = written(&list);
     shown
         .steps
-        .offer(&["set", "add", &set, "--name", NAME, "--by", IDENTITY], view);
+        .offer(&["list", "change", &list, "--add", ITEM, "--by", IDENTITY], view);
+}
+
+/// The lists that there are (lists#R1361).
+pub(super) fn lists(answer: &Value, asked: &Value, typed: &dyn Fn(&str) -> String, shown: &mut Shown<'_>) {
+    let view = asked["view"].as_str();
+    let mut items = vec![];
+    for one in each(answer, "lists") {
+        let count = match one["counted_all"] == false {
+            true => "more than 1000".into(),
+            false => one["items"].clone(),
+        };
+        items.push(row([
+            ("list", one["id"].clone()),
+            ("name", name_of(answer, &one["id"])),
+            ("items", count),
+            ("by", who(answer, &one["recording"]["by"])),
+        ]));
+    }
+    let first = items.first().map(|item| text(&item["list"]));
+    let nothing = match view {
+        Some(view) => format!("0 lists in the view {}", typed(view)),
+        None => "0 lists in the store".into(),
+    };
+    shown.list("lists", filled(items, &[]), &nothing);
+    if answer["more"] == true {
+        shown.put("more", true);
+        if let Some(next) = answer["next"].as_str() {
+            shown.steps.go_on("--cursor", next, view);
+        }
+    }
+    if let Some(first) = first {
+        let first = typed(&first);
+        let first = written(&first);
+        match view {
+            Some(_) => shown.steps.offer(&["list", "show", &first], view),
+            None => shown.steps.offer(&["list", "show", &first, "--all"], None),
+        }
+    }
+    if view.is_some() {
+        shown.steps.offer(&["list", "add", NAME, "--by", IDENTITY], view);
+    }
+}
+
+/// The lines of what a change of a list did, as `change-list` answers it.
+pub(super) fn change_parts(answer: &Value) -> Vec<(&'static str, Value)> {
+    let mut parts = vec![];
+    match answer["name"].as_str() {
+        Some(name) => {
+            parts.push(("list", answer["list"].clone()));
+            parts.push(("name", name.into()));
+        }
+        None => parts.push(("list", who(answer, &answer["list"]))),
+    }
+    if !answer["from"].is_null() {
+        parts.push(("from", who(answer, &answer["from"])));
+    }
+    let called = |one: &Value| {
+        let name = name_of(answer, &one["item"]);
+        match name.is_null() {
+            true => one["item"].clone(),
+            false => name,
+        }
+    };
+    for part in ["added", "moved", "removed"] {
+        let rows: Vec<Value> = each(answer, part)
+            .map(|one| {
+                let mut found = row([("item", one["item"].clone()), ("name", called(one))]);
+                if part == "added" && each(answer, "added").any(|one| one["new"] == true) {
+                    found.insert("new".into(), one["new"].clone());
+                }
+                Value::Object(found)
+            })
+            .collect();
+        if !rows.is_empty() {
+            parts.push((part, rows.into()));
+        }
+    }
+    if !answer["removal"].is_null() {
+        parts.push(("removal", answer["removal"].clone()));
+    }
+    parts
 }
 
 fn connecting(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {

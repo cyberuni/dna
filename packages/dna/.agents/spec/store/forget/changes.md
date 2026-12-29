@@ -296,6 +296,8 @@ The switch, 2026-12-27 (decisions#D222): Who asks decides nothing about what can
 
 What a text is stays as it was recorded, 2026-12-29 (decisions#D301): an erasure of a datum of one person took a text for good that somebody else had recorded as something of its own (agent, assumed). Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T8: one condition was said twice. The meaning is the same. Updated: text.
+
 ## R1161
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.

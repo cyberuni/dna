@@ -1022,6 +1022,8 @@ The switch, 2026-12-27 (decisions#D221): F261 of dna#161: a text is only an alia
 
 What a text is stays as it was recorded, 2026-12-29 (decisions#D301): the owner decided it, with the example of a sentence from a talk that somebody else quotes as Homer's. Before, an alias given in any view could hide the text where it was recorded, and other uses of the text decided too. The test is that of R1039. A text was also no match where only its alias is seen. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: a text of another view was given whole where it is only an alias. T4: a label of which something is said was no match of itself, and a search gave it. T6: a fact is never only an alias. T9: who recorded the text decided under `only`, and in a search who connected it. How it is told is the agent's choice. Updated: text.
+
 ## R1009
 
 So that a part of a search lists as many as are asked, and programs that ask without it get every match (decisions#D146). Added.
@@ -1230,6 +1232,8 @@ Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a sea
 
 What a text is stays as it was recorded, 2026-12-29 (decisions#D301): the list of aliases gave an alias that no search found, because the text was not seen in the view. What connects an alias decides now, also about who said it (agent, assumed). A random test connected a word of DNA as an alias, which is the exception. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: a kept answer of another view made its thing fit `stale`. Updated: text.
+
 ## R1065
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1249,6 +1253,8 @@ Revised on 2026-12-26 after an independent review of the work (decisions#D150). 
 Revised on 2026-12-26 after a cold judge of the spec (decisions#D150). Updated: text.
 
 Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
+
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T2: the row for an alias named who recorded the text. Updated: text.
 
 ## R1067
 
@@ -1351,6 +1357,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
 What a text is stays as it was recorded, 2026-12-29 (decisions#D301): a text of its own stays when what it is an alias of is removed. Updated: text.
+
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T3: a label that connects something itself stayed. T4: one of which something is said stays, as a search has it. Updated: text.
 
 ## R1142
 

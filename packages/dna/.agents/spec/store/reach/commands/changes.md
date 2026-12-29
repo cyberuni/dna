@@ -842,6 +842,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `ch
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Added.
 
+Part 1 of the build, 2026-12-28 (decisions#D290): `--view` with no datum changed nothing and was passed over in silence. It is refused. Updated: text.
+
 ## R1373
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Added.

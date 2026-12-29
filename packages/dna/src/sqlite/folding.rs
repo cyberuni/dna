@@ -541,6 +541,19 @@ impl Watched {
         Some(PathBuf::from(log.to_str()?.strip_suffix("-wal")?))
     }
 
+    /// Whether a program that opens the store at its place gets this log.
+    #[cfg(unix)]
+    fn has_log_in_place(&self) -> bool {
+        let log = self.log.as_ref().and_then(|log| log.metadata().ok());
+        log.is_some_and(|log| is_file(&beside(&self.place, "-wal"), which(&log)))
+    }
+
+    /// Windows does not let a file be moved that a process has open.
+    #[cfg(not(unix))]
+    fn has_log_in_place(&self) -> bool {
+        true
+    }
+
     /// Whether nobody else can have this log. The file and the log can be moved apart, and then the log can be beside
     /// another file, and the service of that one goes on with it. Nobody else begins at the place of this service.
     #[cfg(unix)]
@@ -548,7 +561,7 @@ impl Watched {
         let Some(log) = self.log.as_ref().and_then(|log| log.metadata().ok()) else {
             return false;
         };
-        if std::os::unix::fs::MetadataExt::nlink(&log) == 0 || is_file(&beside(&self.place, "-wal"), which(&log)) {
+        if std::os::unix::fs::MetadataExt::nlink(&log) == 0 || self.has_log_in_place() {
             return true;
         }
         let file = self.file.as_ref().and_then(|file| file.metadata().ok());
@@ -579,28 +592,112 @@ impl Watched {
 /// What a service needs to keep the note in the file.
 pub struct Folding {
     /// It reads the file as it was when the log was put into it last. As long as it does, SQLite lets no program put more
-    /// of the log there.
+    /// of the log there. It is opened while all of the log is in the file, so it reads nothing of a log that lies beside it.
     held: RefCell<Option<Connection>>,
     /// The note is in the log too, so the next change takes it back.
     is_said: Cell<bool>,
     /// Another program was waited for in vain. Until then, nobody waits for it again.
     rests: Cell<Option<Instant>>,
+    /// For copies, which another thread writes.
+    spare: Arc<Spare>,
     watched: Arc<Watched>,
 }
 
-impl Folding {
+/// Connections that were opened together with the store. SQLite finds a log by its name, but this process shares what it
+/// knows of the log by the file. So one that is opened after the log was moved reads the parts of the right log in
+/// whatever lies at its place: nothing, or the log of another store.
+#[derive(Default)]
+struct Spare(Mutex<Vec<Connection>>);
+
+/// A connection that goes back once it is dropped, and reads nothing then.
+pub(super) struct Lent {
+    file: Option<Connection>,
+    to: Arc<Spare>,
+}
+
+/// So many copies can be made at once after the log was moved.
+const SPARE: usize = 2;
+
+impl Spare {
     /// For a store that is open.
-    pub fn of(path: &Path) -> Self {
-        Folding {
-            held: RefCell::default(),
-            is_said: Cell::default(),
-            rests: Cell::default(),
-            watched: Arc::new(Watched::of(path)),
+    fn of(path: &Path) -> Result<Self, rusqlite::Error> {
+        let files = (0..SPARE).map(|_| open_whole(path)).collect::<Result<_, _>>()?;
+        Ok(Spare(Mutex::new(files)))
+    }
+
+    fn lend(self: &Arc<Self>) -> Option<Lent> {
+        let file = self.0.lock().unwrap_or_else(PoisonError::into_inner).pop()?;
+        Some(Lent {
+            file: Some(file),
+            to: self.clone(),
+        })
+    }
+}
+
+impl std::ops::Deref for Lent {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        self.file.as_ref().expect("it goes back only when this is dropped")
+    }
+}
+
+impl Drop for Lent {
+    fn drop(&mut self) {
+        let Some(file) = self.file.take() else { return };
+        // It must hold no state of the store, because then the log could not be put into the file.
+        if !file.is_autocommit() && file.execute_batch("rollback").is_err() {
+            return;
+        }
+        let _ = file.execute_batch("pragma shrink_memory");
+        let mut files = self.to.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if files.len() < SPARE {
+            files.push(file);
         }
     }
 }
 
+/// SQLite opens the log with the first question, so one is asked.
+fn open_whole(path: &Path) -> Result<Connection, rusqlite::Error> {
+    let file = to_write(path, false)?;
+    super::keep_log(&file, true)?;
+    file.query_row("select count(*) from mark", [], |_| Ok(()))?;
+    Ok(file)
+}
+
+impl Folding {
+    /// For a store that is open.
+    pub fn of(path: &Path) -> Result<Self, rusqlite::Error> {
+        Ok(Folding {
+            held: RefCell::default(),
+            is_said: Cell::default(),
+            rests: Cell::default(),
+            spare: Arc::new(Spare::of(path)?),
+            watched: Arc::new(Watched::of(path)),
+        })
+    }
+}
+
 impl Sqlite {
+    /// A connection for a copy. `None` when all are lent, and one that is opened now would not have the log of this store.
+    pub(super) fn to_copy(&self) -> Result<Option<Lent>, rusqlite::Error> {
+        let spare = self
+            .folding
+            .as_ref()
+            .map(|folding| folding.spare.clone())
+            .unwrap_or_default();
+        if let Some(lent) = spare.lend() {
+            return Ok(Some(lent));
+        }
+        let lent = Lent {
+            file: Some(open_whole(&self.path)?),
+            to: spare,
+        };
+        // Asked once it has a log, so that it is about that one.
+        let is_own = self.folding.as_ref().is_none_or(|one| one.watched.has_log_in_place());
+        Ok(is_own.then_some(lent))
+    }
+
     /// Has the file say that it needs its log, before anything is confirmed that only the log holds. Another program that
     /// reads is waited for so long, and the questions of this process are waited for longer.
     fn begin_log(&self, patience: Duration) -> Result<(), Refusal> {

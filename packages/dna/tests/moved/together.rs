@@ -6,7 +6,7 @@ use serde_json::json;
 use std::{
     fs,
     process::{Command, Stdio},
-    sync::atomic::{AtomicBool, Ordering},
+    sync::atomic::{AtomicBool, AtomicUsize, Ordering},
     thread,
     time::{Duration, Instant, SystemTime},
 };
@@ -374,7 +374,7 @@ fn the_first_change_does_not_wait_for_a_long_question() {
     });
     // A later change breaks no question off, and waits for none.
     let slow = store.open_again().unwrap();
-    let (is_over, rounds) = (&AtomicBool::new(false), &std::sync::atomic::AtomicUsize::new(0));
+    let (is_over, rounds) = (&AtomicBool::new(false), &AtomicUsize::new(0));
     thread::scope(|scope| {
         scope.spawn(move || {
             let ask = |slow: &Sqlite| {
@@ -400,16 +400,11 @@ fn the_first_change_does_not_wait_for_a_long_question() {
     assert_eq!(rounds.load(Ordering::SeqCst), 1, "it went on as it began");
 }
 
-/// Another program keeps the log out of the file, so each change tries again. A long question is broken off by the first of
-/// them at most, or it would never be answered.
-///
-/// copy#R1116
-#[test]
-fn changes_that_try_again_break_no_question_off() {
+/// A store that nothing was written to since it was opened, and something to capture.
+fn unwritten(place: &Place) -> (dna::sqlite::Sqlite, dna::capture::Capture) {
     use dna::{ask::Network, capture::*, sqlite::Sqlite, store::Store};
-    let place = Place::empty();
     place.stop();
-    let mut store = Sqlite::open_alone(&place.at("a/x.dna"), &|| true, false).unwrap();
+    let store = Sqlite::open_alone(&place.at("a/x.dna"), &|| true, false).unwrap();
     let by = store.changes_before(None, 1).unwrap()[0].recording.by;
     let capture = Capture {
         datums: vec![NewDatum::saying("new")],
@@ -417,29 +412,107 @@ fn changes_that_try_again_break_no_question_off() {
         view: store.view_called("home").unwrap(),
         ..Default::default()
     };
+    (store, capture)
+}
+
+/// Asks a question that takes so long, and gives how often it was begun.
+fn asks_for(slow: &dna::sqlite::Sqlite, long: Duration, begun: &AtomicUsize) -> usize {
+    use dna::ask::Network;
+    let mut rounds = 0;
+    let ask = |slow: &dna::sqlite::Sqlite| {
+        rounds += 1;
+        begun.fetch_add(1, Ordering::SeqCst);
+        let since = Instant::now();
+        while since.elapsed() < long && slow.last().is_ok() {}
+    };
+    slow.at_one_moment(ask).unwrap();
+    rounds
+}
+
+/// Another program kept the log out of the file at the first change, and questions overlap all the time. The next change
+/// does not wait for a moment without any.
+///
+/// copy#R1116
+#[test]
+fn a_change_after_another_program_read_does_not_wait_for_questions_that_overlap() {
+    use dna::store::Store;
+    let place = Place::empty();
+    let (mut store, capture) = unwritten(&place);
     let reader = any_order::reads(&place.at("a/x.dna"), true);
     assert!(
         store.capture(&capture, 1).is_err(),
         "nobody read, so this showed nothing"
     );
-    let slow = store.open_again().unwrap();
-    let rounds = &std::sync::atomic::AtomicUsize::new(0);
+    let (is_over, begun) = (&AtomicBool::new(false), &AtomicUsize::new(0));
     thread::scope(|scope| {
+        let all: Vec<_> = [1700, 2000, 2300]
+            .map(|long| {
+                let slow = store.open_again().unwrap();
+                scope.spawn(move || {
+                    let mut most = 0;
+                    while !is_over.load(Ordering::SeqCst) {
+                        most = most.max(asks_for(&slow, Duration::from_millis(long), begun));
+                    }
+                    most
+                })
+            })
+            .into();
+        while begun.load(Ordering::SeqCst) < 3 {
+            thread::sleep(Duration::from_millis(1));
+        }
+        any_order::ends_reading(reader);
+        let since = Instant::now();
+        let done = store.capture(&capture, 2);
+        let took = since.elapsed();
+        is_over.store(true, Ordering::SeqCst);
+        let most = all.into_iter().map(|one| one.join().unwrap()).max();
+        assert!(done.is_ok() && took < Duration::from_secs(5), "{done:?} after {took:?}");
+        assert_eq!(most, Some(2), "each was broken off once at most");
+    });
+}
+
+/// The questions gave way, and then another program kept the log out of the file. The changes that try again break none off,
+/// or a long one would never be answered.
+///
+/// copy#R1116
+#[test]
+fn changes_that_try_again_break_no_question_off() {
+    use dna::store::Store;
+    let place = Place::empty();
+    let (mut store, capture) = unwritten(&place);
+    let (first, slow) = (store.open_again().unwrap(), store.open_again().unwrap());
+    let (is_asked, is_read) = (&AtomicBool::new(false), &AtomicBool::new(false));
+    let reader = thread::scope(|scope| {
         scope.spawn(move || {
-            let ask = |slow: &Sqlite| {
-                rounds.fetch_add(1, Ordering::SeqCst);
-                let begun = Instant::now();
-                while begun.elapsed() < Duration::from_secs(2) && slow.last().is_ok() {}
+            // It asks SQLite nothing, so it cannot be broken off, and the change waits for it.
+            let ask = |_: &dna::sqlite::Sqlite| {
+                is_asked.store(true, Ordering::SeqCst);
+                while !is_read.load(Ordering::SeqCst) {
+                    thread::sleep(Duration::from_millis(1));
+                }
             };
-            slow.at_one_moment(ask).unwrap();
+            first.at_one_moment(ask).unwrap();
         });
-        while rounds.load(Ordering::SeqCst) == 0 {
+        while !is_asked.load(Ordering::SeqCst) {
+            thread::sleep(Duration::from_millis(1));
+        }
+        let change = scope.spawn(|| store.capture(&capture, 1).is_err());
+        thread::sleep(Duration::from_millis(500));
+        let reader = any_order::reads(&place.at("a/x.dna"), true);
+        is_read.store(true, Ordering::SeqCst);
+        assert!(change.join().unwrap(), "nobody read, so this showed nothing");
+        reader
+    });
+    let begun = &AtomicUsize::new(0);
+    thread::scope(|scope| {
+        let asks = scope.spawn(move || asks_for(&slow, Duration::from_secs(2), begun));
+        while begun.load(Ordering::SeqCst) == 0 {
             thread::sleep(Duration::from_millis(1));
         }
         any_order::ends_reading(reader);
         store.capture(&capture, 2).unwrap();
+        assert_eq!(asks.join().unwrap(), 1, "it was broken off");
     });
-    assert_eq!(rounds.load(Ordering::SeqCst), 1, "it was broken off");
 }
 
 /// The log is long, and another program reads one state all the time. DNA waits for it once, and then captures go on.

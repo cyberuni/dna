@@ -392,6 +392,8 @@ The judge on the mends of step 8, 2026-12-28 (decisions#D158), and the coordinat
 
 The judge on the mends of step 8, 2026-12-28 (decisions#D158), and the coordinating agent: a later change was said to wait for questions with no limit (J290). The statement now says what the service does. Updated: text.
 
+The review of step 8, 2026-12-28 (decisions#D158), and the coordinating agent: after another program had read the store at the first change, a change waited 65 seconds and was refused for as long as questions overlapped (F110). That change had broken no question off, and still nobody could do so later. Updated: text.
+
 ## R1117
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A whole copy was refused. Added.

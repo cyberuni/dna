@@ -597,7 +597,8 @@ pub struct Folding {
     held: RefCell<Option<Connection>>,
     /// The note is in the log too, so the next change takes it back.
     is_said: Cell<bool>,
-    /// Nothing was written yet, so a long question gives way. Only once, or it could be broken off again and again.
+    /// Nothing was written yet, and no question was asked to give way. That is done once, or a long one could be broken off
+    /// again and again.
     is_first: Cell<bool>,
     /// Another program was waited for in vain. Until then, nobody waits for it again.
     rests: Cell<Option<Instant>>,
@@ -627,13 +628,21 @@ impl Sqlite {
         let until = Instant::now() + patience;
         // Not even when a service of before left a note. An older copy of the log would fit that one.
         let folded = self.fold_whole(folding, until, until + 12 * patience);
-        self.gate.want(false);
-        folding.is_first.set(folding.is_first.get() && patience.is_zero());
+        self.want_no_more(folding);
         if folded?.is_none() {
             let process = folding.watched.reads_earlier(i64::MAX).unwrap_or(0);
             return Err(Refusal::Read(process));
         }
+        folding.is_first.set(false);
         self.hold(folding)
+    }
+
+    /// Lets questions go on. When they were asked to give way, they are not asked again.
+    fn want_no_more(&self, folding: &Folding) {
+        if self.gate.is_wanted() {
+            folding.is_first.set(false);
+            self.gate.want(false);
+        }
     }
 
     pub(super) fn begins_log(&self) -> Result<(), Refusal> {
@@ -678,13 +687,15 @@ impl Sqlite {
 
     /// Puts everything into the file, together with a note that it needs its log. `None` when another program still reads
     /// after `until`, or this process after `until_own`. Questions are answered while it waits for that,
-    /// but before the first change they give way until `until`.
+    /// but once, before the first change, they give way for as long as `PATIENCE`.
     fn fold_whole<'a>(
         &'a self,
         folding: &Folding,
         until: Instant,
         until_own: Instant,
     ) -> Result<Option<Closed<'a>>, Refusal> {
+        // Until when questions give way, once they were asked to.
+        let mut give_way: Option<Instant> = None;
         loop {
             let mut waits_for_own = false;
             if folding.watched.reads_earlier(i64::MAX).is_none() {
@@ -695,12 +706,17 @@ impl Sqlite {
                     None if left.is_zero() => return Ok(None),
                     None => {
                         waits_for_own = true;
-                        self.gate.want(folding.is_first.get() && Instant::now() < until);
+                        let now = Instant::now();
+                        if folding.is_first.get() && now < *give_way.get_or_insert(now + PATIENCE) {
+                            self.gate.want(true);
+                        } else {
+                            self.want_no_more(folding);
+                        }
                     }
                 }
             } else {
                 // For another program nobody has to give way.
-                self.gate.want(false);
+                self.want_no_more(folding);
             }
             if folding.watched.is_lost() || (Instant::now() >= until && !waits_for_own) {
                 return Ok(None);

@@ -974,6 +974,8 @@ The switch, 2026-12-27 (decisions#D221): The view leaves out what is not seen, a
 
 The coordinating agent, 2026-12-29 (decisions#D301): what aliases are of is looked at now, where it was passed over before. The case that this makes slower is left out. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T7: "thousands" was no limit. In a store of 2 million datums with other work on the machine, 750 such aliases took 30 ms at the 99th percentile, and 1,000 took 55 ms. Updated: text.
+
 ## R972
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. R211 and R258 said this of facts only. It says what the program did already.

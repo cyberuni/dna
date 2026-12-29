@@ -322,9 +322,10 @@ because almost every use needs them. What would change it: a use where one thing
 
 **D57. Lists of members and of connections come in pages.** Agent. A thread can hold a million messages, and the dashboard must open it.
 
-**D58. A merge gathers facts, and nothing else.** Agent. A state gathers the facts of merged datums. Members, connections and steps answer for
-the datum that was named, and the merge is among its connections, so a reader can go on to the other one. Gathering those too would make
-one page of a long list depend on several datums. Datums that are merged are in a view together (D165). What would change it: a use where people keep missing what is attached to a duplicate.
+**D58. A merge gathers facts, and what D302 adds.** Agent. A state gathers the facts of merged datums. Connections and steps answer for
+the datum that was named, and the merge is among its connections, so a reader can go on to the other one. This held for the members of a
+list too, so that one page of a long list depends on one datum, until the owner decided otherwise (D302). Datums that are merged are in a
+view together (D165). What would change it: a use where people keep missing what else is attached to a duplicate.
 
 **D59. A moment that is not on one of the timelines asked about refuses the whole question.** Agent. "Chapter 5" means nothing for facts
 outside the story. An answer for only some of the scopes could be taken for the whole.
@@ -1723,7 +1724,7 @@ What would change it: large removals that become routine, or a user to whom such
 - A text after `--add` that leads to something, also in another letter case, means that thing. So nothing is made whose name is somebody's alias, and the notes that `datum add` gives of such a name are given by `list add` alone.
 - `--add owner=ann` makes a thing of that name, as `datum add` does, and says how to state a fact. To refuse it would keep titles with an `=` off a list.
 - An item that went to another list and came back was away in between, so `list show --history` tells of it. A new place on the same list is no end.
-- A list that was merged with others is shown with its own items, as before, and says how many items the others have. Else somebody reads `0 items` as all. Whether it should show the items of all is for the owner, who has not seen this yet.
+- A list that was merged with others is shown with its own items, as before, and says how many items the others have. Else somebody reads `0 items` as all. This holds until D302 is built.
 
 Alternative for the first: each of the merged things an item of its own, as the memberships have it. Then a search and a list would tell a different number of things.
 What would change it: people who use a list to review what was merged.
@@ -1742,6 +1743,30 @@ What would change it: people who use a list to review what was merged.
 
 Alternative: to record a word with each change. Then old changes would have none, and the word could disagree with what was recorded.
 What would change it: a use in which the changes of numbers on a list matter.
+
+**D302. A merged list has the items of all the lists that are merged.** Owner, on 2026-12-29. The agent played out two lists in commands. "groceries" had Milk and Bread, and "shopping" had Eggs and Milk. After the merge the one list had the facts of both and the items of one, and `--remove Eggs` was refused. The agent proposed to show the items of both, and the owner asked: "Do you mean we should support a native merge concept? Essentially a union of two sets". The owner then asked what set theory calls this. The agent answered with the rules below, and asked whether to record this and D303 on that basis. The owner said: "yes, record both and build after step 6".
+
+- That two things are one is an equivalence, and one of them stands for all. What they hold is the union. The union is associative, commutative, and idempotent, which makes it a semilattice. So which items are on the merged list does not depend on the order of the merges, nor on their direction, and an item that is on several of the lists is there once. Random tests can check these rules.
+- The direction decides only the order. The items of the list that stands for all come first, then those of the others, each in its own order.
+- `--remove` takes an item off all of the merged lists. Else the union would bring it back. `--add` puts an item on the list that stands for all.
+- Nothing is copied. The lists are put together when they are read, because a union cannot be taken apart again. When the merge is withdrawn, each list has its own items, but for what was changed in between.
+
+In one place DNA is no equivalence. What is merged into two others counts as one of them only, so that one wrong merge does not make one thing of two that have nothing to do with each other. That stays.
+This is about datums that are said to be one. To see two lists together that stay two is another thing, which nobody has asked for yet.
+It is decided, and not built. The builder has to see that a page of a long list stays fast, which is why D58 had left the items out.
+Alternative: to show the items of one list and say how many the others have, as D299 has it until then. It tells that something is missing, and the list is still wrong.
+What would change it: merged lists whose own orders matter more to people than one list.
+
+**D303. `dna datum merge` says that two things are one.** Owner, on 2026-12-29, with D302. There was no command for a merge, only a request with identities ([dna#198](https://github.com/cyberuni/dna/issues/198)). The owner noted this: "But you also say we don't have a merge command right now too, right? How would the command plays out?" The agent proposed this form:
+
+- `dna datum merge shopping --into groceries`. It is under `datum`, because it is for any two things, such as two records of one person.
+- What stands after `--into` stands for both, and its name stays. The other name still leads to it, as an alias does.
+- The answer gives the identity of the merge and the command that takes it back.
+
+It is decided, and not built. Left to the build, for the agent to settle: how the name is kept, since the newest name of the two wins today, and whether the same holds for merges that programs record.
+Not decided here: whether an old name leads to a thing that was renamed ([dna#226](https://github.com/cyberuni/dna/issues/226)), and which name is shown where somebody gave two people one identity ([dna#170](https://github.com/cyberuni/dna/issues/170)).
+Alternative: the request only, which few would find.
+What would change it: people who merge in the wrong direction often.
 
 ## Known tensions
 

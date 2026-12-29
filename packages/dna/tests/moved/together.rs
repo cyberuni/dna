@@ -372,6 +372,32 @@ fn the_first_change_does_not_wait_for_a_long_question() {
         assert!(begun.elapsed() < Duration::from_secs(5), "{:?}", begun.elapsed());
         assert_eq!(asks.join().unwrap(), 2, "it was asked again");
     });
+    // A later change breaks no question off, and waits for none.
+    let slow = store.open_again().unwrap();
+    let (is_over, rounds) = (&AtomicBool::new(false), &std::sync::atomic::AtomicUsize::new(0));
+    thread::scope(|scope| {
+        scope.spawn(move || {
+            let ask = |slow: &Sqlite| {
+                rounds.fetch_add(1, Ordering::SeqCst);
+                while !is_over.load(Ordering::SeqCst) {
+                    slow.last().unwrap();
+                }
+            };
+            slow.at_one_moment(ask).unwrap();
+        });
+        while rounds.load(Ordering::SeqCst) == 0 {
+            thread::sleep(Duration::from_millis(1));
+        }
+        let begun = Instant::now();
+        let all: Vec<_> = (2..5).map(|at| store.capture(&capture, at)).collect();
+        let took = begun.elapsed();
+        is_over.store(true, Ordering::SeqCst);
+        assert!(
+            all.iter().all(Result::is_ok) && took < Duration::from_secs(5),
+            "{took:?}"
+        );
+    });
+    assert_eq!(rounds.load(Ordering::SeqCst), 1, "it went on as it began");
 }
 
 /// The log is long, and another program reads one state all the time. DNA waits for it once, and then captures go on.

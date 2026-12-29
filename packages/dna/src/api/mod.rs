@@ -156,19 +156,19 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
                 )
             };
             // While it is worked out what an edit takes the place of, everybody who captures waits.
+            let beside = request::NewCapture {
+                datums: asked.datums.clone(),
+                unless: asked.unless.clone(),
+                ..request::NewCapture::default()
+            };
+            let mut beside = to_capture(store, &beside, now)?;
+            let unless = std::mem::take(&mut beside.unless);
             let mut edited = None;
-            store.at_one_state(&mut || edited = Some(Edited::of(&*store, &settings, &edits)))?;
+            store.at_one_state(&mut || {
+                edited = Some(Edited::with(&*store, &settings, &edits, beside.clone()));
+            })?;
             let mut edited = edited.ok_or_else(|| Refusal::Trouble("the edit was not looked at".into()))??;
-            if !asked.datums.is_empty() || !asked.unless.is_empty() {
-                let beside = request::NewCapture {
-                    datums: asked.datums.clone(),
-                    unless: asked.unless.clone(),
-                    ..request::NewCapture::default()
-                };
-                let mut beside = to_capture(store, &beside, now)?;
-                edited.capture.unless = std::mem::take(&mut beside.unless);
-                edited.capture.and(beside);
-            }
+            edited.capture.unless = unless;
             let written = store.capture(&edited.capture, now)?;
             let names = Names::of(store)?;
             let ids = written.ids();

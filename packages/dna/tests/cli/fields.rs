@@ -274,12 +274,33 @@ fn an_older_name_is_freed_whatever_letter_case_its_alias_has() {
         !told.contains("still leads"),
         "R1337: it is the same but for letter case: {told}"
     );
+    assert!(
+        !told.contains("alias remove"),
+        "R1337: only that alias leads to it: {told}"
+    );
     let told = world.done("mission", &["field", "change", "JOB", "--name", "Profession"]);
     assert_eq!(line(&told, "note"), r#""\"JOB\" still leads to it""#, "R1337");
     let free = "dna alias remove field:job --by Ada --view mission".to_owned();
     assert!(offers(&world, &told).contains(&free), "R1337: {told}");
     world.done("mission", &["alias", "remove", "field:job"]);
     assert_eq!(world.refused(&["field", "show", "JOB"]).1, "not-named", "R1337");
+    let id = world.id("mission", "profession");
+
+    // Back to an older name in another letter case, and then all that is offered is done: the name goes on leading to it.
+    world.done("mission", &["field", "change", "profession", "--name", "work"]);
+    let told = world.done("mission", &["field", "change", "work", "--name", "PROFESSION"]);
+    let all = offers(&world, &told);
+    let removes: Vec<_> = all.iter().filter(|one| one.contains("alias remove")).collect();
+    assert_eq!(
+        removes,
+        ["dna alias remove field:work --by Ada --view mission"],
+        "R1337: {told}"
+    );
+    world.done("mission", &["alias", "remove", "field:work"]);
+    assert_eq!(world.id("mission", "profession"), id, "R1337");
+    // ask#R1332: the alias has another letter case than the name, and the list has the name.
+    let listed = world.done("mission", &["field", "list"]);
+    assert!(listed.contains("\n  PROFESSION,"), "R1334: {listed}");
 }
 
 /// reach#R1334, R1335, ask#R1332, R1333

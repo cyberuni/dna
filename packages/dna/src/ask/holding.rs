@@ -1,6 +1,6 @@
 //! The datums that say some words, the one recorded last first.
 
-use super::{newest::is_only_an_alias, Aliased, Reader, Reading, Refusal, Toward, Words};
+use super::{newest::is_only_an_alias, Aliased, Reader, Refusal, Toward, Words};
 use crate::datum::{vocabulary as v, Content, Id};
 use std::{
     collections::{BTreeSet, HashMap, HashSet},
@@ -278,7 +278,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             let says = |content: Option<&Content>| matches!(content, Some(Content::Text(text)) if words.held_by(text));
             Ok(says(self.held(id)?.content()) && self.says(id, false, scope)?.is_some())
         };
-        let group = self.group(words, datum, scope, groups)?;
+        let group = self.group(words, datum, groups)?;
         // Those that are listed as this one. A datum that was merged into two is listed as one of them only.
         let own = group.own.get(&datum).map_or(&[][..], Vec::as_slice);
         let mut held: Vec<usize> = vec![];
@@ -312,13 +312,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         Ok((aliases, matches.into_iter().max()))
     }
 
-    fn group(
-        &self,
-        words: &Words,
-        datum: Id,
-        scope: Option<Id>,
-        groups: &mut HashMap<Id, Rc<Group>>,
-    ) -> Result<Rc<Group>, Refusal> {
+    fn group(&self, words: &Words, datum: Id, groups: &mut HashMap<Id, Rc<Group>>) -> Result<Rc<Group>, Refusal> {
         let all = self.all_merged(datum)?;
         if let Some(group) = groups.get(&all[0]) {
             return Ok(group.clone());
@@ -332,11 +326,11 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         for (at, one) in group.aliases.iter().enumerate() {
             group.aliases_of.entry(one.of).or_default().push(at);
         }
-        if let Reading::Facts(facts) = self.field_in(datum, v::NAME, scope)?.reading {
-            for fact in facts {
-                for one in fact.fact.all(v::SUBJECT) {
-                    group.names_of.entry(one).or_default().push(fact.fact.id);
-                }
+        // Each fact that may be a match, also one that is in a second field too.
+        for &one in all.iter() {
+            if self.has_role(one, v::SUBJECT)? {
+                let names = [(Some(v::SUBJECT), one), (Some(v::FIELD), v::NAME)];
+                group.names_of.insert(one, self.network.together(&names)?);
             }
         }
         let group = Rc::new(group);

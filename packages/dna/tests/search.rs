@@ -934,7 +934,8 @@ fn compare_aliases(
                     && reader.what_removed(*one, None).unwrap().is_empty()
                     && !memory.find(*one).unwrap().unwrap().is_dropped()
         };
-        if !all.iter().any(is_there) {
+        // No search finds a word of DNA by its text.
+        if one.text.is_vocabulary() || !all.iter().any(is_there) {
             continue;
         }
         let words = Words::of(&one.alias).map(|_| &*one.alias.clone().leak());

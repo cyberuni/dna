@@ -1226,7 +1226,7 @@ The switch, 2026-12-27 (decisions#D221): F262 of dna#161: a reason, or any other
 
 Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a search gave a thing outside of the view by store#R12 and not by this. Updated: text.
 
-What a text is stays as it was recorded, 2026-12-29 (decisions#D300): the list of aliases gave an alias that no search found, because the text was not seen in the view. What connects an alias decides now, also about who said it (agent, assumed). Updated: text.
+What a text is stays as it was recorded, 2026-12-29 (decisions#D300): the list of aliases gave an alias that no search found, because the text was not seen in the view. What connects an alias decides now, also about who said it (agent, assumed). A random test connected a word of DNA as an alias, which is the exception. Updated: text.
 
 ## R1065
 

@@ -9,8 +9,8 @@ use super::{
 use crate::{
     ask::{moment, said_by_view, words::caseless, Including, Reader, Refusal, Settings, Toward, Turn, Words},
     capture::{
-        is_removed_view, views_there, Capture, CaptureRefusal, ChangeRefusal, ChangeView, NewDatum, NewView, Ref, Who,
-        Written,
+        is_removed_view, views_there, Capture, CaptureRefusal, ChangeRefusal, ChangeView, Changing, NewDatum, NewView,
+        Ref, Who, Written,
     },
     datum::{vocabulary as v, Content, Id},
     store::Store,
@@ -379,58 +379,57 @@ pub fn is_something_else(store: &dyn Store, text: &str) -> Result<bool, Failure>
     })
 }
 
+/// What a change of a view captures, with the view and what it takes out, each once.
+pub fn to_change(store: &dyn Store, asked: &AskedChange, now: i64) -> Result<(Id, Vec<Id>, Changing), Failure> {
+    let view = Names::of(store)?.view(Some(&asked.view))?.ok_or(Refusal::NoView)?;
+    let looking = Looking::of(store, Some(view), asked.any_case, now)?;
+    let by = asked.by.as_ref().ok_or_else(Failure::no_author)?;
+    let by = looking.find(by)?;
+    let by =
+        by.ok_or_else(|| Failure::new("not-found", do_not_exist(&asked.by.iter().cloned().collect::<Vec<_>>())))?;
+    let mut missing = vec![];
+    let mut held = |texts: &[String]| -> Result<Vec<Id>, Failure> {
+        let all = looking.all(texts, None, &mut missing)?;
+        let held = all.into_iter().filter_map(|who| match who {
+            Who::Held(id) => Some(id),
+            Who::Named(_) => None,
+        });
+        Ok(held.collect())
+    };
+    let change = ChangeView {
+        view,
+        by,
+        include: held(&asked.include)?,
+        exclude: held(&asked.exclude)?,
+    };
+    let include: Vec<Who> = change.include.iter().copied().map(Who::Held).collect();
+    let is_there = no_removed_view(store, &include);
+    if !missing.is_empty() {
+        let is_done = is_there.is_ok() && change.capture(store).is_ok();
+        return Err(Failure::missing(once(missing), is_done));
+    }
+    is_there?;
+    let changing = change.capture(store).map_err(|refusal| match &refusal {
+        // It is told as it was named (reach#R881).
+        ChangeRefusal::NotInside(id) => {
+            let at = change.exclude.iter().position(|one| one == id);
+            let text = at.map_or("", |at| &asked.exclude[at]);
+            let of = looking.names.said(view).ok().flatten();
+            let of = of.unwrap_or_else(|| looking.names.text(view));
+            Failure::new("not-in-view", format!("{text:?} does not exist in {of}"))
+        }
+        _ => refusal.into(),
+    })?;
+    Ok((view, in_order(change.exclude), changing))
+}
+
 /// Includes and takes out, all or nothing. One request that changes the store is done after the other, so nothing comes
 /// between looking and capturing.
 pub fn change_view(store: &mut dyn Store, asked: &AskedChange, now: i64) -> Answer {
-    let (view, exclude, changing) = {
-        let store = &*store;
-        let view = Names::of(store)?.view(Some(&asked.view))?.ok_or(Refusal::NoView)?;
-        let looking = Looking::of(store, Some(view), asked.any_case, now)?;
-        let by = asked.by.as_ref().ok_or_else(Failure::no_author)?;
-        let by = looking.find(by)?;
-        let by =
-            by.ok_or_else(|| Failure::new("not-found", do_not_exist(&asked.by.iter().cloned().collect::<Vec<_>>())))?;
-        let mut missing = vec![];
-        let mut held = |texts: &[String]| -> Result<Vec<Id>, Failure> {
-            let all = looking.all(texts, None, &mut missing)?;
-            let held = all.into_iter().filter_map(|who| match who {
-                Who::Held(id) => Some(id),
-                Who::Named(_) => None,
-            });
-            Ok(held.collect())
-        };
-        let change = ChangeView {
-            view,
-            by,
-            include: held(&asked.include)?,
-            exclude: held(&asked.exclude)?,
-        };
-        let include: Vec<Who> = change.include.iter().copied().map(Who::Held).collect();
-        let is_there = no_removed_view(store, &include);
-        if !missing.is_empty() {
-            let is_done = is_there.is_ok() && change.capture(store).is_ok();
-            return Err(Failure::missing(once(missing), is_done));
-        }
-        is_there?;
-        let changing = change.capture(store).map_err(|refusal| match &refusal {
-            // It is told as it was named (reach#R881).
-            ChangeRefusal::NotInside(id) => {
-                let at = change.exclude.iter().position(|one| one == id);
-                let text = at.map_or("", |at| &asked.exclude[at]);
-                let of = looking.names.said(view).ok().flatten();
-                let of = of.unwrap_or_else(|| looking.names.text(view));
-                Failure::new("not-in-view", format!("{text:?} does not exist in {of}"))
-            }
-            _ => refusal.into(),
-        })?;
-        (view, change.exclude, changing)
-    };
+    let (view, excluded, changing) = to_change(&*store, asked, now)?;
     let written = store.capture(&changing.capture, now)?;
     let store = &*store;
     let names = Names::of(store)?;
-    let mut excluded = exclude;
-    excluded.sort_unstable();
-    excluded.dedup();
     let reader = Reader::new(store, &Settings::of(view, now))?;
     let includes = included(&reader)?;
     let about = Including::new(store, now)?;

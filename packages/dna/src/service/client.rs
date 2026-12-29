@@ -9,6 +9,10 @@ use std::{
     net::TcpStream,
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
     time::{Duration, Instant},
 };
 
@@ -21,6 +25,8 @@ pub struct Client {
     pub(super) store: PathBuf,
     /// The program that asks.
     program: Program,
+    /// It only finds out what would be done, and changes nothing. It is true once a request would have changed the store.
+    trial: Option<Arc<AtomicBool>>,
 }
 
 /// A refusal as the service told it: its cause and a message.
@@ -40,7 +46,11 @@ impl Client {
     pub fn of(store: &Path) -> Result<Client, Refused> {
         let store = location::checked(store).map_err(|failure| as_refused(&failure))?;
         let program = Program::this();
-        Ok(Client { store, program })
+        Ok(Client {
+            store,
+            program,
+            trial: None,
+        })
     }
 
     /// Asks for another program, such as the client for TypeScript.
@@ -48,8 +58,36 @@ impl Client {
         Client { program, ..self }
     }
 
+    /// The same client, which records nothing. The first request that would change the store ends what is tried: it is told
+    /// in `reached` when it would be done, as far as a look at the store can tell, and it is refused in either case.
+    pub fn on_trial(self, reached: Arc<AtomicBool>) -> Client {
+        Client {
+            trial: Some(reached),
+            ..self
+        }
+    }
+
+    fn try_out(&self, request: &Value, reached: &AtomicBool) -> Result<(), Refused> {
+        let read = Request::deserialize(request);
+        if !read.is_ok_and(|read| read.changes_the_store()) {
+            return Ok(());
+        }
+        // What the others capture was looked at by who asks.
+        let can_tell = ["erase", "remove", "drop", "new-view", "change-view"];
+        if can_tell.iter().any(|one| request["do"] == *one) {
+            let mut request = request.clone();
+            request["only_tell"] = true.into();
+            self.send("/do", &request)?;
+        }
+        reached.store(true, Ordering::Relaxed);
+        Err(refused("only-tried", "this was only tried, and changed nothing"))
+    }
+
     /// Sends one request. With `wait`, a request for changes waits that long for the next one.
     pub fn ask(&self, request: &Value, wait: Duration) -> Result<Value, Refused> {
+        if let Some(reached) = &self.trial {
+            self.try_out(request, reached)?;
+        }
         self.send(&format!("/do?wait={}", wait.as_millis()), request)
     }
 

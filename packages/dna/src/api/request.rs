@@ -271,7 +271,9 @@ impl Request {
             Erase(asked) => !asked.only_tell,
             Drop(asked) => !asked.only_tell,
             Remove(asked) => !asked.only_tell,
-            NewView(_) | ChangeView(_) | Capture(_) | Post(_) | Edit(_) | Copy(_) => true,
+            NewView(asked) => !asked.only_tell,
+            ChangeView(asked) => !asked.only_tell,
+            Capture(_) | Post(_) | Edit(_) | Copy(_) => true,
             _ => false,
         }
     }
@@ -391,6 +393,9 @@ pub struct AskedView {
     /// A name that nobody has exactly is looked for again without regard to letter case.
     #[serde(default)]
     pub any_case: bool,
+    /// Records nothing, and is refused where the same request without it would be.
+    #[serde(default)]
+    pub only_tell: bool,
 }
 
 /// Which views to list. Without any of these, all of them, the one that was set up first first.
@@ -419,6 +424,9 @@ pub struct AskedChange {
     /// The same as for a new view.
     #[serde(default)]
     pub any_case: bool,
+    /// Records nothing, and is refused where the same request without it would be.
+    #[serde(default)]
+    pub only_tell: bool,
 }
 
 #[derive(Clone, Debug, Deserialize)]

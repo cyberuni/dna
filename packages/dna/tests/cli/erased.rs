@@ -550,3 +550,49 @@ fn an_alias_whose_word_goes_too_is_not_left() {
     assert_eq!(before["left"], json!([]), "R1165");
     assert_eq!(after["left"], json!([]), "R1165");
 }
+
+/// datums#R1175: whichever way the field of a person was named, what stays in the field of DNA is told.
+#[test]
+fn what_stays_in_the_field_of_dna_is_told_however_the_field_was_named() {
+    let ada = Ada::new();
+    let note = ada.add(&["Note", "text=mine", "dna:text=of dna"]);
+    let plain = ada.add(&["Plain", "text=mine"]);
+    let field = text(&ada.json(&["alias", "show", "field:text"])["datum"]);
+    for named in ["text", "TEXT", "field:text", &field] {
+        let told = ada.run(&["datum", "erase", &note, "--field", named]).done();
+        assert!(told.contains("What is in \\\"dna:text\\\" stays"), "{named}: {told}");
+        assert!(
+            told.contains(&format!("datum erase {note} --field dna:text ")),
+            "{named}: {told}"
+        );
+        let told = ada.run(&["datum", "erase", &plain, "--field", named]).done();
+        assert!(!told.contains("dna:text"), "{named}: {told}");
+    }
+}
+
+/// datums#R1175: of merged things, the one that holds the value is named.
+#[test]
+fn what_stays_is_offered_of_the_merged_thing_that_holds_it() {
+    let ada = Ada::new();
+    let (note, nota) = (ada.add(&["Note", "text=mine"]), ada.add(&["Nota", "dna:text=of dna"]));
+    capture(
+        &ada,
+        &ada.me,
+        &json!([{ "connects": { "duplicate": note, "of": nota } }]),
+    );
+    let erase = format!(" datum erase {nota} --field dna:text ");
+    let told = ada.run(&["datum", "erase", &note, "--field", "text"]);
+    let offered = told.help().into_iter().find(|one| one.contains(&erase));
+    let offered = offered.unwrap_or_else(|| panic!("{}", told.out));
+    assert!(ada.follow(&offered).done().contains("current facts,1"));
+    // The same where the field that was typed holds nothing.
+    ada.done(&["datum", "erase", &note, "--field", "text", "--yes"]);
+    let other = ada.add(&["Other"]);
+    capture(
+        &ada,
+        &ada.me,
+        &json!([{ "connects": { "duplicate": other, "of": nota } }]),
+    );
+    let told = ada.run(&["datum", "erase", &other, "--field", "text"]);
+    assert!(told.help().iter().any(|one| one.contains(&erase)), "{}", told.out);
+}

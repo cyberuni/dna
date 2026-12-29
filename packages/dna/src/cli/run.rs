@@ -28,6 +28,10 @@ use std::{
     io::{Read, Write},
     path::{Path, PathBuf},
     process::ExitCode,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
     time::Duration,
 };
 
@@ -130,6 +134,8 @@ pub struct Out<'a> {
     setting: RefCell<Option<Setting>>,
     /// The store, and the view in use, to look at what an answer shows.
     asks: RefCell<Option<(Client, Option<String>)>>,
+    /// The command is only tried: it prints nothing and records nothing. It is true once it would have recorded something.
+    trial: Option<Arc<AtomicBool>>,
 }
 
 /// Adds a note to what is told, after the one that is there.
@@ -149,6 +155,9 @@ impl Out<'_> {
     }
 
     pub fn json(&self, value: &Value) {
+        if self.trial.is_some() {
+            return;
+        }
         let mut value = for_a_reader(value.clone());
         if let Some(note) = self.setting.borrow().as_ref().and_then(Setting::note) {
             noted(&mut value, &note);
@@ -190,6 +199,9 @@ impl Out<'_> {
     }
 
     pub(super) fn print(&self, value: &Value, mut steps: Vec<String>) {
+        if self.trial.is_some() {
+            return;
+        }
         let mut value = value.clone();
         if let Some(note) = self.setting.borrow().as_ref().and_then(Setting::note) {
             noted(&mut value, &note);
@@ -417,6 +429,7 @@ pub fn run() -> ExitCode {
         },
         setting: RefCell::default(),
         asks: RefCell::default(),
+        trial: None,
     };
     let done = match (programs, &typed) {
         _ if reads_old => Err(Stop::NotUnderstood(
@@ -621,6 +634,83 @@ fn next_steps(next: Told, words: &[String], store: Option<&str>) -> Vec<String> 
     steps.all()
 }
 
+/// Those of the offered commands that would be done. Each is tried, and records nothing (reach#R583). The typed command in a
+/// view that is not named yet is offered as it is (reach#R1183).
+fn next_steps_that_can_be(next: Told, words: &[String], store: Option<&str>, is_wrong: bool) -> Vec<String> {
+    let is_tried = !matches!(next, Told::InView(..) | Told::Pages(_));
+    let mut steps = next_steps(next, words, store);
+    if is_tried {
+        if is_wrong {
+            std::env::remove_var("DNA_VIEW");
+        }
+        steps.retain(|line| would_be_done(line));
+    }
+    steps
+}
+
+/// Whether an offered command would be done, as far as it can be tried: one that has a placeholder for something that has to
+/// be there cannot, nor one of a group that does more than ask and record.
+fn would_be_done(line: &str) -> bool {
+    let person = || {
+        let store = steps::read(line, &|_| Some("x".into())).and_then(|words| typed_store(&words));
+        let client = Client::of(&store.map(PathBuf::from).or_else(|| usual_place().ok())?).ok()?;
+        let views = client.ask(&json!({ "do": "views", "most": 1 }), Duration::ZERO).ok()?;
+        let view = client.ask(
+            &json!({ "do": "view", "view": views["views"][0]["id"] }),
+            Duration::ZERO,
+        );
+        view.ok()?["recording"]["by"].as_str().map(Into::into)
+    };
+    let fill = |word: &str| match word {
+        _ if word == IDENTITY => person(),
+        _ if word == NAME || word == steps::TEXT => Some("something new".into()),
+        _ => None,
+    };
+    let Some(words) = steps::read(line, &fill) else {
+        return true;
+    };
+    if words.iter().any(|word| word == "--follow") {
+        return true;
+    }
+    let path = node(&words);
+    let can_be_tried = ["datum", "fact", "alias", "set", "view", "change", "inbox", "do"];
+    if !path.first().is_some_and(|group| can_be_tried.contains(&group.as_str())) || is_for_programs(&path, &words) {
+        return true;
+    }
+    let (mut view, mut by) = (None, None);
+    let named = [vec!["dna".to_owned()], words.clone()].concat();
+    let parsed = examples::shown(Typed::command()).try_get_matches_from(named);
+    let parsed = parsed.and_then(|matches| {
+        view = view_typed(&matches);
+        by = by_typed(&matches);
+        Typed::from_arg_matches(&matches)
+    });
+    let typed = match parsed {
+        Ok(typed) => typed,
+        Err(error) => return !error.use_stderr(),
+    };
+    // To try it in a store that is not there would make one.
+    let store = typed.store.clone().map_or_else(|| usual_place().ok(), Some);
+    if !store.is_some_and(|store| store.exists()) {
+        return true;
+    }
+    let reached = Arc::new(AtomicBool::new(false));
+    let out = Out {
+        format: Format::Toon,
+        full: false,
+        typed: steps::Typed {
+            words: &words,
+            store: None,
+            sent: None,
+        },
+        setting: RefCell::default(),
+        asks: RefCell::default(),
+        trial: Some(reached.clone()),
+    };
+    let done = act(&typed, &out, view, by.as_deref());
+    done.is_ok() || reached.load(Ordering::Relaxed)
+}
+
 fn refuse(
     stop: Stop,
     format: Format,
@@ -630,7 +720,14 @@ fn refuse(
     is_wrong: bool,
 ) -> ExitCode {
     let is_install = path.first().is_some_and(|one| one == "install-this");
-    let help = || vec![format!("dna {} --help", path.join(" ")).replace("  ", " ")];
+    let help = || {
+        // A group that is gone has no help of its own.
+        let is_gone = path
+            .first()
+            .is_some_and(|group| ["thread", "answer"].contains(&group.as_str()));
+        let path = if is_gone { &[] } else { path };
+        vec![format!("dna {} --help", path.join(" ")).replace("  ", " ")]
+    };
     let (mut refused, status, mut steps) = match stop {
         Stop::NotUnderstood(why) => (
             json!({ "cause": "not-understood", "message": why }),
@@ -641,9 +738,12 @@ fn refuse(
             let steps = after_refusal(&refused, store);
             (refused, ExitCode::FAILURE, steps)
         }
-        Stop::Offered(refused, next) => (refused, ExitCode::FAILURE, next_steps(*next, words, store)),
+        Stop::Offered(refused, next) => {
+            let steps = next_steps_that_can_be(*next, words, store, is_wrong);
+            (refused, ExitCode::FAILURE, steps)
+        }
         Stop::Misread(refused, next) => {
-            let steps = next_steps(*next, words, store);
+            let steps = next_steps_that_can_be(*next, words, store, is_wrong);
             let steps = match steps.is_empty() && refused["cause"] == "not-understood" {
                 true => help(),
                 false => steps,
@@ -684,6 +784,7 @@ fn refuse(
             },
             setting: RefCell::default(),
             asks: RefCell::default(),
+            trial: None,
         };
         out.print(&shown.into(), steps);
     }
@@ -764,7 +865,7 @@ fn understood(what: &What) -> Result<Input, Stop> {
         } => return Err(old.told()),
         What::Init(init) => drop(init.understood()?),
         What::Set { what: Some(what) } => what.understood()?,
-        What::Thread { what: Some(what), .. } => return Err(what.told(None, false)),
+        What::Thread { what: Some(what), .. } => return Err(what.told(None, false, false)),
         What::Thread { view, .. } => return Err(old_thread::alone(view.as_ref())),
         What::Do { json } => input.request = Some(from_input(json)?),
         What::Open { page: Some(page), .. } if !page.contains('#') => {
@@ -1229,7 +1330,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
         // Refused before anything is asked.
         What::Answer { what: Some(what), .. } => return Err(what.told()),
         What::Inbox(inbox) => inbox.run(cli)?,
-        What::Thread { what: Some(what), .. } => return Err(what.told(None, false)),
+        What::Thread { what: Some(what), .. } => return Err(what.told(None, false, false)),
         What::Change { what: Some(what) } => match what {
             ChangeDo::List { after, most, view, .. } => {
                 plain(json!({ "do": "changes", "after": after, "most": most, "view": view }))?
@@ -1471,7 +1572,9 @@ fn answer(
     if !shows {
         // Whoever sends a request of their own is a program, and gets what the service answers.
         if as_written {
-            say(&pretty(&answer));
+            if out.trial.is_none() {
+                say(&pretty(&answer));
+            }
         } else {
             out.json(&answer);
         }
@@ -1858,7 +1961,10 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
         }
         _ => {}
     }
-    let client = Client::of(&store)?;
+    let mut client = Client::of(&store)?;
+    if let Some(trial) = &out.trial {
+        client = client.on_trial(trial.clone());
+    }
     let setting = Setting::of(&client, typed.what.as_ref(), out.names_a_view());
     let can_be_used = setting.as_ref().map_or(Ok(()), Setting::check);
     let is_refused = can_be_used.is_err();
@@ -1897,13 +2003,21 @@ fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<Strin
     let set = setting::named();
     let named = view.and_then(Option::as_deref).or(set.as_deref());
     let named = named.filter(|_| wrong.is_none());
+    let is_there = |view: &&str| {
+        let client = client.as_ref();
+        client.is_none_or(|client| Names::new(client, Some(view)).view_entry().is_ok())
+    };
+    let is_lost = named.is_some_and(|view| !is_there(&view));
+    let named = named.filter(|_| !is_lost);
     let stop = match &typed.what {
         // What it names is told by identity, as a request has it.
         Some(What::Thread { what, view }) => {
             let names = client.as_ref().map(|client| Names::new(client, named));
-            let view = view.as_ref().filter(|_| wrong.is_none());
+            let lost = VIEW.to_owned();
+            let view = if is_lost { Some(&lost) } else { view.as_ref() };
+            let view = view.filter(|_| wrong.is_none());
             match what {
-                Some(what) => what.told(names.as_ref(), wrong.is_some()),
+                Some(what) => what.told(names.as_ref(), wrong.is_some(), is_lost),
                 None => old_thread::alone(view),
             }
         }
@@ -1921,15 +2035,11 @@ fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<Strin
 
 /// What is offered, where only this view is in use. Without one, each command that needs a view has a placeholder for it.
 fn within(next: Told, named: Option<&str>) -> Told {
-    let Told::Commands(commands, view) = next else {
+    let (Told::Commands(commands, _), None) = (&next, named) else {
         return next;
     };
-    if named.is_some() {
-        return Told::Commands(commands, view);
-    }
-    let view = view.filter(|view| Some(view) != setting::named().as_ref());
-    let commands = commands.into_iter().map(|mut words| {
-        if view.is_none() && needs_a_view(&words) {
+    let commands = commands.iter().cloned().map(|mut words| {
+        if needs_a_view(&words) {
             // A `--` ends what is read as an option.
             let at = words.iter().position(|word| word.as_ref() == steps::REST);
             let at = at.unwrap_or(words.len());
@@ -1937,7 +2047,7 @@ fn within(next: Told, named: Option<&str>) -> Told {
         }
         words
     });
-    Told::Commands(commands.collect(), view)
+    Told::Commands(commands.collect(), None)
 }
 
 /// Whether a command reads a name or records something, and names neither a view nor the whole store.

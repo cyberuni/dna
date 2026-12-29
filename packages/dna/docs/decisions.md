@@ -1659,6 +1659,7 @@ The rest is the agent's, assumed:
 - Something said about a label still gives the label in a search, as it does for a field or a date (ask#R1063). It is no thing among the newest by that.
 
 No form of the store changes, but an existing store answers some questions otherwise: texts that an alias had hidden are found again.
+A known limit, accepted by the coordinating agent on 2026-12-29: a word that very many aliases hold takes longer to look for where neither these aliases nor their things are seen in the view. DNA passed over such texts before, and that was the fault. Now it looks at what each is an alias of, at most 10,000 in a scope. In a store with 20,000 quoted texts, a question for words went from 114 to 366 ms, and a search from 178 to 453 ms. Both the old and the new time are over the 50 ms of ask#R942.
 Alternatives: to refuse a recorded text as an alias, which would also stop somebody from pointing at the very words that were said; or to hide the text where another view made it an alias, which lets others change what your search finds.
 What would change it: programs that record the texts of their aliases first, so often that these notes are in the way of what people look for.
 

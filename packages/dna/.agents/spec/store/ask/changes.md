@@ -970,6 +970,8 @@ The independent spec judge, 2026-12-24, accepted by the coordinating agent. The 
 
 The switch, 2026-12-27 (decisions#D221): The view leaves out what is not seen, and no author. Updated: text.
 
+The coordinating agent, 2026-12-29 (decisions#D301): what aliases are of is looked at now, where it was passed over before. The case that this makes slower is left out. Updated: text.
+
 ## R972
 
 Agent's choice, 2026-12-24, from the independent spec judge's findings. R211 and R258 said this of facts only. It says what the program did already.

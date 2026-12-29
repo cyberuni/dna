@@ -611,7 +611,7 @@ flowchart TD
   <!-- ail sdd.from: UC45, dna-spec; sdd.decided-by: decisions#D127 -->
 - **R941** (assumed) On a store whose datums were captured before DNA kept anything to find them by, a question for words gives, from the first request on, the same answer as it gives once DNA has prepared them all. DNA prepares them while the store is used, and captures, erasures, drops, and questions are answered before it is done (E880).
   <!-- ail sdd.from: UC45; sdd.decided-by: decisions#D127 -->
-- **R942** (assumed) On the reference machine (K13), in a store of about 2 million datums from which nothing was dropped, 1 million of them texts of 4 to 20 words, all captured by a DNA that can find by words, 99 of every 100 single questions, asked one at a time, for the first 100 matches of one or two words, or for a part that goes on, are answered within 50 ms, also for a word of one letter and for a word whose texts are not seen in the view (E875).
+- **R942** (assumed) On the reference machine (K13), in a store of about 2 million datums from which nothing was dropped, 1 million of them texts of 4 to 20 words, all captured by a DNA that can find by words, 99 of every 100 single questions, asked one at a time, for the first 100 matches of one or two words, or for a part that goes on, are answered within 50 ms, also for a word of one letter and for a word whose texts are not seen in the view, but not for a word that thousands of aliases hold of which nothing is seen there (decisions#D301) (E875).
   <!-- ail sdd.from: UC45, store#K13; sdd.decided-by: decisions#{D127, D221} -->
 
 ### UC48

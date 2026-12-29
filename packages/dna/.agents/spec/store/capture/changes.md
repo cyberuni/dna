@@ -362,6 +362,8 @@ The owner approved that several changes are done all or none, 2026-12-25 (decisi
 
 The review of step 8, 2026-12-28 (decisions#D278): `field change` gives a field an alias, a name, and a description, or none of them, so an edit takes what is captured with it (F89). Updated: text.
 
+The judge on the mends of step 8, 2026-12-28 (decisions#D147), and the coordinating agent: a kept answer named a source that the same capture ended (J309). Updated: text.
+
 ## R1034
 
 An independent review found that a change and a removal at once were both kept, 2026-12-25 (decisions#D147). The agent chose to refuse the later one. Added.

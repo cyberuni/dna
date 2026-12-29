@@ -1553,6 +1553,7 @@ What a store of 0.1.0 holds in it stays and is shown beside it, by the rule for 
 The refusal offers `by=Ben`, and not `author=Ben`, because it is the rule that `dna:type` has already.
 `recorded_at` is left out. It is no word of DNA, and a question for a day would need the comparisons of dna#193.
 Alternative: to keep plain `by` from everybody, which would be the one exception to the prefix.
+A search in `dna:by` may take 250 ms and not 100, as the coordinating agent decided. It is a new word, and nobody waits long for that. The alternative was to hold back the release for a faster way.
 What would change it: people who record `by=Ben` and then read it as DNA's.
 
 **D278. A field that gets a new name is still found by the older one, and a second of one name is made only on purpose.** Agent, on 2026-12-28, assumed, but for the last part. To a field that normally exists once in the whole store, with a way to keep two apart on purpose (Q114 of dna#161), the owner said "yes".

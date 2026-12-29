@@ -43,8 +43,10 @@ impl Capture {
         let before = self.datums.len();
         self.datums.extend(other.datums.into_iter().map(|mut datum| {
             for link in &mut datum.links {
-                if let Ref::New(at) = &mut link.to {
-                    *at += before;
+                for named in [&mut link.role, &mut link.to] {
+                    if let Ref::New(at) = named {
+                        *at += before;
+                    }
                 }
             }
             datum
@@ -241,15 +243,36 @@ pub struct Edited {
     pub capture: Capture,
     /// Where the new fact of each edit is among the datums of the capture.
     pub at: Vec<usize>,
+    /// Where the datums begin that are no edits.
+    first_beside: usize,
     /// Each source that no longer held, with what the new fact names in its place.
     pub moved: Vec<(Id, Vec<Ref>)>,
     /// Each source in whose place nothing holds.
     pub left_out: Vec<(Id, Gone)>,
 }
 
+/// What ends a fact in the same capture.
+#[derive(Clone, Copy)]
+enum EndedBy {
+    /// A new datum, by its place in the capture, which takes the place of the fact.
+    Datum(usize),
+    /// Nothing takes its place.
+    Removal,
+}
+
 impl Edited {
     /// The capture that these edits are. There has to be one.
     pub fn of<N: Network + ?Sized>(network: &N, settings: &Settings, edits: &[Edit]) -> Result<Self, CaptureRefusal> {
+        Self::with(network, settings, edits, Capture::default())
+    }
+
+    /// The same, with further datums that are captured together with the edits. What they end counts too (R1022).
+    pub fn with<N: Network + ?Sized>(
+        network: &N,
+        settings: &Settings,
+        edits: &[Edit],
+        beside: Capture,
+    ) -> Result<Self, CaptureRefusal> {
         let mut all: Option<Capture> = None;
         let mut at = vec![];
         for edit in edits {
@@ -265,9 +288,13 @@ impl Edited {
                 }
             }
         }
+        let mut all = all.ok_or(CaptureRefusal::NoDatum)?;
+        let first_beside = all.datums.len();
+        all.and(beside);
         let mut edited = Edited {
-            capture: all.ok_or(CaptureRefusal::NoDatum)?,
+            capture: all,
             at,
+            first_beside,
             moved: vec![],
             left_out: vec![],
         };
@@ -296,14 +323,15 @@ impl Edited {
         Ok(false)
     }
 
-    /// The last of the edits that ends a fact, which then holds no more when this capture is read.
+    /// The last of the edits, or of the datums beside them, that ends a fact, which then holds no more when this capture is
+    /// read.
     fn ended_by<N: Network + ?Sized>(
         &self,
         reader: &Reader<'_, N>,
         settings: &Settings,
         edits: &[Edit],
         fact: Id,
-    ) -> Result<Option<usize>, CaptureRefusal> {
+    ) -> Result<Option<EndedBy>, CaptureRefusal> {
         let mut by = None;
         for (nth, edit) in edits.iter().enumerate() {
             let at = self.at[nth];
@@ -311,10 +339,114 @@ impl Edited {
             let ends = edit.fact == fact
                 || (!is_correction && (self.follows(at, reader, fact)? || edit.ends_later(reader, fact)?));
             if ends && (is_correction || !edit.is_planned(reader, settings.now)?) {
-                by = Some(nth);
+                by = Some(EndedBy::Datum(at));
             }
         }
+        for at in self.first_beside..self.capture.datums.len() {
+            by = self.ends_beside(reader, settings, at, fact)?.or(by);
+        }
         Ok(by)
+    }
+
+    /// Whether a datum beside the edits ends a fact, by what it says itself.
+    fn ends_beside<N: Network + ?Sized>(
+        &self,
+        reader: &Reader<'_, N>,
+        settings: &Settings,
+        at: usize,
+        fact: Id,
+    ) -> Result<Option<EndedBy>, CaptureRefusal> {
+        let datum = &self.capture.datums[at];
+        let named = |role: Id| {
+            let links = datum.links.iter().filter(move |link| link.role == Ref::Held(role));
+            links.filter_map(|link| link.to.held())
+        };
+        if named(v::REPLACES).any(|one| one == fact) {
+            return Ok(Some(EndedBy::Datum(at)));
+        }
+        if named(v::WITHDRAWS).any(|one| one == fact) {
+            return Ok(Some(EndedBy::Removal));
+        }
+        let starts = self.starts(reader, settings.now, datum)?;
+        if starts.is_some_and(|starts| starts > settings.now) {
+            return Ok(None);
+        }
+        for removed in named(v::REMOVES) {
+            if reader.has_replaced(fact, removed)? {
+                return Ok(Some(EndedBy::Removal));
+            }
+        }
+        // What follows a fact, or comes later in its line, ends it only where it holds itself.
+        let of: HashSet<Id> = reader.scopes_of(fact)?.into_iter().collect();
+        let scopes: HashSet<Id> = named(v::CLAIMED_IN).collect();
+        let ends = of.is_empty() == scopes.is_empty()
+            && of.is_subset(&scopes)
+            && (self.follows(at, reader, fact)? || self.is_later_in_line(reader, at, starts, fact)?);
+        Ok(ends.then_some(EndedBy::Datum(at)))
+    }
+
+    /// Where a new datum starts, or `None` when that is no date. Without a start it is there from the beginning.
+    fn starts<N: Network + ?Sized>(
+        &self,
+        reader: &Reader<'_, N>,
+        now: i64,
+        datum: &NewDatum,
+    ) -> Result<Option<i64>, Refusal> {
+        let start = datum.links.iter().find(|link| link.role == Ref::Held(v::STARTS_AT));
+        let date = |content: Option<&Content>| match content {
+            Some(Content::Text(date)) => moment::parse(date),
+            _ => None,
+        };
+        Ok(match start.map(|link| link.to) {
+            None => Some(i64::MIN),
+            Some(Ref::Recording) => Some(now),
+            Some(Ref::New(at)) => self.capture.datums.get(at).and_then(|one| date(one.content.as_ref())),
+            Some(Ref::Held(point)) => date(reader.named(point)?.content()),
+        })
+    }
+
+    /// Whether a new plain fact ends one of the same line of values, because it starts no earlier (R213).
+    fn is_later_in_line<N: Network + ?Sized>(
+        &self,
+        reader: &Reader<'_, N>,
+        at: usize,
+        starts: Option<i64>,
+        fact: Id,
+    ) -> Result<bool, Refusal> {
+        let links = &self.capture.datums[at].links;
+        let one = |role: Id| {
+            links
+                .iter()
+                .find(|link| link.role == Ref::Held(role))
+                .map(|link| link.to)
+        };
+        let held = reader.named(fact)?;
+        let (Some(Ref::Held(field)), Some(starts)) = (one(v::FIELD), starts) else {
+            return Ok(false);
+        };
+        let is_plain = [v::ADDED_BESIDE, v::REPLACES, v::FOLLOWS]
+            .iter()
+            .all(|role| one(*role).is_none());
+        if !is_plain
+            || held.one(v::FIELD) != Some(field)
+            || reader.schema().rule(field).0 != v::CURRENT
+            || reader.line_of_values(fact)?.is_some()
+        {
+            return Ok(false);
+        }
+        let mut is_same_thing = false;
+        for link in links.iter().filter(|link| link.role == Ref::Held(v::SUBJECT)) {
+            if let Some(thing) = link.to.held() {
+                let all = reader.merged(thing)?;
+                is_same_thing |= held.all(v::SUBJECT).any(|one| all.contains(&one));
+            }
+        }
+        let source = self.capture.from.or(self.capture.by).and_then(Ref::held);
+        if !is_same_thing || source.is_none() || source != reader.taken(fact)?.source {
+            return Ok(false);
+        }
+        let scope = reader.scopes_of(fact)?.first().copied();
+        Ok(reader.span(fact, scope)?.is_some_and(|span| starts >= span.starts))
     }
 
     fn name_sources<N: Network + ?Sized>(
@@ -335,12 +467,13 @@ impl Edited {
         let (mut named, mut moved, mut left_out) = (vec![], vec![], vec![]);
         for source in sources {
             let place = in_its_place(reader, source)?;
-            let (mut now, gone) = (vec![], place.gone);
+            let (mut now, mut gone) = (vec![], place.gone);
             for one in place.now {
                 match self.ended_by(reader, settings, edits, one)? {
                     None => now.push(Ref::Held(one)),
-                    Some(other) if other != nth => now.push(Ref::New(self.at[other])),
-                    Some(_) => {}
+                    Some(EndedBy::Removal) => gone = Some(Gone::Removed),
+                    Some(EndedBy::Datum(at)) if at != self.at[nth] => now.push(Ref::New(at)),
+                    Some(EndedBy::Datum(_)) => {}
                 }
             }
             if edit.derived_from.is_some() {

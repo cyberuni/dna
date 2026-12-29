@@ -1173,7 +1173,7 @@ fn fields(folder: &Path, count: usize, facts: usize) {
         (
             "30 of the view",
             format!(r#""do": "fields", "most": 30, "asked": {{"view": "{view}"}}"#),
-            20,
+            100,
         ),
         (
             "100 of the view",
@@ -1200,9 +1200,12 @@ fn fields(folder: &Path, count: usize, facts: usize) {
             format!(
                 r#""do": "search", "facts": [{{"field": "dna:by", "value": "{by}"}}], "asked": {{"view": "{view}"}}"#
             ),
-            20,
+            100,
         ),
     ];
+    // In 99 of every 100 (ask#R1072). All are told before it stops for one that takes longer.
+    let limits = HashMap::from([("30 of the view", 500), ("what somebody recorded", 250)]);
+    let mut too_slow = vec![];
     for (label, asked, times) in questions.iter().rev() {
         let request: api::Request = serde_json::from_str(&format!("{{{asked}}}")).unwrap();
         let mut found = String::new();
@@ -1222,8 +1225,12 @@ fn fields(folder: &Path, count: usize, facts: usize) {
         });
         let took: Vec<Duration> = took.collect();
         println!("first {:?}", took[0]);
-        told(label, took, &found);
+        let slowest = told(label, took, &found);
+        if limits.get(label).is_some_and(|limit| slowest > f64::from(*limit)) {
+            too_slow.push(format!("{label}: {slowest:.1} ms"));
+        }
     }
+    assert!(too_slow.is_empty(), "R1072: {too_slow:?}");
 }
 
 /// Removes many things of the store that `search` made: the newest, or as many evenly spread.
@@ -1396,8 +1403,10 @@ fn compare(folder: &Path, programs: [&str; 2]) {
     }
 }
 
-fn told(label: &str, mut took: Vec<Duration>, found: &str) {
+/// Gives how many milliseconds 99 of every 100 took at most.
+fn told(label: &str, mut took: Vec<Duration>, found: &str) -> f64 {
     took.sort();
     let at = |part: usize| took[(took.len() * part / 100).min(took.len() - 1)].as_secs_f64() * 1000.0;
     println!("{label:34} p50 {:7.1} ms  p99 {:7.1} ms  {found}", at(50), at(98));
+    at(98)
 }

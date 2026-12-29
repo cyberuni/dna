@@ -1747,6 +1747,113 @@ fn a_text_that_is_changed_with_its_source_is_based_on_the_new_one() {
     assert_eq!(state(&mut store), "stale", "R1074");
 }
 
+/// capture#R1022, R1074, R1087: what a datum under `datums` ends counts as what an edit ends.
+#[test]
+fn a_text_does_not_rest_on_what_a_datum_beside_its_edit_ends() {
+    for (how, takes_its_place) in [
+        ("replaces", true),
+        ("follows", true),
+        ("comes later in its line", true),
+        ("follows later", false),
+        ("has nothing to do with it", false),
+        ("removes", false),
+        ("withdraws", false),
+    ] {
+        let (mut store, me, keys) = searchable();
+        let (ada, job) = (&keys["ada"], &keys["job"]);
+        let made = ok(
+            &mut store,
+            json!({ "do": "capture", "by": me, "view": "work", "datums": [
+                { "key": "job", "content": "nurse", "connects": { "subject": ada, "field": job } },
+                { "key": "text", "content": "A nurse", "connects": { "subject": ada, "field": "dna:text", "derived_from": "#job" } },
+            ] }),
+        );
+        let (text, nurse) = (&made["keys"]["text"], &made["keys"]["job"]);
+        let mut connects = json!({ "subject": ada, "field": job });
+        match how {
+            "replaces" | "follows" => connects[how] = nurse.clone(),
+            "follows later" => {
+                connects["follows"] = nurse.clone();
+                connects["starts_at"] = "#date".into();
+            }
+            "comes later in its line" => connects["starts_at"] = "#recording".into(),
+            "has nothing to do with it" => connects["added_beside"] = job.clone(),
+            _ => connects = json!({ how: nurse }),
+        }
+        let datums = json!([{ "key": "date", "content": "2999-01-01" }, { "content": "pilot", "connects": connects }]);
+        let edit = |more: Value| {
+            let mut edit = json!({ "do": "edit", "by": me, "view": "work", "meaning": "happened",
+                "fact": text, "content": "Changed", "datums": datums });
+            edit.as_object_mut().unwrap().extend(more.as_object().unwrap().clone());
+            edit
+        };
+        let is_ended = takes_its_place || ["removes", "withdraws"].contains(&how);
+        if is_ended && !takes_its_place {
+            let named = refused(&mut store, edit(json!({ "derived_from": [nurse] })));
+            assert_eq!(named["cause"], "source-ended", "R1087: {how}");
+        }
+        let done = match takes_its_place {
+            // Named, it gives way as it does when nothing is named.
+            true => ok(&mut store, edit(json!({ "derived_from": [nurse] }))),
+            false => ok(&mut store, edit(json!({}))),
+        };
+        let shown = ok(
+            &mut store,
+            json!({ "do": "get", "ids": [done["fact"]], "view": "work" }),
+        );
+        let sources = shown["datums"][0]["connects"]["derived_from"].clone();
+        if takes_its_place {
+            assert!(sources[0].is_string() && sources[0] != *nurse, "R1074: {how}: {shown}");
+        } else if is_ended {
+            assert_eq!(sources, Value::Null, "R1074: {how}");
+            assert_eq!(
+                done["sources_left_out"],
+                json!([{ "datum": nurse, "why": "removed" }]),
+                "R1074: {how}"
+            );
+        } else {
+            assert_eq!(sources, json!([nurse]), "R1074: {how}");
+        }
+        if !sources.is_null() {
+            let fresh = json!({ "do": "fresh", "answers": [done["fact"]], "asked": { "view": "work" } });
+            assert_eq!(ok(&mut store, fresh)["answers"][0]["state"], "fresh", "R1074: {how}");
+        }
+        // What holds in its place, read afterwards, is the same.
+        let holding = json!({ "do": "holding", "datums": [nurse], "asked": { "view": "work" } });
+        let now = ok(&mut store, holding)["holding"][0]["now"].clone();
+        let sources = if sources.is_null() { json!([]) } else { sources };
+        assert_eq!(now, sources, "derive#R1086: {how}");
+    }
+}
+
+/// capture#R1022: a new field of the same edit can be named by its key also where it connects something.
+#[test]
+fn a_datum_beside_an_edit_can_connect_in_a_role_that_is_new() {
+    let (mut store, me, keys) = searchable();
+    let made = ok(
+        &mut store,
+        json!({ "do": "capture", "by": me, "view": "work", "datums": [
+            { "key": "job", "content": "nurse", "connects": { "subject": keys["ada"], "field": keys["job"] } },
+        ] }),
+    );
+    let done = ok(
+        &mut store,
+        json!({ "do": "edit", "by": me, "view": "work", "meaning": "happened", "fact": made["keys"]["job"], "content": "vet",
+            "datums": [{ "key": "role", "content": "seen in" }, { "key": "note", "content": "a note", "connects": { "#role": keys["ada"] } }] }),
+    );
+    let new = |more: u64| {
+        let (mark, number) = done["fact"].as_str().unwrap().split_once('/').unwrap();
+        json!(format!("{mark}/{}", number.parse::<u64>().unwrap() + more))
+    };
+    let shown = ok(&mut store, json!({ "do": "get", "ids": [new(2)], "view": "work" }));
+    let connects = shown["datums"][0]["connects"].as_object().unwrap();
+    assert_eq!(
+        connects.keys().next().unwrap(),
+        new(1).as_str().unwrap(),
+        "R1022: {shown}"
+    );
+}
+
 #[test]
 fn a_text_is_derived_from_the_fact_that_an_edit_beside_it_makes_of_an_older_one() {
     let (mut store, me, keys) = searchable();

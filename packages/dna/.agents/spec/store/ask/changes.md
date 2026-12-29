@@ -1054,6 +1054,8 @@ Cold judge, 2026-12-26. A replacement of a replacement was not covered. Updated:
 
 The switch, 2026-12-27 (decisions#D221): What a view includes ends when it is removed, as store#K61 has it. Updated: text.
 
+What comes back, 2026-12-28 (decisions#D281): a removal that also withdraws a fact ends nothing by it (capture#R1339). Updated: text.
+
 ## R1033
 
 `fact show --history` had to read every change since the thing was captured to work out what became of a value, 2026-12-25 (decisions#D147). The agent chose to let the question say it. Added.
@@ -1089,6 +1091,8 @@ The switch, 2026-12-27 (decisions#D221): The list of a view is what is in it. Th
 The switch, 2026-12-27 (decisions#D228): Such a record is `held`, so without this the view of erasures would list nothing. Updated: text.
 
 Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a new thing outside of the view was given by store#R12 and not by this. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D275): a field that is made before it is used was a thing among the newest. Updated: text.
 
 ## R1052
 
@@ -1268,6 +1272,10 @@ The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
+The review of step 8, 2026-12-28 (decisions#D275): who looks for a field should not wait (F85). Updated: text.
+
+The mends of step 8, 2026-12-28 (decisions#D277): a search in `dna:by` takes 140 ms at p50 and 196 at p99, and the coordinating agent gave it a limit of its own. Updated: text.
+
 ## UC49.5
 
 A cold judge of the spec found the refusal missing, 2026-12-25 (decisions#D150). Added.
@@ -1399,3 +1407,45 @@ Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: Two
 ## UC15.4
 
 Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: The refusal of R1292. Added.
+
+## R1330
+
+The commands on fields, 2026-12-28 (decisions#D277): the owner decided it (Q149 of [dna#161](https://github.com/cyberuni/dna/issues/161)). Added.
+
+Round 1 of the judge on the commands on fields, 2026-12-28: J251: the field holds links, so a text finds nothing in it but what an older store holds. Updated: text.
+
+## UC53
+
+The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
+
+## UC53.1
+
+The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
+
+## R1331
+
+The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
+
+The review of step 8, 2026-12-28 (decisions#D275): a list that goes on after an erased field began again, because such a field has no place in the order (F88). Updated: text.
+
+The review of step 8, 2026-12-28 (decisions#D275): `fact add` asked for the whole list only to know whether there is another field, and took 0.2 s for it (F85). Updated: text.
+
+## R1332
+
+The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
+
+The review of step 8, 2026-12-28 (decisions#D275): a field was listed by a name that no command finds, so whoever looked first still made a second one (F83). To choose a field, 100 facts and 1,000 are the same, and to count them took most of the time (F85). Updated: text.
+
+The judge on the mends of step 8, 2026-12-28 (decisions#D275), and the coordinating agent: the alias is matched with `dna:name` in any letter case (J286). Updated: text.
+
+## R1333
+
+The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
+
+The review of step 8, 2026-12-28 (decisions#D275): what answers call the field is told where it is not the name by which a command finds it (F83). Updated: text.
+
+## R1344
+
+What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). Tried in a store: without this, Eve is a pilot and a captain at once. Added.
+
+Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J147: a fact that follows one that is passed over, and that one followed nothing, could be read as a plain one, and then end others. Updated: text.

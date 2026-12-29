@@ -9,6 +9,26 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
     ("store check", &["dna store check"]),
     ("store copy", &["dna store copy <file> --by <your-identity>"]),
     ("init", &["dna init --by Ada"]),
+    (
+        "field",
+        &[
+            "dna field --view <view>",
+            "dna field add due --description 'When it has to be done' --by <you> --view <view>",
+        ],
+    ),
+    ("field list", &["dna field list --view <view>", "dna field list --all"]),
+    ("field show", &["dna field show due --view <view>"]),
+    (
+        "field add",
+        &["dna field add due --description 'When it has to be done' --by <you> --view <view>"],
+    ),
+    (
+        "field change",
+        &[
+            "dna field change due --description 'When it has to be done' --by <you> --view <view>",
+            "dna field change due --name due_date --by <you> --view <view>",
+        ],
+    ),
     ("view", &["dna view list", "dna view add notebook --by <you>"]),
     ("view list", &["dna view list"]),
     (

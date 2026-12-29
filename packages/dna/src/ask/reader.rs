@@ -384,6 +384,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Reader::new(self.network, &settings)
     }
 
+    /// The same question, by a reader that remembers nothing yet. A question that looks at very many datums, and needs few of
+    /// them again, takes a new one now and then, so that not all of them are in memory at once.
+    pub fn anew(&self) -> Result<Self, Refusal> {
+        Reader::new(self.network, &self.settings)
+    }
+
     /// The moment this question is recorded by. Its present is the time of that moment, or now.
     pub fn moment(&self) -> Result<Moment, Refusal> {
         let present = match self.settings.recorded_by {

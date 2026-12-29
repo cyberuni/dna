@@ -49,6 +49,11 @@ pub struct NoLink {
     several: Vec<String>,
 }
 
+/// Whether a field of DNA holds words, so that nothing in it links (reach#R1042).
+pub fn holds_words(field: &str) -> bool {
+    matches!(field, "dna:name" | "dna:text" | "dna:description")
+}
+
 /// The text after the `@` of a value that is to link.
 fn linked(text: &str) -> Option<&str> {
     text.strip_prefix('@').filter(|to| !to.starts_with('@'))
@@ -85,7 +90,7 @@ pub fn meant(names: &Names<'_>, field: Option<&str>, text: &str) -> Result<Resul
             several: vec![],
         }))
     };
-    if let Some(field @ ("dna:name" | "dna:text")) = field {
+    if let Some(field) = field.filter(|field| holds_words(field)) {
         return no_link(format!("the field `{field}` holds words, so it links to nothing"));
     }
     if to.trim().is_empty() {
@@ -112,6 +117,16 @@ pub fn meant(names: &Names<'_>, field: Option<&str>, text: &str) -> Result<Resul
             Ok(Err(NoLink { cause, why, several }))
         }
         Err(other) => Err(other),
+    }
+}
+
+/// A content as it is typed, so that it is read as the same.
+pub fn typed(value: &Value) -> String {
+    match value.as_str() {
+        Some(text) if text.starts_with('@') => as_text(text),
+        Some(text) if content(text) != text => value.to_string(),
+        Some(text) => text.into(),
+        None => value.to_string(),
     }
 }
 
@@ -248,7 +263,7 @@ fn is_plain(kept: &Kept<'_>) -> bool {
     let text = kept.typed;
     let is_text = matches!(kept.meant, Meant::Holds(held) if held == text);
     is_text
-        && !matches!(kept.field_id, Some("dna:name" | "dna:text"))
+        && !kept.field_id.is_some_and(holds_words)
         && !text.starts_with('@')
         && !text.trim().is_empty()
         && !text.chars().any(char::is_control)

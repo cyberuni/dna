@@ -600,7 +600,7 @@ impl Search {
     fn instead(&self, names: &Names<'_>, parts: &[Part], past: bool) -> Result<Vec<Vec<Word>>, Stop> {
         let mut offered = vec![];
         let facts: Vec<String> = self.facts();
-        if let Some(with) = word_beside::with_words(&facts) {
+        if let Some(with) = word_beside::with_words(names, &facts) {
             offered.push(self.again(&self.with_facts(&with)));
         }
         if let Some(with) = self.where_held(names, &facts)? {
@@ -612,10 +612,12 @@ impl Search {
         for (at, part) in parts.iter().enumerate() {
             let Part::Fact(word) = part else { continue };
             let (field, value) = pair(word).unwrap_or_default();
-            // The fields `dna:name` and `dna:text` hold words, an alias is one, and what already links does not need an `@`.
+            // Some fields of DNA hold words, an alias is one, and what already links does not need an `@`.
             let field_id = names.field_if_any(field)?;
             if value.starts_with('@')
-                || matches!(field_id.as_deref(), None | Some("dna:name" | "dna:text" | "dna:alias"))
+                || field_id
+                    .as_deref()
+                    .is_none_or(|field| field == "dna:alias" || links::holds_words(field))
             {
                 continue;
             }

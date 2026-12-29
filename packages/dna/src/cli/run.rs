@@ -1037,6 +1037,7 @@ fn understood(what: &What) -> Result<Input, Stop> {
         What::Answer { what: Some(what), .. } => return Err(what.told()),
         What::Answer { view, .. } => return Err(old_answer::alone(view.as_ref())),
         What::Fact { what: Some(what) } => what.understood()?,
+        What::Field { what: Some(what), .. } => what.understood()?,
         What::View {
             what: Some(ViewDo::New(old)),
         } => return Err(old.told()),
@@ -1403,7 +1404,8 @@ impl<'a> Cli<'a> {
             shown.put(name, value.clone());
         }
         let answer = for_a_reader(answer.clone());
-        for name in rest {
+        // An edit does not tell when it was recorded.
+        for name in rest.iter().filter(|name| !answer[**name].is_null()) {
             shown.put(name, answer[*name].clone());
         }
         self.out.shown(shown);
@@ -1503,6 +1505,8 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
         } => newest_datums(cli, view.as_deref(), before.as_deref())?,
         What::Fact { what: Some(what) } => what.run(cli)?,
         What::Alias { what: Some(what), .. } => what.run(cli)?,
+        What::Field { what: Some(what), .. } => what.run(cli)?,
+        What::Field { what: None, list } => list.run(cli)?,
         What::Set { what: Some(what) } => what.run(cli)?,
         // Refused before anything is asked.
         What::Answer { what: Some(what), .. } => return Err(what.told()),
@@ -2228,7 +2232,7 @@ fn within(next: Told, named: Option<&str>) -> Told {
 /// Whether a command reads a name or records something, and names neither a view nor the whole store.
 fn needs_a_view(words: &[Word]) -> bool {
     let all: Vec<&str> = words.iter().map(AsRef::as_ref).collect();
-    let is_of_view = ["datum", "fact", "alias", "set", "inbox"].contains(all.first().unwrap_or(&""));
+    let is_of_view = ["datum", "fact", "field", "alias", "set", "inbox"].contains(all.first().unwrap_or(&""));
     let is_told = ["--view", "--all", "--help"].iter().any(|flag| all.contains(flag));
     let is_shown = all.get(1) == Some(&"show") && all.len() == 3 && super::names::is_identity(all[2]);
     is_of_view && !is_told && !is_shown

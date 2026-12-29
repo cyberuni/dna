@@ -7,14 +7,11 @@ use crate::{
     datum::{vocabulary as v, Content, Datum, Id},
 };
 
-/// What an alias that names a field begins with.
-const START: &str = "field:";
+pub use crate::ask::fields::field_named_by;
 
-/// The name that an alias gives a field: what follows `field:`, in whatever letter case that is.
-pub fn field_named_by(alias: &str) -> Option<&str> {
-    let (_, name) = alias.split_once(':')?;
-    caseless(alias).starts_with(START).then_some(name)
-}
+/// The words in which nobody records a new fact (store#R1294): what a thing is, which a later DNA settles, and who recorded
+/// it, which DNA fills in itself.
+pub const TAKES_NO_FACT: [Id; 2] = [v::TYPE, v::BY];
 
 /// What the name of a new field is (store#K75).
 pub const A_FIELD_NAME: &str = "A name has the letters A to Z, digits, `_`, and `-`, and begins with a letter";
@@ -24,7 +21,7 @@ pub fn why_no_field_name(name: &str) -> Option<String> {
     let first = name.chars().next();
     let is_fit = |one: &char| one.is_ascii_alphanumeric() || matches!(one, '_' | '-');
     let why = match (first, name.chars().find(|one| !is_fit(one))) {
-        (None, _) => return Some(format!("nothing follows `{START}`, so it names no field")),
+        (None, _) => return Some("nothing follows `field:`, so it names no field".to_owned()),
         (Some(first), _) if !first.is_ascii_alphabetic() => "it does not begin with a letter from A to Z".to_owned(),
         (_, Some(one)) if one.is_whitespace() => "it holds a space".to_owned(),
         (_, Some(one)) => format!("it holds {one:?}"),
@@ -33,7 +30,7 @@ pub fn why_no_field_name(name: &str) -> Option<String> {
     Some(format!("{name:?} cannot be the name of a new field: {why}"))
 }
 
-/// Refuses datums that would give a field a new name that does not fit, say something in the field `dna:type`, or
+/// Refuses datums that would give a field a new name that does not fit, say something in a field that takes no new fact, or
 /// allow an erasure with `may_erase` (store#R1294). `next` is the first of them.
 pub(super) fn check<N: Network + ?Sized>(network: &N, next: Id, datums: &[Datum]) -> Result<(), CaptureRefusal> {
     let text_of = |id: Id| -> Result<Option<String>, Refusal> {
@@ -47,8 +44,11 @@ pub(super) fn check<N: Network + ?Sized>(network: &N, next: Id, datums: &[Datum]
         })
     };
     for (at, datum) in datums.iter().enumerate() {
-        if datum.connects(Some(v::FIELD), v::TYPE) {
-            return Err(CaptureRefusal::InType(at));
+        if let Some(field) = TAKES_NO_FACT
+            .into_iter()
+            .find(|field| datum.connects(Some(v::FIELD), *field))
+        {
+            return Err(CaptureRefusal::TakesNoFact(at, field));
         }
         // It has no effect any more, and neither has what takes the place of one that an older DNA recorded.
         let mut before = datum.all(v::REPLACES).chain(datum.all(v::FOLLOWS));

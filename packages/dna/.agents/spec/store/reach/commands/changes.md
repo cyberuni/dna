@@ -130,6 +130,8 @@ Cold judge, 2026-12-27, seventh round: J2. The owner accepted the spec with this
 
 The commands on views, 2026-12-28 (decisions#D267): `thread` goes. How the point of `change list` is typed answers a part of Q203. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -220,6 +222,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The commands on views, 2026-12-28 (decisions#D261): What an item of the views shows has one home, and threads have no list. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -267,6 +271,8 @@ The owner asked on 2026-12-26 what a refusal says in a store with 50 views (deci
 Cold judge, 2026-12-26 (decisions#D163): two people could build it in two ways. Updated: text. Updated through the command: text.
 
 The commands on views, 2026-12-28 (decisions#D261): Threads have no list, and rows and views are not the same number in a tree. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
 
 ## R582
 
@@ -341,6 +347,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163). Two statements disagreed, or two people could build it in two ways. Updated: text. Updated through the command: text.
 
 The commands on views, 2026-12-28 (decisions#D267): `thread` goes. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
 
 ## R585
 
@@ -430,6 +438,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The commands on views, 2026-12-28 (decisions#D262): A thing that the view takes out does not come in. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D275): what a field is, is in store#K85. Updated: text.
+
 ## R1282
 
 Review of the switch, 2026-12-27 (decisions#D230): F1, F2: a name fell back to the whole store, so a command that was typed twice erased another Tom. Added.
@@ -441,6 +451,8 @@ Second review of the switch, 2026-12-28 (decisions#D230): F14: as R1285. Updated
 The switch, 2026-12-28 (decisions#D232): The offer took the view that was set up first when several have what the text leads to. Updated: text.
 
 The commands on views, 2026-12-28 (decisions#D264): The words are those of R881. Updated: text.
+
+Round 1 of the judge on the commands on fields, 2026-12-28: J247: it was not clear whether `field change` finds a field only in the view in use. Said once, for each command of `field`. Updated: text.
 
 ## R881
 
@@ -695,6 +707,8 @@ Round 1 of the judge on the switch, 2026-12-28 (decisions#D230): J201: an offer 
 Round 2 of the judge on the switch, 2026-12-28 (decisions#D232): J209, J210: The offer picked the view that was set up first, also for `fact remove`, `alias remove`, and `set move`, and for `DNA_VIEW`. A person who follows it changes something in a view that nobody chose. One rule for each command takes the place of the one for two of them. Updated: text.
 
 The commands on views, 2026-12-28 (decisions#D267): It has the edge that R585 had. Updated: text.
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): a second command takes `--yes`, so it is one rule for both. Updated: text.
 
 ## R1240
 

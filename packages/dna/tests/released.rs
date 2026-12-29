@@ -297,7 +297,13 @@ fn a_store_whose_recordings_name_no_view_answers_the_same() {
 /// The older forms that a released DNA, or one before the release, wrote.
 #[test]
 fn a_store_of_each_older_form_is_whole_once_it_is_opened() {
-    for name in ["before-words.dna", "by-0.1.0.dna", "form-6.dna", "form-7.dna"] {
+    for name in [
+        "before-words.dna",
+        "by-0.1.0.dna",
+        "form-6.dna",
+        "form-7.dna",
+        "form-8.dna",
+    ] {
         let folder = tempfile::tempdir().unwrap();
         let path = folder.path().join("old.dna");
         fs::copy(fixture(name), &path).unwrap();
@@ -306,8 +312,8 @@ fn a_store_of_each_older_form_is_whole_once_it_is_opened() {
         let store = Sqlite::open(&path).unwrap();
         assert_eq!(store.check().unwrap().problems, vec![], "{name}");
         for change in store.changes(dna::follow::BEGINNING, usize::MAX).unwrap() {
-            // Only a form 7 kept already in which view something was recorded.
-            assert_eq!(change.recording.view.is_some(), before == 7, "R1255: {name}");
+            // From form 7 on, a store kept already in which view something was recorded.
+            assert_eq!(change.recording.view.is_some(), before >= 7, "R1255: {name}");
         }
         drop(store);
         assert_eq!(dna::sqlite::form_of(&path), Ok(Some(dna::sqlite::FORM)), "{name}");

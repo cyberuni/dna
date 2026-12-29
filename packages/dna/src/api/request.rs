@@ -121,6 +121,18 @@ pub enum Request {
         #[serde(default)]
         asked: Asked,
     },
+    /// The fields, in the order of their names, or all about one.
+    Fields {
+        #[serde(default)]
+        field: Option<String>,
+        /// Go on after this field, the `next` of the part before.
+        after: Option<String>,
+        most: Option<NonZeroUsize>,
+        /// Only count them, and stop at this number.
+        count_to: Option<NonZeroUsize>,
+        #[serde(default)]
+        asked: Asked,
+    },
     /// The datums whose field `name` holds exactly this text.
     Named {
         name: String,
@@ -429,7 +441,7 @@ pub struct AskedChange {
     pub only_tell: bool,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct NewCapture {
     #[serde(default)]
@@ -546,6 +558,11 @@ pub struct AskedEdit {
     /// More facts that are edited in the same capture, with the same meaning and start: all are kept, or none.
     #[serde(default)]
     pub also: Vec<AskedAlso>,
+    /// Further datums that the same capture makes, as `capture` takes them: all are kept, or none.
+    #[serde(default)]
+    pub datums: Vec<AskedDatum>,
+    #[serde(default)]
+    pub unless: Vec<AskedUnless>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

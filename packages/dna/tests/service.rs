@@ -513,7 +513,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 28);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 29);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -533,6 +533,18 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(
         (&fact["content"], &fact["recording"]["by"]),
         (&json!("plan"), &json!(me))
+    );
+
+    // reach#R1331: also those that the view does not have, when the agent asks for all.
+    place.dna(&["view", "add", "apart", "--by", &me]).unwrap();
+    place
+        .dna(&["field", "add", "elsewhere", "--by", &me, "--view", "apart"])
+        .unwrap();
+    let has = |told: Value| told["structuredContent"]["fields"].to_string().contains("elsewhere");
+    assert!(!has(agent.call("dna_fields", &json!({}))), "ask#R1331");
+    assert!(
+        has(agent.call("dna_fields", &json!({ "asked": { "all": true } }))),
+        "ask#R1331"
     );
 
     let refused = agent.call("dna_edit", &json!({ "fact": fact["id"], "content": "x" }));
@@ -1881,6 +1893,7 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "changes",
                 "connecting",
                 "derived",
+                "fields",
                 "fresh",
                 "get",
                 "members",

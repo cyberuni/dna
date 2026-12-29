@@ -34,6 +34,7 @@ export const readingOrder: (Entry | Group)[] = [
 			{ label: 'Overview', link: '/using/command-line/' },
 			{ label: 'dna datum', link: '/commands/datum/' },
 			{ label: 'dna fact', link: '/commands/fact/' },
+			{ label: 'dna field', link: '/commands/field/' },
 			{ label: 'dna alias', link: '/commands/alias/' },
 			{ label: 'dna view', link: '/commands/view/' },
 			{ label: 'The others', link: '/commands/others/' },

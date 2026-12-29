@@ -11,7 +11,7 @@ use std::{collections::BTreeSet, fs, path::Path};
 const FOLDER: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../apps/web/src/content/docs");
 const OVERVIEW: &str = "using/command-line.mdx";
 /// The groups that have a page of their own, which has to hold every command of the group.
-const GROUPS: [&str; 4] = ["datum", "fact", "alias", "view"];
+const GROUPS: [&str; 5] = ["datum", "fact", "field", "alias", "view"];
 
 const START: &str = "{/* options of dna ";
 const END: &str = "{/* end of options */}";

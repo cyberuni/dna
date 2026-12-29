@@ -1422,13 +1422,19 @@ The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [
 
 The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
 
+The review of step 8, 2026-12-28 (decisions#D275): a list that goes on after an erased field began again, because such a field has no place in the order (F88). Updated: text.
+
 ## R1332
 
 The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
 
+The review of step 8, 2026-12-28 (decisions#D275): a field was listed by a name that no command finds, so whoever looked first still made a second one (F83). To choose a field, 100 facts and 1,000 are the same, and to count them took most of the time (F85). Updated: text.
+
 ## R1333
 
 The commands on fields, 2026-12-28 (decisions#D275): the owner asked for it on [dna#168](https://github.com/cyberuni/dna/issues/168). Added.
+
+The review of step 8, 2026-12-28 (decisions#D275): what answers call the field is told where it is not the name by which a command finds it (F83). Updated: text.
 
 ## R1344
 

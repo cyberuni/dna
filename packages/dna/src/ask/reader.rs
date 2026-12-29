@@ -580,14 +580,23 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             })
     }
 
-    /// Is it shown to a question that names nothing, such as one for the newest things and notes, and asks for no history.
-    pub(super) fn is_shown_unnamed(&self, id: Id) -> Result<bool, Refusal> {
-        Ok(id.is_vocabulary()
-            || self.is_recorded(id)?
-                && match self.sees_as(false)? {
-                    Some(inside) => inside.is_seen_unnamed(id)?,
-                    None => true,
-                })
+    /// Is it shown to a question for the newest things and notes that is asked in the same way. That one names the scopes and
+    /// the point on a timeline that it asks about, and nothing else.
+    pub(super) fn is_shown_among_newest(&self, id: Id) -> Result<bool, Refusal> {
+        if id.is_vocabulary() {
+            return Ok(true);
+        }
+        let point = match self.settings.world_time {
+            Some(WorldTime::Point(point)) => Some(point),
+            _ => None,
+        };
+        let names = self.settings.scopes.iter().flatten().copied().chain(point);
+        let names = names.filter(|id| !id.is_vocabulary()).collect();
+        Ok(self.is_recorded(id)?
+            && match self.sees_as(false)? {
+                Some(inside) => inside.is_seen_naming(names, id)?,
+                None => true,
+            })
     }
 
     /// Is it shown, whether or not it was recorded by the moment of this one.

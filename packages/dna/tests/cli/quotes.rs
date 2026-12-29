@@ -137,6 +137,22 @@ fn a_sentence_is_found_as_itself_when_another_view_makes_it_an_alias() {
     assert!(found[0].0 == world.homer && !found[0].1.is_null(), "{found:?}");
 }
 
+/// datums#R1076: Sam said that Homer is called so, and nothing tells who recorded the sentence elsewhere.
+#[test]
+fn the_row_for_an_alias_names_who_connected_it() {
+    let world = World::new();
+    world.quotes("quotes");
+    let out = world
+        .place
+        .run(&["datum", "search", "debugger", "--view", "quotes", "--full"])
+        .done();
+    println!("{out}");
+    assert!(
+        out.contains("Sam") && !out.contains("Me") && !out.contains(&world.sentence),
+        "{out}"
+    );
+}
+
 /// R1005: a text that was recorded together with its alias is a label, also once that is removed.
 #[test]
 fn the_text_of_an_alias_is_no_thing_after_the_alias_is_removed() {

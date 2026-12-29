@@ -1,6 +1,6 @@
 //! What another program shares with DNA, and who waits for whom.
 
-use super::place::*;
+use super::{any_order, place::*};
 use rusqlite::Connection;
 use serde_json::json;
 use std::{
@@ -398,6 +398,48 @@ fn the_first_change_does_not_wait_for_a_long_question() {
         );
     });
     assert_eq!(rounds.load(Ordering::SeqCst), 1, "it went on as it began");
+}
+
+/// Another program keeps the log out of the file, so each change tries again. A long question is broken off by the first of
+/// them at most, or it would never be answered.
+///
+/// copy#R1116
+#[test]
+fn changes_that_try_again_break_no_question_off() {
+    use dna::{ask::Network, capture::*, sqlite::Sqlite, store::Store};
+    let place = Place::empty();
+    place.stop();
+    let mut store = Sqlite::open_alone(&place.at("a/x.dna"), &|| true, false).unwrap();
+    let by = store.changes_before(None, 1).unwrap()[0].recording.by;
+    let capture = Capture {
+        datums: vec![NewDatum::saying("new")],
+        by: Some(by.into()),
+        view: store.view_called("home").unwrap(),
+        ..Default::default()
+    };
+    let reader = any_order::reads(&place.at("a/x.dna"), true);
+    assert!(
+        store.capture(&capture, 1).is_err(),
+        "nobody read, so this showed nothing"
+    );
+    let slow = store.open_again().unwrap();
+    let rounds = &std::sync::atomic::AtomicUsize::new(0);
+    thread::scope(|scope| {
+        scope.spawn(move || {
+            let ask = |slow: &Sqlite| {
+                rounds.fetch_add(1, Ordering::SeqCst);
+                let begun = Instant::now();
+                while begun.elapsed() < Duration::from_secs(2) && slow.last().is_ok() {}
+            };
+            slow.at_one_moment(ask).unwrap();
+        });
+        while rounds.load(Ordering::SeqCst) == 0 {
+            thread::sleep(Duration::from_millis(1));
+        }
+        any_order::ends_reading(reader);
+        store.capture(&capture, 2).unwrap();
+    });
+    assert_eq!(rounds.load(Ordering::SeqCst), 1, "it was broken off");
 }
 
 /// The log is long, and another program reads one state all the time. DNA waits for it once, and then captures go on.

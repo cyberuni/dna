@@ -89,7 +89,7 @@ So a unit test plays the later DNA, and nothing can show yet that a service keep
 
 One process, the service, owns the file (D32). It gathers waiting captures into one flush, and confirms each only after it (D33).
 Its first capture folds the log into the file, for which nobody of the process may read. So a question that is running then is broken off by SQLite's progress
-handler, and nothing that it found is told. It is asked again from the beginning (copy#R1116). Later captures wait for no question.
+handler, and nothing that it found is told. It is asked again from the beginning (copy#R1116). Only the first capture does so, also when another program kept the log out of the file.
 
 
 ## Copying a store

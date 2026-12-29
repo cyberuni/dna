@@ -195,6 +195,7 @@ The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `ch
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
 
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D293): J303: what `--cursor` with a point gives. Updated: text.
+The commands of 0.2.0, part 4, 2026-12-29 (decisions#D300): the answer names the point that a date stands for. Updated: text.
 
 ## R1376
 

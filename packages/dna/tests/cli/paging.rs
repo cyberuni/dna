@@ -7,11 +7,14 @@ use std::{
     sync::atomic::{AtomicBool, Ordering},
 };
 
-const LISTS: [&[&str]; 4] = [
+const LISTS: [&[&str]; 6] = [
     &["list", "show", "plans"],
     &["list", "show", "plans", "--without", "hidden"],
     &["alias", "list"],
     &["datum"],
+    // These grow with everything that is recorded, so they are not read while others write without end.
+    &["log"],
+    &["log", "plans"],
 ];
 
 fn rows(answer: &Value) -> Vec<String> {
@@ -33,6 +36,9 @@ fn rows(answer: &Value) -> Vec<String> {
         if answer[part].is_array() {
             return all(&answer[part], columns);
         }
+    }
+    if answer["steps"].is_array() {
+        return all(&answer["steps"], &["did", "about", "field", "value", "was", "datum"]);
     }
     all(&answer["datums"], &["id"])
 }
@@ -157,7 +163,7 @@ fn pages_are_whole_while_others_write() {
             });
         }
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            for list in LISTS {
+            for list in &LISTS[..4] {
                 for reverse in [&[][..], &["--reverse"]] {
                     let typed = [list, reverse, &["--limit", "5"]].concat();
                     let all = read(&ada, &typed, |_| {}).concat();
@@ -190,7 +196,7 @@ fn the_page_after_one_tells_what_held_then() {
     // Asked anew, it is there.
     assert!(ada.done(&["list", "show", "plans"]).contains("Fifth"));
     // What was asked for as of a point stays so.
-    let point = ada.json(&["change", "recent", "--limit", "1"])["changes"][0]["point"].clone();
+    let point = ada.json(&["log", "--limit", "1"])["steps"][0]["point"].clone();
     let then = [
         "list",
         "show",
@@ -338,7 +344,7 @@ fn a_cursor_of_the_newest_goes_on_only_with_its_own_question() {
 fn every_list_tells_what_a_cursor_is() {
     const VIEW: [&str; 2] = ["--view", "chat"];
     const OTHER: [&str; 2] = ["--view", "other"];
-    let lists: [Vec<&str>; 12] = [
+    let lists: [Vec<&str>; 16] = [
         vec!["datum"],
         [&["datum"], &VIEW[..]].concat(),
         [&["datum"], &OTHER[..]].concat(),
@@ -351,6 +357,10 @@ fn every_list_tells_what_a_cursor_is() {
         [&["list", "show", "plans", "--only", "Ada"], &VIEW[..]].concat(),
         [&["list"], &VIEW[..]].concat(),
         [&["list"], &OTHER[..]].concat(),
+        [&["log"], &VIEW[..]].concat(),
+        vec!["log", "--all"],
+        [&["log", "item01"], &VIEW[..]].concat(),
+        [&["log", "--since", "beginning"], &VIEW[..]].concat(),
     ];
     let made = || {
         let ada = Ada::new();
@@ -398,6 +408,8 @@ fn every_list_tells_what_a_cursor_is() {
     texts.push((format!("__{served}"), Some((4, false))));
     texts.push((format!("{point}_1_newest.{point}.{point}"), None));
     let cursors = texts.len();
+    // A point is no cursor, but `log` goes on from one that this store gave.
+    texts.push((point.to_owned(), None));
     let others = [
         "",
         "nonsense",
@@ -434,6 +446,7 @@ fn every_list_tells_what_a_cursor_is() {
                     assert_eq!(cause(told), cause(shown), "R1049: {case}");
                     continue;
                 }
+                let goes_on = goes_on || nth == cursors && list[0] == "log";
                 match told {
                     Ok(_) => assert!(goes_on, "{case}"),
                     Err(why) => {
@@ -512,8 +525,7 @@ fn a_limit_is_a_whole_number_or_all() {
         &["fact", "show", "plans"],
         &["view", "show", "chat"],
         &["view", "list"],
-        &["change", "recent"],
-        &["change", "list"],
+        &["log"],
     ] {
         for wrong in ["0", "-1", "x", "1.5", "", "ALL"] {
             let wrong = format!("--limit={wrong}");
@@ -590,7 +602,7 @@ fn a_command_that_records_is_not_offered_again_to_see_a_whole_text() {
         &["fact", "show", "ann"][..],
         &["datum", "show", "ann"],
         &["datum", "search", "xxxx"],
-        &["change", "recent"],
+        &["log"],
     ] {
         let told = ada.run(typed);
         let next = told.help().into_iter().find(|one| one.contains("--no-truncate"));
@@ -632,11 +644,7 @@ fn the_options_that_are_gone_tell_what_took_their_place() {
         ),
         (&["alias", "list", "--most=2"], "--limit", "alias list --limit 2"),
         (&["datum", "--before", "item01"], "--cursor", "datum --cursor item01"),
-        (
-            &["change", "recent", "--most", "2"],
-            "--limit",
-            "change recent --limit 2",
-        ),
+        (&["log", "--most", "2"], "--limit", "log --limit 2"),
         (&["list", "show", "plans", "--most", "0"], "--limit", "list show plans"),
     ] {
         ada.not_understood(typed);
@@ -673,8 +681,7 @@ fn no_help_names_an_option_that_is_gone() {
         &["list", "show"],
         &["alias", "list"],
         &["view", "list"],
-        &["change", "recent"],
-        &["change", "list"],
+        &["log"],
     ] {
         let told = ada.done(&[typed, &["--help"]].concat());
         for old in ["--full", "--most", "--part"] {

@@ -5,7 +5,7 @@ use super::{
     gone_commands::{self, Here},
     gone_options,
     included::Placed,
-    init, lists,
+    init, lists, log,
     names::{is_identity, Names},
     offers,
     paging::{Limit, Page, Paged, Texts, EVERY},
@@ -14,7 +14,7 @@ use super::{
     steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, VALUE, VIEW},
     teach, views,
     was_member::{self, Before},
-    ChangeDo, Control, DatumDo, Format, StoreDo, Typed, ViewDo, What,
+    Control, DatumDo, Format, StoreDo, Typed, ViewDo, What,
 };
 use crate::{
     agents, install,
@@ -319,7 +319,10 @@ fn node(words: &[String]) -> Vec<String> {
 fn is_for_programs(path: &[String], words: &[String]) -> bool {
     match path.first().map(String::as_str) {
         Some("door" | "speaks" | "serve" | "mcp" | "install-this") => true,
-        Some("change") => path.len() == 2 && path[1] == "list" && words.iter().any(|word| word == "--follow"),
+        Some("log") => words
+            .iter()
+            .take_while(|word| *word != "--")
+            .any(|word| word == "--follow"),
         _ => false,
     }
 }
@@ -511,8 +514,12 @@ pub fn run() -> ExitCode {
             Typed {
                 format: Some(asked), ..
             },
-        ) if !(path.first().is_some_and(|one| one == "change") && *asked == Format::Json) => {
-            Err(Stop::NotUnderstood("--format is not understood by this command".into()))
+        ) if !(path.first().is_some_and(|one| one == "log") && *asked != Format::Toon) => {
+            let why = match path.first().is_some_and(|one| one == "log") {
+                true => "--format toon is not understood with --follow, because it says first how many rows come",
+                false => "--format is not understood by this command",
+            };
+            Err(Stop::NotUnderstood(why.into()))
         }
         _ => act(&typed, &out, view, by.as_deref()),
     };
@@ -594,9 +601,7 @@ fn after_refusal(refused: &Value, store: Option<&str>) -> Vec<String> {
         "no-view" | "not-a-view" | "not-a-view-yet" | "name-in-use" | "view-stays" => {
             steps.offer(&["view", "list"], None)
         }
-        "not-held" | "another-store" | "not-an-identity" | "result-not-known" => {
-            steps.offer(&["change", "recent"], None)
-        }
+        "not-held" | "another-store" | "not-an-identity" | "result-not-known" => steps.offer(&["log", "--all"], None),
         "removed-view" => {
             if let Some(view) = refused["found"][0].as_str() {
                 steps.offer(&["view", "show", view], None);
@@ -633,7 +638,7 @@ fn next_steps(next: Told, words: &[String], store: Option<&str>) -> Vec<String> 
                 steps.offer(&["alias", "add", &other, ALIAS, "--by", IDENTITY], Some(&view));
             }
         }
-        Told::Recent => steps.offer(&["change", "recent"], None),
+        Told::Recent => steps.offer(&["log", "--all"], None),
         Told::Aliases(view) => steps.offer(&["alias", "list"], Some(&view)),
         Told::Aliased(datum, view) => steps.offer(&["datum", "show", &datum], Some(&view)),
         Told::Taken(found, alias, by, view) => {
@@ -886,7 +891,7 @@ fn would_be_done(line: &str, trial: &Arc<Trial>) -> Tried {
         return Tried::Done;
     }
     let path = node(&words);
-    let can_be_tried = ["datum", "fact", "alias", "list", "view", "change", "request"];
+    let can_be_tried = ["datum", "fact", "alias", "list", "view", "log", "request"];
     if !path.first().is_some_and(|group| can_be_tried.contains(&group.as_str())) || is_for_programs(&path, &words) {
         return Tried::Done;
     }
@@ -1130,6 +1135,7 @@ fn understood(what: &What) -> Result<Input, Stop> {
         } => return Err(old.told()),
         What::Init(init) => drop(init.understood()?),
         What::List { what: Some(what), .. } => what.understood()?,
+        What::Log(log) => log.understood()?,
         What::Request { json } => input.request = Some(from_input(json)?),
         What::Gui { page: Some(page), .. } if is_an_address(page) && !page.contains('#') => {
             return Err(Stop::NotUnderstood("the address of a page has a # in it".into()));
@@ -1179,9 +1185,6 @@ fn view_typed(matches: &ArgMatches) -> Option<Option<String>> {
     while let Some((_, of_it)) = at.subcommand() {
         at = of_it;
     }
-    if at.try_get_one::<bool>("follow").ok().flatten() == Some(&true) {
-        return None;
-    }
     at.try_get_one::<String>("view").ok().map(Option::<&String>::cloned)
 }
 
@@ -1197,7 +1200,7 @@ fn limit_typed(matches: &ArgMatches) -> Option<Limit> {
 /// Whether a command records nothing, by its path. A request can record.
 fn only_reads(path: &[String]) -> bool {
     match path.last().map(String::as_str) {
-        None | Some("show" | "search" | "list" | "recent" | "request") => true,
+        None | Some("show" | "search" | "list" | "request") => true,
         Some(alone) => path.len() == 1 && alone != "init",
     }
 }
@@ -1630,10 +1633,7 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
         What::List { what: None, listed } => listed.run(cli)?,
         // Refused before anything is asked.
         What::Gone(gone) => return Err(gone.told()),
-        What::Change { what: Some(what) } => match what {
-            ChangeDo::List { after, view, .. } => plain(json!({ "do": "changes", "after": after, "view": view }))?,
-            ChangeDo::Recent { before, view, .. } => plain(json!({ "do": "recent", "before": before, "view": view }))?,
-        },
+        What::Log(log) => log.run(cli)?,
         What::Request { .. } => answer(
             cli.client,
             cli.out,
@@ -1742,8 +1742,6 @@ fn limit(request: &mut Value, out: &Out<'_>) {
         // A tree has to know every view, to have each in its place.
         Some("views") if out.format == Format::Text => {}
         Some("views") if most < EVERY => request["most"] = most.into(),
-        // Without a number, DNA gives as many as it does for a program.
-        Some("recent" | "changes") if out.limit.is_some() || most < EVERY => request["most"] = most.into(),
         _ => {}
     }
 }
@@ -2018,19 +2016,12 @@ pub fn hides_members(answer: &Value) -> bool {
     sets.any(|one| one["members_outside"] == true)
 }
 
-/// The datums of the newest changes that are captured.
-fn newest(recent: &Value) -> impl Iterator<Item = &Value> {
-    let changes = recent["changes"].as_array().into_iter().flatten();
-    let captured = changes.filter(|change| change["kind"] == "captured");
-    captured.flat_map(|change| change["datums"].as_array().into_iter().flatten())
-}
-
-/// The first of them that is a fact: what gives a field of a thing a value.
-fn fact_in(recent: &Value) -> Option<&Value> {
-    newest(recent).find(|datum| {
-        let connects = &datum["connects"];
-        connects["subject"].is_array() && connects["field"].is_array() && !datum["content"].is_null()
-    })
+/// Offers what was done, in a view, or in the whole store when there is none.
+fn the_log(steps: &mut Steps<'_>, view: Option<&str>) {
+    match view {
+        Some(_) => steps.offer(&["log"], view),
+        None => steps.offer(&["log", "--all"], None),
+    }
 }
 
 /// A group typed alone: data of the store, and then the commands of the group.
@@ -2039,7 +2030,7 @@ fn group(client: &Client, out: &Out<'_>, what: &What) -> Result<(), Stop> {
     let (request, view) = match what {
         What::Store { .. } => (json!({ "do": "about" }), None),
         What::View { .. } => (all_views(), None),
-        What::Fact { .. } | What::Change { .. } => (json!({ "do": "recent", "most": NEWEST }), None),
+        What::Fact { .. } => (Value::Null, None),
         What::Alias { view: Some(view), .. } => (
             json!({ "do": "aliases", "without_fields": true, "part": { "most": SHOWN }, "asked": { "view": view } }),
             Some(view.as_str()),
@@ -2054,7 +2045,14 @@ fn group(client: &Client, out: &Out<'_>, what: &What) -> Result<(), Stop> {
     if request["do"] == "views" {
         limit(&mut request, out);
     }
-    let answer = ask(&request)?;
+    let answer = match what {
+        What::Fact { .. } => {
+            let (asked, answer) = log::newest(client, NEWEST)?;
+            request = asked;
+            answer
+        }
+        _ => ask(&request)?,
+    };
     if out.format == Format::Json {
         out.json(&answer);
         return Ok(());
@@ -2089,32 +2087,24 @@ fn group(client: &Client, out: &Out<'_>, what: &What) -> Result<(), Stop> {
             }
             None => steps.command(&init::command(), None),
         },
-        What::Change { .. } | What::Fact { .. } => {
-            // Facts and members are read in a view, so the next command names one.
+        What::Fact { .. } => {
+            // Facts are read in a view, so the next command names one.
             let views = ask(&json!({ "do": "views", "most": 1 }))?;
-            let first_view = called(&views["views"][0]);
-            match what {
-                What::Fact { .. } => match (fact_in(&answer), first_view) {
-                    (Some(fact), Some(view)) => {
-                        let thing = fact["connects"]["subject"][0].as_str().unwrap_or_default();
-                        let field = fact["connects"]["field"][0].as_str().unwrap_or_default();
-                        steps.offer(&["fact", "show", thing, field, "--history"], Some(view));
-                        // The newest fact can be one that was changed or removed since.
-                        if facts::holds(&Names::new(client, Some(view)), fact)? {
-                            let id = fact["id"].as_str().unwrap_or_default();
-                            steps.offer(&["fact", "correct", id, VALUE, "--by", IDENTITY], Some(view));
-                        }
+            let view = request["asked"]["view"].as_str().or_else(|| called(&views["views"][0]));
+            match (log::fact_in(&answer), view) {
+                (Some(fact), Some(view)) => {
+                    let thing = fact["connects"]["subject"][0].as_str().unwrap_or_default();
+                    let field = fact["connects"]["field"][0].as_str().unwrap_or_default();
+                    steps.offer(&["fact", "show", thing, field, "--history"], Some(view));
+                    // The newest fact can be one that was changed or removed since.
+                    if facts::holds(&Names::new(client, Some(view)), &fact)? {
+                        let id = fact["id"].as_str().unwrap_or_default();
+                        steps.offer(&["fact", "correct", id, VALUE, "--by", IDENTITY], Some(view));
                     }
-                    _ => steps.offer(&["fact", "add", "--help"], None),
-                },
-                _ => {
-                    steps.offer(&["change", "recent"], None);
-                    steps.offer(&["change", "list"], None);
                 }
+                _ => steps.offer(&["fact", "add", "--help"], None),
             }
-            if let (true, Some(point)) = (answer["more"] == true, answer["point"].as_str()) {
-                steps.offer(&["change", "recent", "--before", point], None);
-            }
+            the_log(&mut steps, view);
         }
         What::Alias { .. } if view.is_none() => match only_or_any(&answer["views"]) {
             Some(view) => steps.offer(&["alias"], Some(view)),
@@ -2144,10 +2134,9 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
     let mut views_request = all_views();
     limit(&mut views_request, out);
     let views = ask(views_request)?;
-    let recent_request = json!({ "do": "recent", "most": NEWEST });
-    let recent = ask(recent_request.clone())?;
+    let (recent_request, recent) = log::newest(client, NEWEST)?;
     if out.format == Format::Json {
-        out.json(&json!({ "store": about, "views": views, "changes": recent }));
+        out.json(&json!({ "store": about, "views": views, "steps": recent }));
         return Ok(());
     }
     let said = |id: &str| text_of(client, &recent_request, id);
@@ -2180,14 +2169,14 @@ fn home(client: &Client, store: &Path, out: &Out<'_>) -> Result<(), Stop> {
         );
     }
     shown::show("views", views.clone(), &how, &mut shown);
-    shown::show("recent", recent.clone(), &how, &mut shown);
+    shown::show("log", recent.clone(), &how, &mut shown);
     let mut steps = out.steps();
     let view = only_or_any(&views["views"]);
     match view {
         Some(view) => steps.offer(&["datum"], Some(view)),
         None => steps.command(&init::command(), None),
     }
-    steps.offer(&["change", "recent"], None);
+    the_log(&mut steps, recent_request["asked"]["view"].as_str());
     if shown::leaves_out(&views, &how) {
         steps.offer(&["view", "list", "--limit", "all"], None);
     }
@@ -2260,18 +2249,12 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
             agents::attend(client, agents::Agent::new(by, view.clone()));
             return Ok(());
         }
-        Some(What::Change {
-            what:
-                Some(ChangeDo::List {
-                    after,
-                    follow: true,
-                    view,
-                    ..
-                }),
-        }) => {
+        Some(What::Log(log)) if log.follow => {
+            log.understood()?;
             let client = Client::of(&store)?;
             Setting::of(&client, typed.what.as_ref(), out.names_a_view()).map_or(Ok(()), |setting| setting.check())?;
-            return Ok(follow(&client, after, view.as_deref())?);
+            // Nothing but the command itself says that it is not JSON.
+            return log.follow(&client, typed.format.unwrap_or(Format::Json));
         }
         _ => {}
     }
@@ -2461,7 +2444,7 @@ fn pretty(value: &Value) -> String {
 }
 
 /// Prints a line. A reader that stopped, such as `head`, is not a failure.
-fn say(line: &str) -> bool {
+pub(super) fn say(line: &str) -> bool {
     let mut out = std::io::stdout().lock();
     writeln!(out, "{line}").and_then(|()| out.flush()).is_ok()
 }
@@ -2500,34 +2483,4 @@ fn gui(client: &Client, out: &Out<'_>, page: &str, no_browser: bool) -> Result<(
     note("This address opens the GUI once, within 5 minutes:");
     out.print(&json!({ "address": address }), vec![]);
     Ok(())
-}
-
-fn follow(client: &Client, after: &str, view: Option<&str>) -> Result<(), Value> {
-    let ask = |after: &Value, wait| {
-        let request = json!({ "do": "changes", "after": after, "view": view });
-        client.ask(&request, wait)
-    };
-    // "now" is settled first, and told at once. Whoever stops before the first change can go on from there (R303).
-    let mut after = if after == "now" {
-        let point = ask(&after.into(), Duration::ZERO)?["point"].clone();
-        if !say(&json!({ "point": point }).to_string()) {
-            return Ok(());
-        }
-        point
-    } else {
-        after.into()
-    };
-    loop {
-        let answer = match ask(&after, Duration::from_secs(30)) {
-            // Asking for changes changes nothing, so it is safe to ask again.
-            Err(refused) if refused["cause"] == "result-not-known" => continue,
-            answer => answer?,
-        };
-        for change in answer["changes"].as_array().into_iter().flatten() {
-            if !say(&change.to_string()) {
-                return Ok(());
-            }
-        }
-        after = answer["point"].clone();
-    }
 }

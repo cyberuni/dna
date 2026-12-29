@@ -10,7 +10,7 @@ These groups have no page of their own yet. For every option of a command, run i
 | Begin a new store | [`dna init`](#begin) |
 | Keep a list or an outline | [`dna list`](#lists) |
 | Write to somebody, and see what waits for you | [`dna datum search`](#ask-somebody) |
-| See what was recorded last | [`dna change`](#what-changed) |
+| See what was done, and by whom | [`dna log`](#what-was-done) |
 | Check or copy the store | [`dna store`](#check-a-store) |
 | See or stop the service | [`dna service`](#the-service) |
 | Get the newest DNA | [`dna update`](#update-dna) |
@@ -103,9 +103,27 @@ DNA wakes nobody: an agent sees it when it asks. [Hand work to an agent](/dna/pl
 
 To say only that a message refers to somebody, add a fact: `dna fact add <message> dna:mentions=@Ben`. It waits for nothing, and tells nobody.
 
-## What changed
+## What was done
 
-`dna change recent` lists what was recorded, the newest first. `dna change list --follow` goes on as things happen, and prints one line for each change. With `--after now` it first prints the `point` it starts from. Keep the `point` of the last line you read, and you can go on from there later.
+`dna log` shows what was done in the view, the newest first. Each row is one step: who did what to what, what it is now, and what it was.
+
+```text
+steps[4]{recorded_at,by,did,about,field,value,was,point}:
+  "2026-12-29T09:24:39.836983Z",Ada (4r4k5wrd/3),added,groceries (4r4k5wrd/19),null,Milk (4r4k5wrd/23),null,4r4k5wrd/26
+  "2026-12-29T09:24:39.836983Z",Ada (4r4k5wrd/3),added,Milk (4r4k5wrd/23),null,null,null,4r4k5wrd/26
+  "2026-12-29T09:24:39.781701Z",Ada (4r4k5wrd/3),added,groceries (4r4k5wrd/19),null,null,null,4r4k5wrd/22
+  "2026-12-29T09:24:39.724568Z",Ada (4r4k5wrd/3),changed,Ann (4r4k5wrd/10),city (4r4k5wrd/12),Oslo,Rome,4r4k5wrd/18
+```
+
+What one command recorded has the same `point` in each of its rows.
+
+- **`dna log Ann`** shows what was done to Ann: her facts, her aliases, the lists she was put on.
+- **`dna log <point>`** shows all that one command did.
+- **`--only Ben`** shows what Ben did, and **`--since 2026-12-01`** what was done from that day on.
+- **`--all`** shows the whole store. Without it, `not_in_view` says how many steps the view left out.
+- **`--reverse`** begins with the oldest.
+
+`dna log --follow` goes on as things happen, and prints one line of JSON for each step, or a line for a person with `--format text`. The first line holds only the `point` it starts from. Keep the `point` of the last line you read, and `dna log --follow --since <point>` goes on from there later.
 
 ## Check a store
 

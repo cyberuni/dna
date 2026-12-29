@@ -276,18 +276,15 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
     ada.place
         .run_in("nothing", &["store", "copy", copy.to_str().unwrap(), "--by", me])
         .done();
-    for typed in [["change", "list"], ["change", "recent"]] {
-        ada.place.run(&typed).done();
-    }
+    ada.place.run(&["log", "--all"]).done();
     for typed in [
         &["datum"][..],
         &["fact"],
         &["list"],
-        &["change"],
         &["alias"],
-        &["change", "list"],
-        &["change", "recent"],
-        &["change", "list", "--follow"],
+        &["log"],
+        &["log", "--all"],
+        &["log", "--follow"],
         &["view", "add", "new", "--by", me],
         &["datum", "show", milk],
         &["datum", "show", milk, "--all"],

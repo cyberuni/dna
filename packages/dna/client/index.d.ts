@@ -314,6 +314,11 @@ export interface Requests {
 	/** What is removed, the one removed last first, 100 at a time by default. */
 	removed: { before?: Id; most?: number; asked?: Asked }
 	recent: { before?: Id | 'beginning'; most?: number; within?: number; view?: string }
+	/**
+	 * What was done, step by step, the newest first, 100 at a time without `part`. `about` is a datum, or the point of one
+	 * change. `since` is a date, a point, or `beginning`. The `from` of `part` can also be a point.
+	 */
+	log: { about?: Id; since?: string; oldest_first?: boolean; part?: Part; asked?: Asked }
 	changes: { after?: Id | 'beginning' | 'now'; most?: number; within?: number; view?: string }
 	/** Takes a datum away from now on, or, given a removal, brings back what that took away. */
 	remove: {
@@ -563,6 +568,36 @@ export interface Change {
 	count: number
 	datums: Datum[]
 }
+
+/** One thing that somebody did. A datum in `value` or `was` is an `id`, and anything else a `content`. */
+export interface Step {
+	recorded_at: string
+	by: Id
+	did:
+		| 'erased'
+		| 'dropped'
+		| 'copied'
+		| 'brought-back'
+		| 'corrected'
+		| 'changed'
+		| 'placed'
+		| 'included'
+		| 'excluded'
+		| 'removed'
+		| 'merged'
+		| 'added'
+		| 'recorded'
+	about: Id | null
+	field: Id | null
+	value: StepValue | null
+	was: StepValue | null
+	/** The datum that says it. */
+	datum: Id
+	/** The change that it is a part of. */
+	point: Id
+}
+
+export type StepValue = { id: Id } | { content: Content }
 
 interface Named {
 	/**
@@ -829,6 +864,18 @@ export interface Answers {
 		history_dropped: boolean
 	} & Named
 	recent: { changes: Change[]; point: Id | null; more: boolean } & Named
+	/**
+	 * `not_in_view` counts the steps that were passed over because the view does not show them. `looked_at` is given when
+	 * DNA stopped after so many changes, so that there may be more. `since` is the point that the one asked for stands for.
+	 */
+	log: {
+		steps: Step[]
+		more: boolean
+		next: string | null
+		not_in_view: number
+		looked_at?: number
+		since?: Id | 'beginning'
+	} & Named
 	changes: { changes: Change[]; point: Id | 'beginning' } & Named
 	/** `next` goes into `before` for what was removed earlier. */
 	removed: {

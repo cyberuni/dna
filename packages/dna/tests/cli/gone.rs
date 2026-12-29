@@ -434,3 +434,52 @@ fn the_gui_opens_at_a_datum() {
     let told = ada.run(&["gui", "--view", "chat", "--no-browser"]);
     assert_eq!(told.status, 2, "{}", told.out);
 }
+
+/// `change` showed the whole store, whatever the view, and went on from the beginning.
+#[test]
+fn change_offers_the_log_that_shows_the_same() {
+    let ada = Ada::new();
+    ada.done(&["datum", "add", "Ben"]);
+    let point = ada.last();
+    let point = point.as_str().unwrap();
+    for (typed, offered) in [
+        (&["change"][..], "log"),
+        (&["change", "recent"], "log"),
+        (&["change", "recent", "--most", "2"], "log --limit 2"),
+        (&["change", "recent", "--limit", "many"], "log"),
+        (
+            &["change", "recent", "--before", point],
+            &format!("log --cursor {point}"),
+        ),
+        (&["change", "list"], "log --reverse"),
+        (
+            &["change", "list", "--after", point],
+            &format!("log --reverse --since {point}"),
+        ),
+        (&["change", "list", "--follow"], "log --follow --since beginning"),
+        (&["change", "list", "--follow", "--after", "now"], "log --follow"),
+        (
+            &["change", "list", "--follow", "--most", "3", "--after", point],
+            &format!("log --follow --since {point}"),
+        ),
+        (&["change", "list", "--after", "Ben"], "log --reverse --since '<point>'"),
+    ] {
+        for (view, kept) in [(None, " --all"), (Some("chat"), " --view chat")] {
+            let named = view.map(|view| ["--view", view]);
+            let typed = [typed, named.as_ref().map_or(&[][..], |named| &named[..])].concat();
+            let told = ada.place.run(&typed);
+            assert_eq!(told.status, 2, "R1369: {typed:?}: {}", told.out);
+            assert_eq!(said(&told), "error: `change` is now `log`", "R1369");
+            let help = told.help();
+            let (_, after) = help[0].split_once(".dna ").unwrap();
+            assert_eq!(
+                after.replace("'<point>'", "<point>"),
+                format!("{offered}{kept}").replace("'<point>'", "<point>")
+            );
+            assert_eq!(help.len(), 1, "R1369: {help:?}");
+            if !offered.contains("--follow") && !offered.contains('<') {
+                ada.follow(&help[0]).done();
+            }
+        }
+    }
+}

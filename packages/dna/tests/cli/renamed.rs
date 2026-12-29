@@ -91,7 +91,7 @@ fn the_old_variable_is_refused_unless_the_new_one_or_the_option_names_the_view()
         &["datum", "search", "a"][..],
         &["datum"],
         &["answer"],
-        &["change", "recent"],
+        &["log"],
         &["view", "add", "other", "--by", "me"],
     ] {
         let told = run(typed, false);

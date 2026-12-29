@@ -585,7 +585,7 @@ fn a_field_that_gets_another_name_stays_the_same() {
     world.done("mission", &["field", "add", "profession"]);
 
     // All or nothing.
-    let last = world.place.json(&["change", "recent"])["point"].clone();
+    let last = world.place.json(&["store", "show"])["last"]["id"].clone();
     for (typed, cause) in [
         (
             &["field", "change", "job", "--name", "profession", "--description", "no"][..],
@@ -603,7 +603,7 @@ fn a_field_that_gets_another_name_stays_the_same() {
         assert_eq!(told, cause, "R1337: {typed:?}");
         assert!(!help.concat().contains("--another"), "R1337: {help:?}");
     }
-    assert_eq!(world.place.json(&["change", "recent"])["point"], last, "R1337");
+    assert_eq!(world.place.json(&["store", "show"])["last"]["id"], last, "R1337");
 }
 
 /// ask#R1330, reach#R1281, store#R1294

@@ -38,8 +38,8 @@ fn what_does_not_exist_is_told_in_the_same_words() {
         (&["fact", "show", "Tom", "--at", "nope"], "nope"),
         (&["alias", "show", "nope"], "nope"),
         (&["alias", "remove", "nope"], "nope"),
-        (&["change", "list", "--after", "nope"], "nope"),
-        (&["change", "recent", "--before", "nope"], "nope"),
+        (&["log", "--since", "nope"], "nope"),
+        (&["log", "nope"], "nope"),
         (&["list", "show", "nope"], "nope"),
         (&["datum", "show", &far], &far),
         (&["view", "show", &far], &far),
@@ -56,7 +56,7 @@ fn what_does_not_exist_is_told_in_the_same_words() {
         (&["view", "show", &ada.me], &format!("{:?} is no view", ada.me)),
         (&["fact", "show", "Tom", "tommy"], r#""tommy" is no field"#),
         (&["alias", "remove", "Tom"], r#""Tom" is no alias"#),
-        (&["change", "list", "--after", "Tom"], r#""Tom" is no point"#),
+        (&["log", "--since", "Tom"], r#""Tom" is no point"#),
         (
             &["datum", "remove", "Tom", "--view", "mission"],
             r#""Tom" does not exist in mission"#,
@@ -462,6 +462,8 @@ fn each_offered_step_can_be_run() {
             "--by",
             "Ada",
         ],
+        &["log"],
+        &["log", "Tom", "--limit", "1"],
         &["change", "recent"],
         &["change", "list"],
     ];
@@ -948,7 +950,7 @@ fn a_refused_request_sets_a_wrong_view_aside() {
     let told = ada.place.run_in("nope", &["request", &ask]);
     assert_eq!(told.status, 1, "{}", told.out);
     assert_eq!(told.help()[0], "unset DNA_VIEW", "{}", told.out);
-    assert!(told.help()[1].contains("change recent"), "{}", told.out);
+    assert!(told.help()[1].contains(" log --all"), "{}", told.out);
     let told = ada.run(&["request", &ask]);
     assert!(!told.out.contains("unset"), "{}", told.out);
 }

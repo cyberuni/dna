@@ -193,6 +193,12 @@ async function everything({ ask }) {
 	})
 	await keep({ do: 'recent', view: 'x' })
 	await keep({ do: 'changes', after: 'beginning', view: 'x' })
+	const log = await keep({ do: 'log', since: 'beginning', part: { most: 500 }, asked })
+	assert.ok(log.steps.some((one) => one.did === 'erased') === false && log.not_in_view > 0, 'R1378')
+	assert.ok(
+		log.steps.some((one) => one.about === keys.ann),
+		'R1376',
+	)
 	return answers
 }
 

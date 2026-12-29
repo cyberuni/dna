@@ -6,7 +6,7 @@ use super::{
     remove::view_of,
     run::Stop,
     views::cause,
-    ChangeDo, DatumDo, StoreDo, ViewDo, What,
+    DatumDo, StoreDo, ViewDo, What,
 };
 use crate::service::Client;
 use serde_json::Value;
@@ -154,15 +154,9 @@ fn does(client: &Client, what: Option<&What>, names_a_view: bool, named: &str) -
         {
             Use::Told
         }
-        Some(
-            What::Datum { .. }
-            | What::Fact { .. }
-            | What::List { .. }
-            | What::Alias { .. }
-            | What::Change {
-                what: None | Some(ChangeDo::List { .. } | ChangeDo::Recent { .. }),
-            },
-        ) => Use::Used,
+        Some(What::Datum { .. } | What::Fact { .. } | What::List { .. } | What::Alias { .. } | What::Log(_)) => {
+            Use::Used
+        }
         _ => Use::Ignored,
     };
     match own {

@@ -957,7 +957,7 @@ impl Show {
             told.steps.offer(&["datum", "show", &self.thing], Some(view));
         }
         if told.steps.is_empty() {
-            told.steps.offer(&["change", "recent"], None);
+            told.steps.offer(&["log", "--all"], None);
         }
         cli.out.shown(told);
         Ok(())

@@ -1208,7 +1208,7 @@ fn an_update_mixes_no_earlier_store_into_a_copy() {
         home.ask(&b, &["datum", "add", &text, "--by", new_view["by"].as_str().unwrap()])
             .unwrap();
     }
-    let held = home.ask(&copies[0], &["change", "list"]).unwrap();
+    let held = home.ask(&copies[0], &["request", r#"{"do":"changes"}"#]).unwrap();
     home.ask(&copies[0], &["service", "stop"]).unwrap();
     for (copy, store) in copies.iter().zip([&a, &b]) {
         assert!(fs::metadata(beside(store, "-wal")).unwrap().len() > 0);
@@ -1217,8 +1217,12 @@ fn an_update_mixes_no_earlier_store_into_a_copy() {
     site.offer(&later(1), &program(&later(1)));
     let told = home.updated(&site);
     assert_eq!(told["restarted"], paths(&[&a, &b]), "R851");
-    assert_eq!(home.ask(&a, &["change", "list"]).unwrap(), held, "R851, copy#R724");
-    let other = home.ask(&b, &["change", "list"]).unwrap().to_string();
+    assert_eq!(
+        home.ask(&a, &["request", r#"{"do":"changes"}"#]).unwrap(),
+        held,
+        "R851, copy#R724"
+    );
+    let other = home.ask(&b, &["request", r#"{"do":"changes"}"#]).unwrap().to_string();
     assert!(other.contains("chat") && !other.contains("earlier"), "R851, copy#R722");
 }
 
@@ -1343,7 +1347,7 @@ fn nobody_notices_an_update() {
         );
         writers.into_iter().flat_map(|writer| writer.join().unwrap()).collect()
     });
-    let changes = home.ask(&store, &["change", "list"]).unwrap();
+    let changes = home.ask(&store, &["request", r#"{"do":"changes"}"#]).unwrap();
     let datums = changes["changes"].as_array().unwrap().iter();
     let held: Vec<_> = datums
         .flat_map(|one| one["datums"].as_array().unwrap())
@@ -1617,7 +1621,7 @@ fn dna_looks_for_a_version_only_when_it_is_asked_to() {
     for typed in [
         &["store", "show"][..],
         &["view", "add", "chat", "--by", "me"],
-        &["change", "list"],
+        &["request", r#"{"do":"changes"}"#],
         &["store", "check"],
         &["service"],
         &["service", "start"],
@@ -2370,7 +2374,10 @@ fn no_store_is_removed() {
                     does(&home);
                     for store in kept {
                         assert!(store.exists(), "R879: {how}: {}", store.display());
-                        let held = home.ask(&store, &["change", "list"]).unwrap().to_string();
+                        let held = home
+                            .ask(&store, &["request", r#"{"do":"changes"}"#])
+                            .unwrap()
+                            .to_string();
                         assert!(held.contains("\"kept\""), "R879: {how}: {}", store.display());
                     }
                 });

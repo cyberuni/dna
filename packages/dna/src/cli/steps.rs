@@ -32,6 +32,7 @@ pub static FILE: &str = "<file>";
 pub static VIEW: &str = "<view>";
 pub static ITEM: &str = "<item>";
 pub static LIST: &str = "<list>";
+pub static POINT: &str = "<point>";
 
 /// Before words that are all taken as they are, also one with a hyphen or a `=`. A command that is offered has it once.
 /// It is known by being this very text, as a placeholder is.
@@ -55,8 +56,8 @@ fn is_the_text(one: &str, word: &str) -> bool {
     std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len()
 }
 
-static PLACEHOLDERS: [&&str; 14] = [
-    &YOU, &IDENTITY, &DATUM, &FIELD, &ALIAS, &TEXT, &NAME, &TOPIC, &WORDS, &VALUE, &FILE, &VIEW, &ITEM, &LIST,
+static PLACEHOLDERS: [&&str; 15] = [
+    &YOU, &IDENTITY, &DATUM, &FIELD, &ALIAS, &TEXT, &NAME, &TOPIC, &WORDS, &VALUE, &FILE, &VIEW, &ITEM, &LIST, &POINT,
 ];
 
 fn is_placeholder(word: &str) -> bool {
@@ -260,6 +261,16 @@ impl<'a> Steps<'a> {
         }
         let words = with(self.typed.words, flag, &[flag, from]);
         self.again(words, view);
+    }
+
+    /// The command that was typed, in the whole store.
+    pub fn widened(&mut self, view: Option<&str>) {
+        if let Some(sent) = self.typed.sent {
+            let mut next = sent.clone();
+            next["asked"]["all"] = true.into();
+            return self.send(&next);
+        }
+        self.again(with(self.typed.words, "--all", &["--all"]), view);
     }
 
     /// The threads that a request asked for, with more of them.

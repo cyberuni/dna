@@ -1,0 +1,268 @@
+//! `log`: what was done, step by step (commands#{R1370, R1371, R584, R588}).
+
+use super::{names::Ada, Place, DNA};
+use serde_json::{json, Value};
+use std::{
+    io::{BufRead, BufReader},
+    process::{Child, Command, Stdio},
+    sync::mpsc::{channel, Receiver},
+    time::Duration,
+};
+
+/// Ada and Ben, who each did something to Ann, and a thing that is only in another view.
+fn done() -> (Ada, String) {
+    let ada = Ada::new();
+    let ben = ada.add(&["Ben"]);
+    ada.done(&["view", "change", "chat", "--include", &ben]);
+    // With no view in use, so it is a part of none.
+    ada.place.run(&["view", "add", "other", "--by", &ada.me]).done();
+    ada.add(&["Ann", "--alias", "ann", "city=Rome"]);
+    ada.done(&["fact", "correct", "Ann", "city=Oslo", "--by", "Ben"]);
+    ada.done(&["datum", "add", "Hidden", "--view", "other"]);
+    (ada, ben)
+}
+
+/// The cells of the table of steps, without when, who by identity, and the point.
+fn table(out: &str) -> Vec<String> {
+    let rows = out.lines().skip_while(|line| !line.starts_with("steps["));
+    rows.skip(1)
+        .take_while(|line| line.starts_with("  "))
+        .map(|row| {
+            let cells: Vec<&str> = row.trim().split(',').collect();
+            let names = cells[1..cells.len() - 1]
+                .iter()
+                .map(|cell| cell.split(" (").next().unwrap());
+            names.collect::<Vec<_>>().join(" ")
+        })
+        .collect()
+}
+
+#[test]
+fn a_step_is_a_row_with_names_and_no_sentence() {
+    let (ada, ben) = done();
+    let out = ada.done(&["log", "--limit", "3"]);
+    assert!(
+        out.starts_with("steps[3]{recorded_at,by,did,about,field,value,was,point}:\n"),
+        "R1370: {out}"
+    );
+    assert_eq!(
+        table(&out),
+        [
+            "Ben corrected Ann city Oslo Rome",
+            "Ada added Ann city Rome null",
+            "Ada added Ann \"dna:alias\" ann null"
+        ],
+        "R1370"
+    );
+    assert!(out.contains(&format!(",Ben ({ben}),corrected,Ann (")), "R1370: {out}");
+    // What was passed over on the way to this part is counted, and shown by the offered command.
+    assert!(out.contains("\nnot_in_view: 1\n"), "R1378: {out}");
+    let told = ada.run(&["log", "--limit", "3"]);
+    let next = told.help().into_iter().find(|one| one.contains(" --all")).unwrap();
+    let all = ada.follow(&next).done();
+    assert_eq!(table(&all)[0], "Ada added Hidden null null null", "R1370: {all}");
+    assert!(!all.contains("not_in_view"), "R1378: {all}");
+    // A column with nothing in it is left out.
+    let thing = ada.done(&["log", "--all", "--limit", "1"]);
+    assert!(
+        thing.starts_with("steps[1]{recorded_at,by,did,about,point}:\n"),
+        "R1370: {thing}"
+    );
+    let text = ada.done(&["log", "--limit", "1", "--format", "text"]);
+    assert!(text.starts_with("steps (1):\n  recorded_at"), "R577: {text}");
+}
+
+#[test]
+fn it_shows_what_was_done_to_one_or_with_one_command_or_by_some() {
+    let (ada, ben) = done();
+    let of_ann = ada.json(&["log", "Ann"]);
+    let steps = of_ann["steps"].as_array().unwrap();
+    let did: Vec<&str> = steps.iter().map(|one| one["did"].as_str().unwrap()).collect();
+    assert_eq!(did, ["corrected", "added", "added", "added"], "R1370: {of_ann}");
+    assert_eq!(steps[0]["by"], ben, "R1370");
+    assert_eq!(steps[0]["value"], json!({ "content": "Oslo" }), "R1370");
+    assert_eq!(steps[0]["was"], json!({ "content": "Rome" }), "R1370");
+    assert_eq!(ada.json(&["log", "ann"])["steps"], of_ann["steps"], "R880");
+
+    // All that one command did has one point, and that point shows it.
+    let point = steps[3]["point"].as_str().unwrap();
+    let with_it = ada.json(&["log", point]);
+    assert_eq!(with_it["steps"].as_array().unwrap(), &steps[1..], "R1370");
+
+    let by_ben = ada.json(&["log", "--only", "Ben"]);
+    assert_eq!(by_ben["steps"].as_array().unwrap(), &steps[..1], "R1370");
+    let after = ada.json(&["log", "Ann", "--since", point]);
+    assert_eq!(after["steps"].as_array().unwrap(), &steps[..1], "R1370");
+    assert_eq!(after["since"], point, "R1375");
+    for since in ["2020-01-01", "beginning"] {
+        let all = ada.json(&["log", "Ann", "--since", since]);
+        assert_eq!(all["steps"], of_ann["steps"], "R1370: {since}");
+    }
+    // A point stands in the place of a cursor, in both directions.
+    let before = ada.json(&["log", "Ann", "--cursor", steps[0]["point"].as_str().unwrap()]);
+    assert_eq!(before["steps"].as_array().unwrap(), &steps[1..], "R1375");
+    let later = ada.json(&["log", "Ann", "--reverse", "--cursor", point]);
+    assert_eq!(later["steps"].as_array().unwrap(), &steps[..1], "R1375");
+}
+
+#[test]
+fn with_no_step_it_says_what_was_asked() {
+    let (ada, _) = done();
+    let last = ada.last();
+    let newest = ada.json(&["log", "--limit", "1", "--all"])["steps"][0]["point"].clone();
+    let newest = newest.as_str().unwrap();
+    for (typed, says) in [
+        (
+            &["log", "Ann", "--since", "2999-01-01"][..],
+            "0 steps about Ann since 2999-01-01 in chat".to_owned(),
+        ),
+        (
+            &["log", "--since", "2999-01-01", "--only", "Ben"],
+            "0 steps since 2999-01-01 in chat, of what Ben recorded".into(),
+        ),
+        (
+            &["log", "--since", "2999-01-01", "--all"],
+            "0 steps since 2999-01-01 in this store".into(),
+        ),
+        (
+            &["log", "--reverse", "--cursor", newest],
+            format!("0 steps after {newest} in chat"),
+        ),
+    ] {
+        let out = ada.done(typed);
+        let line = out.lines().next().unwrap().replace('"', "");
+        assert_eq!(line, format!("steps: {says}"), "R1370: {typed:?}");
+    }
+    assert_eq!(ada.last(), last, "R1370: it records nothing");
+}
+
+#[test]
+fn it_needs_a_view_or_the_whole_store() {
+    let (ada, _) = done();
+    let told = ada.place.run(&["log"]);
+    assert!(
+        told.status == 1 && told.out.contains("cause: no-view"),
+        "R1370: {}",
+        told.out
+    );
+    assert!(ada.place.run(&["log", "--all"]).done().starts_with("steps["), "R1370");
+    let told = ada.place.run(&["log", "--follow"]);
+    assert!(
+        told.status == 1 && told.out.is_empty() && told.err.contains("no-view"),
+        "R1371: {}",
+        told.err
+    );
+}
+
+#[test]
+fn dna_and_fact_alone_show_the_newest_steps() {
+    let (ada, _) = done();
+    let newest = ada.json(&["log", "--limit", "5"])["steps"].clone();
+    let whole = ada.json(&["log", "--limit", "5", "--all"])["steps"].clone();
+    for (typed, part) in [(&[][..], "/steps/steps"), (&["fact"], "/steps")] {
+        assert_eq!(ada.json(typed).pointer(part), Some(&newest), "R584, R588: {typed:?}");
+        let told = ada.place.run(&[typed, &["--format", "json"]].concat()).done();
+        let told: Value = serde_json::from_str(&told).unwrap();
+        assert_eq!(told.pointer(part), Some(&whole), "R584, R588: {typed:?}");
+        let told = ada.run(typed);
+        let next = told.help().into_iter().find(|one| one.contains(" log")).unwrap();
+        assert!(next.ends_with(" log --view chat"), "R584, R588: {next}");
+    }
+    // `fact` offers what goes on with the newest fact that was given.
+    let help = ada.run(&["fact"]).help();
+    assert!(
+        help[0].contains(" fact show ") && help[1].contains(" fact correct "),
+        "{help:?}"
+    );
+}
+
+/// `log --follow`, until this is dropped.
+struct Following {
+    running: Child,
+    lines: Receiver<String>,
+}
+
+impl Following {
+    fn new(ada: &Ada, set: &[(&str, &str)], typed: &[&str]) -> Self {
+        let mut command = Command::new(DNA);
+        Place::set(&mut command, ada.place.folder.path());
+        command.env("DNA_VIEW", "chat").envs(set.iter().copied());
+        command
+            .arg("--store")
+            .arg(ada.place.store())
+            .args(["log", "--follow"])
+            .args(typed);
+        let mut running = command.stdout(Stdio::piped()).spawn().unwrap();
+        let lines = BufReader::new(running.stdout.take().unwrap()).lines();
+        let (say, heard) = channel();
+        std::thread::spawn(move || lines.map_while(Result::ok).try_for_each(|line| say.send(line)));
+        Following { running, lines: heard }
+    }
+
+    fn next(&self) -> String {
+        let line = self.lines.recv_timeout(Duration::from_secs(20));
+        line.expect("it writes a line")
+    }
+
+    fn json(&self) -> Value {
+        serde_json::from_str(&self.next()).unwrap()
+    }
+}
+
+impl Drop for Following {
+    fn drop(&mut self) {
+        let _ = self.running.kill();
+        let _ = self.running.wait();
+    }
+}
+
+#[test]
+fn it_goes_on_with_each_step_that_fits() {
+    let (ada, ben) = done();
+    let last = ada.last();
+    // The variable changes nothing, because programs read this.
+    let all = Following::new(&ada, &[("DNA_FORMAT", "text")], &[]);
+    let of_ben = Following::new(&ada, &[], &["--only", "Ben"]);
+    let of_ann = Following::new(&ada, &[], &["Ann", "--since", "2020-01-01", "--format", "text"]);
+    assert_eq!(all.json(), json!({ "point": last }), "R1371");
+    assert_eq!(of_ben.json(), json!({ "point": last }), "R1371");
+    assert_eq!(of_ann.next(), "point: beginning", "R1371");
+    for did in ["added", "added", "added", "corrected"] {
+        let line = of_ann.next();
+        assert!(line.contains(&format!("  {did}  Ann (")), "R1371: {line}");
+    }
+
+    ada.done(&["fact", "remove", "Ann", "city"]);
+    // Nobody is told of what the view does not show.
+    ada.done(&["datum", "add", "Secret", "--view", "other"]);
+    ada.done(&["service", "stop"]);
+    ada.done(&["datum", "add", "Tom", "says=one\ntwo", "--by", "Ben"]);
+    let removed = all.json();
+    assert_eq!(removed["did"], "removed", "R1371: {removed}");
+    assert_eq!(removed["was"], json!({ "content": "Oslo" }), "R1371: {removed}");
+    for part in [
+        "recorded_at",
+        "by",
+        "did",
+        "about",
+        "field",
+        "value",
+        "was",
+        "datum",
+        "point",
+    ] {
+        assert!(removed.get(part).is_some(), "R1371: {part}: {removed}");
+    }
+    assert_eq!(removed["names"][removed["about"].as_str().unwrap()], "Ann", "R1371");
+    for following in [&all, &of_ben] {
+        for field in [false, true] {
+            let step = following.json();
+            assert_eq!(step["by"], ben, "R1371: {step}");
+            assert_eq!(step["field"].is_string(), field, "R1371: the earliest first: {step}");
+        }
+    }
+    assert!(of_ann.next().contains("was: Oslo"), "R1371");
+    ada.done(&["fact", "add", "Ann", "says=one\ntwo"]);
+    let line = of_ann.next();
+    assert!(line.ends_with("value: one\\ntwo"), "R1371: one line for a step: {line}");
+}

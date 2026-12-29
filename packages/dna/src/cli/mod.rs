@@ -14,10 +14,12 @@ mod included;
 mod init;
 mod links;
 mod lists;
+mod log;
 mod names;
 mod new_datum;
 mod offers;
 mod old_answer;
+mod old_change;
 mod old_datum;
 mod old_set;
 mod old_thread;
@@ -120,11 +122,8 @@ enum What {
         #[command(subcommand)]
         what: Option<ListDo>,
     },
-    /// What changed in the store
-    Change {
-        #[command(subcommand)]
-        what: Option<ChangeDo>,
-    },
+    /// What was done, step by step, the newest first: who did what to what, what it is now, and what it was
+    Log(log::Log),
     /// Open the GUI in the browser
     Gui {
         /// A datum to open the page of, in the view in use, or the address of a page, to come back to it
@@ -288,35 +287,6 @@ enum DatumDo {
     /// `a fact that links to it`, `an alias of it`, `the word of an alias of it`, `merged with it`, `a reason for it`, or
     /// `links to it as` and the role, such as `answers`.
     Erase(remove::Erase),
-}
-
-#[derive(Subcommand)]
-enum ChangeDo {
-    /// Show what changed since a point
-    List {
-        /// A point from an earlier answer, `beginning`, or `now`
-        #[arg(long, default_value = "beginning")]
-        after: String,
-        /// Keep going, one change for each line. After `now`, the first line holds only the point
-        #[arg(long)]
-        follow: bool,
-        #[command(flatten)]
-        limited: paging::Limited,
-        /// Read the names of datums as this view does
-        #[arg(long, env = "DNA_VIEW")]
-        view: Option<String>,
-    },
-    /// Show the newest changes first
-    Recent {
-        /// Only those before this point, such as the `point` of the last answer
-        #[arg(long)]
-        before: Option<String>,
-        #[command(flatten)]
-        limited: paging::Limited,
-        /// Read the names of datums as this view does
-        #[arg(long, env = "DNA_VIEW")]
-        view: Option<String>,
-    },
 }
 
 #[derive(Subcommand)]

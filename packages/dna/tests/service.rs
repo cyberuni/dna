@@ -134,7 +134,7 @@ impl Place {
     }
 
     fn texts(&self) -> Vec<String> {
-        let changes = self.dna(&["change", "list"]).unwrap();
+        let changes = self.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
         let datums = changes["changes"]
             .as_array()
             .unwrap()
@@ -279,13 +279,23 @@ struct Follower {
 impl Follower {
     fn new(place: &Place, after: &str) -> Self {
         let mut running = place
-            .command(&["change", "list", "--after", after, "--follow"])
+            .command(&match after {
+                "now" => vec!["log", "--all", "--follow"],
+                after => vec!["log", "--all", "--follow", "--since", after],
+            })
             .spawn()
             .unwrap();
         let lines = BufReader::new(running.stdout.take().unwrap()).lines();
         let (say, heard) = channel();
         thread::spawn(move || lines.map_while(Result::ok).try_for_each(|line| say.send(line)));
         Follower { running, lines: heard }
+    }
+
+    /// The text of the note that the next step added.
+    fn next_note(&self) -> String {
+        let step = self.next();
+        assert_eq!(step["did"], "added", "{step}");
+        step["names"][step["about"].as_str().unwrap()].as_str().unwrap().into()
     }
 
     /// The next line. One that never comes fails the test, and does not hold it up for ever.
@@ -308,12 +318,11 @@ fn a_follower_hears_a_change_at_once() {
     let me = place.me();
     let follower = Follower::new(&place, "now");
     let first = follower.next();
-    assert_eq!(first, json!({ "point": first["point"] }), "R303, R573");
+    assert_eq!(first, json!({ "point": first["point"] }), "R303, R1371");
     for text in ["one", "two"] {
         let said = Instant::now();
         place.note(text, &me).unwrap();
-        let heard = follower.next();
-        assert_eq!(heard["datums"][0]["content"], text);
+        assert_eq!(follower.next_note(), text);
         assert!(said.elapsed() < Duration::from_secs(2), "{:?}", said.elapsed());
     }
 }
@@ -724,12 +733,12 @@ fn a_request_that_is_too_large_is_refused_as_such() {
 fn a_follower_that_stops_before_the_first_change_goes_on_from_its_point() {
     let place = Place::new();
     let me = place.me();
-    let follow = |after| Follower::new(&place, after).next();
-    let told = follow("now");
+    let told = Follower::new(&place, "now").next();
     place.note("missed", &me).unwrap();
-    // From a point there is no such line: the first one is the change after it.
-    let next = follow(told["point"].as_str().unwrap());
-    assert_eq!(next["datums"][0]["content"], "missed", "R301, R303");
+    // The first line holds only the point again, and the next the step after it.
+    let follower = Follower::new(&place, told["point"].as_str().unwrap());
+    assert_eq!(follower.next(), told, "R1371");
+    assert_eq!(follower.next_note(), "missed", "R301, R303, R1371");
 }
 
 #[test]
@@ -745,8 +754,7 @@ fn a_follower_from_now_misses_nothing_when_dna_stops() {
         place.note(text, &me).unwrap();
     }
     for text in ["one", "two", "three"] {
-        let heard = follower.next();
-        assert_eq!(heard["datums"][0]["content"], text, "R547");
+        assert_eq!(follower.next_note(), text, "R547, R1371");
     }
 }
 
@@ -836,7 +844,7 @@ fn an_agent_that_calls_wrongly_is_told_what_is_wrong() {
     }
     assert_eq!(agent.call("dna_about", &json!({}))["isError"], false);
     assert_eq!(
-        place.dna(&["change", "list"]).unwrap()["changes"]
+        place.dna(&["request", r#"{"do":"changes"}"#]).unwrap()["changes"]
             .as_array()
             .unwrap()
             .len(),
@@ -857,7 +865,7 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
     let fact = json!({ "content": "a", "connects": { "subject": thread, "field": "dna:text" } });
     let fact = json!({ "do": "capture", "by": me, "view": "chat", "datums": [fact] });
     let fact = place.dna(&["request", &fact.to_string()]).unwrap()["ids"][0].clone();
-    let held = place.dna(&["change", "list"]).unwrap();
+    let held = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     let nobody = me.replace(me.split('/').nth(1).unwrap(), "99999");
     let mut agent = Agent::new(&place, &["--by", &nobody]);
     for (tool, arguments) in [
@@ -876,7 +884,7 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
         let message = refused["structuredContent"]["message"].as_str().unwrap();
         assert!(message.contains(&nobody), "R529: {tool}: {message}");
     }
-    assert_eq!(place.dna(&["change", "list"]).unwrap(), held, "R529");
+    assert_eq!(place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(), held, "R529");
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }
@@ -885,7 +893,7 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
 fn a_part_that_is_not_known_is_named() {
     let place = Place::new();
     let me = place.me();
-    let held = place.dna(&["change", "list"]).unwrap();
+    let held = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     let ways = |way: Value| json!({ "do": "steps", "from": me, "ways": [way] });
     for request in [
         json!({ "do": "zzz" }),
@@ -922,7 +930,11 @@ fn a_part_that_is_not_known_is_named() {
         assert_eq!(refused["cause"], "not-understood", "R535");
         assert!(refused["message"].as_str().unwrap().contains(named), "R535: {refused}");
     }
-    assert_eq!(place.dna(&["change", "list"]).unwrap(), held, "R514, R535");
+    assert_eq!(
+        place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(),
+        held,
+        "R514, R535"
+    );
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }
@@ -1065,7 +1077,7 @@ fn a_command_reads_the_end_of_a_long_list() {
         (Some(&*ids[0]), &Value::Null)
     );
 
-    let newest = place.dna(&["change", "recent", "--limit", "1"]).unwrap();
+    let newest = place.dna(&["request", r#"{"do":"recent","most":1}"#]).unwrap();
     assert_eq!(
         (
             newest["changes"][0]["datums"][0]["connects"]["member"][0].as_str(),
@@ -1203,7 +1215,7 @@ fn a_command_takes_its_view_from_the_environment() {
     in_chat(&["fact", "correct", &fact, "Anna", "--by", &me]).unwrap();
     let state = in_chat(&["datum", "show", &ann]).unwrap();
     assert_eq!(state["name"], "Anna");
-    let recent = in_chat(&["change", "recent"]).unwrap();
+    let recent = in_chat(&["request", r#"{"do":"recent"}"#]).unwrap();
     assert_eq!(recent["names"][&ann], "Anna");
     // Dropping cannot be undone, so it wants the view named.
     let drop = json!({ "do": "drop", "by": me }).to_string();
@@ -1481,7 +1493,7 @@ fn a_wait_ends_with_a_change_or_with_the_point_to_go_on_from() {
     let place = Place::new();
     let me = place.me();
     let mut agent = Agent::new(&place, &[]);
-    let point = place.dna(&["change", "list"]).unwrap()["point"].clone();
+    let point = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap()["point"].clone();
     let since = Instant::now();
     let none = agent.call("dna_changes", &json!({ "after": point, "wait_seconds": 1 }));
     assert!(since.elapsed() >= Duration::from_secs(1), "R545: it waits its time");
@@ -1507,7 +1519,7 @@ fn a_wait_that_is_cut_off_can_be_sent_again_from_the_same_point() {
     let place = Place::new();
     let me = place.me();
     let mut agent = Agent::new(&place, &[]);
-    let point = place.dna(&["change", "list"]).unwrap()["point"].clone();
+    let point = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap()["point"].clone();
     let wait = json!({ "name": "dna_changes", "arguments": { "after": point, "wait_seconds": 30 } });
     agent.send(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": wait }));
     thread::sleep(Duration::from_millis(300));
@@ -1546,7 +1558,7 @@ fn without_the_key_nothing_is_read_or_done() {
     let place = Place::new();
     let me = place.me();
     place.note("a-secret", &me).unwrap();
-    let held = place.dna(&["change", "list"]).unwrap();
+    let held = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     let store = place.dna(&["store", "show"]).unwrap()["store"]
         .as_str()
         .unwrap()
@@ -1574,7 +1586,11 @@ fn without_the_key_nothing_is_read_or_done() {
             }
         }
     }
-    assert_eq!(place.dna(&["change", "list"]).unwrap(), held, "R515: nothing was done");
+    assert_eq!(
+        place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(),
+        held,
+        "R515: nothing was done"
+    );
     assert_eq!(place.door()["process"], service, "R515: it did not leave");
 }
 
@@ -1583,7 +1599,7 @@ fn a_page_that_dna_did_not_serve_reads_nothing_and_does_nothing() {
     let place = Place::new();
     let me = place.me();
     place.note("a-secret", &me).unwrap();
-    let held = place.dna(&["change", "list"]).unwrap();
+    let held = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     let (port, cookie) = let_in(&place);
     let here = format!("127.0.0.1:{port}");
     let capture = json!({ "do": "capture", "by": me, "datums": [{ "content": "intruder" }] }).to_string();
@@ -1613,7 +1629,11 @@ fn a_page_that_dna_did_not_serve_reads_nothing_and_does_nothing() {
             }
         }
     }
-    assert_eq!(place.dna(&["change", "list"]).unwrap(), held, "R517: nothing was done");
+    assert_eq!(
+        place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(),
+        held,
+        "R517: nothing was done"
+    );
 }
 
 #[cfg(target_os = "linux")]
@@ -1948,7 +1968,7 @@ fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
         got["structuredContent"]["datums"][0]["recording"]["by"], other,
         "R548: {got}"
     );
-    let held = place.dna(&["change", "list"]).unwrap();
+    let held = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     for (tool, arguments) in [
         ("dna_capture", json!({ "datums": datums })),
         ("dna_post", json!({ "thread": id, "text": "x" })),
@@ -1964,7 +1984,7 @@ fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
         );
     }
     assert_eq!(
-        place.dna(&["change", "list"]).unwrap(),
+        place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(),
         held,
         "R548: nothing is recorded"
     );
@@ -1986,7 +2006,7 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     let secret = place.note("a secret", &me).unwrap()["ids"][0].clone();
     let mut agent = Agent::new(&place, &["--by", keeper, "--view", "kept"]);
     // It only tells what would go, until the call says that it is meant (R1283).
-    let before = place.dna(&["change", "list"]).unwrap();
+    let before = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     let whole = json!({ "datums": [secret], "what": "whole" });
     for (tool, arguments, does) in [
         ("dna_erase", json!({ "datums": [secret] }), "erased"),
@@ -2001,7 +2021,7 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
         let would: Value = if does == "erased" { json!([secret]) } else { json!([]) };
         assert_eq!(told[does], would, "R1283: {told}");
     }
-    assert_eq!(place.dna(&["change", "list"]).unwrap(), before, "R1283");
+    assert_eq!(place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(), before, "R1283");
     let erased = agent.call("dna_erase", &json!({ "datums": [secret], "yes": true }));
     assert_eq!(erased["structuredContent"]["note"], Value::Null, "{erased}");
     assert_eq!(erased["structuredContent"]["erased"], json!([secret]), "R24: {erased}");
@@ -2051,14 +2071,14 @@ fn a_trial_takes_back_nothing_of_a_person() {
     let place = Place::new();
     let me = place.me();
     place.note("a note", &me).unwrap();
-    let before = place.dna(&["change", "list"]).unwrap();
+    let before = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     let trial = Trial::within(Duration::from_secs(60));
     let client = Client::of(&place.store()).unwrap().on_trial(trial.clone());
     let request = json!({ "do": "remove", "recorded_by": me, "view": "chat", "by": me, "only_tell": false });
     let refused = client.ask(&request, Duration::ZERO).unwrap_err();
     assert_eq!(refused["cause"], "only-tried", "{refused:?}");
     assert!(trial.take_reached(), "it would be done");
-    assert_eq!(place.dna(&["change", "list"]).unwrap(), before);
+    assert_eq!(place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(), before);
 }
 
 #[test]
@@ -2066,7 +2086,7 @@ fn every_way_in_refuses_the_same_requests() {
     let place = Place::new();
     let me = place.me();
     let mut agent = Agent::new(&place, &["--by", &me]);
-    let held = place.dna(&["change", "list"]).unwrap();
+    let held = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     for (request, arguments, cause) in [
         (
             "new-view",
@@ -2104,7 +2124,7 @@ fn every_way_in_refuses_the_same_requests() {
     assert_eq!(from_the_start["structuredContent"], held, "R24");
     for typed in [
         &["datum", "show", &me, "--view", "none"][..],
-        &["change", "list", "--view", "none"],
+        &["log", "--view", "none"],
     ] {
         assert_eq!(place.dna(typed).unwrap_err()["cause"], "not-a-view", "R16: {typed:?}");
     }
@@ -3453,7 +3473,7 @@ fn a_refusal_does_not_wait_for_what_it_tells_beside_its_cause() {
     place.me();
     let between = Between::new(place);
     let refusal = || {
-        let mut command = between.place.command(&["change", "list", "--after", "nothing"]);
+        let mut command = between.place.command(&["log", "--all", "--since", "nothing"]);
         let mut child = command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
         let since = Instant::now();
         while child.try_wait().unwrap().is_none() && since.elapsed() < Duration::from_secs(15) {

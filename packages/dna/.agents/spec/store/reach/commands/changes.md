@@ -863,6 +863,7 @@ The commands on views, 2026-12-28 (decisions#D263): Answered by R883 and R1184. 
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
 
 The commands of 0.2.0, part 4, 2026-12-29 (decisions#D300): a point as a cursor, what JSON has, and a search that stopped. Updated: text.
+The commands of 0.2.0, part 4, 2026-12-29 (decisions#D300): `--since beginning`. Updated: text.
 
 ## R1371
 
@@ -895,3 +896,4 @@ The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D291): J274: 
 The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D291): J277: an old command without its item could lead to an offer that removes the whole list. Updated: text.
 
 The review of the commands of 0.2.0, 2026-12-29 (decisions#D291): F150 and F151: one unknown option lost all others, so an offer was about another person or another view. Updated: text.
+The commands of 0.2.0, part 4, 2026-12-29 (decisions#D300): what takes the place of `change`, by what each command showed. Updated: the table.

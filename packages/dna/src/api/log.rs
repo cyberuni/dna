@@ -105,6 +105,12 @@ pub fn asked(
         "next": found.next.map(|at| part.next(&after(at))),
         "not_in_view": found.not_in_view,
     });
+    if let Some(since) = since {
+        told["since"] = match since {
+            BEGINNING => "beginning".into(),
+            since => names.text(since).into(),
+        };
+    }
     if found.is_stopped {
         told["looked_at"] = steps::LOOKED_AT.into();
     }

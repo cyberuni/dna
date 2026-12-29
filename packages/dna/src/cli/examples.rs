@@ -166,12 +166,15 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
             "dna fact show <thing> age --history --view <view>",
         ],
     ),
-    ("change", &["dna change recent"]),
     (
-        "change list",
-        &["dna change list --after <point>", "dna change list --follow"],
+        "log",
+        &[
+            "dna log --view <view>",
+            "dna log <thing> --since 2026-12-01 --view <view>",
+            "dna log --only <you> --all",
+            "dna log --follow --view <view>",
+        ],
     ),
-    ("change recent", &["dna change recent --limit 20"]),
     (
         "gui",
         &["dna gui", "dna gui <datum> --view <view>", "dna gui --no-browser"],

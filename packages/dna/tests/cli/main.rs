@@ -24,6 +24,7 @@ mod lines;
 mod links;
 mod list_change;
 mod lists;
+mod log;
 mod names;
 mod nothing_lost;
 mod offered;
@@ -221,7 +222,7 @@ impl Drop for Place {
     }
 }
 
-const GROUPS: [(&str, &[&str]); 9] = [
+const GROUPS: [(&str, &[&str]); 8] = [
     ("store", &["show", "check", "copy"]),
     ("view", &["list", "add", "change", "remove", "show"]),
     ("datum", &["add", "show", "search", "remove", "erase"]),
@@ -229,7 +230,6 @@ const GROUPS: [(&str, &[&str]); 9] = [
     ("fact", &["add", "change", "correct", "remove", "show"]),
     ("field", &["list", "show", "add", "change"]),
     ("list", &["add", "change", "move", "remove", "show"]),
-    ("change", &["list", "recent"]),
     ("service", &["start", "stop"]),
 ];
 
@@ -237,7 +237,16 @@ const GROUPS: [(&str, &[&str]); 9] = [
 fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
     let place = Place::new();
     let top = place.run(&["--help"]).done();
-    for hidden in ["door", "speaks", "serve", "install-this", "answer", "thread"] {
+    for hidden in [
+        "door",
+        "speaks",
+        "serve",
+        "install-this",
+        "answer",
+        "thread",
+        "change",
+        "set",
+    ] {
         assert!(!top.contains(&format!("\n  {hidden}")), "R574: {top}");
     }
     for (group, verbs) in GROUPS {
@@ -316,7 +325,7 @@ fn an_exit_status_and_a_stream_tell_what_happened() {
         r#"error: "\"nothing/1\" does not exist. It belongs to another store""#.to_owned()
             + "\ncause: another-store\nhelp[1]:\n  dna --store "
             + &place.store().display().to_string()
-            + " change recent\n",
+            + " log --all\n",
         "R587"
     );
     assert!(refused.err.is_empty(), "R587");
@@ -353,8 +362,17 @@ fn what_programs_run_keeps_its_form() {
         assert!(told.status == 2 && told.out.is_empty(), "R573: {}", told.out);
         serde_json::from_str::<Value>(&told.err).unwrap();
     }
-    let told = place.run(&["change", "list", "--follow", "--format", "text"]);
-    assert!(told.status == 2 && told.out.is_empty(), "R573: {}", told.out);
+    for wrong in [
+        &["--format", "toon"][..],
+        &["--limit", "2"],
+        &["--cursor", "x/1"],
+        &["--reverse"],
+    ] {
+        let told = place.run(&[&["log", "--all", "--follow"], wrong].concat());
+        assert!(told.status == 2 && told.out.is_empty(), "R1371: {}", told.out);
+        let refused = serde_json::from_str::<Value>(&told.err).unwrap();
+        assert!(refused["help"].is_null(), "R1371: {refused}");
+    }
 }
 
 #[test]
@@ -385,7 +403,7 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
         views.starts_with("views[2]{id,name,included_in,built_in}:\n"),
         "R578: {views}"
     );
-    let changes = place.run(&["change", "recent", "--limit", "1"]).done();
+    let changes = place.run(&["request", r#"{"do":"recent","most":1}"#]).done();
     assert!(
         changes.starts_with("changes[1]{kind,point,by,count,says}:\n"),
         "R578: {changes}"
@@ -489,7 +507,7 @@ fn an_empty_list_says_so_in_words() {
     let empty = Place::new();
     assert!(
         empty
-            .run(&["change", "list"])
+            .run(&["request", r#"{"do":"changes"}"#])
             .done()
             .starts_with("changes: 0 changes after beginning\n"),
         "R580"
@@ -525,35 +543,36 @@ fn a_long_list_stops_at_30_and_goes_on_with_nothing_left_out() {
         .done();
     assert!(all.starts_with("items[35]"), "R582");
 
-    let points = |out: &str| {
+    let every: Value = place.json(&["log", "--all", "--limit", "all"]);
+    let every: Vec<Value> = every["steps"].as_array().unwrap().clone();
+    let row = |one: &Value| format!("{},{}", one["did"].as_str().unwrap(), one["point"].as_str().unwrap());
+    let rows = |out: &str| {
         let rows = out.lines().skip(1).take_while(|line| line.starts_with("  "));
-        rows.map(|row| row.split(',').nth(1).unwrap().to_owned())
-            .collect::<Vec<_>>()
+        let ends = |row: &str| {
+            let parts: Vec<_> = row.split(',').collect();
+            format!("{},{}", parts[2], parts[parts.len() - 1])
+        };
+        rows.map(ends).collect::<Vec<_>>()
     };
-    let every: Value = place.json(&["change", "list"]);
-    let every: Vec<String> = every["changes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|one| one["point"].as_str().unwrap().into())
-        .collect();
-    let first = place.run(&["change", "list"]);
-    assert!(
-        first.out.starts_with("changes[30]") && first.out.contains("\nmore: true\n"),
-        "R581"
-    );
-    let next = first.help().into_iter().find(|one| one.contains("--after")).unwrap();
-    let rest = place.follow(&next, &me).done();
-    assert_eq!([points(&first.out), points(&rest)].concat(), every, "R581");
-    let exact = place.run(&["change", "list", "--limit", &every.len().to_string()]);
+    for way in [&[][..], &["--reverse"]] {
+        let first = place.run(&[&["log", "--all"], way].concat());
+        assert!(
+            first.out.starts_with("steps[30]") && first.out.contains("\nmore: true\n"),
+            "R581"
+        );
+        let mut told = rows(&first.out);
+        let mut page = first;
+        while let Some(next) = page.help().into_iter().find(|one| one.contains("--cursor")) {
+            page = place.follow(&next, &me);
+            told.extend(rows(&page.out));
+        }
+        if !way.is_empty() {
+            told.reverse();
+        }
+        assert_eq!(told, every.iter().map(row).collect::<Vec<_>>(), "R581, R1375");
+    }
+    let exact = place.run(&["log", "--all", "--limit", &every.len().to_string()]);
     assert!(!exact.out.contains("more: true"), "R580: {}", exact.out);
-
-    let newest = place.run(&["change", "recent"]);
-    let next = newest.help().into_iter().find(|one| one.contains("--before")).unwrap();
-    let older = place.follow(&next, &me).done();
-    let mut backwards = [points(&newest.out), points(&older)].concat();
-    backwards.reverse();
-    assert_eq!(backwards, every, "R581");
 
     for at in 0..31 {
         let thing = place.json(&["datum", "add", &format!("t{at}"), "--by", &me])["ids"][0]
@@ -585,7 +604,7 @@ fn a_long_text_is_cut_and_says_so() {
     assert!(cut.contains(&said) && !cut.contains(&"é".repeat(501)), "R582: {cut}");
     let full = place.follow(&next, &me).done();
     assert!(full.contains(&long), "R582");
-    let json = place.run(&["change", "list", "--format", "json"]).done();
+    let json = place.run(&["log", "--all", "--format", "json"]).done();
     assert!(json.contains(&long), "R582");
 }
 
@@ -594,11 +613,15 @@ fn a_group_alone_shows_data_and_its_own_commands() {
     let place = Place::new();
     let (me, thread) = place.chat();
     place.post(&thread, "hello", &me);
-    for group in ["store", "view", "datum", "fact", "list", "change"] {
+    for group in ["store", "view", "datum", "fact", "list"] {
         let told = place.run(&[group]);
         assert_eq!(told.status, 0, "R584: {group}: {}", told.out);
         for offered in told.help() {
-            assert!(offered.contains(&format!(" {group} ")), "R584: {group}: {offered}");
+            let is_the_log = group == "fact" && offered.contains(" log ");
+            assert!(
+                is_the_log || offered.contains(&format!(" {group} ")),
+                "R584: {group}: {offered}"
+            );
         }
     }
     let service = place.run(&["service"]).done();
@@ -620,7 +643,7 @@ fn dna_alone_shows_what_the_store_holds() {
         "last:\n",
         "view: chat (",
         "views[2]",
-        "changes[",
+        "steps[5]",
         "help[",
     ] {
         assert!(home.contains(part), "R588: {part}: {home}");
@@ -628,7 +651,7 @@ fn dna_alone_shows_what_the_store_holds() {
     assert!(home.contains(&place.store().display().to_string()), "R588");
     let as_json = place.json(&[]);
     assert!(
-        as_json["store"].is_object() && as_json["views"].is_object() && as_json["changes"].is_object(),
+        as_json["store"].is_object() && as_json["views"].is_object() && as_json["steps"].is_object(),
         "R588"
     );
     assert_eq!(place.json(&["store", "show"])["last"]["id"], points, "R588");
@@ -679,7 +702,7 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
     let place = Place::new();
     let (me, thread) = place.chat();
     let message = place.post(&thread, &"a".repeat(600), &me);
-    let recent = place.run(&["change", "recent", "--limit", "1"]).done();
+    let recent = place.run(&["request", r#"{"do":"recent","most":1}"#]).done();
     assert!(!recent.contains("(540 characters"), "R582: {recent}");
     // A second included person gives the message another text.
     let added = place.json(&["datum", "add", "Ben", "--by", &me, "--view", "chat"]);
@@ -723,6 +746,9 @@ fn every_command_that_is_offered_is_done() {
         &["datum"],
         &["fact"],
         &["change"],
+        &["log", "--all"],
+        &["log", "--view", "chat"],
+        &["log", &thread, "--view", "chat"],
         &["list"],
         &["answer", "--view", "chat"],
         &["datum", "search", "summary", "--view", "chat"],
@@ -807,7 +833,7 @@ fn help_lists_what_is_used_every_day_first_and_keeps_erase_short() {
     let help = place.run(&["--help"]).done();
     let at = |name: &str| help.find(&format!("\n  {name} ")).unwrap_or_else(|| panic!("{help}"));
     let listed = [
-        "datum", "fact", "list", "change", "gui", "view", "store", "mcp", "request", "service", "update",
+        "datum", "fact", "list", "log", "gui", "view", "store", "mcp", "request", "service", "update",
     ]
     .map(at);
     assert!(listed.is_sorted(), "{help}");

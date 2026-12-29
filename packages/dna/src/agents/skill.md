@@ -29,7 +29,7 @@ Nothing is recorded or shown without a view. For a person, such as in `--by`, gi
 ```sh
 dna datum search web server
 dna datum show server:web
-dna change recent
+dna log
 dna field list
 ```
 

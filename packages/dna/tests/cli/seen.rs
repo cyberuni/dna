@@ -19,7 +19,7 @@ fn refused(told: &Told, cause: &str) {
 
 /// Everything that was recorded so far, without the point of the question.
 fn recorded(place: &Place) -> Value {
-    place.json(&["change", "recent", "--limit", "all"])["changes"].clone()
+    place.json(&["request", r#"{"do":"recent","most":1000}"#])["changes"].clone()
 }
 
 #[test]

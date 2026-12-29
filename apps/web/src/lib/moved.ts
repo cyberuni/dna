@@ -22,7 +22,7 @@ export const moved: Record<string, Record<string, string>> = {
 		'check-a-store': '../../commands/others/#check-a-store',
 		'update-dna': '../../commands/others/#update-dna',
 	},
-	'commands/others': { views: '../view/' },
+	'commands/others': { views: '../view/', 'what-changed': '../others/#what-was-done' },
 }
 
 /** Always the same. The addresses are in an attribute of its element, so no code is built from them. */

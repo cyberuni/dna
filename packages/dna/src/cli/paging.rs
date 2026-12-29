@@ -187,6 +187,8 @@ enum List {
     Parts,
     /// `datum`, in this view, or in none when that is empty.
     Datums { view: String },
+    /// `log`, of which the service gives the parts. It also goes on from a point.
+    Steps,
 }
 
 /// The page of a list that was asked for.
@@ -231,7 +233,7 @@ impl Page {
         let at = at.map(|at| at.to_string()).unwrap_or_default();
         let point = self.point.as_deref().unwrap_or_default();
         match &self.list {
-            List::Parts => format!("{point}_{at}_{next}"),
+            List::Parts | List::Steps => format!("{point}_{at}_{next}"),
             List::Datums { view } => {
                 let way = if self.is_reversed { OLDEST } else { NEWEST };
                 format!("{point}_{at}_{way}.{view}.{next}")
@@ -243,7 +245,8 @@ impl Page {
     /// when there are more, as of a point that the pages after it can be read by.
     pub fn ask(mut self, names: &Names<'_>, out: &Out<'_>, request: &mut Value, lists: &[&str]) -> Result<Value, Stop> {
         self.hold(&mut request["asked"]);
-        let mut answer = names.ask(request).map_err(|stop| match self.is_later {
+        let is_gone_on = self.is_later || matches!(self.list, List::Steps) && self.from.is_some();
+        let mut answer = names.ask(request).map_err(|stop| match is_gone_on {
             true => self.told(out, names, stop),
             false => stop,
         })?;
@@ -314,6 +317,11 @@ impl Paged {
         self.page_of(List::Datums { view }, names, out, &Value::Null)
     }
 
+    /// The page of `log`.
+    pub fn page_of_steps(&self, names: &Names<'_>, out: &Out<'_>) -> Result<Page, Stop> {
+        self.page_of(List::Steps, names, out, &Value::Null)
+    }
+
     fn page_of(&self, list: List, names: &Names<'_>, out: &Out<'_>, asked: &Value) -> Result<Page, Stop> {
         let mut page = Page {
             point: None,
@@ -337,7 +345,7 @@ impl Paged {
                 }
                 page.is_reversed = place.is_reversed();
                 page.from = Some(match (place, list) {
-                    (Place::Part { next, .. }, List::Parts) => next,
+                    (Place::Part { next, .. }, List::Parts | List::Steps) => next,
                     (Place::Datum { from, view, .. }, List::Datums { view: here }) if view == *here => from,
                     _ => return not_of_it(),
                 });
@@ -345,7 +353,9 @@ impl Paged {
             }
             // Any datum can be gone on from there, also one that the list does not have.
             (Cursor::None, List::Datums { .. }) => page.from = Some(names.datum(typed)?),
-            (Cursor::None, List::Parts) => return not_of_it(),
+            // Beyond that change, which nobody else has to have asked for.
+            (Cursor::None, List::Steps) if is_identity(typed) => page.from = Some(typed.clone()),
+            (Cursor::None, List::Parts | List::Steps) => return not_of_it(),
         }
         Ok(page)
     }

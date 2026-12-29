@@ -203,7 +203,7 @@ const TIMES: [&str; 6] = ["at", "excluded_at", "recorded_at", "removed_at", "sin
 
 /// The value of a part with this name. A time that DNA wrote is shown as the clock of the person has it, to the minute
 /// (commands#R577). A date that somebody gave says no more than that, and stays, and so does the value of a field.
-fn word_of(name: &str, value: &Value, fields: &[String]) -> String {
+pub fn word_of(name: &str, value: &Value, fields: &[String]) -> String {
     let is_time = TIMES.contains(&name) && !fields.iter().any(|field| field == name);
     let time = value.as_str().filter(|_| is_time).and_then(|text| {
         let time: Timestamp = text.parse().ok()?;

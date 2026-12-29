@@ -2,6 +2,8 @@
 
 use super::{
     gone::REMOVED,
+    log,
+    names::is_identity,
     paging::Texts,
     steps::{called, written, Steps, ERASURES, IDENTITY, ITEM, NAME, VIEW},
 };
@@ -99,6 +101,7 @@ pub fn show(action: &str, answer: Value, how: &How<'_>, shown: &mut Shown<'_>) {
         "get" => get(answer, how, shown),
         "derived" | "fresh" => derived(answer, how, shown),
         "newest" => newest(answer, shown, how),
+        "log" => steps_of(answer, how, shown),
         "changes" | "recent" => changes(action, answer, how, shown),
         "check" => whole(answer, &[("problems", "0 problems")], shown),
         "new-view" => {
@@ -144,7 +147,7 @@ pub fn show(action: &str, answer: Value, how: &How<'_>, shown: &mut Shown<'_>) {
         "copy" => {
             whole(answer, &[], shown);
             let copy = text(&answer["copy"]);
-            shown.steps.offer_in(&copy, &["change", "recent"]);
+            shown.steps.offer_in(&copy, &["log", "--all"]);
         }
         _ => whole(answer, &[], shown),
     }
@@ -333,7 +336,7 @@ fn about(answer: &Value, shown: &mut Shown<'_>) {
         ),
     }
     shown.steps.offer(&["view", "list"], None);
-    shown.steps.offer(&["change", "recent"], None);
+    shown.steps.offer(&["log", "--all"], None);
 }
 
 fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
@@ -894,7 +897,7 @@ fn alias(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         let text = text(&how.request["alias"]);
         match how.request["asked"]["view"].as_str() {
             Some(view) if has_word(&text) => shown.steps.search(&text, view, false),
-            _ => shown.steps.offer(&["change", "recent"], None),
+            _ => shown.steps.offer(&["log", "--all"], None),
         }
     }
     shown.list("datums", items, "0 datums have this alias");
@@ -1123,6 +1126,76 @@ fn derived(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     }
     if let Some(first) = first {
         shown.steps.offer(&["datum", "show", &first], view);
+    }
+}
+
+/// Steps in columns (commands#R1370).
+fn steps_of(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
+    let value = |one: &Value| how.texts.cut(log::said(answer, one));
+    let items: Vec<_> = each(answer, "steps")
+        .map(|one| {
+            row([
+                ("recorded_at", one["recorded_at"].clone()),
+                ("by", who(answer, &one["by"])),
+                ("did", one["did"].clone()),
+                ("about", who(answer, &one["about"])),
+                ("field", who(answer, &one["field"])),
+                ("value", value(&one["value"])),
+                ("was", value(&one["was"])),
+                ("point", one["point"].clone()),
+            ])
+        })
+        .collect();
+    let (request, view) = (how.request, how.request["asked"]["view"].as_str());
+    let is_all = view.is_none() || request["asked"]["all"] == true;
+    let mut none = "0 steps".to_owned();
+    if let Some(about) = request["about"].as_str() {
+        none.push_str(&format!(" about {}", (how.typed)(about)));
+    }
+    if let Some(since) = request["since"].as_str() {
+        none.push_str(&format!(" since {since}"));
+    }
+    let from = request["part"]["from"].as_str().filter(|from| is_identity(from));
+    if let Some(from) = from {
+        let way = if request["oldest_first"] == true {
+            "after"
+        } else {
+            "before"
+        };
+        none.push_str(&format!(" {way} {from}"));
+    }
+    match view.filter(|_| !is_all) {
+        Some(view) => none.push_str(&format!(" in {}", (how.typed)(view))),
+        None => none.push_str(" in this store"),
+    }
+    let none = nothing_of(&request["asked"], how.typed, none);
+    let first = each(answer, "steps").find_map(|one| one["about"].as_str());
+    shown.list("steps", filled(items, &["about", "field", "value", "was"]), &none);
+    if answer["more"] == true {
+        shown.put(
+            "more",
+            match answer["looked_at"].as_u64() {
+                Some(many) => json!(format!(
+                    "DNA looked at {many} changes and stopped, so there may be more"
+                )),
+                None => json!(true),
+            },
+        );
+        if let Some(next) = answer["next"].as_str() {
+            shown.steps.go_on("--cursor", next, view);
+        }
+    }
+    if answer["not_in_view"].as_u64().is_some_and(|many| many > 0) {
+        shown.put("not_in_view", answer["not_in_view"].clone());
+        shown.steps.widened(view);
+    }
+    if let Some(first) = first.filter(|_| shown.steps.is_empty()) {
+        let words = match request["about"].is_null() {
+            true => vec!["log", first],
+            false => vec!["datum", "show", first],
+        };
+        let all = if is_all { &["--all"][..] } else { &[] };
+        shown.steps.offer(&[words.as_slice(), all].concat(), view);
     }
 }
 

@@ -78,7 +78,7 @@ fn nothing_is_confirmed_that_another_program_would_not_know() {
             touches(&place, "a/x.dna");
             said.extend(place.say("a/x.dna", "three", 1).unwrap_or_default());
         }
-        match place.dna("a/x.dna", &["change", "list"]) {
+        match place.dna("a/x.dna", &["request", r#"{"do":"changes"}"#]) {
             Ok(held) => {
                 let held = held.to_string();
                 let lost: Vec<_> = said.iter().filter(|text| !held.contains(text.as_str())).collect();
@@ -107,7 +107,7 @@ fn a_log_is_not_judged_by_what_another_store_shares() {
     place.kill("a/x.dna");
     place.kill("b/x.dna");
     place.moves("b/x.dna", "a/x.dna", &["-shm"]);
-    let refused = place.dna("a/x.dna", &["change", "list"]).unwrap_err();
+    let refused = place.dna("a/x.dna", &["request", r#"{"do":"changes"}"#]).unwrap_err();
     assert_eq!(refused["cause"], "in-use", "{refused}");
     drop(other);
     place.holds("a/x.dna", &said);
@@ -133,7 +133,7 @@ fn a_log_that_was_written_over_goes_into_no_store() {
             let _ = place.dna(store, &["service", "stop"]);
         }
         ends(service);
-        match place.dna(store, &["change", "list"]) {
+        match place.dna(store, &["request", r#"{"do":"changes"}"#]) {
             Ok(held) => {
                 let held = held.to_string();
                 assert!(!held.contains("other"), "it holds what is of another store");
@@ -155,11 +155,11 @@ fn questions_show_nothing_of_a_log_that_was_written_over() {
     let (place, _) = Place::new();
     place.dna("b/x.dna", &["view", "add", "home", "--by", "Ada"]).unwrap();
     place.say("b/x.dna", "other", 12).unwrap();
-    place.dna("a/x.dna", &["change", "list"]).unwrap();
+    place.dna("a/x.dna", &["request", r#"{"do":"changes"}"#]).unwrap();
     place.copies("b/x.dna", "a/x.dna", &["-wal"]);
     let since = Instant::now();
     while since.elapsed() < Duration::from_secs(8) {
-        match place.dna("a/x.dna", &["change", "list"]) {
+        match place.dna("a/x.dna", &["request", r#"{"do":"changes"}"#]) {
             Ok(held) => assert!(!held.to_string().contains("other"), "{:?}: {held}", since.elapsed()),
             Err(refused) => {
                 let causes = ["leftovers", "in-use", "result-not-known"];
@@ -201,7 +201,7 @@ fn a_copy_that_was_refused_holds_nobody_up() {
     }
     for _ in 0..3 {
         let asked = Instant::now();
-        place.dna("a/x.dna", &["change", "list"]).unwrap();
+        place.dna("a/x.dna", &["request", r#"{"do":"changes"}"#]).unwrap();
         assert!(asked.elapsed() < Duration::from_secs(2), "{:?}", asked.elapsed());
     }
     let asked = Instant::now();
@@ -236,7 +236,7 @@ fn what_is_left_of_a_copy_holds_nobody_up() {
     let written = || fs::write(&part, "a part").unwrap();
     let is_left = || part.exists();
     let naming = |store| {
-        let held = place.dna(store, &["change", "list"]).unwrap();
+        let held = place.dna(store, &["request", r#"{"do":"changes"}"#]).unwrap();
         // What withdraws the record is something more that names it.
         held.to_string().matches(&format!("/{record}\"]")).count()
     };
@@ -245,7 +245,7 @@ fn what_is_left_of_a_copy_holds_nobody_up() {
     let first = naming("a/x.dna");
     for _ in 0..3 {
         let asked = Instant::now();
-        place.dna("a/x.dna", &["change", "list"]).unwrap();
+        place.dna("a/x.dna", &["request", r#"{"do":"changes"}"#]).unwrap();
         assert!(asked.elapsed() < Duration::from_secs(3), "{:?}", asked.elapsed());
     }
     assert!(is_left());
@@ -259,7 +259,7 @@ fn what_is_left_of_a_copy_holds_nobody_up() {
     assert!(naming("a/x.dna") > before);
     place.holds("a/x.dna", &said);
     written();
-    place.dna("b/x.dna", &["change", "list"]).unwrap();
+    place.dna("b/x.dna", &["request", r#"{"do":"changes"}"#]).unwrap();
     assert!(!is_left());
 }
 

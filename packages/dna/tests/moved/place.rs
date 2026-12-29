@@ -125,7 +125,7 @@ impl Place {
         self.stop();
         for _ in 0..2 {
             let held = self
-                .dna(store, &["change", "list"])
+                .dna(store, &["request", r#"{"do":"changes"}"#])
                 .unwrap_or_else(|why| panic!("{store}: {why}"));
             let held = held.to_string();
             let lost: Vec<_> = said.iter().filter(|text| !held.contains(text.as_str())).collect();

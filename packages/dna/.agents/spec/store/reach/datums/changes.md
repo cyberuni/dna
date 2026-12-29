@@ -441,3 +441,5 @@ What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier
 Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J253: one table for all that is different then, with a word for each kind. Updated: text.
 
 Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J257: a line for how many are in doubt or stale afterwards. Updated: text.
+
+The build of step 9, 2026-12-28 (C1, C2): the coordinating agent decided that a line `more` says that there is more to remove, which no line did. The example has no quotes that DNA does not write. Updated: text, example.

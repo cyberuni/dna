@@ -716,6 +716,8 @@ Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions
 
 Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J254: it was not said whose thing keeps its aliases and its name. Updated: text.
 
+The build of step 9, 2026-12-28 (C5): the coordinating agent decided that a removal or a correction by somebody else does not build on a thing. By the keys of a removal, what Ben had removed would have stayed. Updated: text.
+
 ## R1341
 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D281): the owner agreed to the command (Q120). Added.

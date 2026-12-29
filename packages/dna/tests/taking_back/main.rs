@@ -476,3 +476,25 @@ fn an_older_dna_does_not_open_a_store_that_has_it() {
     let form = dna::sqlite::form_of(&path).unwrap().unwrap();
     assert!(form >= 9, "{form}");
 }
+
+/// Who only removes what was said of a thing does not build on it. Who corrects it says something of the thing.
+#[test]
+fn a_removal_by_somebody_else_keeps_nothing_and_a_correction_what_it_names() {
+    both(|mut w| {
+        let milk = w.thing(w.bot, "Milk");
+        let red = w.fact(w.bot, milk, v::TEXT, "red");
+        w.remove(w.ben, red);
+        assert_eq!(
+            (&w.taking_back(w.bot).names[..], stays(&w.taking_back(w.bot))),
+            (&[milk][..], vec![]),
+            "R1340"
+        );
+    });
+    both(|mut w| {
+        let milk = w.thing(w.bot, "Milk");
+        let red = w.fact(w.bot, milk, v::TEXT, "red");
+        w.edit(w.ben, red, "white", RecordedWrongly);
+        let taking = w.taking_back(w.bot);
+        assert_eq!((&taking.names[..], stays(&taking)), (&[][..], vec![milk]), "R1340");
+    });
+}

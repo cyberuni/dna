@@ -26,7 +26,7 @@ pub use about_views::{Including, KindInView};
 pub use before::{Before, Inclusion};
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use fields::Used;
-pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
+pub use holding::{Lead, Listing, Old, Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
 pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};

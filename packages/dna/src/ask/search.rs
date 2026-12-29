@@ -6,7 +6,7 @@
 use super::{
     newest::{is_a_part, is_for_itself},
     words::caseless,
-    Made, Network, Proposed, Reader, Refusal, Words,
+    Made, Network, Old, Proposed, Reader, Refusal, Words,
 };
 use crate::datum::{vocabulary as v, Content, Datum, Id};
 use std::{
@@ -751,8 +751,13 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             return Ok(vec![]);
         }
         let mut told = vec![];
-        // Of a text that is not seen only the alias is told, so nothing but its words fits.
-        if matches!(part, Part::Word(..) | Part::Alias(_)) || matches!(part, Part::Kept(_)) && self.is_shown(id)? {
+        // Of a text that does not stand as itself only the alias is told, so nothing but its words fits.
+        let old = if work.history { Old::All } else { Old::Not };
+        let stands = || -> Result<bool, Refusal> {
+            let told = self.told(id, old, work.scope, || Ok(false))?;
+            Ok(told.is_some())
+        };
+        if matches!(part, Part::Word(..) | Part::Alias(_)) || matches!(part, Part::Kept(_)) && stands()? {
             self.tells_as_alias(&datum, &mut told)?;
         }
         if !matches!(part, Part::Alias(_)) && self.is_given(id)? {
@@ -858,7 +863,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     /// Whether it holds at the time that is asked about. When that is a time of a story, what belongs to no scope holds
     /// there as it does in the end.
-    fn holds_then(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+    pub(super) fn holds_then(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         match self.holds_in_time(id, scope) {
             Err(Refusal::NotOnTimeline { .. }) if scope.is_none() => {
                 Ok(!self.is_removed(id, None, i64::MAX)? && self.followers(id, None, i64::MAX, 1)?.is_empty())

@@ -884,6 +884,238 @@ impl Quoted {
     }
 }
 
+/// One case of the table below.
+#[derive(Clone, Copy, Debug)]
+struct Case {
+    is_fact: bool,
+    is_seen: bool,
+    /// What became of the text: nothing, it was corrected, or it was removed.
+    became: Option<&'static str>,
+    /// Whether that was recorded where the text was.
+    became_there: bool,
+    by_named: bool,
+    /// Whether one whom the question names connected it as an alias. `None` when nobody did.
+    connected_by_named: Option<bool>,
+    is_of_story: bool,
+    /// The question names one person, takes in what no longer holds, or asks for a story.
+    names_one: bool,
+    old_too: bool,
+    asks_story: bool,
+}
+
+impl Case {
+    fn all() -> Vec<Case> {
+        let mut all = vec![];
+        for at in 0..256 {
+            let bit = |place: usize| at >> place & 1 == 1;
+            for (became, became_there) in [
+                (None, true),
+                (Some("replaces"), true),
+                (Some("replaces"), false),
+                (Some("removes"), true),
+                (Some("removes"), false),
+            ] {
+                for connected_by_named in [None, Some(true), Some(false)] {
+                    all.push(Case {
+                        is_fact: bit(0),
+                        is_seen: bit(1),
+                        became,
+                        became_there,
+                        by_named: bit(2),
+                        connected_by_named,
+                        is_of_story: bit(3),
+                        names_one: bit(4),
+                        old_too: bit(5),
+                        asks_story: bit(6),
+                    });
+                }
+            }
+        }
+        // The last bit is not used, so that each case is there twice.
+        all.truncate(all.len() / 2);
+        all
+    }
+
+    /// What does not depend on the question. One store is made for each of these.
+    fn world(&self) -> String {
+        let one = (self.is_fact, self.is_seen, self.became, self.became_there);
+        format!(
+            "{one:?} {:?}",
+            (self.by_named, self.connected_by_named, self.is_of_story)
+        )
+    }
+
+    /// The rule of R1390, as it is written.
+    fn stands(&self) -> bool {
+        // What was corrected or removed in `talk` is in it for a question about the past (store#R1202).
+        let is_seen = self.is_seen || self.old_too && self.became.is_some() && !self.became_there;
+        is_seen
+            && (self.became.is_none() || self.old_too)
+            && self.is_of_story == self.asks_story
+            && (!self.names_one || self.by_named)
+    }
+
+    fn is_told_as_alias(&self) -> bool {
+        self.connected_by_named
+            .is_some_and(|by_named| !self.names_one || by_named)
+    }
+}
+
+/// A store in which `talk` has a text as a case has it, with the text, what became of it, the connection, and the story.
+fn world_of(case: Case) -> (Quoted, String, Option<String>, Option<String>, String) {
+    let mut quoted = Quoted::new();
+    let (me, sam) = (quoted.me.clone(), quoted.sam.clone());
+    let (own, other) = if case.is_seen {
+        ("talk", "quotes")
+    } else {
+        ("quotes", "talk")
+    };
+    let story = quoted.here(json!([{ "content": "a story" }])).remove(0);
+    let about = quoted.capture(&sam, own, json!([{ "content": "Ann" }]), None).remove(0);
+    let mut connects = json!({});
+    if case.is_fact {
+        connects = json!({ "subject": about, "field": quoted.things[2] });
+    }
+    if case.is_of_story {
+        connects["claimed_in"] = story.as_str().into();
+    }
+    let by = if case.by_named { &me } else { &sam };
+    let text = json!([{ "content": "zeta", "connects": connects }]);
+    let text = quoted.capture(by, own, text, None).remove(0);
+    let name = json!([{ "content": "a hidden name", "connects": { "subject": text, "field": "dna:name" } }]);
+    quoted.capture(&sam, "quotes", name, None);
+    let became = case.became.map(|role| {
+        let mut one = json!({ "connects": { role: text } });
+        if role == "replaces" {
+            one["content"] = "omega".into();
+            for (role, to) in connects.as_object().unwrap() {
+                one["connects"][role] = to.clone();
+            }
+        }
+        let view = if case.became_there { own } else { other };
+        quoted.capture(&sam, view, json!([one]), None).remove(0)
+    });
+    let connection = case.connected_by_named.map(|by_named| {
+        let by = if by_named { &me } else { &sam };
+        let alias = json!([{ "connects": { "alias": text, "of": quoted.things[0] } }]);
+        quoted.capture(by, "talk", alias, None).remove(0)
+    });
+    (quoted, text, became, connection, story)
+}
+
+/// ask#R1390, over every case that the rule speaks of: `words` and `search` tell a text as itself where it stands, else only
+/// as an alias where it is one, and else not at all.
+#[test]
+fn a_text_is_told_as_itself_where_it_stands_and_else_only_as_an_alias() {
+    let mut worlds = std::collections::HashMap::new();
+    let mut seen = [0; 3];
+    for case in Case::all() {
+        let world = worlds.entry(case.world()).or_insert_with(|| world_of(case));
+        let (quoted, id, became, connection, story) = world;
+        let homer = quoted.things[0].clone();
+        let mut asked = json!({ "scopes": [if case.asks_story { json!(story) } else { Value::Null }] });
+        if case.names_one {
+            asked["only"] = json!([quoted.me]);
+        }
+        let (stands, is_alias) = (case.stands(), case.is_told_as_alias());
+        seen[if stands { 0 } else { 1 + usize::from(is_alias) }] += 1;
+
+        let words = json!({ "do": "words", "words": "zeta", "corrected_too": case.old_too, "asked": asked });
+        let told = quoted.asked(&words);
+        let datums = told["answers"][0]["datums"].as_array().unwrap();
+        assert_eq!(datums.len(), usize::from(stands || is_alias), "{case:?} {told}");
+        let leads: Vec<&Value> = datums
+            .iter()
+            .filter_map(|one| one["leads_to"].as_array())
+            .flatten()
+            .filter(|lead| lead["datum"] == homer)
+            .collect();
+        assert_eq!(leads.len(), usize::from(is_alias), "{case:?} {told}");
+        assert!(leads.iter().all(|lead| lead["listed"] == true), "{case:?} {told}");
+        if stands {
+            let one = &datums[0];
+            assert!(
+                one["recording"]["by"].is_string() && one.get("only_as_alias").is_none(),
+                "{case:?} {told}"
+            );
+            assert_eq!(one["corrected"], case.became == Some("replaces"), "{case:?} {told}");
+            assert_eq!(
+                one["removed_by"].is_array(),
+                case.became == Some("removes"),
+                "{case:?} {told}"
+            );
+            assert_eq!(
+                one["connects"] == json!({}),
+                !case.is_fact && !case.is_of_story,
+                "{case:?}"
+            );
+        } else if is_alias {
+            let as_alias = json!({
+                "id": id, "content": "zeta", "connects": {}, "recording": null, "only_as_alias": true,
+                "connections": [connection],
+                "leads_to": [{ "datum": homer, "aliases": ["zeta"], "listed": true }],
+            });
+            assert_eq!(datums[0], as_alias, "{case:?}");
+            let mut names = json!({ &*id: "zeta", &homer: "Homer" });
+            if case.asks_story {
+                names[&*story] = "a story".into();
+            }
+            assert_eq!(told["names"], names, "{case:?}");
+            assert!(
+                told.get("removed").is_none_or(|removed| removed.get(&*id).is_none()),
+                "{case:?} {told}"
+            );
+            assert!(
+                became
+                    .as_ref()
+                    .is_none_or(|by| !told.to_string().contains(&format!("\"{by}\""))),
+                "{case:?}"
+            );
+        }
+
+        let search = json!({ "do": "search", "words": "zeta", "history_too": case.old_too, "asked": asked });
+        let told = quoted.asked(&search);
+        let found = told["answers"][0]["datums"].as_array().unwrap();
+        let fits: Vec<(&Value, &Value)> = found
+            .iter()
+            .flat_map(|thing| thing["fits"].as_array().unwrap().iter().map(move |fit| (thing, fit)))
+            .filter(|(_, fit)| fit["id"] == *id)
+            .collect();
+        let by_alias: Vec<_> = fits.iter().filter(|(_, fit)| fit.get("alias").is_some()).collect();
+        assert_eq!(by_alias.len(), usize::from(is_alias), "{case:?} {told}");
+        for (thing, fit) in by_alias {
+            assert_eq!(
+                (&thing["id"], &fit["alias"]),
+                (&json!(homer), &json!(connection)),
+                "{case:?}"
+            );
+            assert_eq!(fit.get("only_as_alias").is_some(), !stands, "{case:?} {told}");
+            let mut nothing_else = (*fit).clone();
+            let told = nothing_else.as_object_mut().unwrap();
+            for part in ["id", "content", "holds", "alias", "alias_recording", "only_as_alias"] {
+                told.remove(part);
+            }
+            let is_none = nothing_else == json!({ "connects": {}, "recording": null });
+            assert_eq!(is_none, !stands, "{case:?} {nothing_else}");
+        }
+        // The text of a thing counts in a story too, when it belongs to none (R1064).
+        let itself = Case {
+            asks_story: false,
+            ..case
+        };
+        let counts = stands || !case.is_fact && !case.is_of_story && itself.stands();
+        assert_eq!(
+            fits.iter().any(|(_, fit)| fit.get("alias").is_none()),
+            counts,
+            "{case:?} {told}"
+        );
+    }
+    assert!(
+        seen.iter().all(|times| *times > 50),
+        "each of the three is there: {seen:?}"
+    );
+}
+
 /// How many histories the random test looks at.
 fn histories() -> u32 {
     std::env::var("HISTORIES").map_or(40, |all| all.parse().unwrap())
@@ -925,8 +1157,8 @@ fn an_unseen_text_is_told_only_as_an_alias() {
     let connection = quoted.connections[0].clone();
     let told = quoted.asked(&json!({ "do": "words", "words": "zeta" }));
     let as_alias = json!({
-        "id": fact, "content": "zeta fact0", "connects": {}, "recording": null, "not_in_view": true,
-        "corrected": false, "corrected_by": [], "connections": [connection],
+        "id": fact, "content": "zeta fact0", "connects": {}, "recording": null, "only_as_alias": true,
+        "connections": [connection],
         "leads_to": [{ "datum": homer, "aliases": ["zeta fact0"], "listed": true }],
     });
     assert_eq!(told["answers"][0]["datums"], json!([as_alias]), "R1005");
@@ -934,7 +1166,7 @@ fn an_unseen_text_is_told_only_as_an_alias() {
     let by = quoted.got(&connection)["recording"].clone();
     let found = quoted.asked(&json!({ "do": "search", "words": "zeta" }));
     let fit = json!({
-        "id": fact, "content": "zeta fact0", "connects": {}, "recording": null, "not_in_view": true, "holds": true,
+        "id": fact, "content": "zeta fact0", "connects": {}, "recording": null, "only_as_alias": true, "holds": true,
         "alias": connection, "alias_recording": by,
     });
     assert_eq!(found["answers"][0]["datums"][0]["fits"], json!([fit]), "R1066");
@@ -965,7 +1197,7 @@ fn a_text_that_the_view_took_out_is_still_told_as_an_alias() {
     };
     let before = quoted.asked(&words);
     assert_eq!(of(&before).len(), 2);
-    assert!(before["answers"][0]["datums"][0].get("not_in_view").is_none());
+    assert!(before["answers"][0]["datums"][0].get("only_as_alias").is_none());
     let (talk, me) = (quoted.talk.clone(), quoted.me.clone());
     quoted
         .both
@@ -974,14 +1206,14 @@ fn a_text_that_the_view_took_out_is_still_told_as_an_alias() {
     assert_eq!(of(&told), [&*homer], "R1198");
     let one = &told["answers"][0]["datums"][0];
     assert_eq!(
-        (&one["not_in_view"], &one["recording"]),
+        (&one["only_as_alias"], &one["recording"]),
         (&json!(true), &Value::Null),
         "R1198"
     );
     let found = quoted.asked(&search);
     let things = found["answers"][0]["datums"].as_array().unwrap();
     assert_eq!((things.len(), &things[0]["id"]), (1, &json!(homer)), "R1198");
-    assert_eq!(things[0]["fits"][0]["not_in_view"], true, "R1198");
+    assert_eq!(things[0]["fits"][0]["only_as_alias"], true, "R1198");
 }
 
 /// store#R31: only a thing that has no name is found by its own words, whatever view made these an alias of something.

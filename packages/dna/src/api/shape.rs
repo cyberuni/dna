@@ -2,7 +2,7 @@
 
 use super::{names::Names, Failure};
 use crate::{
-    ask::{fields::by_recording, moment, FieldState, Found, Member, Network, Other, Reader, Reading},
+    ask::{fields::by_recording, moment, FieldState, Found, Member, Network, Old, Other, Reader, Reading},
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
     derive::{self, Cause, Gone, Judge, Reason, Report, State, Why},
     follow::{Change, Kind},
@@ -57,11 +57,11 @@ pub fn datum(names: &Names<'_>, datum: &Datum) -> Value {
     shown
 }
 
-/// A text that is told only as an alias, because the view does not see it (ask#R1005).
+/// A text that is told only as an alias, because it does not stand as itself (ask#R1390).
 pub fn only_as_alias(names: &Names<'_>, text: &Datum) -> Value {
     json!({
         "id": names.text(text.id), "content": content(text.content()), "connects": {}, "recording": null,
-        "not_in_view": true,
+        "only_as_alias": true,
     })
 }
 
@@ -250,6 +250,7 @@ pub fn found<N: Network + ?Sized>(
     reader: &Reader<'_, N>,
     found: &Found,
     scope: Option<Id>,
+    old: Old,
     judge: Option<&RefCell<Judge<'_, N>>>,
 ) -> Result<Value, Failure> {
     let captured = |id: Id| -> Result<Value, Failure> {
@@ -281,8 +282,9 @@ pub fn found<N: Network + ?Sized>(
     }
     let mut fits = vec![];
     for fit in &found.fits {
-        let is_seen = fit.alias.is_none() || reader.is_shown(fit.datum)?;
-        let mut shown = match is_seen {
+        let told = reader.told(fit.datum, old, scope, || Ok(false))?;
+        let stands = fit.alias.is_none() || told.is_some();
+        let mut shown = match stands {
             true => captured(fit.datum)?,
             false => {
                 let text = reader.network().find(fit.datum)?;
@@ -302,7 +304,7 @@ pub fn found<N: Network + ?Sized>(
         }
         if !fit.holds {
             became(&mut shown, fit.alias.unwrap_or(fit.datum), scope)?;
-        } else if let Some(judge) = judge.filter(|_| is_seen) {
+        } else if let Some(judge) = judge.filter(|_| stands) {
             if derive::is_kept(reader, fit.datum)? {
                 let report = judge.borrow_mut().report_on_found(fit.datum)?;
                 (shown["state"], shown["because"]) = judged(names, &report);

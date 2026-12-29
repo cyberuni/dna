@@ -19,9 +19,9 @@ pub use request::Request;
 
 use crate::{
     ask::{
-        moment, newest, person, Aliased, Condition, FoundIn, Is, Listing, Made, Match, Member, Network, Only, Others,
-        Place, Reader, Reading, Refusal, Said, Search, Settings, Toward, Way, Which, Words, WorldTime, MOST_SCOPES,
-        TAKEN_OVER,
+        moment, newest, person, Aliased, Condition, FoundIn, Is, Listing, Made, Match, Member, Network, Old, Only,
+        Others, Place, Reader, Reading, Refusal, Said, Search, Settings, Toward, Way, Which, Words, WorldTime,
+        MOST_SCOPES, TAKEN_OVER,
     },
     capture::{
         is_removed_view, views, views_there, Capture, Edit, Edited, Meaning, NewDatum, Question, Ref, RemoveRefusal,
@@ -1116,29 +1116,23 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 let mut shown = vec![];
                 for one in &found.matches {
                     let datum = store.find(one.datum)?.ok_or_else(|| Failure::not_held(one.datum))?;
-                    let is_seen = !one.only_as_alias || reader.is_shown(one.datum)?;
-                    let mut datum = match is_seen {
-                        true => shape::datum(&names, &datum),
-                        false => shape::only_as_alias(&names, &datum),
+                    let connections = reader.connections_of(one.datum, *corrected_too)?;
+                    let mut datum = match one.only_as_alias {
+                        true => shape::only_as_alias(&names, &datum),
+                        false => shape::datum(&names, &datum),
                     };
-                    datum["corrected"] = one.corrected.into();
-                    let corrected_by = match one.only_as_alias {
-                        true => vec![],
-                        false => reader.corrected_by(one.datum)?,
-                    };
-                    datum["corrected_by"] = names.texts(&corrected_by).into();
-                    if !is_seen {
-                        let connections = reader.connections_of(one.datum, *corrected_too)?;
+                    if one.only_as_alias {
                         datum["connections"] = names.texts(&connections).into();
+                    } else {
+                        datum["corrected"] = one.corrected.into();
+                        datum["corrected_by"] = names.texts(&reader.corrected_by(one.datum)?).into();
+                        let by = store.recording(one.datum)?;
+                        datum["recording"] = by.map(|by| shape::recording(&names, &by)).into();
                     }
                     if one.removed {
                         datum["removed_by"] = names.texts(&reader.what_removed(one.datum, *scope)?).into();
                     }
-                    if is_seen {
-                        let by = store.recording(one.datum)?;
-                        datum["recording"] = by.map(|by| shape::recording(&names, &by)).into();
-                    }
-                    if !one.corrected && !one.removed {
+                    if !one.corrected && !one.removed || !connections.is_empty() {
                         if let Some(leads) = reader.leads(&words, one.datum, *scope, &mut listing)? {
                             datum["leads_to"] = leads
                                 .iter()
@@ -1376,8 +1370,9 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 _ => vec![].into_iter(),
             };
             drop(search);
+            let old = if *history_too { Old::All } else { Old::Not };
             let listed = |all: &FoundIn| -> Result<Value, Failure> {
-                let of = |one| shape::found(&names, &reader, one, all.scope, judge.as_deref());
+                let of = |one| shape::found(&names, &reader, one, all.scope, old, judge.as_deref());
                 let datums = all.found.iter().map(of).collect::<Result<Vec<_>, _>>()?;
                 Ok(json!({ "count": all.count, "counted_all": all.counted_all, "datums": datums }))
             };

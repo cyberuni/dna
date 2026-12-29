@@ -3,7 +3,7 @@
 
 use super::{as_if::AsIf, person::Entries, Asked};
 use crate::{
-    ask::{inside::Keys, newest::is_a_part, Network, Reader, Refusal, Settings},
+    ask::{inside::Keys, newest::is_a_part_as, Network, Reader, Refusal, Settings},
     capture::{lasting_among, views},
     datum::{vocabulary as v, Datum, Id},
 };
@@ -400,7 +400,7 @@ impl<'n, N: Network + ?Sized> Settling<'_, 'n, N> {
     /// Whether it stays only as the text of an alias or as a date, and was recorded for that.
     fn is_only_a_part(&self, stay: &Stay) -> Result<bool, Refusal> {
         let is_part = matches!(stay.why, Why::Named { role, .. } if PARTS.contains(&role));
-        Ok(is_part && is_a_part(self.network, stay.datum)?)
+        Ok(is_part && is_a_part_as(self.network, stay.datum, &PARTS)?)
     }
 
     /// The text of an alias and a date are there only for what names them, so they go when some of that does.
@@ -421,7 +421,7 @@ impl<'n, N: Network + ?Sized> Settling<'_, 'n, N> {
 /// Whether a thing was recorded as a part of something, and is named only as the text of an alias or as a date.
 pub(super) fn only_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
     let roles = network.roles(id)?;
-    Ok(!roles.is_empty() && roles.iter().all(|role| PARTS.contains(role)) && is_a_part(network, id)?)
+    Ok(!roles.is_empty() && roles.iter().all(|role| PARTS.contains(role)) && is_a_part_as(network, id, &PARTS)?)
 }
 
 /// In these roles a datum is only the text or the date that another one is about.

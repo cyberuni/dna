@@ -442,6 +442,14 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             && !self.held(alias)?.is_erased())
     }
 
+    /// The same at a time of a story too, on which an alias is not placed.
+    pub(super) fn leads_somewhere_then(&self, alias: Id) -> Result<bool, Refusal> {
+        Ok(self.is_shown(alias)?
+            && self.stands(alias)?
+            && self.holds_then(alias, None)?
+            && !self.held(alias)?.is_erased())
+    }
+
     fn aliases_with(&self, alias: &str, any_case: bool) -> Result<Vec<Id>, Refusal> {
         match any_case {
             true => self.network.aliases_in_any_case(alias),

@@ -377,7 +377,7 @@ struct Plain<'r, 'n, N: Network + ?Sized> {
 }
 
 /// What a part reads of a datum: that it is an alias of something, what it says itself, or both. A part for kept answers reads
-/// an alias only where its text is seen.
+/// an alias only where its text stands as itself.
 #[derive(Clone, Copy, PartialEq)]
 enum Read {
     Alias,
@@ -542,6 +542,17 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         self.reader.is_corrected(id).unwrap() || !self.reader.what_removed(id, None).unwrap().is_empty()
     }
 
+    /// Whether a text is told as itself in a scope, and not only as an alias (R1390).
+    fn stands_as_itself(&self, datum: &Datum, scope: Option<Id>) -> bool {
+        let scopes = self.reader.scopes_of(datum.id).unwrap();
+        let is_about = scope.map_or(scopes.is_empty(), |scope| scopes.contains(&scope))
+            || (datum.is_correction() || datum.is_removal()) && !datum.is_fact();
+        let is_gone = || self.reader.is_gone_along(datum.id, &[]).unwrap();
+        self.reader.is_given(datum.id).unwrap()
+            && is_about
+            && (self.asked.history_too || self.stands(datum.id, scope) && !is_gone())
+    }
+
     /// What a datum tells of by what it says itself, when it counts in a scope.
     fn says_itself(&self, datum: &Datum, scope: Option<Id>) -> Vec<(Id, bool, bool)> {
         let id = datum.id;
@@ -576,7 +587,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
                 continue;
             }
             let mut told = vec![];
-            if read != Read::Itself && (read != Read::Kept || self.reader.is_shown(id).unwrap()) {
+            if read != Read::Itself && (read != Read::Kept || self.stands_as_itself(datum, scope)) {
                 told = self.is_alias_of(datum);
             }
             if read != Read::Alias && self.reader.is_given(id).unwrap() {
@@ -1012,14 +1023,13 @@ fn compare_aliases(
                 true => is_away(id),
                 false => reader.is_gone_along(id, &[]).unwrap(),
             };
-        // Nothing is said of what became of a text that is given only as an alias.
         let counts = reader.stands(id).unwrap() && is_about(&datum) && reader.holds_in_time(id, None).unwrap();
-        if is_given && (is_gone || !counts)
-            || !is_given && (leads.is_empty() || datum.is_gone() || reader.is_shown(id).unwrap() && !is_about(&datum))
-        {
+        // R1390: where it does not stand as itself, only the alias is told.
+        let stands = is_given && !is_gone && counts;
+        if !stands && (leads.is_empty() || datum.is_gone()) {
             continue;
         }
-        if is_given && (!is_only_an_alias || is_spoken_of) {
+        if stands && (!is_only_an_alias || is_spoken_of) {
             let subjects: Vec<Id> = datum.all(v::SUBJECT).collect();
             let is_name = datum.connects(Some(v::FIELD), v::NAME) && subjects.len() == 1;
             leads.insert(if is_name { subjects[0] } else { id });

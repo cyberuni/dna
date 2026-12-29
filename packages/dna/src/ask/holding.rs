@@ -26,8 +26,28 @@ pub struct Said {
     pub corrected: bool,
     /// Something removed it (R1032). Only a question for what was corrected too gives such a datum.
     pub removed: bool,
-    /// It is given only for what it is an alias of. What became of the text itself is not regarded.
+    /// The text does not stand as itself, so only the alias is told (R1390).
     pub only_as_alias: bool,
+}
+
+/// What a question takes for standing that no longer holds (R1390).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Old {
+    /// Nothing.
+    Not,
+    /// What was corrected or removed (R261).
+    Corrected,
+    /// Also what ended, and what starts later (R1067).
+    All,
+}
+
+impl Old {
+    pub fn of(corrected_too: bool) -> Old {
+        match corrected_too {
+            true => Old::Corrected,
+            false => Old::Not,
+        }
+    }
 }
 
 /// A datum that a match leads to (R1005).
@@ -126,7 +146,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             let proposed = self.network.holding(words, taken, way, at_once)?;
             let is_end = proposed.len() < at_once;
             taken = proposed.last().map(|one| one.datum).or(taken);
-            // Which of the next ones are aliases, once that is asked of one that is not seen itself.
+            // Which of the next ones are aliases, once that is asked of one that does not stand as itself.
             let mut aliases = (0, HashSet::new());
             for (at, Proposed { datum: id, certain }) in proposed.iter().copied().enumerate() {
                 if id > self.cut {
@@ -141,18 +161,13 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                 if holds {
                     // Whatever follows a part that is full only shows that there is more.
                     let is_full = part.matches.len() == most;
-                    let said = if self.is_given(id)? {
-                        self.says_as_given(id, corrected_too, scope)?
-                    } else {
+                    let said = self.told(id, Old::of(corrected_too), scope, || {
                         if at >= aliases.0 {
                             let next = &proposed[at..proposed.len().min(at + AT_ONCE)];
                             aliases = (at + next.len(), self.network.aliases_among(next)?);
                         }
-                        match aliases.1.contains(&id) {
-                            true => self.says_as_alias(id, corrected_too, scope)?,
-                            false => None,
-                        }
-                    };
+                        Ok(aliases.1.contains(&id))
+                    })?;
                     match said.map(|said| wanted(said).map(|is| is.then_some(said))).transpose()? {
                         Some(Some(_)) if is_full => {
                             part.next = last;
@@ -179,7 +194,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         }
     }
 
-    /// The datums that a match that is not corrected leads to, so that a datum is listed once however many of its
+    /// The datums that a match leads to, so that a datum is listed once however many of its
     /// aliases and names hold the words (R1005). Datums that are merged are one. `None` when the match stands for
     /// itself and nothing is to be added.
     pub fn leads(
@@ -235,11 +250,13 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
     fn leads_by_itself(&self, id: Id, scope: Option<Id>) -> Result<Option<Id>, Refusal> {
         let held = self.held(id)?;
         let is_alias = self.has_role(id, v::ALIAS)?;
-        if is_alias
-            && (!self.is_given(id)?
-                || is_only_an_alias(self.network, &held)? && !self.is_spoken_of(id, scope, false)?)
-        {
-            return Ok(None);
+        if is_alias {
+            let stands = self.as_itself(id, Old::Not, scope)?.is_some();
+            if !stands && !self.connections_of(id, false)?.is_empty()
+                || is_only_an_alias(self.network, &held)? && !self.is_spoken_of(id, scope, false)?
+            {
+                return Ok(None);
+            }
         }
         let mut subjects = held.all(v::SUBJECT);
         Ok(match (subjects.next(), subjects.next()) {
@@ -256,7 +273,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             return Ok(found);
         }
         for connection in self.attached(id, v::ALIAS)? {
-            if !self.is_wanted(connection)? || !self.leads_somewhere(connection)? {
+            if !self.is_wanted(connection)? || !self.leads_somewhere_then(connection)? {
                 continue;
             }
             for of in self.held(connection)?.all(v::OF) {
@@ -355,23 +372,24 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         if corrected_too {
             self.for_history();
         }
-        match self.is_given(id)? {
-            true => self.says_as_given(id, corrected_too, scope),
-            false => self.says_as_alias(id, corrected_too, scope),
-        }
+        self.told(id, Old::of(corrected_too), scope, || Ok(true))
     }
 
-    /// The same of one that the question does not give for itself. Nothing says what became of it.
-    fn says_as_alias(&self, id: Id, corrected_too: bool, scope: Option<Id>) -> Result<Option<Said>, Refusal> {
-        // The view does not say in which story a text is that it does not show.
-        let is_there = match self.is_shown(id)? {
-            true => self.is_about(id, scope)?,
-            false => scope.is_none(),
-        };
-        if !is_there || self.held(id)?.is_gone() || self.connections_of(id, corrected_too)?.is_empty() {
-            return Ok(None);
+    /// How a text is told (R1390): as itself where it stands, and else only as an alias, where it is one. The search and the
+    /// question for words both ask this. `can_be_alias` is asked first, when it does not stand.
+    pub fn told(
+        &self,
+        id: Id,
+        old: Old,
+        scope: Option<Id>,
+        can_be_alias: impl FnOnce() -> Result<bool, Refusal>,
+    ) -> Result<Option<Said>, Refusal> {
+        if let Some(said) = self.as_itself(id, old, scope)? {
+            return Ok(Some(said));
         }
-        Ok(Some(Said {
+        let is_alias =
+            can_be_alias()? && !self.held(id)?.is_gone() && !self.connections_of(id, old != Old::Not)?.is_empty();
+        Ok(is_alias.then_some(Said {
             datum: id,
             corrected: false,
             removed: false,
@@ -379,18 +397,21 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         }))
     }
 
-    /// The same of one that the question gives.
-    fn says_as_given(&self, id: Id, corrected_too: bool, scope: Option<Id>) -> Result<Option<Said>, Refusal> {
+    /// The text where it stands. `None` where it does not.
+    fn as_itself(&self, id: Id, old: Old, scope: Option<Id>) -> Result<Option<Said>, Refusal> {
+        if !self.is_given(id)? {
+            return Ok(None);
+        }
         let corrected = self.is_corrected(id)?;
-        if (corrected && !corrected_too) || !self.is_about(id, scope)? {
+        if (corrected && old == Old::Not) || !self.is_about(id, scope)? {
             return Ok(None);
         }
         let holds = corrected || self.holds_in_time(id, scope)?;
-        if holds && !corrected_too && self.is_gone_along(id, &[])? {
+        if holds && old == Old::Not && self.is_gone_along(id, &[])? {
             return Ok(None);
         }
-        let removed = !holds && corrected_too && self.is_removed(id, scope, self.at(scope)?)?;
-        Ok((holds || removed).then_some(Said {
+        let removed = !holds && old != Old::Not && self.is_removed(id, scope, self.at(scope)?)?;
+        Ok((holds || removed || old == Old::All).then_some(Said {
             datum: id,
             corrected,
             removed,

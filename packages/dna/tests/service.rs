@@ -3362,3 +3362,34 @@ fn a_refusal_does_not_wait_for_what_it_tries() {
         assert!(took < Duration::from_secs(5), "{silent}: {took:?}");
     }
 }
+
+/// commands#R583: nor does it hold up a refusal of which the cause is known, and that only asks how to word it and what to
+/// offer.
+#[test]
+fn a_refusal_does_not_wait_for_what_it_tells_beside_its_cause() {
+    let place = Place::new();
+    place.me();
+    let between = Between::new(place);
+    let refusal = || {
+        let mut command = between.place.command(&["change", "list", "--after", "nothing"]);
+        let mut child = command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
+        let since = Instant::now();
+        while child.try_wait().unwrap().is_none() && since.elapsed() < Duration::from_secs(15) {
+            thread::sleep(Duration::from_millis(20));
+        }
+        let is_late = child.try_wait().unwrap().is_none();
+        let _ = child.kill();
+        let said = child.wait_with_output().unwrap();
+        assert!(!is_late, "it still waits");
+        assert_eq!(told(&said).unwrap_err()["cause"], "not-an-identity");
+    };
+    refusal();
+    let all = between.passed.load(Ordering::SeqCst);
+    assert!(all > 1);
+    // The first request is the question itself.
+    for most in [1, all - 1] {
+        between.passed.store(0, Ordering::SeqCst);
+        between.most.store(most, Ordering::SeqCst);
+        refusal();
+    }
+}

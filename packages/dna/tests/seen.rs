@@ -980,13 +980,11 @@ fn a_person_is_named_by_a_text_of_their_own_and_not_by_a_reason() {
     let ann = quoted.here(json!([{ "content": "Ann" }])).remove(0);
     let other = quoted.there(json!([{ "content": "Kim" }]), None).remove(0);
     quoted.there(json!([{ "connects": { "alias": ann, "of": other } }]), None);
-    let by = |quoted: &mut Quoted, name: &str| {
-        let said = quoted
-            .capture(name, "talk", json!([{ "content": "a remark" }]), None)
-            .remove(0);
-        text(&quoted.got(&said)["recording"]["by"]).to_owned()
+    let called = |quoted: &mut Quoted, name: &str| {
+        let told = quoted.asked(&json!({ "do": "named", "name": name, "or_content": true }));
+        told["datums"].clone()
     };
-    assert_eq!(by(&mut quoted, "Ann"), ann, "R31");
+    assert_eq!(called(&mut quoted, "Ann"), json!([ann]), "R31");
     // One was recorded for an alias as well, and the other never was.
     let homer = quoted.things[0].clone();
     let me = quoted.me.clone();
@@ -1003,6 +1001,6 @@ fn a_person_is_named_by_a_text_of_their_own_and_not_by_a_reason() {
         if let Some(connection) = made.get(2) {
             quoted.here(json!([{ "connects": { "withdraws": connection } }]));
         }
-        assert_ne!(by(&mut quoted, reason), made[0], "R31: {reason}");
+        assert_eq!(called(&mut quoted, reason), json!([]), "R31: {reason}");
     }
 }

@@ -21,6 +21,7 @@ mod offers;
 mod old_answer;
 mod old_change;
 mod old_datum;
+mod old_instance;
 mod old_set;
 mod old_thread;
 #[cfg(test)]
@@ -358,10 +359,10 @@ struct Asked {
     #[arg(long, env = "DNA_VIEW")]
     view: Option<String>,
     /// As recorded by a time, or by a point
-    #[arg(long)]
+    #[arg(long, value_parser = encode::moment)]
     recorded_by: Option<String>,
     /// As it was in the world at a date, or at a point on a timeline
-    #[arg(long)]
+    #[arg(long, value_parser = encode::moment)]
     at: Option<String>,
     /// Ask in this scope, such as a story. `none` stands for facts in no scope
     #[arg(long = "scope")]

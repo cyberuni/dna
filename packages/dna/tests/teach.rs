@@ -135,6 +135,25 @@ fn a_topic_prints_its_page_as_markdown_in_full() {
     );
 }
 
+/// A page of 0.1.0 that is called something else now.
+#[test]
+fn a_topic_that_moved_is_offered() {
+    for (old, new) in [
+        ("using/dashboard", "using/gui"),
+        ("dashboard", "using/gui"),
+        ("concepts/instances", "concepts/views"),
+    ] {
+        let told = run(&["docs", old]);
+        assert_eq!(told.status, 1, "R920");
+        assert_eq!(
+            help(&told.out),
+            ["dna docs".to_owned(), format!("dna docs {new}")],
+            "R920"
+        );
+        done(&["docs", new]);
+    }
+}
+
 #[test]
 fn a_topic_that_no_page_has_is_refused_with_what_is_near() {
     let told = run(&["docs", "datum"]);

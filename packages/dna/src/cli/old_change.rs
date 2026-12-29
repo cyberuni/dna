@@ -41,7 +41,8 @@ pub struct How {
     /// It was called `--most` in 0.1.0.
     #[arg(long, alias = "most", value_parser = limit)]
     limit: Option<Limit>,
-    #[arg(long, env = "DNA_VIEW")]
+    /// It showed the whole store, whatever `DNA_VIEW` said.
+    #[arg(long)]
     view: Option<String>,
 }
 
@@ -60,7 +61,9 @@ impl List {
     fn words(&self) -> Vec<Word> {
         // It went on from the beginning when nobody said from where.
         match (self.after.as_deref().unwrap_or(BEGINNING), self.follow) {
-            ("now", _) => command(&["log", "--follow"]),
+            // Alone, it gave the last point, and ended.
+            ("now", false) => command(&["log", "--limit", "1"]),
+            ("now", true) => command(&["log", "--follow"]),
             (after, true) => with(&["log", "--follow"], "--since", after),
             (BEGINNING, false) => command(&["log", "--reverse"]),
             (after, false) => with(&["log", "--reverse"], "--since", after),
@@ -85,12 +88,15 @@ pub fn told(what: Option<&ChangeDo>, view: Option<&String>, is_aside: bool, is_l
         Some(ChangeDo::Recent(recent)) => (recent.words(), Some(&recent.how)),
         None => (command(&["log"]), None),
     };
-    let does_follow = words.iter().any(|word| word == "--follow");
-    words.extend(limit_words(how.and_then(|how| how.limit).filter(|_| !does_follow)));
-    let lost = VIEW.to_owned();
-    let view = how.map_or(view, |how| how.view.as_ref()).filter(|_| !is_aside);
-    let view = if is_lost { Some(&lost) } else { view };
-    words.extend(view.is_none().then(|| "--all".into()));
+    let takes_limit = !words.iter().any(|word| word == "--follow" || word == "--limit");
+    words.extend(limit_words(how.and_then(|how| how.limit).filter(|_| takes_limit)));
+    let typed = how.map_or(view, |how| how.view.as_ref());
+    let view = typed.filter(|_| !is_aside && !is_lost);
+    match is_lost && typed.is_some() {
+        // `log` can do without a view, so the placeholder is part of the command.
+        true => words.extend(["--view".into(), VIEW.into()]),
+        false => words.extend(view.is_none().then(|| "--all".into())),
+    }
     let refused = json!({ "cause": "not-understood", "message": "`change` is now `log`" });
     Stop::misread(refused, Told::Commands(vec![words], view.cloned()))
 }

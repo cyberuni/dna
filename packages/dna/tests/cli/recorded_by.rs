@@ -355,3 +355,12 @@ fn of_many_30_are_shown() {
     let offered = undone.lines().last().unwrap().split(' ').nth(5).unwrap().to_owned();
     assert!(back.contains(&offered), "it offers one that it shows: {undone}");
 }
+
+/// store#K86: a command calls a set a list.
+#[test]
+fn a_list_is_called_a_list() {
+    let world = World::new();
+    world.done(&["list", "add", "gg", "--view", "mission", "--by", "Bot"]);
+    let told = world.told("dna datum remove --recorded-by Bot --view mission --by Ada");
+    assert!(told.contains("gg is a list ("), "{told}");
+}

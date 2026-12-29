@@ -2054,6 +2054,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J305: in which scope a membership makes a list. Updated: text.
 
+The judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D292): J9: the condition could be read as a rule that nobody can correct it. Updated: text.
+
 ## K87
 
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.

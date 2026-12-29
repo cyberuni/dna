@@ -17,6 +17,9 @@ pub enum SetDo {
     Show(Box<Show>),
     Add(Add),
     Move(Move),
+    /// `set` never had it. A list is made by a command of its own now.
+    #[command(alias = "new")]
+    Create(Create),
     #[command(alias = "rm", alias = "delete")]
     Remove(Remove),
 }
@@ -56,6 +59,13 @@ pub struct Add {
     name: Option<String>,
     #[arg(long = "alias")]
     aliases: Vec<String>,
+    #[command(flatten)]
+    who: Who,
+}
+
+#[derive(Args)]
+pub struct Create {
+    name: Option<String>,
     #[command(flatten)]
     who: Who,
 }
@@ -153,6 +163,7 @@ impl SetDo {
             SetDo::Show(show) => show.told(names, of(show.asked.view.as_ref()).as_ref()),
             SetDo::Add(add) => add.told(names, of(add.who.view.as_ref()).as_ref()),
             SetDo::Move(mv) => mv.told(names, of(mv.who.view.as_ref()).as_ref()),
+            SetDo::Create(create) => create.told(names, of(create.who.view.as_ref()).as_ref()),
             SetDo::Remove(remove) => remove.told(names, of(remove.who.view.as_ref()).as_ref()),
         }
     }
@@ -224,6 +235,17 @@ impl Add {
         }
         let first = written(&[&self.aliases[0]]).remove(0);
         gone(vec![self.who.by(names, make), change(first)], view)
+    }
+}
+
+impl Create {
+    fn told(&self, names: Option<&Names<'_>>, view: Option<&String>) -> Stop {
+        let name = self
+            .name
+            .as_ref()
+            .map_or_else(|| vec![NAME.into()], |name| written(&[name]));
+        let words = [command(&["list", "add"]), name].concat();
+        gone(vec![self.who.by(names, words)], view)
     }
 }
 

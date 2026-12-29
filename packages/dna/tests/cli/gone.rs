@@ -465,23 +465,143 @@ fn change_offers_the_log_that_shows_the_same() {
             &format!("log --follow --since {point}"),
         ),
         (&["change", "list", "--after", "Ben"], "log --reverse --since '<point>'"),
+        (&["change", "list", "--after", "now"], "log --limit 1"),
     ] {
-        for (view, kept) in [(None, " --all"), (Some("chat"), " --view chat")] {
+        for (view, kept) in [
+            (None, " --all"),
+            (Some("chat"), " --view chat"),
+            (Some("nowhere"), " --view <view>"),
+            (Some(""), " --view <view>"),
+        ] {
             let named = view.map(|view| ["--view", view]);
             let typed = [typed, named.as_ref().map_or(&[][..], |named| &named[..])].concat();
-            let told = ada.place.run(&typed);
+            // With a view in the environment, as `ada` has, it showed the whole store too.
+            let told = match view {
+                None => ada.run(&typed),
+                Some(_) => ada.place.run(&typed),
+            };
             assert_eq!(told.status, 2, "R1369: {typed:?}: {}", told.out);
             assert_eq!(said(&told), "error: `change` is now `log`", "R1369");
             let help = told.help();
             let (_, after) = help[0].split_once(".dna ").unwrap();
             assert_eq!(
-                after.replace("'<point>'", "<point>"),
+                after.replace("'<point>'", "<point>").replace("'<view>'", "<view>"),
                 format!("{offered}{kept}").replace("'<point>'", "<point>")
             );
             assert_eq!(help.len(), 1, "R1369: {help:?}");
-            if !offered.contains("--follow") && !offered.contains('<') {
+            if !offered.contains("--follow") && !format!("{offered}{kept}").contains('<') {
                 ada.follow(&help[0]).done();
             }
         }
     }
+}
+
+/// The words of 0.1.0 for a view and for who is read, in a command that is gone and in one that is there.
+#[test]
+fn an_instance_is_a_view_and_a_voice_is_a_person() {
+    let ada = Ada::new();
+    ada.done(&["datum", "add", "Ben"]);
+    ada.done(&["list", "add", "todo"]);
+    for (typed, offered) in [
+        (&["instance"][..], "view list"),
+        (&["instance", "list"], "view list"),
+        (
+            &["instance", "set-up", "side", "--voice", "Ben"],
+            "view add side --include Ben --by Ada",
+        ),
+        (&["instance", "set-up"], "view add <name> --by Ada"),
+        (
+            &["instance", "add-voice", "Ben"],
+            "view change chat --include Ben --by Ada",
+        ),
+        (
+            &["instance", "add-voice", "Nob", "-i", "nowhere"],
+            "view change <view> --include <datum> --by Ada",
+        ),
+        (&["datum", "show", "Ben", "--instance", "chat"], "datum show Ben"),
+        (&["datum", "show", "Ben", "-ichat"], "datum show Ben"),
+        (
+            &["datum", "search", "Ben", "--voice", "Ben"],
+            "datum search Ben --only Ben",
+        ),
+        (&["log", "--voice=every"], "log --all"),
+        (
+            &["fact", "add", "Ben", "size=big", "--by", "Ada", "-i=chat"],
+            "fact add Ben size=big --by Ada",
+        ),
+        (&["set", "create", "groceries"], "list add groceries --by Ada"),
+        (&["set", "create"], "list add <name> --by Ada"),
+    ] {
+        let last = ada.last();
+        let told = ada.run(typed);
+        assert_eq!(told.status, 2, "R1369: {typed:?}: {}", told.out);
+        assert_eq!(offers(&told), [offered], "R1369: {typed:?}");
+        assert_eq!(ada.last(), last, "R1369: {typed:?} records nothing");
+        if !offered.contains('<') {
+            ada.follow_all(&told);
+        }
+    }
+}
+
+/// `--full` is told of also beside a command that is gone, and where nothing takes its place.
+#[test]
+fn full_names_the_form_that_has_every_field() {
+    let ada = Ada::new();
+    ada.done(&["list", "add", "todo"]);
+    for typed in [
+        &["change", "recent", "--full"][..],
+        &["set", "show", "todo", "--full"],
+        &["datum", "show", "todo", "--full"],
+    ] {
+        let told = ada.run(typed);
+        assert!(
+            said(&told).contains("`--format json` has every field"),
+            "R1369: {}",
+            told.out
+        );
+        ada.follow_all(&told);
+    }
+    for (typed, word) in [
+        (&["--full"][..], "`--full` is gone"),
+        (&["--most", "3"], "`--most` is gone"),
+        (&["--part=x"], "`--part` is gone"),
+    ] {
+        let told = ada.run(&[&["log", "--follow"], typed].concat());
+        assert_eq!((told.status, told.out.as_str()), (2, ""), "R1371: {typed:?}");
+        let refused: serde_json::Value = serde_json::from_str(&told.err).unwrap();
+        assert_eq!(refused["cause"], "not-understood", "R1371");
+        assert!(refused["message"].as_str().unwrap().contains(word), "R1369: {refused}");
+    }
+}
+
+/// A part of an answer has another name, and the search has no parts.
+#[test]
+fn a_part_is_a_cursor_where_there_is_one() {
+    let ada = Ada::new();
+    ada.done(&["list", "add", "todo"]);
+    for (typed, offered) in [
+        (&["list", "show", "todo", "--part", "first"][..], "list show todo"),
+        (&["list", "show", "todo", "--part", "last"], "list show todo --reverse"),
+        (
+            &["datum", "search", "todo", "--part", "first"],
+            "datum search todo --limit all",
+        ),
+        (
+            &["datum", "search", "todo", "--part", "last"],
+            "datum search todo --limit all",
+        ),
+    ] {
+        let told = ada.run(typed);
+        assert_eq!(offers(&told), [offered], "R1369: {typed:?}");
+        ada.follow_all(&told);
+    }
+    // A request takes no name, so it is only offered for an identity.
+    let id = ada.json(&["datum", "show", "todo"])["datum"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    let told = ada.run(&["datum", "connections", "todo", "--role", "subject"]);
+    assert_eq!(offers(&told), ["datum show todo"], "R1369");
+    let told = ada.run(&["datum", "connections", &id, "--role", "subject"]);
+    assert_eq!(offers(&told).len(), 2, "R1369: {}", told.out);
 }

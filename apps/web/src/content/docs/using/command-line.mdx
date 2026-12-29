@@ -181,11 +181,11 @@ In TOON and text:
 - **A list stops at 30 items.** The answer then says `more: true`, and a `help` line gives the command that shows more. Where DNA can count them, it says how many there are, as under `found_count` of a search.
 - **A text is cut after 500 characters,** and the answer says how long it is. With `--no-truncate` no text is cut.
 
-`--limit <n>` shows another number of items, and `--limit all` shows them all. `datum show` has at most 100 rows of a table other than `facts`, and a search finds at most 1,000. JSON cuts no text. It has every item unless you give `--limit`, but for `datum`, `datum show` and a search, which give 100.
+`--limit <n>` shows another number of items, and `--limit all` shows them all. `datum show` has at most 100 rows of a table other than `facts`, and a search finds at most 1,000. JSON cuts no text. It has every item unless you give `--limit`, but for `datum`, `datum show`, `log` and a search, which give 100.
 
 ### The pages of a list
 
-`dna list`, `dna list show`, `dna alias list` and `dna datum` alone each answer with one list, which you can read page by page. The `help` line of a page that is cut gives the command for the next one, with a `--cursor`. In JSON the cursor is in `next`.
+`dna list`, `dna list show`, `dna alias list`, `dna log` and `dna datum` alone each answer with one list, which you can read page by page. The `help` line of a page that is cut gives the command for the next one, with a `--cursor`. In JSON the cursor is in `next`.
 
 ```sh
 dna list show list:plans --limit 20

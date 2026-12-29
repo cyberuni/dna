@@ -1657,8 +1657,6 @@ What would change it: agents that work with `dna` alone, and answer messages twi
 - `list change --add` makes an item of a name that nobody has, as was settled. `view change --include` refuses such a name (D269). The two differ because most of what goes on a list is new, and most of what a view includes is there already. The answer marks what is new.
 - "The refusal tells when it is done": DNA has no word for done, so the refusal shows the facts of the item.
 - The order that was seen is written down only as far as it is needed: the items before the place that is named, and those next to it, get a number. `--first` and `--last` need none for the others. What the view does not show gets none, because a number would bring it into the view. So it can move in a view that shows it.
-- One command gives at most 1,000 items a number. In a longer list `--first` and `--last` still work.
-- Two who place at once are taken one after the other by the service.
 - An item is looked for on the list first, so `--remove Eggs` works although another Eggs is somewhere else.
 - `list add groceries` is refused when a list of that name is there, although `datum add` takes a name twice. Two lists of one name would make each later command ambiguous.
 - Taking off is a removal, so `datum remove` of it puts the item back where it was.
@@ -1687,7 +1685,7 @@ What would change it: a word that people read in another way, or a program that 
   - DNA stops looking when very much fits, and a cursor promises that nothing is left out.
   - One more word helps sooner than another page. This is the agent's judgment.
   - SQLite is not the reason, which the owner had asked. A cursor would be the place of the last row that was given.
-- `--limit all` still ends where DNA itself ends, and says so.
+- `view list` and `field list` take only `--limit`. The request `views` gives all views at once, and `field list` has two tables. A store has few of both, so somebody who wants more than 30 wants all. The agent, on 2026-12-29, assumed.
 - An item of `list show` always has its name. `--field due` left the name out, so the rows were numbers with dates.
 
 Alternative: a cursor for each table and for the search.
@@ -1705,8 +1703,7 @@ What would change it: the standard library learns time zones, or the program bec
 
 **D297. A cursor carries the moment of the first page.** Agent, on 2026-12-28, assumed.
 R581 promises that the pages of a list leave nothing out and repeat nothing. DNA keeps that only for a question of a fixed moment (ask#{R272, R273}). A cursor that says just where to go on breaks it: an item that is moved behind the place is missing, and one that is moved ahead of it comes twice. In `dna datum` a corrected note was missing, because the new one stands at the start.
-So the command line takes the last recording and the time when more pages follow the first, reads each page as of these, and writes both into the cursor. The service keeps nothing between two pages.
-In `dna datum` the place is only a datum, so there the cursor also says the view and the direction. Without a view the pages are of one moment too.
+So the cursor says the moment, and the service keeps nothing between two pages. In `dna datum` the place is only a datum, so there the cursor also has to say the view and the direction.
 The cost: a later page does not show what is new, and the first page is read twice when it is cut. A request, and the GUI, choose for themselves whether to fix the moment.
 Alternatives: say that a list can change between two pages, which makes a program compare them; or a cursor that the service keeps, which has to end some time.
 What would change it: people who page through a list for so long that they miss what is new.

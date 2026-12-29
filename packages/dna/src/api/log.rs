@@ -7,7 +7,7 @@ use super::{
     shape, Answer, Failure,
 };
 use crate::{
-    ask::{moment, Place, Reader, Settings, Toward},
+    ask::{moment, Place, Reader, Refusal, Settings, Toward},
     datum::Id,
     follow::{
         steps::{self, About, At, From, Question, Said, Step},
@@ -25,11 +25,14 @@ fn point(store: &dyn Store, names: &Names<'_>, text: &str) -> Result<Id, Failure
 }
 
 /// The point after which everything was recorded from a date on, or after another point.
-fn since(store: &dyn Store, names: &Names<'_>, text: &str) -> Result<Id, Failure> {
+fn since(store: &dyn Store, names: &Names<'_>, text: &str, now: i64) -> Result<Id, Failure> {
     if text == "beginning" {
         return Ok(BEGINNING);
     }
+    // Two recordings in one moment are given two times, so the last can be a little after now.
+    let now = store.last()?.map_or(now, |last| last.at.max(now));
     match moment::parse(text) {
+        Some(at) if at > now => Err(Refusal::LaterThanNow.into()),
         Some(at) => Ok(store
             .last_until(at.saturating_sub(1))?
             .map_or(BEGINNING, |last| last.id)),
@@ -60,7 +63,7 @@ pub fn asked(
     let since = asked
         .since
         .as_deref()
-        .map(|text| since(store, names, text))
+        .map(|text| since(store, names, text, settings.now))
         .transpose()?;
     let given = asked.part.clone().unwrap_or_default();
     // A point stands in the place of a continuation.
@@ -155,6 +158,7 @@ fn step(names: &Names<'_>, step: &Step) -> Value {
         "value": said(&step.value),
         "was": said(&step.was),
         "datum": names.text(step.at.datum),
+        "ends_change": step.ends_change,
         "point": names.text(step.recording.id),
     })
 }

@@ -431,7 +431,9 @@ pub fn run() -> ExitCode {
             }
             let format = asked_form(&words);
             let is_unknown = error.kind() == ErrorKind::UnknownArgument;
-            if let Some(stop) = gone_options::told(&words).filter(|_| is_unknown && gone_path.is_none() && !programs) {
+            let follows = path == ["log"];
+            let can_be_gone = is_unknown && gone_path.is_none() && (!programs || follows);
+            if let Some(stop) = gone_options::told(&words).filter(|_| can_be_gone) {
                 let store = typed_store(&words);
                 return refuse(stop, format, &path, programs, (&words, store.as_deref()), false);
             }
@@ -1029,9 +1031,9 @@ fn refuse(
     if is_install {
         // A person reads it, in the middle of what the install command says.
         note(&message);
-    } else if programs {
+    } else if programs && !path.first().is_some_and(|one| one == "log") {
         note(&refused.to_string());
-    } else if format == Format::Json {
+    } else if programs || format == Format::Json {
         if !steps.is_empty() {
             refused["help"] = steps.into();
         }
@@ -1927,7 +1929,11 @@ fn answer(
     }
     let is_cut_off = action == "members" && hides_members(&answer);
     // A field is no part of what the question is about.
-    let mut outside = answer["not_in_view"].as_array().cloned().unwrap_or_default();
+    let part = match answer["not_in_view"].is_number() {
+        true => "named_not_in_view",
+        false => "not_in_view",
+    };
+    let mut outside = answer[part].as_array().cloned().unwrap_or_default();
     outside.retain(|id| {
         let of_fields = [&request["fields"], &request["field"]];
         !of_fields
@@ -1969,7 +1975,7 @@ fn answer(
         }
     }
     if !outside.is_empty() {
-        shown.put("not_in_view", outside);
+        shown.put(part, outside);
     }
     if let Some(note) = note {
         shown.put("note", note);
@@ -2338,10 +2344,7 @@ fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<Strin
                 is_aside: wrong.is_some(),
                 is_lost,
             });
-            match stop {
-                Stop::Misread(refused, next) => Stop::misread(refused, gone_commands::keeping(*next, typed)),
-                other => other,
-            }
+            gone_commands::keeping(stop, typed)
         }
         _ => stop,
     };

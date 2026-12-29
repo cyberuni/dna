@@ -9,6 +9,7 @@ use super::{
     old_answer::{self, AnswerDo},
     old_change::{self, ChangeDo},
     old_datum,
+    old_instance::{self, InstanceDo},
     old_set::{self, SetDo},
     old_thread::{self, led, ThreadDo},
     run::{valued, walk, Stop, Told},
@@ -64,10 +65,15 @@ pub enum Gone {
     },
     #[command(args_conflicts_with_subcommands = true)]
     Change {
-        #[arg(long, env = "DNA_VIEW")]
+        #[arg(long)]
         view: Option<String>,
         #[command(subcommand)]
         what: Option<ChangeDo>,
+    },
+    #[command(args_conflicts_with_subcommands = true)]
+    Instance {
+        #[command(subcommand)]
+        what: Option<InstanceDo>,
     },
     Inbox(Inbox),
     Do {
@@ -133,7 +139,7 @@ pub fn tree() -> clap::Command {
 /// The command that is gone which these words name, if they name one.
 pub fn path(words: &[String]) -> Option<Vec<String>> {
     let (path, is_whole) = walk(&tree(), words);
-    let is_group = path.len() == 1 && ["thread", "answer", "set", "change"].contains(&path[0].as_str());
+    let is_group = path.len() == 1 && ["thread", "answer", "set", "change", "instance"].contains(&path[0].as_str());
     (is_whole || is_group).then_some(path)
 }
 
@@ -375,6 +381,7 @@ impl Gone {
             Gone::Change { view, what } => old_change::told(what.as_ref(), view.as_ref(), here.is_aside, here.is_lost),
             Gone::Answer { what: Some(what), .. } => what.told(here.names),
             Gone::Answer { view, .. } => old_answer::alone(view.as_ref()),
+            Gone::Instance { what } => old_instance::told(what.as_ref(), here.names, here.is_aside || here.is_lost),
             Gone::Inbox(inbox) => inbox.told(here),
             Gone::Do { json } => {
                 let offered = match json {
@@ -468,8 +475,20 @@ impl Inbox {
     }
 }
 
-/// The offered commands with the options for any command that were typed.
-pub fn keeping(next: Told, typed: &Typed) -> Told {
+/// The refusal, whose offered commands have the options for any command that were typed. `--full` is one of those that are
+/// gone too, so what it was is told as well.
+pub fn keeping(stop: Stop, typed: &Typed) -> Stop {
+    let Stop::Misread(mut refused, next) = stop else {
+        return stop;
+    };
+    if typed.was_full {
+        let said = refused["message"].as_str().unwrap_or_default();
+        refused["message"] = format!("{said}. {}", gone_options::FULL).into();
+    }
+    Stop::misread(refused, with_options(*next, typed))
+}
+
+fn with_options(next: Told, typed: &Typed) -> Told {
     let Told::Commands(mut commands, view) = next else {
         return next;
     };

@@ -123,7 +123,7 @@ What one command recorded has the same `point` in each of its rows.
 - **`--all`** shows the whole store. Without it, `not_in_view` says how many steps the view left out.
 - **`--reverse`** begins with the oldest.
 
-`dna log --follow` goes on as things happen, and prints one line of JSON for each step, or a line for a person with `--format text`. The first line holds only the `point` it starts from. Keep the `point` of the last line you read, and `dna log --follow --since <point>` goes on from there later.
+`dna log --follow` goes on as things happen, and prints one line of JSON for each step, or a line for a person with `--format text`. The first line holds only the `point` it starts from. One change can have several steps, and the last of them has `ends_change` true. Keep the `point` of the last such line, and `dna log --follow --since <point>` goes on from there later without leaving anything out.
 
 ## Check a store
 

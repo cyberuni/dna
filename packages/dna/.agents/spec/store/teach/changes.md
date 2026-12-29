@@ -72,6 +72,8 @@ Agent's choice, 2026-12-24 (decisions#D126). An agent is likely to give `command
 
 Renumbered through the command from R8 to R920.
 
+The review of `log`, 2026-12-29 (decisions#D290): L13: a page that has another topic now was offered to nobody. Updated: text.
+
 ## R921
 
 Agent's choice, 2026-12-24 (decisions#D126). Neither reading is safer than the other.

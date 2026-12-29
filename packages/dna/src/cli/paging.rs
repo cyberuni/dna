@@ -388,7 +388,7 @@ impl Paged {
 fn not_its_cursor(out: &Out<'_>, view: Option<&str>) -> Stop {
     let refused = json!({
         "cause": "another-question",
-        "message": "the cursor is not of this list, asked for in this way. Each option has to be as it was for the page before",
+        "message": "the cursor is not of this list, asked for in this way. Each option but --limit has to be as it was for the page before",
     });
     let words = super::steps::without_in_front(out.words(), "--cursor");
     Stop::offered(refused, Told::Again(words, view.map(Into::into)))

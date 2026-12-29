@@ -1,8 +1,21 @@
 //! Writes a value as TOON, or as text for a person.
 
 use super::steps::ERASURES;
-use jiff::{tz::TimeZone, Timestamp};
+use jiff::{civil::DateTime, tz::TimeZone, Timestamp};
 use serde_json::{Map, Value};
+
+/// How text shows a time.
+const CLOCK: &str = "%Y-%m-%d %H:%M";
+
+/// A date or a time as it was typed. The form in which text shows a time, by the clock here, becomes the one that the
+/// service reads, in UTC (commands#R577). Anything else stays as it is.
+#[allow(clippy::unnecessary_wraps)]
+pub fn moment(text: &str) -> Result<String, String> {
+    let is_so = text.len() >= "2026-12-28 12:39".len() && text.contains(' ');
+    let read = DateTime::strptime(CLOCK, text).ok().filter(|_| is_so);
+    let time = read.and_then(|read| read.to_zoned_datetime(TimeZone::system()).ok());
+    Ok(time.map_or_else(|| text.to_owned(), |time| time.timestamp().to_string()))
+}
 
 /// A value as TOON: a list of things with the same plain parts is a table, and a single thing is `name: value` lines.
 pub fn toon(value: &Value) -> Vec<String> {
@@ -207,11 +220,7 @@ pub fn word_of(name: &str, value: &Value, fields: &[String]) -> String {
     let is_time = TIMES.contains(&name) && !fields.iter().any(|field| field == name);
     let time = value.as_str().filter(|_| is_time).and_then(|text| {
         let time: Timestamp = text.parse().ok()?;
-        Some(
-            time.to_zoned_datetime(TimeZone::system())
-                .strftime("%Y-%m-%d %H:%M")
-                .to_string(),
-        )
+        Some(time.to_zoned_datetime(TimeZone::system()).strftime(CLOCK).to_string())
     });
     time.unwrap_or_else(|| word(value))
 }

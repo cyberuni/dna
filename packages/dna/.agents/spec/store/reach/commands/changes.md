@@ -198,6 +198,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form with
 
 The review of the commands of 0.2.0, 2026-12-29 (decisions#D290): F153: the value of a field called `at` was shown as another text. Updated: text.
 
+The review of `log`, 2026-12-29 (decisions#D290): L5: the time that text shows was refused where a time is typed. Updated: text.
+
 ## R578
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -318,6 +320,8 @@ The merge of the commands on fields, 2026-12-28 (decisions#D294): `field list` t
 
 The merge of the commands of 0.2.0 with the command that takes back what one person recorded, 2026-12-29 (decisions#D294): `datum remove` tells of many datums, so it takes `--limit`. Updated: text.
 
+The judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D297): J14: another `--limit` with a cursor is accepted, and nothing said so. Updated: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
@@ -397,6 +401,8 @@ The commands on views, 2026-12-28 (decisions#D267): `thread` goes. Updated: text
 The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
 
 The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
+
+The judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D123): J12: `alias` was missing. Updated: text.
 
 ## R585
 
@@ -869,6 +875,8 @@ The commands of 0.2.0, part 4, 2026-12-29 (decisions#D300): `--since beginning`.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
 
+The review of `log`, 2026-12-29 (decisions#D293): J3, L4, and L13: a view that is none was followed for ever, a refusal offered nothing, and nobody knew from which line to go on. Updated: text.
+
 ## R1372
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Added.
@@ -897,3 +905,5 @@ The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D291): J277: 
 
 The review of the commands of 0.2.0, 2026-12-29 (decisions#D291): F150 and F151: one unknown option lost all others, so an offer was about another person or another view. Updated: text.
 The commands of 0.2.0, part 4, 2026-12-29 (decisions#D300): what takes the place of `change`, by what each command showed. Updated: the table.
+
+The judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D291): J2, J4, J5, J10, J11, J16, and L8 and L9 of the review of `log`: `instance`, `--instance`, `--voice`, and `set create` had no row, `change` offered one view where it had shown the store, and `change list --after now` offered a command that does not end. Updated: the table.

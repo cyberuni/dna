@@ -197,6 +197,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `ch
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D293): J303: what `--cursor` with a point gives. Updated: text.
 The commands of 0.2.0, part 4, 2026-12-29 (decisions#D300): the answer names the point that a date stands for. Updated: text.
 
+The review of `log`, 2026-12-29 (decisions#D293): L6: a date after now was taken, and showed what was recorded before it. Updated: text.
+
 ## R1376
 
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
@@ -206,6 +208,8 @@ The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D293): J301: 
 The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D293): J308: a removal that is removed while another one still holds. Updated: text.
 
 The commands of 0.2.0, part 4, 2026-12-29 (decisions#D300): what a step names, a removal of several, and a change of which nothing is a step; in the table, what takes out of a view by withdrawing, what `changed` and `corrected` are, and what a copy is about. Updated: text.
+
+The review of `log`, 2026-12-29 (decisions#D293): L4: a program that went on from the `point` of the last line lost the other steps of that change. L7: a merge or a type that was taken back, and a move to the same place, gave steps that said nothing. Updated: text and the table.
 
 ## R1377
 

@@ -72,6 +72,38 @@ fn a_step_is_a_row_with_names_and_no_sentence() {
     assert!(text.starts_with("steps (1):\n  recorded_at"), "R577: {text}");
 }
 
+/// commands#R1371: a view that is none is told at once, before the first line.
+#[test]
+fn following_in_no_view_is_refused_at_once() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "old", "--by", "Ada"]);
+    ada.done(&["datum", "remove", "old"]);
+    for view in ["nope", "old"] {
+        let told = ada.run(&["log", "--follow", "--view", view]);
+        assert_eq!((told.status, told.out.as_str()), (1, ""), "R1371: {view}");
+        let refused: Value = serde_json::from_str(&told.err).unwrap();
+        assert!(refused["message"].is_string(), "R1371: {refused}");
+    }
+}
+
+/// follow#R1378: the number stays a number, also when the question names something that the view does not have.
+#[test]
+fn what_is_named_and_not_in_the_view_is_told_beside_the_count() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "side", "--by", "Ada"]);
+    let hidden = ada.json(&["datum", "add", "Hidden"])["datum"].clone();
+    let id = hidden.as_str().unwrap();
+    let answer = ada.json(&["log", id, "--view", "side"]);
+    assert_eq!(answer["steps"].as_array().unwrap().len(), 1, "{answer}");
+    assert_eq!(answer["not_in_view"], 0, "R1378: {answer}");
+    assert_eq!(answer["named_not_in_view"], json!([id]), "R1378: {answer}");
+    let told = ada.done(&["log", id, "--view", "side"]);
+    assert!(
+        told.contains(&format!("\nnamed_not_in_view[1]: Hidden ({id})")),
+        "R1370: {told}"
+    );
+}
+
 #[test]
 fn it_shows_what_was_done_to_one_or_with_one_command_or_by_some() {
     let (ada, ben) = done();
@@ -113,16 +145,16 @@ fn with_no_step_it_says_what_was_asked() {
     let newest = newest.as_str().unwrap();
     for (typed, says) in [
         (
-            &["log", "Ann", "--since", "2999-01-01"][..],
-            "0 steps about Ann since 2999-01-01 in chat".to_owned(),
+            &["log", "Ann", "--since", newest][..],
+            format!("0 steps about Ann since {newest} in chat"),
         ),
         (
-            &["log", "--since", "2999-01-01", "--only", "Ben"],
-            "0 steps since 2999-01-01 in chat, of what Ben recorded".into(),
+            &["log", "--since", newest, "--only", "Ben"],
+            format!("0 steps since {newest} in chat, of what Ben recorded"),
         ),
         (
-            &["log", "--since", "2999-01-01", "--all"],
-            "0 steps since 2999-01-01 in this store".into(),
+            &["log", "--since", newest, "--all"],
+            format!("0 steps since {newest} in this store"),
         ),
         (
             &["log", "--reverse", "--cursor", newest],
@@ -265,4 +297,71 @@ fn it_goes_on_with_each_step_that_fits() {
     ada.done(&["fact", "add", "Ann", "says=one\ntwo"]);
     let line = of_ann.next();
     assert!(line.ends_with("value: one\\ntwo"), "R1371: one line for a step: {line}");
+}
+
+/// commands#R1371: every step of a long history and each once, whatever is recorded meanwhile, and also when the service
+/// ends without a word.
+#[test]
+fn it_leaves_out_no_step_and_repeats_none() {
+    let ada = Ada::new();
+    let many = |from: usize, many: usize| {
+        let datums: Vec<Value> = (from..from + many).map(|at| json!({ "content": at })).collect();
+        let request = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
+        ada.json(&["request", &request.to_string()])["ids"]
+            .as_array()
+            .unwrap()
+            .clone()
+    };
+    let mut made = many(0, 3000);
+    let following = Following::new(&ada, &[], &["--since", "beginning", "--only", "Ada"]);
+    assert_eq!(following.json(), json!({ "point": "beginning" }), "R1371");
+    // While the pages of what there is are read.
+    made.extend(many(3000, 150));
+    let mut heard: Vec<Value> = vec![];
+    let hear = |heard: &mut Vec<Value>, made: &[Value]| {
+        while heard.last().is_none_or(|step| step["datum"] != *made.last().unwrap()) {
+            heard.push(following.json());
+        }
+    };
+    hear(&mut heard, &made);
+    let door = std::fs::read_to_string(ada.place.store().with_extension("dna.door"));
+    let door: Value = serde_json::from_str(&door.unwrap()).unwrap();
+    let process = door["process"].as_u64().unwrap().to_string();
+    let killed = Command::new("kill").args(["-9", &process]).status().unwrap();
+    assert!(killed.success());
+    made.extend(many(3150, 120));
+    hear(&mut heard, &made);
+    let of_notes: Vec<Value> = heard.iter().map(|step| step["datum"].clone()).collect();
+    let begin = of_notes.iter().position(|one| *one == made[0]).unwrap();
+    assert_eq!(of_notes[begin..], made, "R1371");
+    // Whoever goes on from the point of a line that ends its change has lost nothing.
+    for pair in heard.windows(2) {
+        assert_eq!(pair[0]["ends_change"], pair[0]["point"] != pair[1]["point"], "R1371");
+    }
+}
+
+/// commands#R577: a time as text shows it is taken where a time is typed. Any other time without a zone is in UTC.
+#[test]
+fn a_time_that_text_shows_can_be_typed() {
+    let ada = Ada::new();
+    ada.done(&["datum", "add", "Pool"]);
+    let set = [("TZ", "Asia/Tokyo"), ("DNA_VIEW", "chat"), ("DNA_BY", "Ada")];
+    let done = |typed: &[&str]| ada.place.run_with(&set, typed).done();
+    let shown = done(&["log", "--limit", "1", "--format", "text"]);
+    let row = shown.lines().nth(2).unwrap().trim();
+    let time = &row[.."2026-12-28 12:39".len()];
+    assert!(done(&["log", "--since", time]).contains("added,Pool"), "R577: {time}");
+    // The same digits in UTC are nine hours from now.
+    let told = ada.place.run_with(&set, &["log", "--since", &time.replace(' ', "T")]);
+    assert_eq!(told.status, 1, "R1375: {}", told.out);
+    assert!(told.out.contains("cause: later-than-now"), "R1375: {}", told.out);
+    let since = "2026-01-02 08:30";
+    done(&["fact", "add", "Pool", "open=true", "--since", since]);
+    let facts = done(&["fact", "show", "Pool", "open", "--format", "text"]);
+    assert!(facts.contains(since), "R577: {facts}");
+    let facts = done(&["fact", "show", "Pool", "open"]);
+    assert!(facts.contains("2026-01-01T23:30:00"), "R577: {facts}");
+    let held = |at: &str| done(&["fact", "show", "Pool", "open", "--at", at]).contains("true");
+    assert!(held("2026-01-02 08:30") && !held("2026-01-02 08:29"), "R577");
+    assert!(held("2026-01-01T23:30") && !held("2026-01-01T23:29"), "R577");
 }

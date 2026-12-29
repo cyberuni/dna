@@ -10,6 +10,8 @@ The review of step 8, 2026-12-28 (decisions#D275): JSON had up to 1,000 fields w
 
 The merge of the commands on fields, 2026-12-28 (decisions#D294): `field list` takes `--limit`, and `--full` goes. Updated: text.
 
+The judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D294): J13: `--limit` does not cut `built_in`. Updated: text.
+
 ## R1335
 
 The commands on fields, 2026-12-28 (decisions#D275): the owner agreed to the commands (Q129). Added.

@@ -5,7 +5,7 @@ pub mod show;
 use show::{first, Gathered, Show};
 
 use super::{
-    fields,
+    encode, fields,
     included::add_note,
     links::{self, Kept, Meant, Reads},
     names::{can_be_given, is_identity, listed, Names},
@@ -58,7 +58,8 @@ pub enum FactDo {
     ///
     /// What gave way to it, by `fact change` or `fact correct`, does not come back. To take a mistaken change back,
     /// say the earlier value again: `fact correct` when the change never happened, or `fact change` when the world has
-    /// changed back. A value that is planned for later is cancelled the same way.
+    /// changed back. To cancel a value that is planned for later, name that one fact:
+    /// `fact remove <planned fact>`. `fact show` lists it as `not-yet`, with its identity.
     #[command(override_usage = "dna fact remove <DATUM> <FIELD> --by <BY>\n       dna fact remove <FACT> --by <BY>")]
     Remove(Remove),
     /// Show the facts about a thing, those of one field, or one fact. `--history` adds what no longer holds
@@ -84,9 +85,9 @@ pub struct Add {
     #[arg(value_name = "FIELD=VALUE", allow_negative_numbers = true)]
     pairs: Vec<String>,
     /// Since when: a date, or a point on a timeline
-    #[arg(long, value_name = "DATE")]
+    #[arg(long, value_name = "DATE", value_parser = encode::moment)]
     since: Option<String>,
-    #[arg(long, alias = "start", hide = true, conflicts_with = "since")]
+    #[arg(long, alias = "start", hide = true, conflicts_with = "since", value_parser = encode::moment)]
     starts: Option<String>,
     /// A datum that is why
     #[arg(long, value_name = "DATUM")]
@@ -112,9 +113,9 @@ pub struct Change {
     #[arg(value_name = "WORD", allow_negative_numbers = true)]
     words: Vec<String>,
     /// When it happened, or since when the right value holds: a date, or a point on a timeline
-    #[arg(long, value_name = "DATE")]
+    #[arg(long, value_name = "DATE", value_parser = encode::moment)]
     since: Option<String>,
-    #[arg(long, alias = "start", hide = true, conflicts_with = "since")]
+    #[arg(long, alias = "start", hide = true, conflicts_with = "since", value_parser = encode::moment)]
     starts: Option<String>,
     /// A source: a datum that the new text was derived from, best the one fact that you used. Without it, a changed
     /// text is derived from what holds now in the place of its sources
@@ -156,7 +157,7 @@ pub struct Old {
     fact: Option<String>,
     #[arg(long)]
     meaning: Option<String>,
-    #[arg(long, alias = "since")]
+    #[arg(long, alias = "since", value_parser = encode::moment)]
     starts: Option<String>,
     #[arg(long, env = "DNA_BY")]
     by: Option<String>,

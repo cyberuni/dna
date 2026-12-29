@@ -48,7 +48,7 @@ pub struct Log {
     #[arg(long)]
     only: Vec<String>,
     /// Only what was recorded from this date on, or after this point. `beginning` is before everything
-    #[arg(long, value_name = "WHEN")]
+    #[arg(long, value_name = "WHEN", value_parser = encode::moment)]
     since: Option<String>,
     /// Show what was done in the whole store, and not only what the view shows. It needs no view
     #[arg(long)]
@@ -59,7 +59,7 @@ pub struct Log {
     #[command(flatten)]
     paged: Paged,
     /// Keep going: write each step as it is recorded, one JSON value for each line. The first line holds only the point
-    /// that it goes on from
+    /// that it goes on from. The last step of a change has `ends_change` true: go on from the `point` of such a line
     #[arg(long)]
     pub follow: bool,
 }
@@ -119,6 +119,10 @@ impl Log {
     pub fn follow(&self, client: &Client, format: Format) -> Result<(), Stop> {
         let names = self.names(Names::new(client, self.view.as_deref()));
         let mut request = self.request(&names)?;
+        if request["asked"]["view"].is_string() {
+            // Nothing else is asked in the view before the first step comes.
+            names.view_entry()?;
+        }
         request["oldest_first"] = true.into();
         let now = || changed(client, &json!("now"), Duration::ZERO);
         let from = match &self.since {

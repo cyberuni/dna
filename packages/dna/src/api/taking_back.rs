@@ -186,6 +186,8 @@ impl<'a, 's> Telling<'a, 's> {
                 )
             }
             Made::Held if has(v::VIEW) => format!("a part of the view {}", of(v::VIEW)?),
+            // A command calls a set a list (store#K86).
+            Made::Held if has(v::TYPED) && datum.one(v::TYPE) == Some(v::SET) => format!("{} is a list", of(v::TYPED)?),
             Made::Held if has(v::TYPED) => format!("{} is a {}", of(v::TYPED)?, of(v::TYPE)?),
             Made::Held if has(v::REMOVES) => self.ends(&datum, v::REMOVES, "a removal")?,
             Made::Held if has(v::WITHDRAWS) => self.ends(&datum, v::WITHDRAWS, "a withdrawal")?,

@@ -35,6 +35,7 @@ pub enum Did {
     Included,
     Excluded,
     Removed,
+    Parted,
     Merged,
     Added,
     Recorded,
@@ -53,6 +54,7 @@ impl Did {
             Did::Included => "included",
             Did::Excluded => "excluded",
             Did::Removed => "removed",
+            Did::Parted => "parted",
             Did::Merged => "merged",
             Did::Added => "added",
             Did::Recorded => "recorded",
@@ -83,6 +85,8 @@ pub struct Step {
     pub field: Option<Id>,
     pub value: Option<Said>,
     pub was: Option<Said>,
+    /// Whether no other step of its change follows that fits.
+    pub ends_change: bool,
 }
 
 /// Where a part begins.
@@ -182,6 +186,7 @@ pub fn log<N: Network + ?Sized>(
             }
             looked += 1;
             if asked.only.is_none_or(|only| only.contains(&change.recording.by)) {
+                let first = part.steps.len();
                 let taken = Taking::of(&whole, change);
                 let mut acts = taken.acts()?;
                 if asked.way == Toward::Start {
@@ -211,6 +216,9 @@ pub fn log<N: Network + ?Sized>(
                     }
                     part.not_in_view += std::mem::take(&mut hidden);
                     part.steps.push(taken.told(seen, at, datum, &act)?);
+                }
+                if let Some(last) = part.steps[first..].last_mut() {
+                    last.ends_change = true;
                 }
             }
             last = Some(At {
@@ -529,6 +537,35 @@ impl<'c, 'r, 'n, N: Network + ?Sized> Taking<'c, 'r, 'n, N> {
             }
         }
         if all.is_empty() {
+            // Something was placed where it is. Others that only got a number come before it.
+            let is_again = |datum: &Datum| -> Result<bool, Refusal> {
+                match datum.one(v::REPLACES) {
+                    Some(old) if Made::of_datum(datum) == Made::Membership => {
+                        Ok(says_the_same(&*self.whole.held(old)?, datum))
+                    }
+                    _ => Ok(false),
+                }
+            };
+            for datum in datums() {
+                if is_again(datum)? {
+                    let acts = pairs_of(datum).into_iter().map(|(list, item)| Act::Placed(list, item));
+                    all = acts
+                        .take(1)
+                        .map(|act| {
+                            (
+                                At {
+                                    datum: datum.id,
+                                    nth: 0,
+                                },
+                                datum,
+                                act,
+                            )
+                        })
+                        .collect();
+                }
+            }
+        }
+        if all.is_empty() {
             all.extend(datums().next().map(|datum| {
                 let at = At {
                     datum: datum.id,
@@ -801,7 +838,16 @@ impl<'c, 'r, 'n, N: Network + ?Sized> Taking<'c, 'r, 'n, N> {
             Act::Gone(..) => return Ok(true),
             Act::Taken(of) | Act::Back(_, of) => match of.pair {
                 Some((list, item)) => (vec![list, item], vec![of.id]),
-                None => (vec![of.id], names(&*self.whole.held(of.id)?).collect()),
+                None => {
+                    let gone = self.whole.held(of.id)?;
+                    // A merge names two, and one alone is enough for it to be seen.
+                    let both = [v::OF, v::DUPLICATE].iter().filter_map(|role| gone.one(*role));
+                    let keys = match gone.one(v::DUPLICATE).is_some() {
+                        true => [vec![of.id], both.collect()].concat(),
+                        false => vec![of.id],
+                    };
+                    (keys, names(&gone).collect())
+                }
             },
             Act::Put(list, item) | Act::Off(list, item) | Act::Placed(list, item) => (vec![*list, *item], vec![]),
             Act::View(_, view, thing) => (vec![*view], vec![*thing]),
@@ -847,6 +893,7 @@ impl<'c, 'r, 'n, N: Network + ?Sized> Taking<'c, 'r, 'n, N> {
             field: None,
             value: None,
             was: None,
+            ends_change: false,
         };
         let mut say = |did, about: Id, value: Option<Id>| {
             (step.did, step.about, step.value) = (did, Some(about), value.map(Said::Datum));
@@ -910,6 +957,15 @@ impl<'c, 'r, 'n, N: Network + ?Sized> Taking<'c, 'r, 'n, N> {
         } else if let (Some(text), Some(of)) = (datum.one(v::ALIAS), datum.one(v::OF)) {
             (step.about, step.field) = (Some(of), Some(v::ALIAS));
             step.value = self.whole.held(text)?.content().cloned().map(Said::Content);
+        } else if let (Some(other), Some(of)) = (datum.one(v::DUPLICATE), datum.one(v::OF)) {
+            (step.about, step.value) = (Some(of), Some(Said::Datum(other)));
+            step.did = if did == Did::Removed { Did::Parted } else { did };
+        } else if let (Some(thing), Some(is)) = (datum.one(v::TYPED), datum.one(v::TYPE)) {
+            step.about = Some(thing);
+            match did {
+                Did::Removed => step.was = Some(Said::Datum(is)),
+                _ => step.value = Some(Said::Datum(is)),
+            }
         }
         Ok(())
     }
@@ -950,6 +1006,15 @@ impl<'c, 'r, 'n, N: Network + ?Sized> Taking<'c, 'r, 'n, N> {
 
 fn is_away<N: Network + ?Sized>(reader: &Reader<'_, N>, id: Id) -> Result<bool, Refusal> {
     Ok(!reader.stands(id)? || !reader.removals(id)?.is_empty())
+}
+
+/// Whether a datum says just what the one said that it takes the place of.
+fn says_the_same(old: &Datum, new: &Datum) -> bool {
+    let links = |datum: &Datum| -> BTreeSet<(Id, Id)> {
+        let links = datum.links.iter().filter(|link| link.role != v::REPLACES);
+        links.map(|link| (link.role, link.to)).collect()
+    };
+    old.content() == new.content() && links(old) == links(new)
 }
 
 fn pairs_of(membership: &Datum) -> Vec<(Id, Id)> {

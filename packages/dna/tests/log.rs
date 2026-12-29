@@ -280,6 +280,12 @@ fn what_is_done_with_a_list() {
     assert_eq!(world.last(), ["placed groceries Bread"]);
     world.change_list(&list, &json!({ "move": [milk], "place": "first" }));
     assert_eq!(world.last(), ["placed groceries Milk"], "it was first");
+    world.change_list(&list, &json!({ "move": [milk], "place": "first" }));
+    assert_eq!(
+        world.last(),
+        ["placed groceries Milk"],
+        "and is there again, with its number"
+    );
     world.change_list(
         &list,
         &json!({ "add": [{ "new": "Salt" }], "place": { "after": milk } }),
@@ -313,8 +319,16 @@ fn views_merges_erasures_and_what_only_a_program_records() {
     assert_eq!(world.last(), ["added side", "included side Ann"]);
     world.ask(json!({ "do": "change-view", "view": side, "by": ada, "include": [tom], "exclude": [ann] }));
     assert_eq!(world.last(), ["included side Tom", "excluded side Ann"]);
-    world.capture(json!([{ "connects": { "duplicate": tom, "of": ann } }]));
+    let told = world.capture(json!([{ "connects": { "view": side, "includes": ada } }]))[0].clone();
+    assert_eq!(world.last(), ["included side Ada"]);
+    world.capture(json!([{ "connects": { "withdraws": told } }]));
+    assert_eq!(world.last(), ["excluded side Ada"], "taken back");
+    let merge = world.capture(json!([{ "connects": { "duplicate": tom, "of": ann } }]))[0].clone();
     assert_eq!(world.last(), ["merged Ann Tom"]);
+    let parting = world.capture(json!([{ "connects": { "withdraws": merge } }]))[0].clone();
+    assert_eq!(world.last(), ["parted Ann Tom"]);
+    world.capture(json!([{ "connects": { "withdraws": parting } }]));
+    assert_eq!(world.last(), ["brought-back Ann Tom"]);
     let line = world.thing("line", &[]);
     world.capture(json!([{ "connects": { "subject": ann, "timeline": line } }]));
     assert_eq!(world.last(), ["recorded Ann line"]);
@@ -324,6 +338,8 @@ fn views_merges_erasures_and_what_only_a_program_records() {
         ["recorded Ann dna:set"],
         "every change is a step: {typed:?}"
     );
+    world.capture(json!([{ "connects": { "withdraws": typed[0] } }]));
+    assert_eq!(world.last(), ["removed Ann was dna:set"], "it is no list any more");
     let note = world.capture(json!([{ "content": "secret" }]))[0].clone();
     world.call(&note, "note");
     world.does(json!({ "do": "erase", "datums": [note], "what": "whole" }));
@@ -428,6 +444,107 @@ fn goes_on_from_points(mut world: World) {
         let request = merged(json!({ "do": "log", "asked": { "view": world.view } }), &asked);
         assert_eq!(world.both.refused(request), "not-held", "E937: {asked}");
     }
+    // As a question for what had been recorded by a later time is.
+    let later = json!({ "do": "log", "since": "2200-01-01", "asked": { "view": world.view } });
+    assert_eq!(world.both.refused(later), "later-than-now", "E937");
+}
+
+/// follow#R1375: from a date on is with what was recorded at just that time, and `since` holds for one datum too.
+#[test]
+fn since_is_from_that_time_on() {
+    let mut world = World::new();
+    let ann = world.thing("Ann", &[]);
+    world.say(&ann, "dna:text", "one");
+    let two = world.both.last();
+    world.say(&ann, "dna:text", "two");
+    let at = world.both.last()["at"].clone();
+    world.thing("Tom", &[]);
+    let changed = "changed Ann dna:text \"two\" was \"one\"";
+    assert_eq!(world.all(&json!({ "since": at })), ["added Tom", changed]);
+    assert_eq!(world.all(&json!({ "since": at, "about": ann })), [changed]);
+    assert_eq!(world.all(&json!({ "since": two["id"], "about": ann })), [changed]);
+}
+
+/// follow#R1376: which step is the last of its change, among those that fit, so that nobody goes on too early.
+#[test]
+fn the_last_step_of_a_change_says_so() {
+    let mut world = World::new().in_one(1);
+    world.capture(json!([{ "content": "a" }, { "content": "b" }, { "content": "c" }]));
+    world.capture(json!([{ "content": "d" }]));
+    for oldest_first in [true, false] {
+        for most in 1..=5 {
+            let base = json!({ "oldest_first": oldest_first, "since": "beginning" });
+            let mut asked = merged(base, &json!({ "part": { "most": most } }));
+            let mut all = vec![];
+            loop {
+                let answer = world.log(&asked);
+                all.extend(answer["steps"].as_array().unwrap().iter().cloned());
+                match answer["next"].as_str() {
+                    Some(next) => asked["part"]["from"] = next.into(),
+                    None => break,
+                }
+            }
+            for (at, step) in all.iter().enumerate() {
+                let is_last = all.get(at + 1).is_none_or(|next| next["point"] != step["point"]);
+                assert_eq!(step["ends_change"], is_last, "{oldest_first} {most} {at}: {step}");
+            }
+        }
+    }
+}
+
+/// follow#{R1375, R1377, R1378}: DNA looks at so many changes for one part, and says so.
+#[test]
+fn a_part_ends_where_dna_stops_looking() {
+    let mut world = World::new().in_one(0);
+    let ann = world.thing("Ann", &[]);
+    let ada = world.ada.clone();
+    let made = world.ask(json!({ "do": "new-view", "name": "side", "by": ada, "include": [ann] }));
+    let side = text(&made["view"]);
+    let changes = 10_005;
+    // Without a check of the whole store after each of them.
+    let request = json!({ "do": "capture", "by": ada, "view": world.view, "datums": [{ "content": "x" }] });
+    let mark = world.both.stores[0].marks().unwrap()[0].1.clone();
+    let request = request.to_string().replace("~/", &format!("{mark}/"));
+    let request: dna::api::Request = serde_json::from_str(&request).unwrap();
+    for _ in 0..changes {
+        dna::api::run(&mut *world.both.stores[0], &request, both::NOW).unwrap();
+    }
+    let here = json!({ "asked": { "view": side } });
+    let first = world.log(&here);
+    assert_eq!(first["steps"], json!([]), "R1375");
+    assert_eq!(
+        (&first["more"], &first["looked_at"]),
+        (&json!(true), &json!(10_000)),
+        "R1375"
+    );
+    assert_eq!(first["not_in_view"], 10_000, "R1378");
+    let next = world.log(&merged(here, &json!({ "part": { "from": first["next"] } })));
+    assert_eq!(world.lines(&next).last().unwrap(), "added Ann", "R1375");
+    assert!(next["looked_at"].is_null() && next["next"].is_null(), "R1375: {next}");
+    assert_eq!(
+        next["not_in_view"],
+        5 + 3,
+        "R1378: with Ada, the view `main`, and that it includes Ada"
+    );
+}
+
+/// follow#R1377: all steps of a thing, also when more is about it than DNA gathers.
+#[test]
+fn a_thing_with_very_much_about_it_has_all_its_steps() {
+    let mut world = World::new().in_one(0);
+    let ann = world.thing("Ann", &[]);
+    world.say(&ann, "dna:text", "first");
+    let many = |many: usize| -> Value {
+        let note = |at: usize| json!({ "content": at, "connects": { "subject": ann } });
+        (0..many).map(note).collect::<Vec<_>>().into()
+    };
+    world.capture(many(10_001));
+    let asked = json!({ "about": ann, "oldest_first": true, "part": { "most": 3 } });
+    let found = world.all(&asked);
+    assert_eq!(found[..2], ["added Ann", "added Ann dna:text \"first\""]);
+    let last = world.log(&json!({ "about": ann, "part": { "most": 20_000 } }));
+    assert_eq!(last["steps"].as_array().unwrap().len(), 10_003, "R1377");
+    assert_eq!(last["more"], false);
 }
 
 /// follow#R1377
@@ -517,7 +634,8 @@ fn a_view_shows_its_own_and_says_how_many_it_passed_over() {
         assert_eq!(answer["steps"].as_array().unwrap().len(), 1);
         assert_eq!(answer["not_in_view"], 0);
     }
-    let none = world.log(&json!({ "since": "2200-01-01" }));
+    let last = world.both.last()["id"].clone();
+    let none = world.log(&json!({ "since": last }));
     assert_eq!((&none["steps"], &none["not_in_view"]), (&json!([]), &json!(0)), "E936");
 }
 

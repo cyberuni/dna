@@ -584,6 +584,7 @@ export interface Step {
 		| 'included'
 		| 'excluded'
 		| 'removed'
+		| 'parted'
 		| 'merged'
 		| 'added'
 		| 'recorded'
@@ -595,6 +596,8 @@ export interface Step {
 	datum: Id
 	/** The change that it is a part of. */
 	point: Id
+	/** Whether it is the last step of its change that fits, in the order asked for. Going on from its `point` leaves out none. */
+	ends_change: boolean
 }
 
 export type StepValue = { id: Id } | { content: Content }
@@ -886,6 +889,8 @@ export interface Answers {
 		more: boolean
 		next: string | null
 		not_in_view: number
+		/** What the question named that the view does not have. It is shown for that question. */
+		named_not_in_view?: Id[]
 		looked_at?: number
 		since?: Id | 'beginning'
 	} & Omit<Named, 'not_in_view'>

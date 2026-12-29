@@ -1540,7 +1540,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
     if let Some(reader) = &used {
         let outside = reader.named_from_outside()?;
         if !outside.is_empty() {
-            told["not_in_view"] = names.texts(&outside).into();
+            // Some answers tell there how many they left out.
+            let part = match told["not_in_view"].is_number() {
+                true => "named_not_in_view",
+                false => "not_in_view",
+            };
+            told[part] = names.texts(&outside).into();
         }
     }
     let holds_only = matches!(request, Request::State { .. } | Request::Members { .. });

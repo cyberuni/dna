@@ -92,7 +92,7 @@ flowchart TD
   <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->
 - **R919** (assumed) When no page holds every word, `dna docs --find` is done, not refused. In TOON and text it says in words that 0 pages hold the words, names the words, and offers `dna docs` (E863).
   <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->
-- **R920** (assumed) `dna docs` with a topic that no page of the program has is refused, naming the topic. It offers `dna docs`, and `dna docs <topic>` for each topic whose last part, after its last slash, is the text that was given (E861).
+- **R920** (assumed) `dna docs` with a topic that no page of the program has is refused, naming the topic. It offers `dna docs`, and `dna docs <topic>` for each topic whose last part, after its last slash, is the text that was given. For the topic of a page of 0.1.0 that has another one now, such as `using/dashboard`, it offers the page of today in place of these (E861).
   <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->
 - **R921** (assumed) `dna docs` with a topic before `--find`, or with `--find` and no word, is not understood (E867).
   <!-- ail sdd.from: UC41; sdd.decided-by: decisions#D126 -->

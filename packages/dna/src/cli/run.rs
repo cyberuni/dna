@@ -385,6 +385,9 @@ pub fn run() -> ExitCode {
         .skip(1)
         .map(|word| word.to_string_lossy().into_owned())
         .collect();
+    let in_full = encode::as_of_now(&words);
+    let is_as_typed = in_full.is_none();
+    let words = in_full.unwrap_or(words);
     let gone = gone_commands::path(&words);
     let path = gone.clone().unwrap_or_else(|| node(&words));
     let programs = is_for_programs(&path, &words);
@@ -401,7 +404,10 @@ pub fn run() -> ExitCode {
     let (mut reads_old, mut view, mut by, mut limit) = (false, None, None, None);
     let parsed = match &gone {
         Some(path) => gone_commands::read(path, &words),
-        None => command.clone().try_get_matches(),
+        None if is_as_typed => command.clone().try_get_matches(),
+        None => command
+            .clone()
+            .try_get_matches_from(["dna".to_owned()].iter().chain(&words)),
     };
     let parsed = parsed.and_then(|matches| {
         reads_old = reads_old_variable(&command, &matches);
@@ -435,6 +441,14 @@ pub fn run() -> ExitCode {
             let can_be_gone = is_unknown && gone_path.is_none() && (!programs || follows);
             if let Some(stop) = gone_options::told(&words).filter(|_| can_be_gone) {
                 let store = typed_store(&words);
+                // The store is only asked when it is there.
+                let place = store.clone().map(PathBuf::from).or_else(|| usual_place().ok());
+                let client = place.filter(|place| place.exists());
+                let client = client.and_then(|place| Client::of(&place).ok());
+                let stop = match client.map(|client| client.on_trial(Trial::within(ASKED_FOR))) {
+                    Some(client) => gone_options::settled(stop, &client),
+                    None => stop,
+                };
                 return refuse(stop, format, &path, programs, (&words, store.as_deref()), false);
             }
             if lacks_who(&error) {
@@ -603,7 +617,9 @@ fn after_refusal(refused: &Value, store: Option<&str>) -> Vec<String> {
         "no-view" | "not-a-view" | "not-a-view-yet" | "name-in-use" | "view-stays" => {
             steps.offer(&["view", "list"], None)
         }
-        "not-held" | "another-store" | "not-an-identity" | "result-not-known" => steps.offer(&["log", "--all"], None),
+        "not-held" | "another-store" | "not-an-identity" | "result-not-known" | "later-than-now" => {
+            steps.offer(&["log", "--all"], None)
+        }
         "removed-view" => {
             if let Some(view) = refused["found"][0].as_str() {
                 steps.offer(&["view", "show", view], None);

@@ -52,6 +52,12 @@ pub fn unwritten(word: &str) -> Option<&str> {
     word.strip_prefix(WRITTEN)
 }
 
+/// A placeholder among the words of a command that was typed, which are else all quoted. It has the mark that no typed word
+/// can hold.
+pub fn open(placeholder: &str) -> String {
+    format!("{WRITTEN}{placeholder}")
+}
+
 fn is_the_text(one: &str, word: &str) -> bool {
     std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len()
 }
@@ -350,10 +356,14 @@ impl<'a> Steps<'a> {
         if !words.iter().all(|word| can_be_written(word)) {
             return;
         }
-        let words = words.iter().enumerate().map(|(at, word)| match is_open == Some(at) {
-            true => word.clone(),
-            false => quoted(word),
-        });
+        let words = words
+            .iter()
+            .enumerate()
+            .map(|(at, word)| match word.strip_prefix(WRITTEN) {
+                Some(open) => open.to_owned(),
+                None if is_open == Some(at) => word.clone(),
+                None => quoted(word),
+            });
         let words: Vec<_> = words.collect();
         let line = format!("dna {}", words.join(" "));
         self.add(line);

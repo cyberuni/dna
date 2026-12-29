@@ -249,6 +249,12 @@ fn a_cursor_goes_on_only_with_its_own_question() {
         ada.follow(&offered).done();
     }
     ada.refused(&["list", "show", "plans", "--cursor", "nonsense"], "another-question");
+    // Nor is how the answer is written.
+    for how in [&["--no-truncate"][..], &["--format", "text"], &["--format", "toon"]] {
+        let told = ada.done(&[&["list", "show", "plans", "--cursor", &next], how].concat());
+        let (third, first) = (items[2].as_str(), items[0].as_str());
+        assert!(told.contains(third) && !told.contains(first), "R581: {how:?}: {told}");
+    }
     // How many are on a page is no part of the question, and the direction comes with the cursor.
     assert_eq!(
         rows(&ada.json(&["list", "show", "plans", "--limit", "all", "--cursor", &next])).len(),

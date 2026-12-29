@@ -54,6 +54,8 @@ The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D294): J273: 
 
 The review of the lists, 2026-12-29 (decisions#D299): M3: items of a merged list were lost from sight; M8: the count read the whole list a second time, and took several items of one membership for one. Updated: text.
 
+The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D299): J18 and J23: merged things have a row for each membership, and it was not said that `items_count` counts what the view shows. Updated: text.
+
 ## R900
 
 Agent's choice, 2026-12-24 (decisions#D123). What is left on a list is asked for often, and the condition had to be written as JSON.
@@ -89,6 +91,8 @@ The owner approved `alias` for the connection and what a person types, in place 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
 
 The review of the built commands on lists, 2026-12-28 (decisions#D299): merged things were several items, a list that an older DNA had recorded was none after its last item had left, and a missing list led nowhere. Updated: text.
+
+The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D299): J18: they are one item for a change, and not in what `list show` counts. Updated: text.
 
 ## R903
 
@@ -183,6 +187,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 The review of the built commands on lists, 2026-12-28 (decisions#D299): `list add` takes no facts, so the note of datums#R1045 did not fit. Updated: text.
 
 The judge of parts 3 to 5, 2026-12-29 (decisions#D292): J1: a list whose name is an alias of another thing was offered by that name, which changed the other thing. Updated: text.
+
+The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D292): J22: an alias of a list counts as well as its name. Updated: text.
 
 ## R1363
 

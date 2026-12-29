@@ -359,10 +359,10 @@ struct Asked {
     #[arg(long, env = "DNA_VIEW")]
     view: Option<String>,
     /// As recorded by a time, or by a point
-    #[arg(long, value_parser = encode::moment)]
+    #[arg(long, value_parser = encode::moment_as_of)]
     recorded_by: Option<String>,
     /// As it was in the world at a date, or at a point on a timeline
-    #[arg(long, value_parser = encode::moment)]
+    #[arg(long, value_parser = encode::moment_as_of)]
     at: Option<String>,
     /// Ask in this scope, such as a story. `none` stands for facts in no scope
     #[arg(long = "scope")]

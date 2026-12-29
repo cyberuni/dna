@@ -227,6 +227,8 @@ The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D293): J307: 
 
 The review of `log`, 2026-12-29 (decisions#D293): L1: a removal, or a membership with several members, told in one view of things that only another one has; L3: a thing that was named took the place of the number. Updated: text.
 
+The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D300): J24: the field had no name. Updated: text.
+
 ## R1379
 
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.

@@ -526,6 +526,27 @@ fn an_instance_is_a_view_and_a_voice_is_a_person() {
         ),
         (&["log", "--voice=every"], "log --all"),
         (
+            &["instance", "set-up", "side", "--voice", "every"],
+            "view add side --include <datum> --by Ada",
+        ),
+        (
+            &["datum", "show", "Ben", "--instance", "nowhere"],
+            "datum show Ben --view <view>",
+        ),
+        (
+            &["fact", "add", "Ben", "size=big", "--by", "Ada", "--instance=nowhere"],
+            "fact add Ben size=big --by Ada --view <view>",
+        ),
+        (&["log", "--voice", "nobody"], "log --only <datum>"),
+        (
+            &["log", "--limit=3", "--voice", "Ben", "--voice", "nobody"],
+            "log --limit=3 --only Ben --only <datum>",
+        ),
+        (
+            &["view", "add", "side", "--voice", "nobody"],
+            "view add side --include <datum>",
+        ),
+        (
             &["fact", "add", "Ben", "size=big", "--by", "Ada", "-i=chat"],
             "fact add Ben size=big --by Ada",
         ),
@@ -541,6 +562,28 @@ fn an_instance_is_a_view_and_a_voice_is_a_person() {
             ada.follow_all(&told);
         }
     }
+}
+
+/// commands#R1369: why a placeholder stands for the value of an option.
+#[test]
+fn an_option_that_led_to_nothing_says_why() {
+    let ada = Ada::new();
+    ada.done(&["datum", "add", "Ben"]);
+    let told = ada.run(&["datum", "show", "Ben", "--instance", "nowhere", "--voice", "nobody"]);
+    let said = said(&told);
+    for part in [
+        "now `--view`",
+        "now `--only`",
+        "nowhere\\\" does not exist",
+        "nobody\\\" does not exist",
+    ] {
+        assert!(said.contains(part), "R1369: {part}: {said}");
+    }
+    assert_eq!(offers(&told), ["datum show Ben --view <view> --only <datum>"]);
+    // What nobody typed is not told of.
+    let told = ada.run(&["datum", "show", "Ben", "--instance"]);
+    assert!(!told.out.contains("does not exist"), "R1369: {}", told.out);
+    assert_eq!(offers(&told), ["datum show Ben --view <view>"]);
 }
 
 /// `--full` is told of also beside a command that is gone, and where nothing takes its place.

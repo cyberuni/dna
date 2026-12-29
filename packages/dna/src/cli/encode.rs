@@ -1,20 +1,60 @@
 //! Writes a value as TOON, or as text for a person.
 
 use super::steps::ERASURES;
-use jiff::{civil::DateTime, tz::TimeZone, Timestamp};
+use jiff::{civil::DateTime, tz::TimeZone, SignedDuration, Timestamp};
 use serde_json::{Map, Value};
 
 /// How text shows a time.
 const CLOCK: &str = "%Y-%m-%d %H:%M";
 
-/// A date or a time as it was typed. The form in which text shows a time, by the clock here, becomes the one that the
-/// service reads, in UTC (commands#R577). Anything else stays as it is.
+/// From the begin of a minute to its last moment that DNA can tell from the next.
+const MINUTE_BUT_ONE: SignedDuration = SignedDuration::from_micros(59_999_999);
+
+/// The moment at which a minute begins that was typed in the form in which text shows a time, by the clock here.
+fn minute(text: &str) -> Option<Timestamp> {
+    let is_so = text.len() >= "2026-12-28 12:39".len() && text.contains(' ');
+    let read = DateTime::strptime(CLOCK, text).ok().filter(|_| is_so)?;
+    Some(read.to_zoned_datetime(TimeZone::system()).ok()?.timestamp())
+}
+
+/// A date or a time as it was typed. The form in which text shows a time becomes the one that the service reads, in UTC, at
+/// the begin of that minute (commands#R577). Anything else stays as it is.
 #[allow(clippy::unnecessary_wraps)]
 pub fn moment(text: &str) -> Result<String, String> {
-    let is_so = text.len() >= "2026-12-28 12:39".len() && text.contains(' ');
-    let read = DateTime::strptime(CLOCK, text).ok().filter(|_| is_so);
-    let time = read.and_then(|read| read.to_zoned_datetime(TimeZone::system()).ok());
-    Ok(time.map_or_else(|| text.to_owned(), |time| time.timestamp().to_string()))
+    Ok(minute(text).map_or_else(|| text.to_owned(), |time| time.to_string()))
+}
+
+/// The same for a question as of a time. It takes in the whole minute, so that it leaves out nothing that text shows with
+/// that time (commands#R577).
+#[allow(clippy::unnecessary_wraps)]
+pub fn moment_as_of(text: &str) -> Result<String, String> {
+    let last = minute(text).and_then(|time| time.checked_add(MINUTE_BUT_ONE).ok());
+    Ok(last.map_or_else(|| text.to_owned(), |time| time.to_string()))
+}
+
+/// The options that ask as of a time.
+const AS_OF: [&str; 2] = ["--at", "--recorded-by"];
+
+/// The words that were typed, with the time now in the place of a minute that is not over in an option that asks as of a
+/// time. Each command that is offered has it in full then, so a next page asks the same also when the minute is over.
+/// `None` when there is none.
+pub fn as_of_now(words: &[String]) -> Option<Vec<String>> {
+    let now = Timestamp::now();
+    let is_open = |text: &str| {
+        let last = minute(text).and_then(|time| Some((time, time.checked_add(MINUTE_BUT_ONE).ok()?)));
+        last.is_some_and(|(time, last)| time <= now && now < last)
+    };
+    let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
+    let mut told = words.to_vec();
+    for at in 0..end {
+        let is_after_one = at > 0 && AS_OF.contains(&words[at - 1].as_str());
+        match words[at].split_once('=') {
+            Some((flag, text)) if AS_OF.contains(&flag) && is_open(text) => told[at] = format!("{flag}={now}"),
+            _ if is_after_one && is_open(&words[at]) => told[at] = now.to_string(),
+            _ => {}
+        }
+    }
+    (told != words).then_some(told)
 }
 
 /// A value as TOON: a list of things with the same plain parts is a table, and a single thing is `name: value` lines.

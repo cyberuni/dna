@@ -1716,7 +1716,7 @@ What would change it: large removals that become routine, or a user to whom such
 
 **D299. What a list does with merged things, with its last item, and with a place that goes.** Agent, on 2026-12-28, assumed. A review of the commands of D292, once they were built, found these cases, which nobody had decided.
 
-- Things that were merged are one item. Else `--remove` of the one that was not named left the item on the list, and `--add` put it there twice.
+- Things that were merged are one item. Else `--remove` of the one that was not named left the item on the list, and `--add` put it there twice. An exception is what `list show` and its counts tell: a row for each membership, because each has its own place, author, and time.
 - A list stays a list when its last item leaves. A list of 0.1.0 is one only by what is on it, so the command that empties it also says that it is a list.
 - A place beside an item that the same command takes off, or places, is not understood. DNA could take the place that was there before, but whoever types this has most likely named the wrong item, and nothing is lost by asking.
 - A text after `--add` that leads to something, also in another letter case, means that thing. So nothing is made whose name is somebody's alias, and the notes that `datum add` gives of such a name are given by `list add` alone.

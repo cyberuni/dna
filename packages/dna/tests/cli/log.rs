@@ -365,3 +365,77 @@ fn a_time_that_text_shows_can_be_typed() {
     assert!(held("2026-01-02 08:30") && !held("2026-01-02 08:29"), "R577");
     assert!(held("2026-01-01T23:30") && !held("2026-01-01T23:29"), "R577");
 }
+
+/// commands#R577: a time in the hour that comes twice is read as the first of the two, and one in UTC is exact.
+#[test]
+fn an_hour_that_comes_twice_is_read_as_the_first() {
+    let ada = Ada::new();
+    ada.done(&["datum", "add", "Pool"]);
+    ada.done(&["fact", "add", "Pool", "open=true", "--since", "2026-11-01T06:30Z"]);
+    let set = [("TZ", "America/New_York"), ("DNA_VIEW", "chat"), ("DNA_BY", "Ada")];
+    let done = |typed: &[&str]| ada.place.run_with(&set, typed).done();
+    let shown = done(&["fact", "show", "Pool", "open", "--format", "text"]);
+    assert!(shown.contains("2026-11-01 01:30"), "R577: {shown}");
+    let held = |at: &str| done(&["fact", "show", "Pool", "open", "--at", at]).contains("true");
+    assert!(!held("2026-11-01 01:30") && held("2026-11-01T06:30Z"), "R577");
+}
+
+/// commands#{R577, R1371}: nothing was recorded yet at a later time, and each command that asks so offers a next step.
+#[test]
+fn a_time_later_than_now_is_refused_with_a_next_step() {
+    let ada = Ada::new();
+    for typed in [
+        &["log", "--since", "2999-01-01"][..],
+        &["datum", "show", "Ada", "--recorded-by", "2999-01-01 08:30"],
+    ] {
+        let told = ada.run(typed);
+        assert!(told.out.contains("cause: later-than-now"), "R1375: {}", told.out);
+        assert!(told.help()[0].ends_with("log --all"), "{typed:?}: {}", told.out);
+    }
+    let told = ada.run(&["log", "--follow", "--since", "2999-01-01"]);
+    let refused: Value = serde_json::from_str(&told.err).unwrap();
+    assert_eq!(refused["cause"], "later-than-now", "R1371: {refused}");
+    assert!(
+        refused["help"][0].as_str().unwrap().ends_with("log --all"),
+        "R1371: {refused}"
+    );
+}
+
+/// commands#R577: a question as of a time that text shows leaves nothing out that text shows with that time.
+#[test]
+fn as_of_a_minute_takes_in_all_of_it() {
+    let ada = Ada::new();
+    ada.done(&["datum", "add", "Pool"]);
+    let set = [("TZ", "Asia/Tokyo"), ("DNA_VIEW", "chat"), ("DNA_BY", "Ada")];
+    let done = |typed: &[&str]| ada.place.run_with(&set, typed).done();
+    // What was recorded just now, while its minute may not be over.
+    let shown = done(&["log", "--limit", "1", "--format", "text"]);
+    let time = &shown.lines().nth(2).unwrap().trim()[.."2026-12-28 12:39".len()];
+    assert!(
+        done(&["datum", "show", "Pool", "--recorded-by", time]).contains("name: Pool"),
+        "R577: {time}"
+    );
+    // A next page asks the same, also when the minute is over by then.
+    done(&["datum", "add", "Lake"]);
+    ada.done(&["list", "add", "waters", "--alias", "waters"]);
+    ada.done(&["list", "change", "waters", "--add", "Pool", "--add", "Lake"]);
+    let shown = done(&["log", "--limit", "1", "--format", "text"]);
+    let now = &shown.lines().nth(2).unwrap().trim()[.."2026-12-28 12:39".len()];
+    for option in ["--recorded-by", "--at"] {
+        let first = ada
+            .place
+            .run_with(&set, &["list", "show", "waters", "--limit", "1", option, now]);
+        assert!(first.out.contains("Pool"), "R577: {}", first.out);
+        let help = first.help();
+        let next = help.iter().find(|line| line.contains("--cursor")).unwrap();
+        let second = ada.follow(next);
+        assert!(second.out.contains("Lake"), "R577, R581: {next}: {}", second.out);
+    }
+    // Half a minute after 08:30 here.
+    done(&["fact", "add", "Pool", "open=true", "--since", "2026-01-01T23:30:30Z"]);
+    let held = |at: &str| done(&["fact", "show", "Pool", "open", "--at", at]).contains("true");
+    assert!(held("2026-01-02 08:30") && !held("2026-01-02 08:29"), "R577");
+    for full in ["2026-01-01T23:30", "2026-01-01T23:30:29Z", "2026-01-02T08:30:29+09:00"] {
+        assert!(!held(full), "R577: {full} stays as it is");
+    }
+}

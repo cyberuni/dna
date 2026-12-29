@@ -1428,6 +1428,8 @@ The review of the built commands on lists, 2026-12-28 (decisions#D299): the answ
 
 The review of the lists, 2026-12-29 (decisions#D299): M3 and M6: what a merged list, and merged items, are counted as; M8: `count`, so that a page and the number of all are one reading. Updated: text.
 
+The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D299): J18: the same, said from this side. Updated: text.
+
 ## R1330
 
 The commands on fields, 2026-12-28 (decisions#D277): the owner decided it (Q149 of [dna#161](https://github.com/cyberuni/dna/issues/161)). Added.

@@ -18,7 +18,7 @@ use dna::{
 };
 use proptest::prelude::*;
 use std::{
-    cell::{Cell, RefCell},
+    cell::RefCell,
     collections::{BTreeMap, BTreeSet, HashSet},
     rc::Rc,
 };
@@ -58,6 +58,10 @@ enum Step {
         plain: bool,
     },
     Join(usize, usize, usize, usize),
+    /// Something that is there becomes an alias of a thing, in this view or in the other one.
+    Alias(usize, usize, usize, bool),
+    /// Something is recorded for itself in the other view.
+    Elsewhere(usize, usize),
     Edit(usize, usize, usize, bool),
     Erase(usize),
     Drop,
@@ -138,6 +142,8 @@ fn step() -> impl Strategy<Value = Step> {
             .prop_map(|(by, name, alias, plain)| Step::Thing { by, name, alias, plain }),
         3 => (0..3usize, 0..5usize, n.clone(), n.clone()).prop_map(|(by, role, one, other)| Step::Join(by, role, one, other)),
         3 => (0..3usize, n.clone(), n.clone(), any::<bool>()).prop_map(|(by, fact, content, happened)| Step::Edit(by, fact, content, happened)),
+        4 => (0..3usize, n.clone(), n.clone(), any::<bool>()).prop_map(|(by, text, of, is_here)| Step::Alias(by, text, of, is_here)),
+        2 => (0..3usize, n.clone()).prop_map(|(by, content)| Step::Elsewhere(by, content)),
         1 => n.prop_map(Step::Erase),
         1 => Just(Step::Drop),
     ]
@@ -145,6 +151,8 @@ fn step() -> impl Strategy<Value = Step> {
 
 struct World {
     view: Id,
+    /// Another view, in which the first things are.
+    first: Id,
     people: Vec<Id>,
     fields: Vec<Id>,
     days: Vec<Id>,
@@ -165,6 +173,7 @@ fn new_world(store: &mut dyn Store) -> World {
     };
     let first = store.capture(&first.capture(&*store).unwrap(), NOW).unwrap();
     let me = first.recording.by;
+    let first_view = first.recording.view.unwrap();
     let mut named = |names: &[&str]| {
         let capture = Capture {
             datums: names.iter().map(|name| NewDatum::saying(*name)).collect(),
@@ -197,6 +206,7 @@ fn new_world(store: &mut dyn Store) -> World {
         .id;
     World {
         view,
+        first: first_view,
         people: vec![me, ann, stranger],
         fields,
         days,
@@ -312,6 +322,19 @@ fn capture_of(step: &Step, world: &World, store: &Memory) -> Option<Capture> {
             };
             capture(*by, vec![datum])
         }
+        Step::Alias(by, text, of, is_here) => {
+            let datum = NewDatum::new().link(v::ALIAS, pick(&world.all, *text));
+            let mut capture = capture(*by, vec![datum.link(v::OF, pick(&world.things, *of))]);
+            capture.view = Some(if *is_here { world.view } else { world.first });
+            capture
+        }
+        Step::Elsewhere(by, said) => {
+            let mut datum = NewDatum::new();
+            datum.content = content(*said);
+            let mut capture = capture(*by, vec![datum]);
+            capture.view = Some(world.first);
+            capture
+        }
         Step::Edit(by, fact, said, happened) => {
             if world.facts.is_empty() {
                 return None;
@@ -346,15 +369,19 @@ fn made(datum: &Datum) -> Made {
 struct Plain<'r, 'n, N: Network + ?Sized> {
     reader: &'r Reader<'n, N>,
     judge: Option<Rc<RefCell<Judge<'n, N>>>>,
-    /// Whether a text is only read as an alias.
-    aliases_only: Cell<bool>,
     asked: &'r Asked,
     all: Vec<Datum>,
-    /// Each recording with the reason that it names.
-    reasons: Vec<(Id, Id)>,
     listed: Vec<Id>,
     /// The same search without the history.
     without: &'r Reader<'n, N>,
+}
+
+/// What a part reads of a datum: that it is an alias of something, what it says itself, or both.
+#[derive(Clone, Copy, PartialEq)]
+enum Read {
+    Alias,
+    Itself,
+    Both,
 }
 
 /// A datum, whether it holds, and whether it says what the thing is called.
@@ -382,9 +409,6 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
             Made::Held => datum.all(v::OF).chain(datum.all(v::TYPED)).collect(),
             Made::Other => return self.tells_of_text(&datum, scope, seen),
         };
-        if self.aliases_only.get() {
-            return vec![];
-        }
         let is_name = datum.connects(Some(v::FIELD), v::NAME);
         let mut told = vec![];
         for to in to {
@@ -401,33 +425,27 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         told
     }
 
-    fn tells_of_text(&self, datum: &Datum, scope: Option<Id>, seen: &mut HashSet<Id>) -> Vec<(Id, bool, bool)> {
-        let id = datum.id;
+    /// For each datum that a text is an alias of, the same. What connects it says so, and nothing else (R1064).
+    fn is_alias_of(&self, datum: &Datum) -> Vec<(Id, bool, bool)> {
         let mut told = vec![];
-        for alias in self.beside(v::ALIAS, id) {
+        if !matches!(datum.content(), Some(Content::Text(_))) {
+            return told;
+        }
+        for alias in self.beside(v::ALIAS, datum.id) {
             // One that was erased leads nowhere, also when its text stays (forget#R1160).
             if self.reader.is_given(alias.id).unwrap() && !alias.is_erased() {
                 let holds = !self.reader.is_corrected(alias.id).unwrap() && self.in_time(alias.id, None);
                 told.extend(alias.all(v::OF).map(|of| (of, true, holds)));
             }
         }
-        if self.aliases_only.get() {
-            return told;
-        }
-        let is_alias = self
-            .beside(v::ALIAS, id)
-            .any(|alias| self.reader.is_shown(alias.id).unwrap());
-        let is_used = self.all.iter().any(|one| {
-            let connects = one.links.iter().any(|link| link.to == id && link.role != v::ALIAS);
-            let is_name = one.is_fact() && one.all(v::FIELD).all(|field| field == v::NAME);
-            // A name of no scope counts in every scope (R1064).
-            let is_everywhere = is_name && self.reader.scopes_of(one.id).unwrap().is_empty();
-            connects && self.stands(one.id, scope.filter(|_| !is_everywhere))
-        }) || self
-            .reasons
-            .iter()
-            .any(|(by, why)| *why == id && self.stands(*by, scope));
-        if is_alias && datum.links.is_empty() && !is_used || !is_for_itself(datum) {
+        told
+    }
+
+    /// What a text is was decided when it was recorded (R1005), so nothing here asks whether something made it an alias later.
+    fn tells_of_text(&self, datum: &Datum, scope: Option<Id>, seen: &mut HashSet<Id>) -> Vec<(Id, bool, bool)> {
+        let id = datum.id;
+        let mut told = vec![];
+        if !is_for_itself(datum) {
             return told;
         }
         let recording = self.reader.recording(id).unwrap();
@@ -438,15 +456,23 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
                 .take(100)
                 .filter(|one| *one != id)
             {
+                let as_alias = match seen.contains(&one) {
+                    true => vec![],
+                    false => self.is_alias_of(&self.find(one)),
+                };
                 told.extend(
-                    self.tells(one, scope, seen)
+                    as_alias
                         .into_iter()
+                        .chain(self.tells(one, scope, seen))
                         .map(|(thing, _, holds)| (thing, false, holds)),
                 );
             }
         }
         let is_spoken_of = self.beside(v::SUBJECT, id).any(|fact| {
             let is_of = self.reader.scopes_of(fact.id).unwrap();
+            // A name of no scope counts in every scope (R1064).
+            let is_name = fact.is_fact() && fact.all(v::FIELD).all(|field| field == v::NAME);
+            let scope = scope.filter(|_| !(is_name && is_of.is_empty()));
             made(fact) == Made::Fact
                 && self.reader.is_shown(fact.id).unwrap()
                 && scope.map_or(is_of.is_empty(), |scope| is_of.contains(&scope))
@@ -514,27 +540,47 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
         self.reader.is_corrected(id).unwrap() || !self.reader.what_removed(id, None).unwrap().is_empty()
     }
 
+    /// What a datum tells of by what it says itself, when it counts in a scope.
+    fn says_itself(&self, datum: &Datum, scope: Option<Id>) -> Vec<(Id, bool, bool)> {
+        let id = datum.id;
+        let scopes = self.reader.scopes_of(id).unwrap();
+        let is_name = datum.is_fact() && datum.all(v::FIELD).all(|field| field == v::NAME);
+        let of_none = scopes.is_empty() && (datum.links.is_empty() || is_name);
+        let its = match scope {
+            _ if of_none => None,
+            Some(scope) if scopes.contains(&scope) => Some(scope),
+            None if scopes.is_empty() => None,
+            _ if (datum.is_correction() || datum.is_removal()) && !datum.is_fact() => scope,
+            _ => return vec![],
+        };
+        let holds = self.stands(id, its);
+        let told = self.tells(id, scope, &mut HashSet::new()).into_iter();
+        told.map(|(thing, is_name, alias_holds)| (thing, is_name, holds && alias_holds))
+            .collect()
+    }
+
     /// What fits one part, by the thing that it tells of.
-    fn part(&self, scope: Option<Id>, fits: &dyn Fn(&Datum) -> bool, late: &dyn Fn(Id) -> bool) -> BTreeMap<Id, Why> {
+    fn part(
+        &self,
+        scope: Option<Id>,
+        read: Read,
+        fits: &dyn Fn(&Datum) -> bool,
+        late: &dyn Fn(Id) -> bool,
+    ) -> BTreeMap<Id, Why> {
         let mut found: BTreeMap<Id, Why> = BTreeMap::new();
         for datum in &self.all {
             let id = datum.id;
-            if datum.is_dropped() || !fits(datum) || !self.reader.is_given(id).unwrap() {
+            if datum.is_dropped() || !fits(datum) {
                 continue;
             }
-            let scopes = self.reader.scopes_of(id).unwrap();
-            let is_name = datum.is_fact() && datum.all(v::FIELD).all(|field| field == v::NAME);
-            let of_none = scopes.is_empty() && (datum.links.is_empty() || is_name);
-            let its = match scope {
-                _ if of_none => None,
-                Some(scope) if scopes.contains(&scope) => Some(scope),
-                None if scopes.is_empty() => None,
-                _ if (datum.is_correction() || datum.is_removal()) && !datum.is_fact() => scope,
-                _ => continue,
-            };
-            let holds = self.stands(id, its);
-            for (thing, is_name, alias_holds) in self.tells(id, scope, &mut HashSet::new()) {
-                let holds = holds && alias_holds;
+            let mut told = vec![];
+            if read != Read::Itself {
+                told = self.is_alias_of(datum);
+            }
+            if read != Read::Alias && self.reader.is_given(id).unwrap() {
+                told.extend(self.says_itself(datum, scope));
+            }
+            for (thing, is_name, holds) in told {
                 if !holds && !self.asked.history_too {
                     continue;
                 }
@@ -639,7 +685,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
                 Some(Content::Fraction(fraction)) => is_said(one) && numbers.contains(fraction),
                 _ => false,
             };
-            let part = self.part(scope, &holds, &|_| true);
+            let part = self.part(scope, Read::Both, &holds, &|_| true);
             let is_named = |why: &Why| why.values().any(|(holds, is_name)| *holds && *is_name);
             let named: BTreeSet<Id> = part
                 .iter()
@@ -655,9 +701,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
                     Is::Content(asked @ Content::Text(_)) => one.content().is_some_and(|held| is_equal(held, asked)),
                     _ => false,
                 };
-                self.aliases_only.set(true);
-                parts.push(self.part(scope, &fits, &|_| true));
-                self.aliases_only.set(false);
+                parts.push(self.part(scope, Read::Alias, &fits, &|_| true));
                 continue;
             }
             let fits = |one: &Datum| {
@@ -671,7 +715,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
                         }
                     }
             };
-            parts.push(self.part(scope, &fits, &|_| true));
+            parts.push(self.part(scope, Read::Itself, &fits, &|_| true));
         }
         if let (Some(judge), true) = (&self.judge, self.asked.state.is_some() || !self.asked.from.is_empty()) {
             let derived: Vec<BTreeSet<Id>> = self.asked.from.iter().map(|from| self.worked_out(*from)).collect();
@@ -682,7 +726,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
                 let is = |state| judge.borrow_mut().report_on_found(id).unwrap().state == state;
                 self.asked.state.is_none_or(is)
             };
-            parts.push(self.part(scope, &fits, &is_stale));
+            parts.push(self.part(scope, Read::Both, &fits, &is_stale));
         }
         let mut found = BTreeMap::new();
         for thing in parts[0].keys() {
@@ -744,15 +788,7 @@ fn compare(
     prop_assert_eq!(&in_file, &found, "both stores alike: {}", of);
     let cut = reader.moment_cut();
     let mut all: Vec<Datum> = vec![];
-    let mut reasons = vec![];
     for change in memory.changes(BEGINNING, 9999).unwrap() {
-        let recording = &change.recording;
-        reasons.extend(
-            recording
-                .why
-                .filter(|_| recording.id <= cut)
-                .map(|why| (recording.id, why)),
-        );
         all.extend(change.datums.iter().filter(|one| one.id <= cut).cloned());
     }
     all.sort_by_key(|one| one.id);
@@ -773,10 +809,8 @@ fn compare(
     let plain = Plain {
         reader: &reader,
         judge,
-        aliases_only: Cell::new(false),
         asked,
         all,
-        reasons,
         listed: of_anybody.newest(None, 9999).unwrap(),
         without: &without,
     };
@@ -859,6 +893,133 @@ fn compare(
         }
     }
     Ok(every)
+}
+
+/// Whether a text was recorded only for an alias (R1005): that and its connection are of one capture, which neither names it as
+/// its reason, nor gives it a name, nor puts it in a set.
+fn is_only_an_alias(store: &Memory, datum: &Datum) -> bool {
+    let Some(recording) = store.recording(datum.id).unwrap() else {
+        return false;
+    };
+    let captured = store.find(recording.id).unwrap().unwrap();
+    let together: Vec<Datum> = captured
+        .all(v::RECORDED)
+        .map(|one| store.find(one).unwrap().unwrap())
+        .collect();
+    let is_its = |role: Id, one: &Datum| one.connects(Some(role), datum.id);
+    let is_kept = together
+        .iter()
+        .any(|one| is_its(v::MEMBER, one) || is_its(v::SUBJECT, one) && one.connects(Some(v::FIELD), v::NAME));
+    is_for_itself(datum)
+        && recording.why != Some(datum.id)
+        && !is_kept
+        && together.iter().any(|one| is_its(v::ALIAS, one))
+}
+
+/// A search finds each alias that is listed, and the question for words has each text as what it was recorded as (R1005).
+fn compare_aliases(
+    memory: &Memory,
+    file: &Sqlite,
+    settings: &Settings,
+    word: &'static str,
+) -> Result<(), TestCaseError> {
+    let reader = Reader::new(memory as &dyn Store, settings).unwrap();
+    let aliases = reader.aliased(None, None, false).unwrap();
+    for one in &aliases {
+        let all = reader.merged(one.of).unwrap();
+        let is_there = |one: &Id| {
+            one.is_vocabulary()
+                || reader.is_shown(*one).unwrap()
+                    && !reader.is_corrected(*one).unwrap()
+                    && reader.what_removed(*one, None).unwrap().is_empty()
+                    && !memory.find(*one).unwrap().unwrap().is_dropped()
+        };
+        if !all.iter().any(is_there) {
+            continue;
+        }
+        let words = Words::of(&one.alias).map(|_| &*one.alias.clone().leak());
+        let as_fact = vec![(v::ALIAS, Is::Content(Content::Text(one.alias.clone())))];
+        for (words, facts) in [(words, vec![]), (None, as_fact)] {
+            if words.is_none() && facts.is_empty() {
+                continue;
+            }
+            let asked = Asked {
+                words,
+                facts,
+                ..Default::default()
+            };
+            let (found, ..) = searched(memory, settings, &asked, Limits::default());
+            for scope in &found {
+                let is_found = scope.found.iter().any(|found| all.contains(&found.datum));
+                prop_assert!(is_found, "R1064: {:?} {:?} {:?}", one, asked, settings);
+            }
+        }
+    }
+    let words = Words::of(word).unwrap();
+    let is_away = |id: Id| reader.is_away(id).unwrap();
+    let mut expected = BTreeMap::new();
+    for one in memory.holding(&words, None, Toward::End, 9999).unwrap() {
+        let datum = memory.find(one.datum).unwrap().unwrap();
+        let id = datum.id;
+        if !matches!(datum.content(), Some(Content::Text(text)) if words.held_by(text)) || id > reader.moment_cut() {
+            continue;
+        }
+        let is_only_an_alias = is_only_an_alias(memory, &datum);
+        let mut leads: BTreeSet<Id> = aliases.iter().filter(|one| one.text == id).map(|one| one.of).collect();
+        let is_shown = reader.is_shown(id).unwrap();
+        // Also one that the view does not show keeps the text of what is removed.
+        let (mut is_of_any, mut is_of_removed) = (false, true);
+        for (_, alias) in memory.attached(id, Some(v::ALIAS)).unwrap() {
+            if reader.stands(alias).unwrap() {
+                for of in memory.find(alias).unwrap().unwrap().all(v::OF) {
+                    is_of_any = true;
+                    is_of_removed = is_of_removed && is_away(of);
+                }
+            }
+        }
+        let is_gone = match datum.links.is_empty() {
+            true => is_away(id) || is_only_an_alias && is_of_any && is_of_removed,
+            false => reader.is_gone_along(id, &[]).unwrap(),
+        };
+        let counts = reader.stands(id).unwrap()
+            && (reader.scopes_of(id).unwrap().is_empty()
+                || (datum.is_correction() || datum.is_removal()) && !datum.is_fact())
+            && reader.holds_in_time(id, None).unwrap();
+        if is_gone || !counts || !is_shown && leads.is_empty() {
+            continue;
+        }
+        if is_shown && !is_only_an_alias {
+            let subjects: Vec<Id> = datum.all(v::SUBJECT).collect();
+            let is_name = datum.connects(Some(v::FIELD), v::NAME) && subjects.len() == 1;
+            leads.insert(if is_name { subjects[0] } else { id });
+        }
+        let leads: BTreeSet<Id> = leads.into_iter().map(|one| reader.merged_into(one).unwrap()).collect();
+        expected.insert(id, leads);
+    }
+    for store in [memory as &dyn Store, file] {
+        let reader = Reader::new(store, settings).unwrap();
+        let part = reader
+            .holding_part(&words, false, None, None, Toward::End, 9999)
+            .unwrap();
+        let mut listing = Listing::default();
+        let (mut found, mut listed) = (BTreeMap::new(), BTreeMap::new());
+        for one in &part.matches {
+            let leads = reader.leads(&words, one.datum, None, &mut listing).unwrap();
+            if leads.is_none() {
+                *listed.entry(one.datum).or_insert(0) += 1;
+            }
+            for lead in leads.iter().flatten() {
+                *listed.entry(lead.datum).or_insert(0) += usize::from(lead.listed);
+            }
+            let leads = leads.map_or(BTreeSet::from([one.datum]), |leads| {
+                leads.iter().map(|lead| lead.datum).collect()
+            });
+            found.insert(one.datum, leads);
+        }
+        prop_assert_eq!(&found, &expected, "R1005: {} {:?}", word, settings);
+        prop_assert!(listed.values().all(|times| *times == 1), "R1005: {:?}", listed);
+    }
+    Ok(())
 }
 
 fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
@@ -979,6 +1140,11 @@ fn check(steps: &[Step], seed: usize) -> Result<(), TestCaseError> {
             settings.world_time = Some(WorldTime::Time(moment::parse("2041-01-01").unwrap()));
         }
         hits += compare(&memory, &file, &world, &settings, &asked)?;
+        if at.is_multiple_of(4) {
+            settings.only = None;
+            settings.scopes = vec![None];
+            compare_aliases(&memory, &file, &settings, pick(&["nurse", "ada", "Éclair"], at / 4))?;
+        }
     }
     if std::env::var("SHOW").is_ok() {
         eprintln!("SHOW hits={hits}");
@@ -1092,83 +1258,120 @@ fn what_only_the_history_shows_of_the_merged_gives_the_first_recorded() {
     }
 }
 
-/// R1005: the whole store says whether a text is only an alias, and a view still shows only what is seen in it.
+/// R1005: what a text is was decided when it was recorded, and a view shows only what is seen in it. A text of its own is
+/// found as itself, whoever makes it an alias and wherever. A text that was recorded for an alias stays that.
 #[test]
-fn what_another_view_says_of_the_text_of_an_alias_makes_it_more_than_an_alias() {
-    let folder = tempfile::tempdir().unwrap();
-    let mut stores: [Box<dyn Store>; 2] = [
-        Box::new(Memory::default()),
-        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
-    ];
-    for store in &mut stores {
-        let world = new_world(store.as_mut());
-        let me = world.people[0];
-        let other = NewView {
-            name: "other".into(),
-            by: Some(Who::Held(me)),
+fn a_text_stays_what_it_was_recorded_as() {
+    // What the search gives, and what the question for words gives, each with what it leads to.
+    let found = |store: &dyn Store, view: Id, said: &'static str| {
+        let settings = Settings::of(view, NOW);
+        let asked = Asked {
+            words: Some(said),
             ..Default::default()
         };
-        let other = store.capture(&other.capture(&**store).unwrap(), NOW).unwrap().ids()[0];
-        let put = |store: &mut dyn Store, view: Id, datums: Vec<NewDatum>| {
-            let capture = Capture {
-                datums,
-                by: Some(me.into()),
-                view: Some(view),
-                ..Default::default()
-            };
-            store.capture(&capture, NOW).unwrap().ids()
-        };
-        // A text that was recorded for itself, and then made an alias. So it is no part of what it was recorded with.
-        let named = |store: &mut dyn Store, view: Id, name: &str, alias: &str| {
-            let text = put(store, view, vec![NewDatum::saying(alias)])[0];
-            let connection = NewDatum::new().link(v::ALIAS, text).link(v::OF, Ref::New(0));
-            (put(store, view, vec![NewDatum::saying(name), connection])[0], text)
-        };
-        // What the search gives, and what the question for words gives, each with what it leads to.
-        let found = |store: &dyn Store, view: Id, said: &'static str| {
-            let settings = Settings::of(view, NOW);
-            let asked = Asked {
-                words: Some(said),
-                ..Default::default()
-            };
-            let (found, reader) = searched(store, &settings, &asked, Limits::default());
-            let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
-            let words = Words::of(said).unwrap();
-            let part = reader
-                .holding_part(&words, false, None, None, Toward::Start, 99)
-                .unwrap();
-            let mut listing = Listing::default();
-            let leads = part.matches.iter().map(|one| {
-                let leads = reader.leads(&words, one.datum, None, &mut listing).unwrap();
-                let leads = leads.map(|leads| leads.iter().map(|lead| lead.datum).collect::<Vec<Id>>());
-                (one.datum, leads)
-            });
-            (things, leads.collect::<Vec<_>>())
-        };
-        let (kim, text) = named(store.as_mut(), world.view, "Kim", "zeta");
-        assert_eq!(
-            found(store.as_ref(), world.view, "zeta"),
-            (vec![kim], vec![(text, Some(vec![kim]))])
+        let (found, reader) = searched(store, &settings, &asked, Limits::default());
+        let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+        let words = Words::of(said).unwrap();
+        let part = reader
+            .holding_part(&words, false, None, None, Toward::Start, 99)
+            .unwrap();
+        let mut listing = Listing::default();
+        let leads = part.matches.iter().map(|one| {
+            let leads = reader.leads(&words, one.datum, None, &mut listing).unwrap();
+            let leads = leads.map(|leads| leads.iter().map(|lead| lead.datum).collect::<Vec<Id>>());
+            (one.datum, leads)
+        });
+        (things, leads.collect::<Vec<_>>())
+    };
+    let alias = |text: Id, of: Id| NewDatum::new().link(v::ALIAS, text).link(v::OF, of);
+    in_two_views(|world, other, store, put| {
+        let view = world.view;
+        // A text of its own, which another view makes an alias of something there.
+        let text = put(store, view, NewDatum::saying("zeta"));
+        let kim = put(store, other, NewDatum::saying("Kim"));
+        let itself = (vec![text], vec![(text, None)]);
+        assert_eq!(found(store, view, "zeta"), itself);
+        let connection = put(store, other, alias(text, kim));
+        assert_eq!(found(store, view, "zeta"), itself, "R1005");
+        let as_alias = (vec![kim], vec![(text, Some(vec![kim]))]);
+        assert_eq!(found(store, other, "zeta"), as_alias, "R1064");
+        let here = put(store, view, alias(text, world.things[0]));
+        put(
+            store,
+            view,
+            NewDatum::fact(world.things[0], world.fields[0]).with("cook"),
         );
-        // Kept from the text in the other view. It is not seen in this one.
-        let note = NewDatum::saying("zeta is old").link(v::DERIVED_FROM, text);
-        let note = put(store.as_mut(), other, vec![note])[0];
-        let (things, leads) = found(store.as_ref(), world.view, "zeta");
-        assert_eq!(things, [kim, text], "R1005, R1063");
-        assert_eq!(leads, [(text, Some(vec![text, kim]))], "R1005");
-        assert_eq!(found(store.as_ref(), other, "zeta").0, [note], "store#R12");
+        let both = vec![(text, Some(vec![world.things[0], text]))];
+        assert_eq!(found(store, view, "zeta"), (vec![text, world.things[0]], both), "R1005");
+        for one in [connection, here] {
+            put(store, view, NewDatum::new().link(v::WITHDRAWS, one));
+        }
+        assert_eq!(found(store, view, "zeta"), itself, "R1005");
+        assert_eq!(found(store, other, "zeta"), (vec![], vec![]), "R1005");
+        // It goes with none of those that it is an alias of.
+        put(store, other, alias(text, kim));
+        put(store, other, NewDatum::new().link(v::REMOVES, kim));
+        assert_eq!(found(store, view, "zeta"), itself, "R1141");
+        assert_eq!(found(store, other, "zeta"), (vec![], vec![]), "R1143");
 
-        // A text of the other view is not told in this one, also when something here uses it.
-        let (lee, text) = named(store.as_mut(), other, "Lee", "omega");
-        let note = NewDatum::saying("a note").link(v::DERIVED_FROM, text);
-        put(store.as_mut(), world.view, vec![note]);
-        assert_eq!(found(store.as_ref(), other, "omega").0, [lee, text], "R1005");
+        // A text that was recorded for an alias stays that, whatever connects it later.
+        let capture = Capture {
+            datums: vec![
+                NewDatum::saying("Lee"),
+                NewDatum::saying("omega"),
+                NewDatum::new().link(v::ALIAS, Ref::New(1)).link(v::OF, Ref::New(0)),
+            ],
+            by: Some(world.people[0].into()),
+            view: Some(view),
+            ..Default::default()
+        };
+        let ids = store.capture(&capture, NOW).unwrap().ids();
+        let as_alias = (vec![ids[0]], vec![(ids[1], Some(vec![ids[0]]))]);
+        assert_eq!(found(store, view, "omega"), as_alias);
+        put(store, view, NewDatum::saying("a note").link(v::DERIVED_FROM, ids[1]));
+        assert_eq!(found(store, view, "omega"), as_alias, "R1005");
+        put(store, view, NewDatum::new().link(v::WITHDRAWS, ids[2]));
         assert_eq!(
-            found(store.as_ref(), world.view, "omega"),
-            (vec![], vec![]),
-            "store#R12"
+            found(store, view, "omega"),
+            (vec![], vec![(ids[1], Some(vec![]))]),
+            "R1005"
         );
-    }
+    });
+}
+
+/// R1064: an alias is found by what connects it, also when its text is the value of a fact, was removed, or is of a story.
+#[test]
+fn an_alias_is_found_wherever_it_is_listed() {
+    in_two_views(|world, _, store, put| {
+        let (view, field) = (world.view, world.fields[0]);
+        let fact = put(store, view, NewDatum::fact(world.things[1], field).with("alpha"));
+        let gone = put(store, view, NewDatum::saying("beta"));
+        let note = NewDatum::saying("gamma").link(v::CLAIMED_IN, world.stories[0]);
+        let note = put(store, view, note);
+        let kim = put(store, view, NewDatum::saying("Kim"));
+        for text in [fact, gone, note] {
+            put(store, view, NewDatum::new().link(v::ALIAS, text).link(v::OF, kim));
+        }
+        put(store, view, NewDatum::new().link(v::REMOVES, gone));
+        let settings = Settings::of(view, NOW);
+        let listed = Reader::new(store, &settings).unwrap().aliased(None, Some(kim), false);
+        assert_eq!(listed.unwrap().len(), 3);
+        let found = |words: Option<&'static str>, facts: Vec<(Id, Is)>| -> Vec<Id> {
+            let asked = Asked {
+                words,
+                facts,
+                ..Default::default()
+            };
+            let (found, ..) = searched(store, &settings, &asked, Limits::default());
+            found[0].found.iter().map(|one| one.datum).collect()
+        };
+        assert_eq!(found(Some("alpha"), vec![]), [kim, world.things[1]], "R1064");
+        assert_eq!(found(Some("beta"), vec![]), [kim], "R1064");
+        assert_eq!(found(Some("gamma"), vec![]), [kim], "R1064");
+        // Who is called as a value of somebody else does not have that value.
+        let alpha = Is::Content(Content::Text("alpha".into()));
+        assert_eq!(found(None, vec![(field, alpha)]), [world.things[1]], "R1063");
+    });
 }
 
 /// R1069: a note of a story counts outside of it too, because it withdraws something. There another datum ended it.
@@ -1261,9 +1464,9 @@ fn one_of_the_merged_that_is_seen_only_as_it_is_named_is_not_given() {
     }
 }
 
-/// R1069: the text of an alias of what was removed is a thing in the story in which something is said of it, and there it is found.
+/// R1069: the text of an alias is given in the story in which something is said of it, and there it is found.
 #[test]
-fn a_story_is_named_in_which_the_text_of_an_alias_is_a_thing() {
+fn a_story_is_named_in_which_something_is_said_of_the_text_of_an_alias() {
     let folder = tempfile::tempdir().unwrap();
     let mut stores: [Box<dyn Store>; 2] = [
         Box::new(Memory::default()),
@@ -1355,28 +1558,22 @@ fn an_answer_that_a_search_judges_brings_nothing_into_the_view() {
     }
 }
 
-/// R1064: a name of no scope counts in every scope, so the text that has it is more than an alias in each story too.
+/// R1063, R1064: a name of no scope counts in every scope, so the text of an alias that has one is given in each story too.
 #[test]
-fn a_name_of_no_scope_makes_the_text_of_an_alias_a_thing_in_a_story() {
-    let folder = tempfile::tempdir().unwrap();
-    let mut stores: [Box<dyn Store>; 2] = [
-        Box::new(Memory::default()),
-        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
-    ];
-    for store in &mut stores {
-        let world = new_world(store.as_mut());
-        let mut put = |datum: NewDatum| {
-            let capture = Capture {
-                datums: vec![datum],
-                by: Some(world.people[0].into()),
-                view: Some(world.view),
-                ..Default::default()
-            };
-            store.capture(&capture, NOW).unwrap().ids()[0]
+fn a_name_of_no_scope_gives_the_text_of_an_alias_in_a_story() {
+    in_two_views(|world, _, store, put| {
+        let ada = world.things[0];
+        let capture = Capture {
+            datums: vec![
+                NewDatum::saying("zeta"),
+                NewDatum::new().link(v::ALIAS, Ref::New(0)).link(v::OF, ada),
+            ],
+            by: Some(world.people[0].into()),
+            view: Some(world.view),
+            ..Default::default()
         };
-        let (ada, zeta) = (world.things[0], put(NewDatum::saying("zeta")));
-        put(NewDatum::new().link(v::ALIAS, zeta).link(v::OF, ada));
-        put(NewDatum::fact(zeta, v::NAME).with("Zoe"));
+        let zeta = store.capture(&capture, NOW).unwrap().ids()[0];
+        put(store, world.view, NewDatum::fact(zeta, v::NAME).with("Zoe"));
         for scope in [None, Some(world.stories[0])] {
             for (words, given) in [("zeta", vec![zeta, ada]), ("zoe", vec![zeta])] {
                 let mut settings = Settings::of(world.view, NOW);
@@ -1385,12 +1582,12 @@ fn a_name_of_no_scope_makes_the_text_of_an_alias_a_thing_in_a_story() {
                     words: Some(words),
                     ..Default::default()
                 };
-                let (found, ..) = searched(store.as_ref(), &settings, &asked, Limits::default());
+                let (found, ..) = searched(store, &settings, &asked, Limits::default());
                 let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
                 assert_eq!(things, given, "R1064: {words} {scope:?}");
             }
         }
-    }
+    });
 }
 
 /// A world in each kind of store, a second view beside its own, and what puts a datum into one of them.
@@ -1511,8 +1708,8 @@ fn a_story_is_named_in_a_search_for_what_somebody_recorded() {
     });
 }
 
-/// R1344: a search passes over what was taken back, also where it asks whether a story has more, and whether a text is
-/// more than an alias. What it had ended holds again.
+/// R1344: a search passes over what was taken back, also where it asks whether a story has more, and what a text is
+/// an alias of. What it had ended holds again.
 #[test]
 fn a_search_passes_over_what_was_taken_back() {
     in_two_views(|world, _, store, put| {
@@ -1553,15 +1750,14 @@ fn a_search_passes_over_what_was_taken_back() {
             assert_eq!(found(store, "lion", facts), (vec![], vec![]), "R1069");
         }
 
-        // The text of an alias is a thing while it has a name, and the name was taken back.
+        // A text that was recorded for itself stays that, and finds a thing for as long as it is an alias of that.
         let kim = put(store, view, NewDatum::saying("Kim"));
         let text = put(store, view, NewDatum::saying("omega"));
-        put(store, view, NewDatum::new().link(v::ALIAS, text).link(v::OF, kim));
-        assert_eq!(found(store, "omega", &by_me).0, [kim], "R1005");
-        let name = put(store, view, NewDatum::fact(text, v::NAME).with("Omega"));
+        let alias = NewDatum::new().link(v::ALIAS, text).link(v::OF, kim);
+        let alias = put(store, view, alias);
         assert_eq!(found(store, "omega", &by_me).0, [text, kim], "R1005");
-        take_back(store, name);
-        assert_eq!(found(store, "omega", &by_me).0, [kim], "R1005");
+        take_back(store, alias);
+        assert_eq!(found(store, "omega", &by_me).0, [text], "R1005");
 
         // A thing that was taken back is in no story.
         take_back(store, world.things[0]);

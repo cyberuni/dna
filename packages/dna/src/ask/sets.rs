@@ -363,6 +363,16 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 self.named(of)?;
             }
         }
+        self.aliases_seen(alias, of, any_case)
+    }
+
+    /// The same for a datum that something else led to. The question does not name it, so that brings nothing into the view.
+    pub(super) fn aliases_seen(
+        &self,
+        alias: Option<&str>,
+        of: Option<Id>,
+        any_case: bool,
+    ) -> Result<Vec<Aliased>, Refusal> {
         let things = match of {
             Some(of) if alias.is_none() => Some(self.all_merged(of)?.iter().copied().collect()),
             of => of.map(|of| HashSet::from([of])),

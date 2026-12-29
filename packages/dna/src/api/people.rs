@@ -7,7 +7,10 @@ use super::{
     shape, to_meaning, Answer, Failure,
 };
 use crate::{
-    ask::{moment, said_by_view, words::caseless, Including, Reader, Refusal, Settings, Toward, Turn, Words},
+    ask::{
+        moment, newest::is_a_part, said_by_view, words::caseless, Including, Reader, Refusal, Settings, Toward, Turn,
+        Words,
+    },
     capture::{
         is_removed_view, views_there, Capture, CaptureRefusal, ChangeRefusal, ChangeView, Changing, NewDatum, NewView,
         Ref, Who, Written,
@@ -229,9 +232,8 @@ pub(super) fn things_saying(
             if !matches!(datum.content(), Some(Content::Text(said)) if is_it(said)) || !reader.is_shown(datum.id)? {
                 continue;
             }
-            // A text that is only an alias of something is no thing, and neither is a view here.
-            let is_alias = whole.has_role(datum.id, v::ALIAS)?;
-            if !is_alias
+            // A text that was recorded only for an alias is no thing, and neither is a view here.
+            if !is_a_part(store, datum.id)?
                 && !crate::capture::is_view(store, datum.id)?
                 && whole.stands(datum.id)?
                 && !whole.is_away(datum.id)?

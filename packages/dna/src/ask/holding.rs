@@ -1,6 +1,6 @@
 //! The datums that say some words, the one recorded last first.
 
-use super::{search::is_of_every_scope, Aliased, Reader, Reading, Refusal, Toward, Words};
+use super::{newest::is_only_an_alias, Aliased, Reader, Reading, Refusal, Toward, Words};
 use crate::datum::{vocabulary as v, Content, Id};
 use std::{
     collections::{BTreeSet, HashMap},
@@ -172,25 +172,21 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         scope: Option<Id>,
         listing: &mut Listing,
     ) -> Result<Option<Vec<Lead>>, Refusal> {
-        let held = self.held(id)?;
         // What the alias connections say, as far as they count in the view and by the moment that is asked about.
-        let (mut was_alias, mut targets) = (false, BTreeSet::new());
-        for connection in self.attached(id, v::ALIAS)? {
-            if !self.is_shown(connection)? {
-                continue;
-            }
-            was_alias = true;
-            if self.leads_somewhere(connection)? {
-                targets.extend(self.held(connection)?.all(v::OF));
+        let mut targets = BTreeSet::new();
+        if self.has_role(id, v::ALIAS)? {
+            for connection in self.attached(id, v::ALIAS)? {
+                if self.leads_somewhere(connection)? {
+                    for of in self.held(connection)?.all(v::OF) {
+                        if !self.is_away(of)? {
+                            targets.insert(of);
+                        }
+                    }
+                }
             }
         }
-        // A text that is an alias, and that nothing else uses, only holds that text.
-        let only_alias = was_alias && held.links.is_empty() && !self.is_used_otherwise(id, scope)?;
-        if !only_alias {
-            let subjects: Vec<Id> = held.all(v::SUBJECT).collect();
-            let is_name = held.all(v::FIELD).any(|field| field == v::NAME) && subjects.len() == 1;
-            targets.insert(if is_name { subjects[0] } else { id });
-        }
+        let by_itself = self.leads_by_itself(id)?;
+        targets.extend(by_itself);
         let mut datums = BTreeSet::new();
         for datum in targets {
             datums.insert(self.merged_into(datum)?);
@@ -214,33 +210,39 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             });
         }
         // A match that stands for itself and has no alias to show is left as it is.
-        let plain = !only_alias
+        let plain = by_itself.is_some()
             && leads
                 .iter()
                 .all(|one| one.datum == id && one.aliases.is_empty() && one.listed);
         Ok((!plain).then_some(leads))
     }
 
-    /// Whether a datum that holds connects this one in another role than `alias`, also one that is not shown. What a text
-    /// counts as is so in the whole store (R1005). It does not make the text or that datum shown.
-    pub(super) fn is_used_otherwise(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
-        for role in self.network.roles(id)? {
-            if role == v::ALIAS {
-                continue;
-            }
-            for one in self.attached(id, role)? {
-                if !self.stands(one)? {
-                    continue;
-                }
-                // A name of no scope counts in every scope (R1064).
-                let is_everywhere =
-                    scope.is_some() && is_of_every_scope(&*self.held(one)?) && self.in_scope(one, None)?;
-                let holds = match is_everywhere {
-                    true => self.holds_then(one, None)?,
-                    false => self.holds_in_time(one, scope)?,
-                };
-                if holds {
-                    return Ok(true);
+    /// The datum that a match is of, whatever it is an alias of: what it is the name of, or else itself. `None` for a text that
+    /// was recorded only for an alias, and where only an alias shows it.
+    fn leads_by_itself(&self, id: Id) -> Result<Option<Id>, Refusal> {
+        let held = self.held(id)?;
+        let is_alias = self.has_role(id, v::ALIAS)?;
+        if is_alias && (!self.is_shown(id)? || is_only_an_alias(self.network, &held)?) {
+            return Ok(None);
+        }
+        let mut subjects = held.all(v::SUBJECT);
+        Ok(match (subjects.next(), subjects.next()) {
+            (Some(thing), None) if held.connects(Some(v::FIELD), v::NAME) => Some(thing),
+            _ => Some(id),
+        })
+    }
+
+    /// Whether a text is given where it is not seen itself, because it is an alias there of what is not removed (R1005).
+    fn is_given_as_alias(&self, id: Id) -> Result<bool, Refusal> {
+        if !self.has_role(id, v::ALIAS)? || !self.is_wanted(id)? {
+            return Ok(false);
+        }
+        for connection in self.attached(id, v::ALIAS)? {
+            if self.leads_somewhere(connection)? {
+                for of in self.held(connection)?.all(v::OF) {
+                    if !self.is_away(of)? {
+                        return Ok(true);
+                    }
                 }
             }
         }
@@ -248,7 +250,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
     }
 
     /// The aliases of a datum, and of all merged into it, that hold the words, and the one match that lists the datum:
-    /// the datum itself when it is a match, else the one recorded last of those texts, of its names, and of the datums
+    /// the datum itself when it is a match that is of itself, else the one recorded last of those texts, of its names, and of the datums
     /// merged into it that hold the words.
     fn lead(
         &self,
@@ -272,7 +274,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         let mut aliases: Vec<String> = held.iter().map(|at| group.aliases[*at].alias.clone()).collect();
         // Ordered by the text already, as the answer is.
         aliases.dedup();
-        if holds(datum)? {
+        if holds(datum)? && self.leads_by_itself(datum)? == Some(datum) {
             return Ok((aliases, Some(datum)));
         }
         let mut matches = vec![];
@@ -283,12 +285,12 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
             }
         }
         for &merged in own {
-            if merged != datum && holds(merged)? {
+            if merged != datum && holds(merged)? && self.leads_by_itself(merged)? == Some(merged) {
                 matches.push(merged);
             }
         }
         for name in own.iter().filter_map(|one| group.names_of.get(one)).flatten() {
-            if holds(*name)? {
+            if holds(*name)? && self.leads_by_itself(*name)?.is_some_and(|of| own.contains(&of)) {
                 matches.push(*name);
             }
         }
@@ -310,7 +312,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         for &one in all.iter() {
             group.own.entry(self.merged_into(one)?).or_default().push(one);
         }
-        group.aliases = self.aliased(None, Some(datum), false)?;
+        group.aliases = self.aliases_seen(None, Some(datum), false)?;
         group.aliases.retain(|one| words.held_by(&one.alias));
         for (at, one) in group.aliases.iter().enumerate() {
             group.aliases_of.entry(one.of).or_default().push(at);
@@ -332,7 +334,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         if corrected_too {
             self.for_history();
         }
-        if !self.is_given(id)? {
+        if !self.is_given(id)? && !self.is_given_as_alias(id)? {
             return Ok(None);
         }
         let corrected = self.is_corrected(id)?;

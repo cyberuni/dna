@@ -1110,6 +1110,10 @@ impl Network for Sqlite {
         self.find_stating(field, is, before, most)
     }
 
+    fn aliases_among(&self, datums: &[Proposed]) -> Result<HashSet<Id>, Refusal> {
+        self.find_aliases_among(datums)
+    }
+
     fn telling(&self, datums: &[Proposed]) -> Result<Vec<Telling>, Refusal> {
         self.tell_of(datums)
     }

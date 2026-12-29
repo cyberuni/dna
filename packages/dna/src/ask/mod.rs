@@ -321,6 +321,16 @@ pub trait Network {
         }
         Ok(found)
     }
+    /// Those of these datums that some datum connects as an alias.
+    fn aliases_among(&self, datums: &[Proposed]) -> Result<HashSet<Id>, Refusal> {
+        let mut found = HashSet::new();
+        for one in datums {
+            if !self.attached(one.datum, Some(v::ALIAS))?.is_empty() {
+                found.insert(one.datum);
+            }
+        }
+        Ok(found)
+    }
     /// What a store can tell at once of each of these datums, in their order.
     fn telling(&self, datums: &[Proposed]) -> Result<Vec<Telling>, Refusal> {
         Ok(vec![Telling::default(); datums.len()])

@@ -144,7 +144,7 @@ struct Told {
     /// The datum says what the thing is called.
     is_name: bool,
     alias: Option<Id>,
-    /// It is an alias that counts and holds, or no alias.
+    /// It is an alias, and what connects it counts and holds, or no alias.
     holds: bool,
 }
 
@@ -346,7 +346,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     fn is_fitted(&self, part: &Part<'_, '_>, of_it: &[Id], thing: Id, work: &mut Work) -> Result<bool, Refusal> {
         for id in of_it {
-            if self.is_given(*id)? && self.evidence(part, *id, work)?.iter().any(|(of, _)| *of == thing) {
+            if self.evidence(part, *id, work)?.iter().any(|(of, _)| *of == thing) {
                 return Ok(true);
             }
         }
@@ -617,9 +617,14 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let mut telling: HashMap<Id, Vec<Evidence>> = HashMap::new();
         // An alias leads by what connects it, so there is no short way. A fact with the same text is none (R1064).
         let may_be_plain = !matches!(part, Part::Alias(_));
+        let aliases = match part {
+            Part::Fact(..) => HashSet::new(),
+            _ => self.network.aliases_among(proposed)?,
+        };
         for (one, told) in proposed.iter().zip(self.network.telling(proposed)?) {
+            let is_alias = aliases.contains(&one.datum);
             // When nothing bears on it, it holds, so only this is asked.
-            if !self.is_given(one.datum)? {
+            if !self.is_given(one.datum)? && !(is_alias && self.is_alias_here(one.datum, work)?) {
                 continue;
             }
             if let Some(by) = asks_who(part) {
@@ -636,7 +641,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             }
             if let Some((thing, is_name)) = told
                 .plain
-                .filter(|(_, is_name)| may_be_plain && (work.scope.is_none() || *is_name))
+                .filter(|(_, is_name)| may_be_plain && !is_alias && (work.scope.is_none() || *is_name))
             {
                 let mut fits = self.is_shown(thing)?;
                 if let (Part::Kept(kept), true) = (part, fits) {
@@ -678,34 +683,42 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     ) -> Result<Vec<Evidence>, Refusal> {
         let mut found = vec![];
         for id in of_it {
-            if self.is_given(*id)? {
-                let evidence = self.evidence(part, *id, work)?;
-                found.extend(evidence.into_iter().filter(|(of, _)| *of == thing).map(|(_, one)| one));
-            }
+            let evidence = self.evidence(part, *id, work)?;
+            found.extend(evidence.into_iter().filter(|(of, _)| *of == thing).map(|(_, one)| one));
         }
         Ok(found)
     }
 
-    /// The things that a datum that is shown tells of, when it fits a part and counts for them.
+    /// The things that a datum tells of, when it fits a part and counts for them. What it says itself counts where it is
+    /// shown. That it is an alias counts where what connects it is.
     fn evidence(&self, part: &Part<'_, '_>, id: Id, work: &mut Work) -> Result<Vec<(Id, Evidence)>, Refusal> {
         let datum = self.held(id)?;
         if let (Some(by), true) = (asks_who(part), is_for_itself(&datum)) {
-            return self.who_recorded(id, by, work);
+            return match self.is_given(id)? {
+                true => self.who_recorded(id, by, work),
+                false => Ok(vec![]),
+            };
         }
         if datum.is_dropped() || !may_fit(part, &datum) {
             return Ok(vec![]);
         }
-        let Some(holds) = self.counts_for(&datum, work)? else {
-            return Ok(vec![]);
-        };
         let mut told = vec![];
-        self.tells_of(&datum, work, &mut HashSet::new(), &mut told)?;
-        if matches!(part, Part::Alias(_)) {
-            told.retain(|one| one.alias.is_some());
+        if !matches!(part, Part::Fact(..)) {
+            self.tells_as_alias(&datum, &mut told)?;
+        }
+        if !matches!(part, Part::Alias(_)) && self.is_given(id)? {
+            if let Some(holds) = self.counts_for(&datum, work)? {
+                let mut of_itself = vec![];
+                self.tells_of(&datum, work, &mut HashSet::new(), &mut of_itself)?;
+                told.extend(of_itself.into_iter().map(|one| Told {
+                    holds: holds && one.holds,
+                    ..one
+                }));
+            }
         }
         let mut found: Vec<(Id, Evidence)> = vec![];
         for one in told {
-            let holds = holds && one.holds;
+            let holds = one.holds;
             if !holds && !work.history {
                 continue;
             }
@@ -796,7 +809,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     /// Whether it holds at the time that is asked about. When that is a time of a story, what belongs to no scope holds
     /// there as it does in the end.
-    pub(super) fn holds_then(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+    fn holds_then(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         match self.holds_in_time(id, scope) {
             Err(Refusal::NotOnTimeline { .. }) if scope.is_none() => {
                 Ok(!self.is_removed(id, None, i64::MAX)? && self.followers(id, None, i64::MAX, 1)?.is_empty())
@@ -805,7 +818,35 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         }
     }
 
-    /// Adds what a datum tells of (R1063).
+    /// Adds what a text is an alias of, as those say that connect it. So it is found wherever the aliases are listed, also
+    /// where the text itself is not shown (R1064).
+    fn tells_as_alias(&self, datum: &Datum, told: &mut Vec<Told>) -> Result<(), Refusal> {
+        if !matches!(datum.content(), Some(Content::Text(_))) || !self.has_role(datum.id, v::ALIAS)? {
+            return Ok(());
+        }
+        for connection in self.attached(datum.id, v::ALIAS)? {
+            if !self.is_given(connection)? || self.held(connection)?.is_erased() {
+                continue;
+            }
+            let holds = !self.is_corrected(connection)? && self.holds_then(connection, None)?;
+            told.extend(self.held(connection)?.all(v::OF).map(|thing| Told {
+                thing,
+                is_name: true,
+                alias: Some(connection),
+                holds,
+            }));
+        }
+        Ok(())
+    }
+
+    /// Whether it counts as an alias of something here.
+    fn is_alias_here(&self, id: Id, work: &Work) -> Result<bool, Refusal> {
+        let mut told = vec![];
+        self.tells_as_alias(&*self.held(id)?, &mut told)?;
+        Ok(told.iter().any(|one| one.holds || work.history))
+    }
+
+    /// Adds what a datum tells of, but for what it is an alias of (R1063).
     fn tells_of(
         &self,
         datum: &Datum,
@@ -864,8 +905,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(things)
     }
 
-    /// A text that is an alias tells of what it leads to, the reason of a capture of what was captured, and anything else
-    /// of itself, unless it is only a part of something.
+    /// The reason of a capture tells of what was captured, and anything else of itself, unless it is only a part of
+    /// something. What it is was decided when it was recorded, so to use it as an alias later changes nothing (R1005).
     fn tells_of_itself(
         &self,
         datum: &Datum,
@@ -874,29 +915,6 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         told: &mut Vec<Told>,
     ) -> Result<(), Refusal> {
         let id = datum.id;
-        let mut was_alias = false;
-        for connection in self.attached(id, v::ALIAS)? {
-            if !self.is_shown(connection)? {
-                continue;
-            }
-            was_alias = true;
-            if self.held(connection)?.is_erased() {
-                continue;
-            }
-            let holds = !self.is_corrected(connection)? && self.holds_then(connection, None)?;
-            told.extend(self.held(connection)?.all(v::OF).map(|thing| Told {
-                thing,
-                is_name: true,
-                alias: Some(connection),
-                holds,
-            }));
-        }
-        if was_alias && datum.links.is_empty() && !self.is_used_otherwise(id, work.scope)? {
-            for role in self.network.roles(id)?.into_iter().filter(|role| *role != v::ALIAS) {
-                self.note_scopes(&self.attached(id, role)?, work)?;
-            }
-            return Ok(());
-        }
         if !is_for_itself(datum) {
             return Ok(());
         }
@@ -905,7 +923,11 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             let captured = self.held(recording.id)?;
             for one in captured.all(v::RECORDED).take(OF_A_REASON).filter(|one| *one != id) {
                 let mut of_it = vec![];
-                self.tells_of(&*self.held(one)?, work, seen, &mut of_it)?;
+                let captured = self.held(one)?;
+                if !seen.contains(&one) {
+                    self.tells_as_alias(&captured, &mut of_it)?;
+                }
+                self.tells_of(&captured, work, seen, &mut of_it)?;
                 told.extend(of_it.into_iter().map(|one| Told {
                     is_name: false,
                     alias: None,
@@ -937,12 +959,14 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// Whether a fact that is shown is about a part of something, such as a field.
     fn is_spoken_of(&self, id: Id, work: &Work) -> Result<bool, Refusal> {
         for fact in self.attached(id, v::SUBJECT)? {
-            let is_fact = Made::of_datum(&*self.held(fact)?) == Made::Fact;
-            if is_fact
-                && self.is_shown(fact)?
-                && self.is_about(fact, work.scope)?
-                && (work.history || self.stands(fact)? && self.holds_in_time(fact, work.scope)?)
-            {
+            let datum = self.held(fact)?;
+            if Made::of_datum(&datum) != Made::Fact || !self.is_shown(fact)? {
+                continue;
+            }
+            // A name of no scope counts in every scope (R1064).
+            let is_of_none = work.scope.is_some() && is_of_every_scope(&datum) && self.in_scope(fact, None)?;
+            let scope = work.scope.filter(|_| !is_of_none);
+            if self.is_about(fact, scope)? && (work.history || self.stands(fact)? && self.holds_then(fact, scope)?) {
                 return Ok(true);
             }
         }
@@ -1175,7 +1199,7 @@ fn tells_through(datum: &Datum) -> Option<Vec<Id>> {
 }
 
 /// What names a thing says so in every scope.
-pub(super) fn is_of_every_scope(datum: &Datum) -> bool {
+fn is_of_every_scope(datum: &Datum) -> bool {
     datum.links.is_empty() || datum.is_fact() && datum.all(v::FIELD).all(|field| field == v::NAME)
 }
 

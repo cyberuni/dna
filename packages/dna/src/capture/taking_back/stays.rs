@@ -3,7 +3,7 @@
 
 use super::{as_if::AsIf, person::Entries, Asked};
 use crate::{
-    ask::{inside::Keys, Network, Reader, Refusal, Settings},
+    ask::{inside::Keys, newest::is_a_part, Network, Reader, Refusal, Settings},
     capture::{lasting_among, views},
     datum::{vocabulary as v, Datum, Id},
 };
@@ -156,7 +156,7 @@ impl<'n, N: Network + ?Sized> Settling<'_, 'n, N> {
             is_changed = true;
             self.kept.insert(stay.datum);
             kept.extend(self.kept_by(stay.datum)?);
-            if !self.is_typing_of_view(stay.datum) && !is_only_a_part(stay.why) {
+            if !self.is_typing_of_view(stay.datum) && !self.is_only_a_part(&stay)? {
                 self.stays.push(stay);
             }
         }
@@ -350,7 +350,7 @@ impl<'n, N: Network + ?Sized> Settling<'_, 'n, N> {
                 if self.names.remove(&stay.datum) {
                     self.kept.insert(stay.datum);
                     open.extend(self.kept_by(stay.datum)?);
-                    if !is_only_a_part(stay.why) {
+                    if !self.is_only_a_part(&stay)? {
                         self.stays.push(stay);
                     }
                 }
@@ -397,6 +397,12 @@ impl<'n, N: Network + ?Sized> Settling<'_, 'n, N> {
         Ok(false)
     }
 
+    /// Whether it stays only as the text of an alias or as a date, and was recorded for that.
+    fn is_only_a_part(&self, stay: &Stay) -> Result<bool, Refusal> {
+        let is_part = matches!(stay.why, Why::Named { role, .. } if PARTS.contains(&role));
+        Ok(is_part && is_a_part(self.network, stay.datum)?)
+    }
+
     /// The text of an alias and a date are there only for what names them, so they go when some of that does.
     fn leave_parts(&mut self, order: &[Id]) -> Result<(), Refusal> {
         for id in order {
@@ -412,18 +418,14 @@ impl<'n, N: Network + ?Sized> Settling<'_, 'n, N> {
     }
 }
 
-/// Whether a thing is named by others, and only as the text of an alias or as a date.
+/// Whether a thing was recorded as a part of something, and is named only as the text of an alias or as a date.
 pub(super) fn only_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
     let roles = network.roles(id)?;
-    Ok(!roles.is_empty() && roles.iter().all(|role| PARTS.contains(role)))
+    Ok(!roles.is_empty() && roles.iter().all(|role| PARTS.contains(role)) && is_a_part(network, id)?)
 }
 
 /// In these roles a datum is only the text or the date that another one is about.
 const PARTS: [Id; 3] = [v::ALIAS, v::STARTS_AT, v::ENDS_AT];
-
-fn is_only_a_part(why: Why) -> bool {
-    matches!(why, Why::Named { role, .. } if PARTS.contains(&role))
-}
 
 /// Of what this is a name or an alias. `None` when it is neither.
 fn named_by(datum: &Datum) -> Option<Vec<Id>> {

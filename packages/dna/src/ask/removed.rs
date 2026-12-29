@@ -1,6 +1,6 @@
 //! What is removed as a whole, and what goes along with it, because it only tells of it (K60, R1140 to R1151).
 
-use super::{Made, Network, Reader, Refusal};
+use super::{newest::is_only_an_alias, Made, Network, Reader, Refusal};
 use crate::datum::{vocabulary as v, Datum, Id};
 use std::collections::HashSet;
 
@@ -174,7 +174,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 is_of_removed = true;
             }
         }
-        Ok(is_of_removed && !self.is_used_otherwise(id, None)?)
+        Ok(is_of_removed && is_only_an_alias(self.network, &*self.held(id)?)?)
     }
 
     /// Whether nothing of what a removal took away is there: for a thing as a whole, and for anything else where it holds.

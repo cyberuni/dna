@@ -1500,7 +1500,10 @@ impl Store for Sqlite {
 mod tests {
     use super::*;
     use crate::{
-        ask::{Reader, Settings, Toward, Words},
+        ask::{
+            search::{Search, LOOKED_AT},
+            Reader, Settings, Toward, Words,
+        },
         capture::{NewDatum, NewView, Ref, Who},
     };
     use rusqlite::StatementStatus;
@@ -1588,6 +1591,92 @@ mod tests {
             .unwrap();
         assert!(part.matches.is_empty() && part.next.is_none());
         assert_eq!(reader.kept(), before);
+    }
+
+    /// R1069: whether more fits in a scope is found without looking at everything again for each datum, scope or thing. `many`
+    /// of each are said in stories, so that nothing fits both words in one of them.
+    #[test]
+    fn to_look_for_other_scopes_does_not_take_the_square_of_what_fits() {
+        // The stories and the things that the first word is said of and in, and the same for the other one.
+        type Shape = fn(usize) -> [(usize, usize); 2];
+        let shapes: [(&str, Shape); 5] = [
+            ("much of one thing in two stories", |_| [(0, 0), (1, 0)]),
+            ("one thing in many stories", |at| [(2 + at, 0), (0, 0)]),
+            ("many things in one story", |at| [(0, 2 * at), (0, 2 * at + 1)]),
+            ("many things in two stories", |at| [(0, at), (1, at)]),
+            ("many things in many stories", |at| [(2 * at, at), (2 * at + 1, at)]),
+        ];
+        for (shape, places) in shapes {
+            for named in [false, true] {
+                let looked_at = [50, 200].map(|many| looked_at(many, places, named));
+                assert!(
+                    looked_at[1] <= looked_at[0] * 5,
+                    "{shape}, names too: {named}: {looked_at:?} for 50 and 200"
+                );
+            }
+        }
+    }
+
+    fn looked_at(many: usize, places: impl Fn(usize) -> [(usize, usize); 2], named: bool) -> usize {
+        let store = &mut Sqlite::open(Path::new("")).unwrap();
+        let me = || Who::Named("me".into());
+        let view = NewView {
+            name: "one".into(),
+            by: Some(me()),
+            ..Default::default()
+        };
+        let first = store.capture(&view.capture(&*store).unwrap(), 1).unwrap().recording;
+        let field = Capture {
+            datums: vec![NewDatum::saying("said")],
+            by: Some(first.by.into()),
+            view: first.view,
+            ..Default::default()
+        };
+        let field = store.capture(&field, 1).unwrap().ids()[0];
+        // Each fact of the field holds, however many there are.
+        let view = NewView {
+            name: "two".into(),
+            by: Some(Who::Held(first.by)),
+            reads: vec![(field, v::EVERY)],
+            ..Default::default()
+        };
+        let view = store.capture(&view.capture(&*store).unwrap(), 1).unwrap().ids()[0];
+        let mut put = |datums: Vec<NewDatum>| {
+            let capture = Capture {
+                datums,
+                by: Some(first.by.into()),
+                view: Some(view),
+                ..Default::default()
+            };
+            store.capture(&capture, 1).unwrap().ids()
+        };
+        let stories = put(vec![NewDatum::saying("story"); 2 * many + 2]);
+        let things = put(vec![NewDatum::saying("thing"); 2 * many + 2]);
+        if named {
+            // These count in every story.
+            put(vec![NewDatum::saying("lion"); many]);
+        }
+        let facts = (0..many).flat_map(|at| {
+            let said = places(at).into_iter().zip(["zebra", "lion"]);
+            said.map(|((story, thing), word)| {
+                let fact = NewDatum::fact(things[thing], field).with(word);
+                fact.link(v::CLAIMED_IN, stories[story])
+            })
+        });
+        let facts = facts.collect();
+        put(facts);
+        let search = Search {
+            words: Some(("zebra lion".into(), Words::of("zebra lion").unwrap())),
+            most: 10,
+            ..Default::default()
+        };
+        LOOKED_AT.with(|all| all.set(0));
+        let found = Reader::new(&*store, &Settings::of(view, 1))
+            .unwrap()
+            .search(&search)
+            .unwrap();
+        assert!(found[0].also_in.is_empty() && found[0].counted_all);
+        LOOKED_AT.with(std::cell::Cell::get)
     }
 
     /// A service answers for days, so what one question read must not stay.

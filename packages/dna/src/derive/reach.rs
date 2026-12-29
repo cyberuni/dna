@@ -35,11 +35,17 @@ pub struct Derived {
 
 impl<N: Network + ?Sized> Judge<'_, N> {
     pub fn derived(&mut self, wanted: &Wanted) -> Result<Derived, FreshRefusal> {
-        for id in wanted.from.iter().flatten().chain(&wanted.after) {
+        let named = wanted
+            .from
+            .iter()
+            .flatten()
+            .map(|id| self.in_view().named(*id).map(drop));
+        let after = wanted.after.map(|id| self.in_view().goes_on_after(id));
+        for held in named.chain(after) {
             // What was dropped can still be what a change is about.
-            match self.in_view().named(*id) {
+            match held {
                 Err(Refusal::Dropped(_)) => {}
-                held => drop(held?),
+                held => held?,
             }
         }
         // One more than are looked at shows whether there is more.

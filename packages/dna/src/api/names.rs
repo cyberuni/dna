@@ -8,6 +8,7 @@ use crate::{
     store::Store,
 };
 use serde_json::{Map, Value};
+use std::rc::Rc;
 
 /// The most of a text that is shown as the name of a datum.
 const LONGEST_NAME: usize = 80;
@@ -255,6 +256,12 @@ impl<'s> Names<'s> {
         let whole = reader.map(Reader::of_everybody).transpose()?;
         let reader = whole.as_ref();
         for id in mentioned {
+            // A text that somebody wrote, such as an alias, can look like an identity that this store does not hold.
+            let known = match reader {
+                Some(reader) => reader.datum(id)?,
+                None => self.store.find(id)?.map(Rc::new),
+            };
+            let Some(known) = known else { continue };
             if let Some(reader) = reader {
                 let by = reader.thing_removed_by(id)?;
                 if !by.is_empty() {
@@ -263,7 +270,7 @@ impl<'s> Names<'s> {
             }
             let name = match reader {
                 Some(reader) => self.called(reader, id)?,
-                None => self.store.find(id)?.and_then(|datum| as_text(datum.content()?)),
+                None => known.content().and_then(as_text),
             };
             if let Some(name) = name {
                 names.insert(self.text(id), name.into());

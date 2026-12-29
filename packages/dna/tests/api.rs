@@ -2310,6 +2310,30 @@ fn a_request_gives_no_name_in_the_form_of_a_name_of_dna() {
     );
 }
 
+/// ask#R1001: each alias is given, whatever it looks like. A raw capture can record one that has the form of an identity.
+#[test]
+fn an_alias_that_looks_like_an_identity_that_is_not_held_is_listed() {
+    let store = &mut Memory::default();
+    let me = ok(store, json!({ "do": "new-view", "name": "work", "by": "me" }))["by"].clone();
+    let mark = me.as_str().unwrap().split('/').next().unwrap().to_owned();
+    let text = format!("{mark}/9999");
+    let made = ok(
+        store,
+        json!({ "do": "capture", "by": me, "view": "work", "datums": [
+            { "key": "ann", "content": "Ann" },
+            { "key": "text", "content": text },
+            { "connects": { "alias": "#text", "of": "#ann" } },
+        ] }),
+    );
+    let ann = &made["keys"]["ann"];
+    for asked in [json!({ "view": "work" }), json!({ "view": "work", "all": true })] {
+        let told = ok(store, json!({ "do": "aliases", "of": ann, "asked": asked }));
+        assert_eq!(told["aliases"][0]["alias"], text, "R1001");
+        assert_eq!(told["names"][ann.as_str().unwrap()], "Ann");
+        assert!(told["names"].get(&text).is_none(), "{told}");
+    }
+}
+
 /// store#R1202, ask#R1033: a question that asks for the others too sees all that ever had a place in the view, and also reads
 /// what holds so. This fact held in 2021. Its removal is in effect by now, so without the history the view has no `ben`, and
 /// not the fact about both.

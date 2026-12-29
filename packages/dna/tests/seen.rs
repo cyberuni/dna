@@ -512,6 +512,31 @@ fn whom_a_question_wants_to_hear_brings_nothing_into_the_view() {
     );
 }
 
+/// store#R12: the place that a question goes on after is not named by it. The view need not have it, and what it was merged
+/// with stays out too.
+#[test]
+fn the_place_that_a_question_goes_on_after_brings_nothing_into_the_view() {
+    let mut said = Said::new();
+    let note = |says: &str, to: &str| json!({ "content": says, "connects": { "answers": to } });
+    let tom = said.tom.clone();
+    let first = said.one("mission", note("ours", &tom));
+    let theirs = said.one("main", note("theirs", &tom));
+    let last = said.one("mission", note("ours too", &tom));
+    let late = said.one("main", note("late", &tom));
+    said.one("main", json!({ "connects": { "duplicate": late, "of": theirs } }));
+    let mut after = |after: &str| -> Vec<String> {
+        let request =
+            json!({ "do": "connecting", "connects": [{ "to": tom }], "after": after, "asked": { "view": "mission" } });
+        let answer = said.both.ask(request);
+        ids(&answer["answers"][0]["datums"])
+            .into_iter()
+            .map(str::to_owned)
+            .collect()
+    };
+    assert_eq!(after(&first), std::slice::from_ref(&last));
+    assert_eq!(after(&theirs), [last]);
+}
+
 /// J130: a field of a membership, such as the status of a task on one list, or of another fact is dropped as one of a thing.
 #[test]
 fn a_drop_takes_what_is_about_a_membership_or_a_fact_that_the_view_sees() {

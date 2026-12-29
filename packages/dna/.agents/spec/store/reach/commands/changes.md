@@ -135,6 +135,7 @@ The commands on views, 2026-12-28 (decisions#D267): `thread` goes. How the point
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
 
 ## R575
 
@@ -241,6 +242,7 @@ The commands on views, 2026-12-28 (decisions#D261): What an item of the views sh
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D294): `--full` goes, and an item of a list always has its name. Updated: text.
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
 
 ## R579
 
@@ -305,6 +307,9 @@ The cursor holds the moment of the first page, found while it was built, 2026-12
 The judge of the built paging, 2026-12-29 (decisions#D297): F3: it did not say what a text that is no cursor gets. Updated: text.
 
 The second round of the judge of the built paging, 2026-12-29 (decisions#D297): F5: a cursor of another store was refused by another cause, with no command offered. Updated: text.
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
+
+The merge of the commands on fields, 2026-12-28 (decisions#D294): `field list` takes `--limit`, and `--full` goes. Updated: text.
 
 ## R582
 
@@ -383,6 +388,7 @@ Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163)
 The commands on views, 2026-12-28 (decisions#D267): `thread` goes. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
+The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
 
 ## R585
 
@@ -475,6 +481,7 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 The commands on views, 2026-12-28 (decisions#D262): A thing that the view takes out does not come in. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+The commands on fields, 2026-12-28 (decisions#D275): what a field is, is in store#K85. Updated: text.
 
 ## R1282
 
@@ -489,6 +496,7 @@ The switch, 2026-12-28 (decisions#D232): The offer took the view that was set up
 The commands on views, 2026-12-28 (decisions#D264): The words are those of R881. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+Round 1 of the judge on the commands on fields, 2026-12-28: J247: it was not clear whether `field change` finds a field only in the view in use. Said once, for each command of `field`. Updated: text.
 
 ## R881
 
@@ -763,6 +771,7 @@ Round 2 of the judge on the switch, 2026-12-28 (decisions#D232): J209, J210: The
 The commands on views, 2026-12-28 (decisions#D267): It has the edge that R585 had. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): a second command takes `--yes`, so it is one rule for both. Updated: text.
 
 ## R1240
 

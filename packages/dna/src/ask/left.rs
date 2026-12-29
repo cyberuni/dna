@@ -132,6 +132,18 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             let recording = self.held(recording.id)?;
             return Ok(condition.others.iter().all(|(role, to)| recording.connects(*role, *to)));
         }
+        let asks_who = [(Some(v::FIELD), v::BY)];
+        if condition.role == v::SUBJECT && condition.others.iter().any(|one| asks_who.contains(one)) {
+            // Who recorded it is told by the recording (R1330).
+            for one in self.recorders(id)? {
+                if is_by(&one.recording)
+                    && condition.content.is_none()
+                    && condition.others.iter().all(|(role, to)| one.fact.connects(*role, *to))
+                {
+                    return Ok(true);
+                }
+            }
+        }
         let named = [vec![(Some(condition.role), id)], condition.others.clone()].concat();
         let mut found = vec![];
         for by in self.network.together(&named)? {

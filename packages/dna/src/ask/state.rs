@@ -163,7 +163,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         self.named(field)?;
         self.scopes
             .iter()
-            .map(|scope| self.field_in(thing, field, *scope))
+            .map(|scope| self.named_field_in(thing, field, *scope))
             .collect()
     }
 
@@ -372,6 +372,15 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let others = Rc::new(others.facts.into_iter().map(|one| (one.fact.id, one)).collect());
         self.others.borrow_mut().insert(key, Rc::clone(&others));
         Ok(others)
+    }
+
+    /// One field of a thing for a question that names the field. It has who recorded the thing in the field `dna:by` (R1330).
+    pub(crate) fn named_field_in(&self, thing: Id, field: Id, scope: Option<Id>) -> Result<FieldState, Refusal> {
+        let mut state = self.field_in(thing, field, scope)?;
+        if let (v::BY, Reading::Facts(facts)) = (field, &mut state.reading) {
+            facts.splice(0..0, self.recorders(thing)?);
+        }
+        Ok(state)
     }
 
     pub(crate) fn field_in(&self, thing: Id, field: Id, scope: Option<Id>) -> Result<FieldState, Refusal> {

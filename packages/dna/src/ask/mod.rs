@@ -3,6 +3,7 @@
 mod about_views;
 pub mod before;
 mod connect;
+pub mod fields;
 mod holding;
 pub mod inside;
 mod left;
@@ -23,6 +24,7 @@ pub mod words;
 pub use about_views::{Including, KindInView};
 pub use before::{Before, Inclusion};
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
+pub use fields::Used;
 pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
 pub use newest::{Made, Which};
@@ -300,6 +302,21 @@ pub trait Network {
         }
         Ok(found)
     }
+    /// The things and notes (`newest::is_for_itself`) that one of these recorded, the newest first, before one.
+    fn recorded_by(&self, by: &[Id], before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+        let (mut found, mut before) = (vec![], Some(before));
+        while found.len() < most {
+            let part = self.newest_for_themselves(before, Toward::Start, 1000)?;
+            let Some(last) = part.last() else { break };
+            before = Some(*last);
+            for id in part {
+                if found.len() < most && self.recording(id)?.is_some_and(|recording| by.contains(&recording.by)) {
+                    found.push(id);
+                }
+            }
+        }
+        Ok(found)
+    }
     /// What a store can tell at once of each of these datums, in their order.
     fn telling(&self, datums: &[Proposed]) -> Result<Vec<Telling>, Refusal> {
         Ok(vec![Telling::default(); datums.len()])
@@ -310,6 +327,9 @@ pub trait Network {
     /// What a list of the newest can give though no entry brings it into a view by itself (`newest::listed_apart`), in
     /// the direction of `way`, beginning after one. Gives fewer than `most` only when there are no more.
     fn newest_apart(&self, from: Id, way: Toward, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// Every datum that some datum names as a field or reads by a rule, or to which an alias that begins with `field:` was ever
+    /// attached, by identity. It may give others too. Whether one is a field is for `fields` to say.
+    fn fields(&self) -> Result<Vec<Id>, Refusal>;
     /// The last recording of an older DNA, for which a view was a list of authors (R1255). `None` when there is none.
     fn last_before_views(&self) -> Result<Option<Id>, Refusal> {
         Ok(None)

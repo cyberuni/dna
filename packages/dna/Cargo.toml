@@ -17,7 +17,7 @@ clap = { version = "4.6.10", features = ["derive", "env"] }
 getrandom = "0.4.4"
 # The time zone of the machine, for the times that text shows (commands#R577). The standard library does not know it.
 jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
-rusqlite = { version = "0.44", features = ["array", "backup", "bundled"] }
+rusqlite = { version = "0.44", features = ["array", "backup", "bundled", "hooks"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }
 tokio = { version = "1.55.0", features = ["rt-multi-thread", "net", "sync", "time", "macros", "signal"] }
@@ -32,7 +32,6 @@ rustix = { version = "1.1", features = ["fs", "process"] }
 
 [dev-dependencies]
 proptest = "1.12"
-rusqlite = { version = "0.44", features = ["hooks"] }
 tempfile = "3"
 tokio = { version = "1.55.0", features = ["test-util"] }
 

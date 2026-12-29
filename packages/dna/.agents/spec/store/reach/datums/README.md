@@ -50,8 +50,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../../RE
   <!-- ail sdd.from: commands#UC19, ask#UC49; sdd.decided-by: decisions#{D150, D227, D254} -->
 - **R1076** (assumed) In TOON and text, `datum search` answers with one table `found`, a row for each thing or note, with `datum`, its identity; `name`, its name, or else what it says; and what fitted: `field`, and `value` or `links_to` (facts#R1044). An alias has the word `dna:alias` as its `field`. For a text of the datum itself `field` is empty. The value is left out where the column `name` shows the same. A column with nothing in it is left out. When more than one datum fitted a row, the row has the first, and a table `also_fits` has the others that ask#R1066 gives, with `datum` and the same columns: those that the other parts needed, and every other text that `--stale` or `--derived-from` asked for. It does not list what else of the thing would fit the same words or fact. When ask#R1066 left some out, the column `more_fits` of `found` says how many. When the datum that fitted is a kept answer, the row has `stale` or `unsure`, as R1081 says it. With `--stale`, what ask#R1088 gives as `unsure` is in a second table `unsure`, with the same columns, but for `why` in the place of `unsure`. It is there only when it has a row. What else fitted these rows is in `also_fits` too, where a row that would be there twice is there once. When several scopes were asked about, `scope` says in which one a row was found. Who recorded the datum that fitted, when, and its identity are only in JSON (commands#E514).
   <!-- ail sdd.from: commands#UC19, ask#UC49; sdd.decided-by: decisions#{D150, D227} -->
-- **R1077** (assumed) `datum search` shows 30 rows of `found` for each scope, and 30 of `unsure`, or as many of each as `--limit` says, 1,000 at most (ask#R1065), and every row of `also_fits` for these. `found_count` says how many of `found` there are, in all scopes together, when there are more than are shown, and `unsure_count` how many of `unsure`. It then says that one more word or fact makes the search narrower, and, when 1,000 are shown, that this is the most. When DNA did not look at all for a table (`counted_all`, ask#R1068, ask#R1088), its number is always there when it has a row, and says `at least` and the number. When nothing fits, the answer says so in words that name what was typed. When only `--stale` was typed, it says that nothing is stale, and with one `--derived-from`, that nothing that was derived from that datum is. When `unsure` has rows and `found` has none, it says that nothing is known to be stale, and names what else was typed. When `found` has no row and DNA did not look at all for it, whether `unsure` has rows or not, that comes before all of these: the answer in TOON and text never says that nothing fits, is stale, or is known to be stale, nor the number 0. In their place it says that nothing was found, or found to be stale when only `--stale`, with at most one `--derived-from`, was typed, among the newest that DNA looked at, and names what was typed, and a `note` says that it did not look at everything, and that one more word or fact helps. The answer names each scope of ask#R1069 as `also_in`, by its name, and offers the search with `--scope` and that scope. It offers `datum show` of the first row, of `unsure` when `found` has none. When neither has a row, it offers the same search with `--history`, unless that was typed or `--at` or `--recorded-by` was, or nothing but `--stale` was asked for; with several parts, a search for each of them alone, up to 5; and, for a value that is the name or an alias of a datum, the search with `@` before it, but not for a value of `dna:alias`, `dna:name`, or `dna:text`. Each keeps the other options that were typed (commands#{E514, E554, E555}).
-  <!-- ail sdd.from: commands#{UC19, UC40}, ask#UC49; sdd.decided-by: decisions#{D150, D227} -->
+- **R1077** (assumed) `datum search` shows 30 rows of `found` for each scope, and 30 of `unsure`, or as many of each as `--limit` says, 1,000 at most (ask#R1065), and every row of `also_fits` for these. `found_count` says how many of `found` there are, in all scopes together, when there are more than are shown, and `unsure_count` how many of `unsure`. It then says that one more word or fact makes the search narrower, and, when 1,000 are shown, that this is the most. When DNA did not look at all for a table (`counted_all`, ask#R1068, ask#R1088), its number is always there when it has a row, and says `at least` and the number. When nothing fits, the answer says so in words that name what was typed. When only `--stale` was typed, it says that nothing is stale, and with one `--derived-from`, that nothing that was derived from that datum is. When `unsure` has rows and `found` has none, it says that nothing is known to be stale, and names what else was typed. When `found` has no row and DNA did not look at all for it, whether `unsure` has rows or not, that comes before all of these: the answer in TOON and text never says that nothing fits, is stale, or is known to be stale, nor the number 0. In their place it says that nothing was found, or found to be stale when only `--stale`, with at most one `--derived-from`, was typed, among the newest that DNA looked at, and names what was typed, and a `note` says that it did not look at everything, and that one more word or fact helps. The answer names each scope of ask#R1069 as `also_in`, by its name, and offers the search with `--scope` and that scope. It offers `datum show` of the first row, of `unsure` when `found` has none. When neither has a row, it offers the same search with `--history`, unless that was typed or `--at` or `--recorded-by` was, or nothing but `--stale` was asked for; with several parts, a search for each of them alone, up to 5; and, for a value that is the name or an alias of a datum, the search with `@` before it, but not for a value of `dna:alias` or of a field that holds words (facts#R1042). Each keeps the other options that were typed (commands#{E514, E554, E555}).
+  <!-- ail sdd.from: commands#{UC19, UC40}, ask#UC49; sdd.decided-by: decisions#{D150, D227, D276} -->
 - **R1078** (assumed) As JSON, `datum search` gives what DNA answered to the search, with at most 100 things and notes for each scope, or as many as `--limit` says, and with `count`, `counted_all`, `also_in`, and `history_dropped`. With `--stale`, each scope also has `unsure`, as ask#R1088 gives it, with at most 100 too. The `note` of R1075 and of R1077 and what R1081 says of a kept answer are added (commands#E514).
   <!-- ail sdd.from: commands#UC19, ask#UC49; sdd.decided-by: decisions#D150 -->
 - **R1079** (assumed) With `--history`, `datum search` also finds by what no longer holds, or does not hold yet (ask#R1067), and a column `became` says what became of the datum that fitted, in the words of facts#R1026. The column is left out when all of them hold. For a thing or a note that was itself corrected or removed, `marks` says so. `--at` and `--recorded-by` are not understood with it, as in facts#R1030 (commands#{E514, E516}).
@@ -64,8 +64,10 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../../RE
   <!-- ail sdd.from: commands#UC19, derive#UC35; sdd.decided-by: decisions#D150 -->
 - **R1170** (assumed) `datum remove <datum>` removes the datum (capture#R1130), as said by the author. A fact is removed as `fact remove <fact>` does it (facts#R1016), with the same answer, and that answer also has `removal` and offers the command that brings the fact back. For any other datum the answer has a line each for `removed`, with name and identity, `removal`, and `linked_by_count`, how many facts link to it and stay, and offers the command that brings it back and `datum show`. A view can be named by its name. The view in use is chosen as for `fact remove`, but for a view views#R1181 says it (commands#E514).
   <!-- ail sdd.from: commands#UC19, capture#R1130; sdd.decided-by: decisions#{D151, D229} -->
-- **R1171** (assumed) `datum remove <removal>` brings back what the removal took away. The answer names each datum that is there again as `brought_back`, and one that is removed again, because the removal had brought it back, as `removed`. Where an alias of it leads to another datum too by then, the table `also_leads_to` has a row for each, with `alias` and `datum`, and the answer offers `alias remove` with `--of` for it. Where something else still removes it, the answer says so as `still_removed_by` and offers to remove that too, unless it is the record of an erasure (commands#E514).
-  <!-- ail sdd.from: commands#UC19, capture#R1132; sdd.decided-by: decisions#D151 -->
+- **R1171** (assumed) `datum remove <removal>` brings back what the removal took away. The answer names each datum that is there again as `brought_back`, and one that is removed again, because the removal had brought it back, as `removed`, in TOON and text 30 of each at most, with the number of all when there are more (capture#R1342). Where an alias of it leads to another datum too by then, the table `also_leads_to` has a row for each, with `alias` and `datum`, and the answer offers `alias remove` with `--of` for it. Where something else still removes it, the answer says so as `still_removed_by` and offers to remove that too, unless it is the record of an erasure (commands#E514).
+  <!-- ail sdd.from: commands#UC19, capture#R1132; sdd.decided-by: decisions#{D151, D280} -->
+- **R1343** (assumed) `datum remove --recorded-by <person>` removes what that person recorded in the view in use (capture#R1339), as said by the author. The person is read as commands#R882 reads one, and need not be in the view. Without `--yes` nothing is removed: the answer tells what would be (capture#R1342), and offers the same command with `--yes`. With `--yes` it removes what is there by then, and offers the command that brings all of it back, by the identity of the removal. In TOON and text, the answer has the lines `recorded_by` and `view`; a table `would_remove`, or `removed`, with `what` and `count`; `also_gone_from`, a table with `view` and `count`, for 5 views at most; a table `also_changes`, with `kind`, in the words of capture#R1342, `about`, `field`, `now`, `then`, and `things`, the number for an inclusion or an exclusion; a line `left_in_doubt`, with the number that is in doubt or stale then (capture#R1342); a table `newest` with the 5 recorded last of those that the removal names; and a table `stays` with `datum`, `by` of whom something keeps it, and `why`, for what stays (capture#R1340). Of `also_changes` and `stays` 30 rows are shown, and `also_changes_count`, `stays_count`, and an offer of `--full` are there when there are more. A part with nothing in it is left out. When nothing can go, the answer says that in words, still with `stays`, and no `--yes` is offered. `--recorded-by` with a datum, or with `--all`, is not understood (commands#{E514, E516, E554, E855}).
+  <!-- ail sdd.from: commands#UC19, capture#R1339; sdd.decided-by: decisions#{D280, D281} -->
 - **R1173** (assumed) Except as R1176 says, `datum show` of a removed datum says what became of it as R1046 says of a note: `became` is `removed`, `removed_by` says who, `removed_at` says when, and `removal` is the identity of the removal. Of several removals it tells the one recorded first. It offers the command that brings it back, unless that would remove the view that always stays (capture#R1141), as when the datum is a removal of that view that was itself removed. A name or an alias of a removed datum leads to nothing, and the refusal then offers `datum search` with `--history` and that text, when something removed has that name or alias. A view that is named by its name is refused as ask#R1147 says (commands#{E514, E855}).
   <!-- ail sdd.from: commands#UC19; sdd.decided-by: decisions#D151 -->
 - **R1174** (assumed) `datum erase <datum>...` without `--yes` erases nothing, says what it would erase, and offers the same command with `--yes`. With `--yes` it erases the whole of each datum (forget#R1161) as it is then, also what was recorded about it since the first command, and says what was erased. The help of the command says so. With `--field` it erases only the facts in the fields that it names that are about nothing but the datums named, or things and notes that were erased as a whole before (forget#R431). The whole of a fact is the fact and what is about it (commands#E514).
@@ -74,7 +76,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../../RE
   <!-- ail sdd.from: commands#UC19, forget#R432; sdd.decided-by: decisions#{D151, D228, D227} -->
 - **R1176** (assumed) `datum show` of a thing or a note that was erased as a whole has `datum`, `became`, which is `removed`, `removed_by` with who erased it, `removed_at` with when, and `marks` with `erased`, and leaves out each row that is erased itself. It offers no command that brings it back. `datum show` of any other datum leaves out each erased fact that is about nothing but things and notes that were erased as a whole, such as one that it was merged with, however the fact was erased. Every other erased fact is still shown (commands#E514).
   <!-- ail sdd.from: commands#UC19, forget#R1162; sdd.decided-by: decisions#D151 -->
-- **R1084** (assumed) On the reference machine (K13), in a store of a million datums, `datum search` answers within 100 ms from the start of the command in 99 of every 100 runs, for the searches of ask#R1072, with the service running (commands#E514).
+- **R1084** (assumed) On the reference machine (K13), in a store of a million datums, `datum search` answers within 100 ms from the start of the command in 99 of every 100 runs, for the searches of ask#R1072, with the service running, and one in `dna:by` within the 250 ms that it has there (commands#E514).
   <!-- ail sdd.from: commands#UC19, ask#R1072; sdd.decided-by: decisions#D150 -->
 - **R984** (assumed) `alias add <datum> <alias>` captures, as said by the author, the text and the datum that connects it as `alias`, `of` the datum, in one capture, so that the alias leads to the datum. The datum is taken as commands#R880 has it. It needs a view in use. In TOON and text the answer tells the datum and the alias, and offers `datum show` with the alias. There is no `datum alias` (commands#{E514, E516}).
   <!-- ail sdd.from: commands#UC19; sdd.decided-by: decisions#{D145, D146, D222} -->
@@ -102,6 +104,72 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../../RE
   <!-- ail sdd.from: commands#UC19; sdd.decided-by: decisions#{D146, D148} -->
 - **R1245** (assumed) Where an answer says which datums have a name, the views that have it are among them: what `datum add` says of the name that it gives (R1045), what `datum add`, `list add`, and `list change --add` say of one that differs only by case (R1004), what `alias add`, `alias change`, `datum add`, and `list add` say of an alias that they give (R998, R1045), and where a text still leads once `alias change` or `alias remove` took it (R993, R994). A removed view is not among them (commands#E514).
   <!-- ail sdd.from: commands#UC19; sdd.decided-by: decisions#{D170, D176} -->
+
+## Examples
+
+In `mission`, Bot made the list `later`, Milk, Ben, and two things called Eggs, and put Milk on `later`. Bot also gave the list `todo` of Ada the name `tasks`, and included `crew`. Ada then put Bread, which is Ada's own, on `later`, said `owner=@Ben` of it, and merged the two Eggs (R1343, capture#{R1340, R1341}). `general` includes `mission`.
+
+```
+$ dna datum remove --recorded-by Bot --view mission --by Ada
+recorded_by: Bot (x/5)
+view: mission (x/7)
+would_remove[4]{what,count}:
+  things and notes,1
+  facts,2
+  places on lists,1
+  others,1
+also_gone_from[1]{view,count}:
+  general (x/1),1
+also_changes[2]{kind,about,field,now,then,things}:
+  inclusion,mission (x/7),"",crew (x/16),"",3
+  value,tasks (x/21),"dna:name",tasks,todo,""
+left_in_doubt: 1
+newest[4]{datum,what}:
+  crew is included in mission (x/45),other
+  name of tasks (x/21) is tasks (x/43),fact
+  Milk on later (x/39),place on a list
+  Milk (x/33),thing
+stays[4]{datum,by,why}:
+  Eggs (x/37),Ada (x/3),Ada merged it
+  Eggs (x/35),Ada (x/3),Ada merged it
+  Ben (x/34),Ada (x/3),a fact by Ada links to it
+  later (x/31),Ada (x/3),Ada put something on it
+help[1]:
+  dna datum remove --recorded-by Bot --yes --by Ada --view mission
+
+$ dna datum remove --recorded-by Bot --yes --by Ada --view mission
+removed[4]{what,count}:
+  things and notes,1
+  facts,2
+  places on lists,1
+  others,1
+removal: x/60
+help[1]:
+  dna datum remove x/60 --by Ada --view mission
+
+$ dna datum remove --recorded-by Bott --view mission --by Ada
+error: "\"Bott\" does not exist"
+cause: not-named
+help[1]:
+  dna datum search Bott --view mission
+
+$ dna datum remove --recorded-by Ben --view mission --by Ada
+removed: "Ben recorded nothing in mission that can be removed"
+```
+
+What Ben said after Bot stays, and nothing holds beside it (ask#R1344). Ada said that Eve is a pilot, Bot changed it to cook on 2026-12-10, and Ben changed that to captain on 2026-12-20. Then all that Bot recorded was removed, on 2026-12-28:
+
+```
+$ dna fact show Eve job --view mission
+facts[1]{value,since,by,fact}:
+  captain,"2026-12-20T09:00:00Z",Ben (x/34),x/75
+
+$ dna fact show Eve job --at 2026-12-15 --view mission
+facts[1]{value,by,fact}:
+  pilot,Ada (x/3),x/71
+```
+
+Had Ben corrected the cook in place of changing it, both would give captain, since 2026-12-10, because Ben then said that it was captain all along.
 
 ## Open questions
 

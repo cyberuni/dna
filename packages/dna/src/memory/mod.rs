@@ -3,6 +3,7 @@
 mod bringing;
 
 use crate::ask::{
+    fields::fields_in,
     inside::EntriesOf,
     newest::{is_for_itself, listed_apart},
     search::is_equal,
@@ -335,6 +336,14 @@ impl Network for Memory {
         let minted = self.datums.range(Id::FIRST_MINTED..);
         let all = minted.filter(|(_, datum)| is_for_itself(datum)).map(|(id, _)| *id);
         way.part(all.collect(), from, most, Id::cmp)
+    }
+
+    fn fields(&self) -> Result<Vec<Id>, Refusal> {
+        let mut all = BTreeSet::new();
+        for datum in self.datums.values() {
+            all.extend(fields_in(datum, |id| Ok(self.datums.get(&id).cloned()))?);
+        }
+        Ok(all.into_iter().collect())
     }
 
     fn newest_apart(&self, from: Id, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {

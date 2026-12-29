@@ -385,6 +385,8 @@ pub struct Gate {
     /// How many read, and whether it is closed.
     now: Mutex<(usize, bool)>,
     changed: Condvar,
+    /// Whether whoever asks something gives way, and asks again afterwards.
+    is_wanted: AtomicBool,
 }
 
 /// Somebody who reads.
@@ -396,9 +398,21 @@ struct Closed<'a>(&'a Gate);
 impl Gate {
     pub fn enter(self: &Arc<Self>) -> Inside {
         let now = self.now.lock().unwrap_or_else(PoisonError::into_inner);
-        let open = self.changed.wait_while(now, |(_, is_closed)| *is_closed);
+        let is_shut = |(_, is_closed): &mut (usize, bool)| *is_closed || self.is_wanted();
+        let open = self.changed.wait_while(now, is_shut);
         open.unwrap_or_else(PoisonError::into_inner).0 += 1;
         Inside(self.clone())
+    }
+
+    pub fn is_wanted(&self) -> bool {
+        self.is_wanted.load(Ordering::SeqCst)
+    }
+
+    /// Told while the lock is held, so that whoever waits does not miss it.
+    fn want(&self, is_wanted: bool) {
+        let _now = self.now.lock().unwrap_or_else(PoisonError::into_inner);
+        self.is_wanted.store(is_wanted, Ordering::SeqCst);
+        self.changed.notify_all();
     }
 
     /// `None` when somebody still reads after `patience`. Whoever wants to read waits that long too, so it is short.
@@ -541,6 +555,19 @@ impl Watched {
         Some(PathBuf::from(log.to_str()?.strip_suffix("-wal")?))
     }
 
+    /// Whether a program that opens the store at its place gets this log.
+    #[cfg(unix)]
+    fn has_log_in_place(&self) -> bool {
+        let log = self.log.as_ref().and_then(|log| log.metadata().ok());
+        log.is_some_and(|log| is_file(&beside(&self.place, "-wal"), which(&log)))
+    }
+
+    /// Windows does not let a file be moved that a process has open.
+    #[cfg(not(unix))]
+    fn has_log_in_place(&self) -> bool {
+        true
+    }
+
     /// Whether nobody else can have this log. The file and the log can be moved apart, and then the log can be beside
     /// another file, and the service of that one goes on with it. Nobody else begins at the place of this service.
     #[cfg(unix)]
@@ -548,7 +575,7 @@ impl Watched {
         let Some(log) = self.log.as_ref().and_then(|log| log.metadata().ok()) else {
             return false;
         };
-        if std::os::unix::fs::MetadataExt::nlink(&log) == 0 || is_file(&beside(&self.place, "-wal"), which(&log)) {
+        if std::os::unix::fs::MetadataExt::nlink(&log) == 0 || self.has_log_in_place() {
             return true;
         }
         let file = self.file.as_ref().and_then(|file| file.metadata().ok());
@@ -579,28 +606,120 @@ impl Watched {
 /// What a service needs to keep the note in the file.
 pub struct Folding {
     /// It reads the file as it was when the log was put into it last. As long as it does, SQLite lets no program put more
-    /// of the log there.
+    /// of the log there. It is opened while all of the log is in the file, so it reads nothing of a log that lies beside it.
     held: RefCell<Option<Connection>>,
     /// The note is in the log too, so the next change takes it back.
     is_said: Cell<bool>,
+    /// Nothing was written yet, and no question was asked to give way. That is done once, or a long one could be broken off
+    /// again and again.
+    is_first: Cell<bool>,
     /// Another program was waited for in vain. Until then, nobody waits for it again.
     rests: Cell<Option<Instant>>,
+    /// For copies, which another thread writes.
+    spare: Arc<Spare>,
     watched: Arc<Watched>,
 }
 
-impl Folding {
+/// Connections that were opened together with the store. SQLite finds a log by its name, but this process shares what it
+/// knows of the log by the file. So one that is opened after the log was moved reads the parts of the right log in
+/// whatever lies at its place: nothing, or the log of another store.
+#[derive(Default)]
+struct Spare(Mutex<Vec<Connection>>);
+
+/// A connection that goes back once it is dropped, and reads nothing then. One that was opened later is closed.
+pub(super) struct Lent {
+    file: Option<Connection>,
+    to: Arc<Spare>,
+}
+
+/// So many copies can be made at once after the log was moved.
+const SPARE: usize = 2;
+
+impl Spare {
     /// For a store that is open.
-    pub fn of(path: &Path) -> Self {
-        Folding {
-            held: RefCell::default(),
-            is_said: Cell::default(),
-            rests: Cell::default(),
-            watched: Arc::new(Watched::of(path)),
+    fn of(path: &Path) -> Result<Self, rusqlite::Error> {
+        let files = (0..SPARE).map(|_| open_whole(path)).collect::<Result<_, _>>()?;
+        Ok(Spare(Mutex::new(files)))
+    }
+
+    fn lend(self: &Arc<Self>) -> Option<Lent> {
+        let file = self.0.lock().unwrap_or_else(PoisonError::into_inner).pop()?;
+        Some(Lent {
+            file: Some(file),
+            to: self.clone(),
+        })
+    }
+}
+
+impl std::ops::Deref for Lent {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        self.file.as_ref().expect("it goes back only when this is dropped")
+    }
+}
+
+impl Drop for Lent {
+    fn drop(&mut self) {
+        let Some(file) = self.file.take() else { return };
+        // It must hold no state of the store, because then the log could not be put into the file.
+        if !file.is_autocommit() && file.execute_batch("rollback").is_err() {
+            return;
+        }
+        let _ = file.execute_batch("pragma shrink_memory");
+        let mut files = self.to.0.lock().unwrap_or_else(PoisonError::into_inner);
+        if files.len() < SPARE {
+            files.push(file);
         }
     }
 }
 
+/// SQLite opens the log with the first question, so one is asked.
+fn open_whole(path: &Path) -> Result<Connection, rusqlite::Error> {
+    let file = to_write(path, false)?;
+    super::keep_log(&file, true)?;
+    file.query_row("select count(*) from mark", [], |_| Ok(()))?;
+    Ok(file)
+}
+
+impl Folding {
+    /// For a store that is open.
+    pub fn of(path: &Path) -> Result<Self, rusqlite::Error> {
+        Ok(Folding {
+            held: RefCell::default(),
+            is_said: Cell::default(),
+            is_first: Cell::new(true),
+            rests: Cell::default(),
+            spare: Arc::new(Spare::of(path)?),
+            watched: Arc::new(Watched::of(path)),
+        })
+    }
+}
+
 impl Sqlite {
+    /// A connection for a copy. `None` when all are lent, and one that is opened now would not have the log of this store.
+    pub(super) fn to_copy(&self) -> Result<Option<Lent>, rusqlite::Error> {
+        let spare = self
+            .folding
+            .as_ref()
+            .map(|folding| folding.spare.clone())
+            .unwrap_or_default();
+        if let Some(lent) = spare.lend() {
+            return Ok(Some(lent));
+        }
+        // Asked before and after, because the log can be moved in between.
+        let is_own = || self.folding.as_ref().is_none_or(|one| one.watched.has_log_in_place());
+        if !is_own() {
+            return Ok(None);
+        }
+        let file = open_whole(&self.path)?;
+        // It goes back to nobody. Only those that were opened together with the store are lent again.
+        Ok(is_own().then(|| Lent {
+            file: Some(file),
+            to: Arc::default(),
+        }))
+    }
+
     /// Has the file say that it needs its log, before anything is confirmed that only the log holds. Another program that
     /// reads is waited for so long, and the questions of this process are waited for longer.
     fn begin_log(&self, patience: Duration) -> Result<(), Refusal> {
@@ -609,11 +728,22 @@ impl Sqlite {
         };
         let until = Instant::now() + patience;
         // Not even when a service of before left a note. An older copy of the log would fit that one.
-        if self.fold_whole(folding, until, until + 12 * patience)?.is_none() {
+        let folded = self.fold_whole(folding, until, until + 12 * patience);
+        self.want_no_more(folding);
+        if folded?.is_none() {
             let process = folding.watched.reads_earlier(i64::MAX).unwrap_or(0);
             return Err(Refusal::Read(process));
         }
+        folding.is_first.set(false);
         self.hold(folding)
+    }
+
+    /// Lets questions go on. When they were asked to give way, they are not asked again.
+    fn want_no_more(&self, folding: &Folding) {
+        if self.gate.is_wanted() {
+            folding.is_first.set(false);
+            self.gate.want(false);
+        }
     }
 
     pub(super) fn begins_log(&self) -> Result<(), Refusal> {
@@ -657,13 +787,16 @@ impl Sqlite {
     }
 
     /// Puts everything into the file, together with a note that it needs its log. `None` when another program still reads
-    /// after `until`, or this process after `until_own`. Questions are answered while it waits for that.
+    /// after `until`, or this process after `until_own`. Questions are answered while it waits for that,
+    /// but once, before the first change, they give way for as long as `PATIENCE`.
     fn fold_whole<'a>(
         &'a self,
         folding: &Folding,
         until: Instant,
         until_own: Instant,
     ) -> Result<Option<Closed<'a>>, Refusal> {
+        // Until when questions give way, once they were asked to.
+        let mut give_way: Option<Instant> = None;
         loop {
             let mut waits_for_own = false;
             if folding.watched.reads_earlier(i64::MAX).is_none() {
@@ -672,8 +805,19 @@ impl Sqlite {
                     Some(closed) if self.fold_now(folding)? => return Ok(Some(closed)),
                     Some(_) => {}
                     None if left.is_zero() => return Ok(None),
-                    None => waits_for_own = true,
+                    None => {
+                        waits_for_own = true;
+                        let now = Instant::now();
+                        if folding.is_first.get() && now < *give_way.get_or_insert(now + PATIENCE) {
+                            self.gate.want(true);
+                        } else {
+                            self.want_no_more(folding);
+                        }
+                    }
                 }
+            } else {
+                // For another program nobody has to give way.
+                self.want_no_more(folding);
             }
             if folding.watched.is_lost() || (Instant::now() >= until && !waits_for_own) {
                 return Ok(None);
@@ -767,6 +911,8 @@ impl Sqlite {
         if !watched.has_its_log() || watched.is_lost() {
             return Ok(false);
         }
+        // What was asked before the end is answered (R553).
+        folding.is_first.set(false);
         let Some(_closed) = self.fold_whole(folding, until, until)? else {
             return Ok(false);
         };
@@ -798,5 +944,77 @@ impl Sqlite {
             Some(folding) => folding.watched.clone(),
             None => Arc::new(Watched::of(&self.path)),
         }
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use crate::{
+        capture::{NewView, Who},
+        store::Store,
+    };
+
+    fn open(path: &Path) -> Sqlite {
+        Sqlite::open_alone(path, &|| true, false).unwrap()
+    }
+
+    fn say(store: &mut Sqlite, text: &str) {
+        let new = NewView {
+            name: text.into(),
+            by: Some(Who::Named("me".into())),
+            ..Default::default()
+        };
+        store.capture(&new.capture(&*store).unwrap(), 1).unwrap();
+    }
+
+    fn said(file: &Connection) -> Vec<String> {
+        let mut find = file
+            .prepare("select content from datum where content like 'said%' order by id")
+            .unwrap();
+        let found = find.query_map([], |row| row.get(0)).unwrap();
+        found.collect::<Result<_, _>>().unwrap()
+    }
+
+    /// The log of another store, which began as a duplicate of this one, is at the place of the log when a third copy
+    /// begins. That one is refused, and leaves nothing that a later copy could read with.
+    ///
+    /// copy#R700
+    #[test]
+    fn a_connection_that_was_opened_after_the_log_was_moved_is_never_lent() {
+        let folder = tempfile::tempdir().unwrap();
+        let place = |name: &str| folder.path().join(name);
+        Sqlite::open(&place("a.dna")).unwrap();
+        let mut ours = open(&place("a.dna"));
+        say(&mut ours, "said before");
+        assert!(ours.fold(Instant::now() + PATIENCE).unwrap());
+        drop(ours);
+        std::fs::copy(place("a.dna"), place("b.dna")).unwrap();
+        let (mut ours, mut theirs) = (open(&place("a.dna")), open(&place("b.dna")));
+        say(&mut ours, "said by us");
+        say(&mut theirs, "said by them");
+        assert_eq!(said(&theirs.file), ["said before", "said by them"]);
+
+        let lent = [ours.to_copy().unwrap().unwrap(), ours.to_copy().unwrap().unwrap()];
+        std::fs::rename(place("a.dna-wal"), place("kept-wal")).unwrap();
+        std::fs::copy(place("b.dna-wal"), place("a.dna-wal")).unwrap();
+        // The other store would be read in place of this one.
+        assert_eq!(said(&open_whole(&place("a.dna")).unwrap()), said(&theirs.file));
+        assert!(ours.to_copy().unwrap().is_none());
+        drop(lent);
+        let again = [ours.to_copy().unwrap().unwrap(), ours.to_copy().unwrap().unwrap()];
+        for file in &again {
+            assert_eq!(said(file), ["said before", "said by us"]);
+        }
+        assert_eq!(said(&ours.file), ["said before", "said by us"]);
+
+        // With its log back, a third is made, and that one is not lent again either.
+        std::fs::rename(place("kept-wal"), place("a.dna-wal")).unwrap();
+        let third = ours.to_copy().unwrap().unwrap();
+        assert_eq!(said(&third), ["said before", "said by us"]);
+        drop(again);
+        drop(third);
+        let spare = &ours.folding.as_ref().unwrap().spare;
+        assert_eq!(spare.0.lock().unwrap().len(), SPARE);
     }
 }

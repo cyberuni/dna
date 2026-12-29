@@ -248,6 +248,8 @@ decisions#D86 Updated through the command: text.
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
+The review of step 8, 2026-12-28 (decisions#D278): an edit takes such questions now (F89). Updated: text.
+
 ## R132
 
 decisions#D86
@@ -358,6 +360,12 @@ The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in p
 
 The owner approved that several changes are done all or none, 2026-12-25 (decisions#D147). The request is the agent's choice. Added.
 
+The review of step 8, 2026-12-28 (decisions#D278): `field change` gives a field an alias, a name, and a description, or none of them, so an edit takes what is captured with it (F89). Updated: text.
+
+The judge on the mends of step 8, 2026-12-28 (decisions#D147), and the coordinating agent: a kept answer named a source that the same capture ended (J309). Updated: text.
+
+The judge on the mends of step 8, 2026-12-28 (decisions#D147), and the coordinating agent: a plain later fact was not named (J311). Updated: text.
+
 ## R1034
 
 An independent review found that a change and a removal at once were both kept, 2026-12-25 (decisions#D147). The agent chose to refuse the later one. Added.
@@ -437,6 +445,8 @@ The switch, 2026-12-27 (decisions#D221): S1 of dna#161. Whether a source holds i
 ## UC51
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed that `datum remove` takes out what one person recorded in a view (Q120 of [dna#161](https://github.com/cyberuni/dna/issues/161)). Updated: inputs.
 
 ## UC51.1
 
@@ -683,3 +693,51 @@ The switch, 2026-12-27 (decisions#D221): In which view something was recorded de
 The switch, 2026-12-27 (decisions#D227): The prefix makes the long name needless: as a datum the word is `dna:recorded in`. Updated: text.
 
 The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
+
+## UC51.4
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.
+
+## R1339
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.
+
+Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J143: it was not clear whether something that Ada recorded can be named, such as one that is merged with a thing of Bot. Updated: text.
+
+What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). The removal also withdraws what it names, so it needs no new word and no list of cases. Updated: text.
+
+Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J146: what Bot had corrected or removed itself was not named, so it came back in the place of what Ada had said. Updated: text.
+
+## R1340
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D281): the owner agreed to the command (Q120). Added.
+
+Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J141 to J144, a rethink: what failed is that a datum stays while something that stays is about it, which goes in a circle. It begins at what somebody else recorded now, and goes one way from there. Updated: text.
+
+What comes back, 2026-12-28 (decisions#D281): the coordinating agent decided that what others point to stays, in whichever role, and not only what they say something about (C2). the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). So what this person took away, merged, or included goes too. Updated: text.
+
+Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): the coordinating agent decided it, a rethink: one rule for what is named cannot fit things and sayings alike, because a summary by Ada kept a wrong value of Bot in place. Updated: text.
+
+Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J254: it was not said whose thing keeps its aliases and its name. Updated: text.
+
+## R1341
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D281): the owner agreed to the command (Q120). Added.
+
+Round 1 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J142: a name that this person gave to a thing of somebody else goes, as any other value. Updated: text.
+
+What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). Updated: text.
+
+Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J252: that a removal by Bot is taken back is said, and the last sentence is cut, because R1339 and ask#R1032 make it clear. Updated: text.
+
+## R1342
+
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.
+
+What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). The answer names them. Updated: text.
+
+Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J253: the preview told values and things only, and not what comes or goes by an inclusion, an exclusion, or a merge. Updated: text.
+
+Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J257 and J258: how many are in doubt or stale afterwards is told, and that the answer follows no further what comes of the removal. Updated: text.
+
+Round 4 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J259: "So does" pointed to the wrong sentence. The meaning is the same. Updated: text.

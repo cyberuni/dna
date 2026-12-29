@@ -795,7 +795,7 @@ fn kills(place: &Place, store: &str) {
 }
 
 /// Another program that reads the store until it is told to end: this very test program.
-fn reads(store: &Path, is_reading: bool) -> Child {
+pub fn reads(store: &Path, is_reading: bool) -> Child {
     let mut reader = Command::new(env::current_exe().unwrap());
     reader.args(["--exact", "any_order::another_program", "--ignored", "--nocapture"]);
     reader.env("DNA_READ", store).env("DNA_READING", is_reading.to_string());
@@ -808,7 +808,7 @@ fn reads(store: &Path, is_reading: bool) -> Child {
     reader
 }
 
-fn ends_reading(mut reader: Child) {
+pub fn ends_reading(mut reader: Child) {
     drop(reader.stdin.take());
     let _ = reader.wait();
 }

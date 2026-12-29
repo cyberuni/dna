@@ -2055,3 +2055,10 @@ The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J305: 
 ## K87
 
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
+The commands on fields, 2026-12-28 (decisions#D277): the owner decided that nobody changes who recorded something (Q149 of [dna#161](https://github.com/cyberuni/dna/issues/161)). The same rule as for `dna:type`, so no new statement. Updated: text.
+
+## K85
+
+The commands on fields, 2026-12-28 (decisions#D275): commands#R880 had these words. The questions of ask need them too. Added.
+
+Round 1 of the judge on the commands on fields, 2026-12-28: J145: an alias that was taken away counts no more. Updated: text.

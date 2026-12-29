@@ -304,6 +304,8 @@ Review of the switch, 2026-12-27 (decisions#D222): anybody may erase now, and an
 
 After the review of the switch, 2026-12-27 (decisions#D222): F13: a drop deletes for good too. Updated: text.
 
+Removing what one person recorded in a view, 2026-12-28 (decisions#D280): it takes much at once, as an erasure does. Updated: text.
+
 ## R534
 
 A fault of the protocol is often hidden from the agent, which then cannot correct itself.

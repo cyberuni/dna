@@ -1,0 +1,191 @@
+---
+title: dna field
+description: See which fields there are and what each is for, make one, and give one another name.
+---
+
+A field says what kind of fact a fact is, such as `job` in `job=nurse`. When everybody makes their own, one says `job` and another `occupation`, and a search for one misses the other. So look at the fields that are there before you make a new one, and say what a new one is for.
+
+| You want to | Command |
+| --- | --- |
+| See the fields, and what each is for | [`dna field list`](#list) |
+| See one field, and the newest facts in it | [`dna field show`](#show) |
+| Make a field before you use it | [`dna field add`](#add) |
+| Give a field another name, or say what it is for | [`dna field change`](#change) |
+| Put a value in a field | [`dna fact add`](/dna/commands/fact/#add), which also makes a field that is new |
+
+The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-in-which-view), and that Ann and Ben are there:
+
+```sh
+dna datum add Ann job=nurse
+dna datum add Ben job=cook
+```
+
+## Add
+
+```sh
+dna field add works_on --description "The work that someone does now"
+```
+
+```text
+field: works_on (mct0bns7/22)
+description: The work that someone does now
+point: mct0bns7/26
+recorded_at: "2026-12-28T23:10:18.771163Z"
+help[1]:
+  dna field show works_on --view notebook
+```
+
+The name has letters from A to Z, digits, `_`, and `-`, and begins with a letter. A name that leads to a field already is refused, and the refusal says what that one is for:
+
+```sh
+dna field add job --description "A task of the build"
+```
+
+```text
+error: "\"job\" is a field already: job (mct0bns7/13) in notebook"
+cause: already-there
+help[2]:
+  dna field show job --view notebook
+  dna field change job --description 'A task of the build' --by Ada --view notebook
+```
+
+When only another view has it, the refusal also offers `--another`, for when you mean something else by the same name.
+
+{/* options of dna field add */}
+
+| Option | What it does |
+| --- | --- |
+| `--description <text>` | What it is for, in one sentence |
+| `--another` | Make a second field of a name that only another view has |
+
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
+
+{/* end of options */}
+
+## Change
+
+```sh
+dna field change job --description "What someone does for a living"
+```
+
+```text
+field: job (mct0bns7/13)
+description: What someone does for a living
+point: mct0bns7/28
+recorded_at: "2026-12-28T23:10:18.826933Z"
+help[1]:
+  dna field show job --view notebook
+```
+
+With `--name` it gets another name. It stays the same field, so every fact stays in it. The older name still leads to it, and whoever types that makes no second field:
+
+```sh
+dna field change job --name profession
+```
+
+```text
+field: profession (mct0bns7/13)
+note: "\"job\" still leads to it"
+point: mct0bns7/37
+recorded_at: "2026-12-28T23:10:18.973046Z"
+help[2]:
+  dna field show profession --view notebook
+  dna alias remove field:job --by Ada --view notebook
+```
+
+The last command frees the older name.
+
+{/* options of dna field change */}
+
+| Option | What it does |
+| --- | --- |
+| `--name <name>` | What it is called from now on. The name before still leads to it |
+| `--description <text>` | What it is for, in one sentence |
+
+It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
+
+{/* end of options */}
+
+## List
+
+```sh
+dna field list
+```
+
+```text
+fields[2]{name,description,used,field}:
+  job,What someone does for a living,2,mct0bns7/13
+  works_on,The work that someone does now,0,mct0bns7/22
+built_in[3]{name,description,used,field}:
+  "dna:by",Who recorded it. DNA fills it in,null,"dna:by"
+  "dna:description",What something is or is for,2,"dna:description"
+  "dna:name",What a thing is called,3,"dna:name"
+help[1]:
+  dna field show job --view notebook
+```
+
+`used` says how many facts in the field hold now. DNA stops at 100 and then says `more than 100`. It looks at the newest 1,000 facts of a field at most, and says `at least` when there are others. `built_in` has the fields of DNA itself. `not_in_view` says how many fields only other views have. A command finds those too. `dna field` alone does the same.
+
+Without `--full` it has 30 fields at most, also with `--format json`, and says in `fields_count` or `count` how many there are.
+
+{/* options of dna field list */}
+
+| Option | What it does |
+| --- | --- |
+| `--all` | Show what is in the whole store, and not only what is in the view. It needs no view |
+| `--limit <n>` | Show at most this many rows of each list, or `all`. Without it, 30 are shown |
+
+It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
+
+{/* end of options */}
+
+## Show
+
+```sh
+dna field show job
+```
+
+```text
+field: mct0bns7/13
+name: job
+description: What someone does for a living
+aliases: "field:job"
+by: Ada (mct0bns7/3)
+recorded_at: "2026-12-28T23:10:18.658680Z"
+reads: current
+used: 2
+newest[2]{thing,value,by,fact}:
+  Ben (mct0bns7/18),cook,Ada (mct0bns7/3),mct0bns7/20
+  Ann (mct0bns7/11),nurse,Ada (mct0bns7/3),mct0bns7/16
+help[2]:
+  dna datum search job=cook --view notebook
+  dna field change job --description <text> --by <your-identity> --view notebook
+```
+
+`reads` is the [rule](/dna/concepts/asking/) by which the view reads the field. A line `called` follows `name` when answers call the field by another name than the one you type.
+
+{/* options of dna field show */}
+
+| Option | What it does |
+| --- | --- |
+| `--all` | Show what is in the whole store, and not only what is in the view. It needs no view |
+
+It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
+
+{/* end of options */}
+
+## Who recorded a thing
+
+DNA fills in the field `dna:by` for everything that is recorded. Ask by it, and record nothing in it:
+
+```sh
+dna fact show Ann dna:by
+dna datum search dna:by=@Ada
+```
+
+```text
+facts[1]{links_to,by,fact}:
+  Ada (mct0bns7/3),Ada (mct0bns7/3),mct0bns7/17
+```
+
+The search gives each thing and note that Ada recorded. For who wrote a book, take a field of your own, such as `by` or `author`.

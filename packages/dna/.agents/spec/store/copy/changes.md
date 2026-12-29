@@ -384,6 +384,16 @@ Second review of dna#129, 2026-12-26 (decisions#D158). A refused copy held up ea
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It counted captures only, named an inner step, and did not say when a copy is refused so. Updated: text.
 
+The review of step 8, 2026-12-28 (F85): the first change of a service waited for every question that was running, 24 s behind a long one. It was so before step 8 too. Updated: text.
+
+The judge on the mends of step 8, 2026-12-28 (decisions#D158), and the coordinating agent: it did not say that only a change that needs it breaks questions off, so a question could seem to begin again for ever (J287). Updated: text.
+
+The judge on the mends of step 8, 2026-12-28 (decisions#D158), and the coordinating agent: changes that tried again while another program read could have broken the same question off each time (J289). Updated: text.
+
+The judge on the mends of step 8, 2026-12-28 (decisions#D158), and the coordinating agent: a later change was said to wait for questions with no limit (J290). The statement now says what the service does. Updated: text.
+
+The review of step 8, 2026-12-28 (decisions#D158), and the coordinating agent: after another program had read the store at the first change, a change waited 65 seconds and was refused for as long as questions overlapped (F110). That change had broken no question off, and still nobody could do so later. Updated: text.
+
 ## R1117
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A whole copy was refused. Added.

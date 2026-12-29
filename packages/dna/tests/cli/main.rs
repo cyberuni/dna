@@ -9,6 +9,7 @@ mod case;
 mod erased;
 mod facts;
 mod field_names;
+mod fields;
 mod gone;
 mod included;
 mod lines;
@@ -202,12 +203,13 @@ impl Drop for Place {
     }
 }
 
-const GROUPS: [(&str, &[&str]); 8] = [
+const GROUPS: [(&str, &[&str]); 9] = [
     ("store", &["show", "check", "copy"]),
     ("view", &["list", "add", "change", "remove", "show"]),
     ("datum", &["add", "show", "search", "remove", "erase"]),
     ("alias", &["add", "change", "remove", "show", "list"]),
     ("fact", &["add", "change", "correct", "remove", "show"]),
+    ("field", &["list", "show", "add", "change"]),
     ("set", &["show", "add", "move"]),
     ("change", &["list", "recent"]),
     ("service", &["start", "stop"]),
@@ -284,7 +286,12 @@ fn an_exit_status_and_a_stream_tell_what_happened() {
     let done = place.run(&["store", "show"]);
     let refused = place.run(&["datum", "show", "nothing/1"]);
     let unknown = place.run(&["datum", "stat"]);
-    assert_eq!([done.status, refused.status, unknown.status], [0, 1, 2], "R523");
+    assert_eq!(
+        [done.status, refused.status, unknown.status],
+        [0, 1, 2],
+        "R523: {}",
+        done.out
+    );
 
     assert_eq!(
         refused.out,

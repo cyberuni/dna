@@ -105,6 +105,40 @@ async function everything({ ask }) {
 	assert.deepEqual((await ask({ do: 'state', thing: keys.ann, scopes_too: true, asked })).also_holds_in, [])
 	await keep({ do: 'newest', most: 1, fields: ['dna:name'], asked: { view: 'x' } })
 	await keep({ do: 'steps', from: keys.thread, ways: [{ pair: ['set', 'member'] }], asked })
+	const made = await ask({
+		do: 'capture',
+		by,
+		view: 'x',
+		datums: [
+			{ key: 'job', content: 'job' },
+			{ key: 'text', content: 'field:job' },
+			{ connects: { alias: '#text', of: '#job' } },
+			{ content: 'What someone does', connects: { subject: '#job', field: 'dna:description' } },
+			{ key: 'work', content: 'nurse', connects: { subject: keys.thread, field: '#job' } },
+		],
+	})
+	const all = await ask({ do: 'fields', most: 5, asked })
+	assert.deepEqual(
+		all.fields.map((one) => [one.id, one.name, one.description, one.used]),
+		[[made.keys.job, 'job', 'What someone does', 1]],
+		'R1331, R1332',
+	)
+	// Both kinds of answer, so that the types of both are looked at.
+	answers.fields = { ...all, ...(await ask({ do: 'fields', field: made.keys.job, asked })) }
+	assert.equal(answers.fields.field.newest[0].content, 'nurse', 'R1333')
+	// What is captured with an edit, and only when nothing was found (`unless`).
+	const none = { do: 'connecting', connects: [{ to: made.keys.job, role: 'of' }], asked }
+	const also = {
+		do: 'edit',
+		fact: made.keys.work,
+		content: 'cook',
+		meaning: 'happened',
+		by,
+		view: 'x',
+		datums: [{ content: 'beside' }],
+	}
+	await assert.rejects(ask({ ...also, unless: [none] }), { cause: 'already-there' })
+	await ask(also)
 	await keep({ do: 'copy', place: join(folder, `copy-${count++}.dna`), by })
 	const would = await ask({ do: 'remove', datum: keys.ann, only_tell: true, by, view: 'x' })
 	assert.deepEqual([would.only_told, would.removes], [true, [keys.ann]])

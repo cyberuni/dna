@@ -328,6 +328,8 @@ Round 1 of the judge on the names of fields, 2026-12-28: found in the same look:
 
 The rethink after round 2 of the judge on the names of fields, 2026-12-28: the two fields were named twice. Updated: text.
 
+The commands on fields, 2026-12-28 (decisions#D276): a description is words too. Updated: text.
+
 ## R1043
 
 The owner approved that the answer says when a word is also an alias or a name, 2026-12-25 (decisions#D148). Where it stays silent is the agent's choice. Added.
@@ -335,6 +337,8 @@ The owner approved that the answer says when a word is also an alias or a name, 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D276): a description is words too. Updated: text.
 
 ## R1044
 
@@ -387,6 +391,10 @@ The second review of the names of fields, 2026-12-28 (decisions#D253): F39: a pe
 The rethink after round 4 of the judge, 2026-12-28 (decisions#D253): J240 to J243. What failed: that the person's own field needs offers of its own. Those said nothing of a done `fact add` or of `fact remove`, a value removed long ago could count, and `type` had two answers. The field needs none, because it is a field like any other once the thing holds a value in it. The sentence on `voice` and `type` says it for all, and the exception is cut. Updated: text.
 
 The same rethink, 2026-12-28 (decisions#D253): what an erase leaves is told where the answer of an erase is specified. Updated: text.
+
+The commands on fields, 2026-12-28 (decisions#D277): `dna:by` takes no new fact either, so the rule for `dna:type` is one for each such word. Updated: text.
+
+Round 1 of the judge on the commands on fields, 2026-12-28: J250, J251: one sentence for `type` and `by`, and an offer with `dna:by` links. Updated: text.
 
 The judge on what an erase leaves, 2026-12-28 (decisions#D253): J244: only a command that reads was offered for `type`, while an erase of what is in `dna:type` can be offered too (datums#R1175). The reason was that the word takes no new fact, so the sentence now says no more than that. Updated: text.
 

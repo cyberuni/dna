@@ -5,6 +5,7 @@ metadata:
   ail.imports.store: ../README.md
   ail.imports.mcp: https://github.com/cyberuni/dna/blob/main/.research/mcp-protocol/conclusion.md
   ail.imports.forget: ../forget/README.md
+  ail.imports.capture: ../capture/README.md
   ail.imports.decisions: https://github.com/cyberuni/dna/blob/main/packages/dna/docs/decisions.md
   ail.imports.commands: ./commands/README.md
   ail.imports.datums: ./datums/README.md
@@ -26,6 +27,7 @@ The commands are specified in parts, by what they are about. Each statement keep
 | [commands](commands/README.md) | A person or a script uses a store by typing a command, and sees which one to type next. | UC19 and UC40, what holds for every command, `log`, `gui`, and `service`, and what is gone |
 | [datums](datums/README.md) | Whoever types commands records a thing or a note, finds it again, and has it leave. | `datum` and `alias` |
 | [facts](facts/README.md) | Whoever types commands says what holds for a thing, and sees what holds and what held. | `fact`, and how a field and a value are typed |
+| [fields](fields/README.md) | Whoever types commands sees which fields there are, and says what one is for. | `field` |
 | [lists](lists/README.md) | Whoever types commands makes a list, puts things on it, reads it in order, and changes that order. | `list` |
 | [views](views/README.md) | Whoever types commands decides what is in a view, and sees it. | `view` and `init` |
 
@@ -343,8 +345,8 @@ flowchart TD
   <!-- ail sdd.from: UC20; sdd.decided-by: decisions#{D154, D163, D221, D226, D227} -->
 - **R533** (assumed) Each tool says whether it only reads, adds, or removes for good, so that the program of the agent can ask a person first (E518).
   <!-- ail sdd.from: UC20 -->
-- **R1283** (assumed) The tool that erases, and the one that drops, do so only when the call says so in a part of its own, as `--yes` does for the command (datums#R1174). Without it, the answer tells what would be erased (forget#R1164) or dropped (forget#R1284), and how to say so, and nothing is. A request of a program needs no such part (E520).
-  <!-- ail sdd.from: UC20; sdd.decided-by: decisions#D222 -->
+- **R1283** (assumed) The tool that erases, the one that drops, and the one that removes, when it names a person (capture#R1339), do so only when the call says so in a part of its own, as `--yes` does for the command (datums#{R1174, R1343}). Without it, the answer tells what would be erased (forget#R1164), dropped (forget#R1284), or removed (capture#R1342), and how to say so, and nothing is. A request of a program needs no such part (E520).
+  <!-- ail sdd.from: UC20; sdd.decided-by: decisions#{D222, D280} -->
 - **R534** (assumed) A call that DNA refuses gives the agent the cause as the result of the call, and later calls are answered (E521).
   <!-- ail sdd.from: UC20 -->
 - **R535** (assumed) A call that names a tool or an argument that DNA does not know, or gives an argument of the wrong kind, is answered with a refusal that names it, and nothing is done (E522).

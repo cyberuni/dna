@@ -5,6 +5,7 @@ pub mod show;
 use show::{first, Gathered, Show};
 
 use super::{
+    fields,
     included::add_note,
     links::{self, Kept, Meant, Reads},
     names::{can_be_given, is_identity, listed, Names},
@@ -14,7 +15,7 @@ use super::{
     steps::{self, Word, DATUM, FIELD, IDENTITY, VALUE, VIEW},
     word_beside::{self, WordBeside},
 };
-use crate::service::{caseless, IN_TYPE};
+use crate::service::{caseless, why_no_fact};
 use clap::{Args, Subcommand};
 use serde_json::{json, Map, Value};
 
@@ -189,7 +190,7 @@ fn said_by(cli: &Cli<'_>, names: &Names<'_>, mut facts: Vec<Value>) -> Result<Ve
 }
 
 /// Rows without the column that none of them uses.
-fn without_unused(rows: Vec<Value>) -> Vec<Value> {
+pub(super) fn without_unused(rows: Vec<Value>) -> Vec<Value> {
     let mut rows: Vec<Map<String, Value>> = rows
         .into_iter()
         .filter_map(|row| match row {
@@ -592,6 +593,7 @@ impl Add {
             add_note(&mut lead, answer, &notes.join(". "));
         }
         cli.tell_taken_out(names, (&[thing], &self.by), &mut lead, answer, &mut steps);
+        built.lead_to_others(names, answer, &mut steps);
         cli.told_apart(answer, &lead, steps);
         Ok(())
     }
@@ -615,6 +617,7 @@ pub struct Reasons {
 }
 
 /// The datums that say the facts, and the fields that they are in.
+#[derive(Default)]
 pub struct Built {
     pub datums: Vec<Value>,
     /// What must find nothing, so that two commands at once make no field twice.
@@ -657,14 +660,7 @@ impl Facts {
     }
 
     pub fn build(&self, names: &Names<'_>) -> Result<Built, Stop> {
-        let mut built = Built {
-            datums: vec![],
-            unless: vec![],
-            keys: vec![],
-            of: vec![],
-            fields: vec![],
-            new: vec![],
-        };
+        let mut built = Built::default();
         if let Some((Some(date), _)) = &self.since {
             built.datums.push(json!({ "key": "since", "content": date }));
         }
@@ -709,7 +705,7 @@ impl Facts {
 
 impl Built {
     /// Makes a field that is not there, once for each text without case, and gives its key.
-    fn new_field(&mut self, names: &Names<'_>, text: &str) -> Result<String, Stop> {
+    pub(super) fn new_field(&mut self, names: &Names<'_>, text: &str) -> Result<String, Stop> {
         can_be_given(text)?;
         if let Some((_, _, key)) = self.new.iter().find(|(folded, ..)| *folded == caseless(text)) {
             return Ok(format!("#{key}"));
@@ -747,6 +743,15 @@ impl Built {
             }
         }
         Ok(notes)
+    }
+
+    /// Where a field was made and the view has another, offers the list of them (reach#R1338).
+    pub fn lead_to_others(&self, names: &Names<'_>, answer: &Value, steps: &mut steps::Steps<'_>) {
+        let made = self.new.iter().filter_map(|(.., key)| answer["keys"][key].as_str());
+        let made: Vec<String> = made.map(Into::into).collect();
+        if !made.is_empty() && fields::has_other(names, &made) {
+            steps.offer(&["field", "list"], names.view_if_any());
+        }
     }
 
     /// The facts as they were captured.
@@ -876,7 +881,7 @@ fn no_fact_named(id: &str, offered: Vec<Word>, view: &str) -> Stop {
 }
 
 /// Refuses one value of several that hold, listing each.
-fn several(
+pub(super) fn several(
     cli: &Cli<'_>,
     names: &Names<'_>,
     of: (&str, &str),
@@ -1142,10 +1147,10 @@ impl Change {
         };
         let thing = first(&datum, "subject").unwrap_or_default().to_owned();
         let field = first(&datum, "field").unwrap_or_default().to_owned();
-        if field == offers::TYPE {
+        if let Some(why) = why_no_fact(&field) {
             let value = &links::settled(names, &[value.to_owned()], Reads::Value(&field))?[0];
-            let refused = json!({ "cause": "takes-no-fact", "message": IN_TYPE });
-            // It is offered as what the thing is said to be with `type`, as every such command is.
+            let refused = json!({ "cause": "takes-no-fact", "message": why });
+            // It is offered as a fact in the field of the person, as every such command is.
             let offered = self.typed(verb, &[target, &as_value(value)]);
             return Err(Stop::offered(refused, Told::Commands(vec![offered], Some(view))));
         }
@@ -1687,8 +1692,27 @@ impl Remove {
                     None => names.field(text)?,
                 };
                 folded = names.was_folded(&field).then(|| field.clone());
-                let facts = holding(names, &held, &field)?;
+                let mut facts = holding(names, &held, &field)?;
+                if field == "dna:by" {
+                    // Who recorded it is told by the recording, which nothing takes away (ask#R1330).
+                    let mut said = vec![];
+                    for one in facts {
+                        let id = one["fact"].as_str().unwrap_or_default();
+                        if fact(names, id)?.is_some() {
+                            said.push(one);
+                        }
+                    }
+                    facts = said;
+                }
                 let one = match facts.as_slice() {
+                    [] if field == "dna:by" => {
+                        let message = format!("DNA fills in {field:?} from the recording, which nothing takes away");
+                        let refused = json!({ "cause": "no-fact", "message": message });
+                        return Err(Stop::offered(
+                            refused,
+                            shows(vec![history_of(target, text, &Value::Null)]),
+                        ));
+                    }
                     [] => {
                         let message = format!("no fact holds now in {text:?} for {target:?}");
                         let refused = json!({ "cause": "no-fact", "message": message });

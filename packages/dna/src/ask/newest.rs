@@ -1,6 +1,6 @@
 //! The newest things and notes: what somebody recorded for itself, and not to say something of another datum.
 
-use super::{inside::Keys, Network, Reader, Refusal, Toward};
+use super::{fields::fields_in, inside::Keys, Network, Reader, Refusal, Toward};
 use crate::datum::{vocabulary as v, Body, Content, Datum, Id, Link};
 
 /// What a datum that connects others is, told by its own connections.
@@ -65,8 +65,11 @@ fn is_of_a_view(has: &impl Fn(Id) -> bool) -> bool {
 }
 
 /// What is connected in one of these roles can have been made only for the datum that connects it: the text of an alias, a
-/// field, a date and a view.
-const MADE_FOR_OTHERS: [Id; 6] = [v::ALIAS, v::FIELD, v::STARTS_AT, v::ENDS_AT, v::READS, v::VIEW];
+/// field, a date and a view. What an alias that names a field leads to is one too (`fields::fields_in`), and so is a reason.
+pub const MADE_FOR_OTHERS: [Id; 6] = [v::ALIAS, v::FIELD, v::STARTS_AT, v::ENDS_AT, v::READS, v::VIEW];
+
+/// The aliases of one capture that are looked at, to tell whether they name a field.
+const MOST_ALIASES: usize = 100;
 
 /// Whether a datum by its own words is a thing or a note. A thing connects nothing. A note connects something and has a
 /// text. A message that answers another has its text in a fact.
@@ -114,8 +117,27 @@ pub(super) fn is_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool
         let first = network.together_part(&[(Some(role), id)], None, Toward::End, 1, None)?;
         Ok(first.first().is_some_and(|first| *first <= recording.id))
     };
-    for role in MADE_FOR_OTHERS {
-        if beside(role)? {
+    // A field that is made before any fact is in it has only the alias that names it so.
+    let is_named_as_field = || -> Result<bool, Refusal> {
+        if !roles.contains(&v::OF) {
+            return Ok(false);
+        }
+        let first = network.together_part(&[(Some(v::OF), id)], None, Toward::End, MOST_ALIASES, None)?;
+        for connection in first.into_iter().take_while(|one| *one <= recording.id) {
+            if let Some(datum) = network.find(connection)? {
+                if fields_in(&datum, |text| network.find(text))?.contains(&id) {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    };
+    for role in MADE_FOR_OTHERS.map(Some).into_iter().chain([None]) {
+        let is_made_for_others = match role {
+            Some(role) => beside(role)?,
+            None => is_named_as_field()?,
+        };
+        if is_made_for_others {
             // A chapter that has a name or a place in a list is a thing, also when a fact beside it starts there.
             let names = network.together(&[(Some(v::SUBJECT), id), (Some(v::FIELD), v::NAME)])?;
             return Ok(!names.iter().any(|name| *name <= recording.id) && !beside(v::MEMBER)?);

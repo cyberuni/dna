@@ -1,5 +1,6 @@
 //! The model. It depends on nothing else in this crate.
 
+pub mod described;
 pub mod vocabulary;
 
 /// A datum's identity inside one store: a word of the starting vocabulary, or a number that the store minted. `kind`

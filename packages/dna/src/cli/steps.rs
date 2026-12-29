@@ -62,7 +62,8 @@ fn is_placeholder(word: &str) -> bool {
 }
 
 /// The flags of offered commands that take no value, and those that take one.
-const SWITCHES: [&str; 11] = [
+const SWITCHES: [&str; 12] = [
+    "--another",
     "--help",
     "--no-truncate",
     "--reverse",
@@ -75,7 +76,7 @@ const SWITCHES: [&str; 11] = [
     "--stale",
     "--yes",
 ];
-const VALUED: [&str; 31] = [
+const VALUED: [&str; 32] = [
     "--after",
     "--alias",
     "--at",
@@ -86,6 +87,7 @@ const VALUED: [&str; 31] = [
     "--connect",
     "--cursor",
     "--depth",
+    "--description",
     "--derived-from",
     "--exclude",
     "--fact",

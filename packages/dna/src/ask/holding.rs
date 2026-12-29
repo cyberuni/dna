@@ -1,6 +1,6 @@
 //! The datums that say some words, the one recorded last first.
 
-use super::{Aliased, Reader, Reading, Refusal, Toward, Words};
+use super::{search::is_of_every_scope, Aliased, Reader, Reading, Refusal, Toward, Words};
 use crate::datum::{vocabulary as v, Content, Id};
 use std::{
     collections::{BTreeSet, HashMap},
@@ -229,7 +229,17 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
                 continue;
             }
             for one in self.attached(id, role)? {
-                if self.stands(one)? && self.holds_in_time(one, scope)? {
+                if !self.stands(one)? {
+                    continue;
+                }
+                // A name of no scope counts in every scope (R1064).
+                let is_everywhere =
+                    scope.is_some() && is_of_every_scope(&*self.held(one)?) && self.in_scope(one, None)?;
+                let holds = match is_everywhere {
+                    true => self.holds_then(one, None)?,
+                    false => self.holds_in_time(one, scope)?,
+                };
+                if holds {
                     return Ok(true);
                 }
             }

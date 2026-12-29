@@ -419,7 +419,10 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
             .any(|alias| self.reader.is_shown(alias.id).unwrap());
         let is_used = self.all.iter().any(|one| {
             let connects = one.links.iter().any(|link| link.to == id && link.role != v::ALIAS);
-            connects && self.stands(one.id, scope)
+            let is_name = one.is_fact() && one.all(v::FIELD).all(|field| field == v::NAME);
+            // A name of no scope counts in every scope (R1064).
+            let is_everywhere = is_name && self.reader.scopes_of(one.id).unwrap().is_empty();
+            connects && self.stands(one.id, scope.filter(|_| !is_everywhere))
         }) || self
             .reasons
             .iter()
@@ -1349,6 +1352,44 @@ fn an_answer_that_a_search_judges_brings_nothing_into_the_view() {
         let (found, reader) = searched(store.as_ref(), &settings, &asked, Limits::default());
         assert_eq!(found[0].found[0].fits[0].datum, answer);
         assert!(!is_shown(&reader), "R12");
+    }
+}
+
+/// R1064: a name of no scope counts in every scope, so the text that has it is more than an alias in each story too.
+#[test]
+fn a_name_of_no_scope_makes_the_text_of_an_alias_a_thing_in_a_story() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        let world = new_world(store.as_mut());
+        let mut put = |datum: NewDatum| {
+            let capture = Capture {
+                datums: vec![datum],
+                by: Some(world.people[0].into()),
+                view: Some(world.view),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().ids()[0]
+        };
+        let (ada, zeta) = (world.things[0], put(NewDatum::saying("zeta")));
+        put(NewDatum::new().link(v::ALIAS, zeta).link(v::OF, ada));
+        put(NewDatum::fact(zeta, v::NAME).with("Zoe"));
+        for scope in [None, Some(world.stories[0])] {
+            for (words, given) in [("zeta", vec![zeta, ada]), ("zoe", vec![zeta])] {
+                let mut settings = Settings::of(world.view, NOW);
+                settings.scopes = vec![scope];
+                let asked = Asked {
+                    words: Some(words),
+                    ..Default::default()
+                };
+                let (found, ..) = searched(store.as_ref(), &settings, &asked, Limits::default());
+                let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+                assert_eq!(things, given, "R1064: {words} {scope:?}");
+            }
+        }
     }
 }
 

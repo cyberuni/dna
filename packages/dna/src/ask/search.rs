@@ -626,7 +626,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
 
     /// Whether it holds at the time that is asked about. When that is a time of a story, what belongs to no scope holds
     /// there as it does in the end.
-    fn holds_then(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
+    pub(super) fn holds_then(&self, id: Id, scope: Option<Id>) -> Result<bool, Refusal> {
         match self.holds_in_time(id, scope) {
             Err(Refusal::NotOnTimeline { .. }) if scope.is_none() => {
                 Ok(!self.is_removed(id, None, i64::MAX)? && self.followers(id, None, i64::MAX, 1)?.is_empty())
@@ -985,7 +985,7 @@ fn tells_through(datum: &Datum) -> Option<Vec<Id>> {
 }
 
 /// What names a thing says so in every scope.
-fn is_of_every_scope(datum: &Datum) -> bool {
+pub(super) fn is_of_every_scope(datum: &Datum) -> bool {
     datum.links.is_empty() || datum.is_fact() && datum.all(v::FIELD).all(|field| field == v::NAME)
 }
 

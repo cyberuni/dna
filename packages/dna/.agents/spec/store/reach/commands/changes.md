@@ -862,6 +862,8 @@ The judge of the built paging, 2026-12-29 (decisions#D290): F4: `service start` 
 
 The second round of the judge of the built paging, 2026-12-29 (decisions#D290): F7: that only the service has the data holds only while it runs, and it was not said what is told when none runs. Updated: text.
 
+The third round of the judge of the built paging, 2026-12-29 (decisions#D290): F8: a file moved after its service was stopped is told as no store, as reach#R1106 has it. Updated: text.
+
 ## R1369
 
 The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule for all that is gone, in place of one for each. Added.

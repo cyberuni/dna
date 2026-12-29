@@ -112,6 +112,24 @@ impl<N: Network + ?Sized> Both<'_, '_, N> {
         }
         Ok(())
     }
+
+    /// Whether it is there before and after, so that what changes at it is told. What goes as a whole is told as that.
+    fn has(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(!self.after.network().names(id) && !self.before.is_away(id)? && !self.after.is_away(id)?)
+    }
+
+    /// The thing at which a field is told: this one, or when it goes, one that is merged with it and does not.
+    fn told_at(&self, thing: Id) -> Result<Option<Id>, Refusal> {
+        if self.has(thing)? {
+            return Ok(Some(thing));
+        }
+        for one in self.before.all_merged(thing)?.iter() {
+            if self.has(*one)? {
+                return Ok(Some(*one));
+            }
+        }
+        Ok(None)
+    }
 }
 
 /// Where a change can be seen, by what the removal takes back.
@@ -197,18 +215,21 @@ impl TakingBack {
         for spot in &spots.1 {
             both.asks()?;
             // The fields of things that are merged are one, so each is told once.
+            let mut spot = *spot;
             if let Spot::Field(thing, field, scope) = spot {
-                let (now, then) = (both.before.all_merged(*thing)?, both.after.all_merged(*thing)?);
-                if !fields.insert((now[0], then[0], *field, *scope)) {
+                let Some(thing) = both.told_at(thing)? else { continue };
+                let (now, then) = (both.before.all_merged(thing)?, both.after.all_merged(thing)?);
+                if !fields.insert((now[0], then[0], field, scope)) {
                     continue;
                 }
+                spot = Spot::Field(thing, field, scope);
             }
             if let Spot::View(view) = spot {
-                told.changes.extend(self.of_view(network, &world, *view)?);
+                told.changes.extend(self.of_view(network, &world, view)?);
                 continue;
             }
             // Two that merged the same are one change.
-            let change = change_at(&both, *spot, &lists)?;
+            let change = change_at(&both, spot, &lists)?;
             let apart = |one: &Change| {
                 (
                     one.about,
@@ -464,10 +485,6 @@ fn change_at<N: Network + ?Sized>(
     lists: &HashMap<Id, Once<Id>>,
 ) -> Result<Option<Change>, Refusal> {
     let is_named = |id: Id| both.after.network().names(id);
-    // What goes as a whole is told as that.
-    let is_there_both = |id: Id| -> Result<bool, Refusal> {
-        Ok(!is_named(id) && !both.before.is_away(id)? && !both.after.is_away(id)?)
-    };
     let change = |kind, about, now, then| Change {
         kind,
         about,
@@ -484,9 +501,6 @@ fn change_at<N: Network + ?Sized>(
     let said = |all: Vec<Id>| all.into_iter().map(There::Said).collect();
     Ok(match spot {
         Spot::Field(thing, field, scope) => {
-            if !is_there_both(thing)? {
-                return Ok(None);
-            }
             let now = both.before.facts_that_hold(thing, field, scope)?;
             let then = both.after.facts_that_hold(thing, field, scope)?;
             differs(&now, &then).then(|| Change {
@@ -496,7 +510,7 @@ fn change_at<N: Network + ?Sized>(
             })
         }
         Spot::Alias(of) => {
-            if !is_there_both(of)? {
+            if !both.has(of)? {
                 return Ok(None);
             }
             let now = connections(&both.before, of)?;
@@ -504,12 +518,12 @@ fn change_at<N: Network + ?Sized>(
             differs(&now, &then).then(|| change(Kind::Alias, of, said(now), said(then)))
         }
         Spot::On(member) => {
-            if !is_there_both(member)? {
+            if !both.has(member)? {
                 return Ok(None);
             }
             let (mut now, mut then) = (vec![], vec![]);
             for list in lists.get(&member).iter().flat_map(|lists| &lists.1) {
-                if !is_there_both(*list)? {
+                if !both.has(*list)? {
                     continue;
                 }
                 let on = |membership| There::On {

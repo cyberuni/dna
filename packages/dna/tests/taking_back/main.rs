@@ -8,7 +8,7 @@ mod world;
 
 use dna::{
     capture::{
-        taking_back::{Stay, TakingBack, Why},
+        taking_back::{Kind, Stay, TakingBack, There, Why},
         *,
     },
     datum::{vocabulary as v, *},
@@ -391,6 +391,63 @@ fn a_merge_by_the_person_makes_nobody_one_with_them() {
         assert_eq!(w.taking_back(w.bot).names, [milk, eggs], "R1339: one merged with them");
         assert_eq!(w.taking_back(bot_too).names, [milk, eggs]);
     });
+}
+
+#[test]
+fn a_merge_of_views_by_the_person_takes_nothing_from_the_other_view() {
+    both(|mut w| {
+        let other = NewView {
+            name: "other".into(),
+            by: Some(Who::Held(w.ada)),
+            ..NewView::default()
+        };
+        let other = w.send(other.capture(&*w.store).unwrap())[0];
+        let milk = w.thing(w.bot, "Milk");
+        let bread = w.by_in(w.bot, other, vec![NewDatum::saying("Bread")])[0];
+        let merged = w.put(w.bot, merge(other, w.mission));
+        assert_eq!(w.taking_back(w.bot).names, [milk, merged], "D286: not {bread}");
+        w.take_back(w.bot).unwrap();
+        assert!(!w.reader(None).is_away(bread).unwrap(), "D286");
+        // A merge by somebody else makes them one view (store#K69).
+        w.put(w.ada, merge(other, w.mission));
+        assert_eq!(w.taking_back(w.bot).names, [bread], "R1339");
+    });
+}
+
+/// The job of a thing that stays is told, also when one that goes was merged with it in another view (R1342).
+#[test]
+fn what_comes_back_is_told_of_the_one_that_stays() {
+    // The merge comes first where only the job of Eva is said afterwards, so nothing that Bot said names Eve.
+    for is_merged_first in [false, true] {
+        both(|mut w| {
+            let eve = w.things[0];
+            let pilot = w.fact(w.ada, eve, w.job, "pilot");
+            let eva = w.thing(w.bot, "Eva");
+            let cook = if is_merged_first {
+                w.by_in(w.bot, w.general, vec![merge(eva, eve)]);
+                let line = NewDatum::fact(eva, w.job).with("cook").link(v::FOLLOWS, pilot);
+                w.put(w.bot, line.link(v::STARTS_AT, Ref::Recording))
+            } else {
+                let cook = w.edit(w.bot, pilot, "cook", RecordedWrongly);
+                w.fact(w.bot, eva, w.job, "cook");
+                w.by_in(w.bot, w.general, vec![merge(eva, eve)]);
+                cook
+            };
+            assert!(!w.says(eve, w.job).contains(&"pilot".into()));
+            let told = w.taking_back(w.bot).tell(&*w.store).unwrap();
+            let [change] = &told.changes[..] else {
+                panic!("{:?}", told.changes)
+            };
+            assert_eq!(
+                (change.kind, change.about, change.field),
+                (Kind::Value, eve, Some(w.job))
+            );
+            assert!(change.now.contains(&There::Said(cook)), "{change:?}");
+            assert_eq!(change.then, [There::Said(pilot)]);
+            w.take_back(w.bot).unwrap();
+            assert_eq!(w.says(eve, w.job), ["pilot"], "what was told is so");
+        });
+    }
 }
 
 #[test]

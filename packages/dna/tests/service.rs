@@ -2031,6 +2031,23 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
     agent.process.wait().unwrap();
 }
 
+/// commands#R583: a command that a refusal offers is tried first. This one takes away the most, so the trial must not do it.
+#[test]
+fn a_trial_takes_back_nothing_of_a_person() {
+    use dna::service::{Client, Trial};
+    let place = Place::new();
+    let me = place.me();
+    place.note("a note", &me).unwrap();
+    let before = place.dna(&["change", "list"]).unwrap();
+    let trial = Trial::within(Duration::from_secs(60));
+    let client = Client::of(&place.store()).unwrap().on_trial(trial.clone());
+    let request = json!({ "do": "remove", "recorded_by": me, "view": "chat", "by": me, "only_tell": false });
+    let refused = client.ask(&request, Duration::ZERO).unwrap_err();
+    assert_eq!(refused["cause"], "only-tried", "{refused:?}");
+    assert!(trial.take_reached(), "it would be done");
+    assert_eq!(place.dna(&["change", "list"]).unwrap(), before);
+}
+
 #[test]
 fn every_way_in_refuses_the_same_requests() {
     let place = Place::new();

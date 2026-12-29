@@ -10,7 +10,7 @@ use super::{
 };
 use crate::service::{renamed, Client};
 use clap::CommandFactory;
-use serde_json::json;
+use serde_json::{json, Value};
 
 /// Whether the command that these words name takes an option.
 pub fn takes(words: &[String], option: &str) -> bool {
@@ -34,17 +34,9 @@ fn open_for(flag: &str) -> Option<&'static str> {
     }
 }
 
-/// What a view, or somebody, that an option names leads to nothing for, in the words of the refusal.
-fn why_none(client: &Client, view: Option<&str>, flag: &str, value: &str) -> Option<String> {
-    let refused = match flag {
-        "--view" => Names::new(client, Some(value)).view_entry().err()?,
-        _ => {
-            let names = Names::new(client, view);
-            let names = if view.is_some() { names } else { names.of_whole_store() };
-            names.datum(value).err()?
-        }
-    };
-    let (Stop::Refused(why) | Stop::Offered(why, _) | Stop::Misread(why, _)) = refused else {
+/// Why a text leads to no single thing here, in the words of the refusal. `None` when it was refused for something else.
+pub fn why_none(stop: Stop) -> Option<String> {
+    let (Stop::Refused(why) | Stop::Offered(why, _) | Stop::Misread(why, _)) = stop else {
         return None;
     };
     let is_none = [
@@ -60,11 +52,63 @@ fn why_none(client: &Client, view: Option<&str>, flag: &str, value: &str) -> Opt
         .then(|| why["message"].as_str().unwrap_or_default().to_owned())
 }
 
+/// The same of the value of an option that names a view or somebody.
+fn leads_nowhere(client: &Client, view: Option<&str>, flag: &str, value: &str) -> Option<String> {
+    let names = match flag {
+        "--view" => return why_none(Names::new(client, Some(value)).view_entry().err()?),
+        _ if view.is_some() => Names::new(client, view),
+        _ => Names::new(client, None).of_whole_store(),
+    };
+    why_none(names.datum(value).err()?)
+}
+
+/// The refusal, which also says each of these reasons once, but for that of an empty text, which nobody typed as a name.
+pub fn besides(refused: &mut Value, whys: impl IntoIterator<Item = (String, String)>) {
+    let mut said = refused["message"].as_str().unwrap_or_default().to_owned();
+    for (_, why) in whys.into_iter().filter(|(text, _)| !text.is_empty()) {
+        if !said.contains(&why) {
+            said += &format!(". Besides, {why}");
+        }
+    }
+    refused["message"] = said.into();
+}
+
+/// The view is named once: as it was typed when each says the same, and else by a placeholder.
+fn with_one_view(words: Vec<String>) -> Vec<String> {
+    let end = words.iter().position(|word| word == REST).unwrap_or(words.len());
+    let (mut views, mut kept, mut at) = (vec![], vec![], None);
+    let mut front = words[..end].iter();
+    while let Some(word) = front.next() {
+        let view = match word.strip_prefix("--view=") {
+            Some(view) => Some(view.to_owned()),
+            None if word == "--view" => front.next().cloned(),
+            None => {
+                kept.push(word.clone());
+                if valued().contains(word.as_str()) {
+                    kept.extend(front.next().cloned());
+                }
+                continue;
+            }
+        };
+        at.get_or_insert(kept.len());
+        views.extend(view);
+    }
+    if views.len() < 2 {
+        return words;
+    }
+    let is_one = views.windows(2).all(|two| two[0] == two[1]);
+    let view = if is_one { views.remove(0) } else { steps::open(VIEW) };
+    let at = at.unwrap_or(kept.len());
+    kept.splice(at..at, ["--view".to_owned(), view]);
+    kept.extend_from_slice(&words[end..]);
+    kept
+}
+
 /// The words with a placeholder for each value of an option that leads to nothing in this store (commands#R1369), and why
 /// each of them does.
-fn opened(words: Vec<String>, client: &Client) -> (Vec<String>, Vec<String>) {
+fn opened(words: Vec<String>, client: &Client) -> (Vec<String>, Vec<(String, String)>) {
     let end = words.iter().position(|word| word == REST).unwrap_or(words.len());
-    let is_there = |view: &String| why_none(client, None, "--view", view).is_none();
+    let is_there = |view: &String| leads_nowhere(client, None, "--view", view).is_none();
     let mut front = words[..end].iter();
     let mut named = setting::named();
     while let Some(word) = front.next() {
@@ -75,7 +119,7 @@ fn opened(words: Vec<String>, client: &Client) -> (Vec<String>, Vec<String>) {
         }
     }
     let view = named.filter(is_there);
-    let (mut kept, mut why): (Vec<String>, Vec<String>) = (vec![], vec![]);
+    let (mut kept, mut why) = (vec![], vec![]);
     let mut front = words[..end].iter();
     while let Some(word) = front.next() {
         let (flag, joined) = match word.split_once('=') {
@@ -87,15 +131,12 @@ fn opened(words: Vec<String>, client: &Client) -> (Vec<String>, Vec<String>) {
             None if valued().contains(flag) => front.next().map(String::as_str),
             None => None,
         };
-        let none = open_for(flag).zip(value);
-        let none = none.and_then(|(open, value)| Some((open, why_none(client, view.as_deref(), flag, value)?)));
-        if let Some((open, said)) = none {
-            kept.extend([flag.to_owned(), steps::open(open)]);
-            // An empty text is no name that somebody typed.
-            if !value.unwrap_or_default().is_empty() && !why.contains(&said) {
-                why.push(said);
+        if let Some((open, value)) = open_for(flag).zip(value) {
+            if let Some(said) = leads_nowhere(client, view.as_deref(), flag, value) {
+                kept.extend([flag.to_owned(), steps::open(open)]);
+                why.push((value.to_owned(), said));
+                continue;
             }
-            continue;
         }
         kept.push(word.clone());
         kept.extend(value.filter(|_| joined.is_none()).map(Into::into));
@@ -104,21 +145,20 @@ fn opened(words: Vec<String>, client: &Client) -> (Vec<String>, Vec<String>) {
     (kept, why)
 }
 
-/// The refusal, with a placeholder for what an option names and this store does not have.
-pub fn settled(stop: Stop, client: &Client) -> Stop {
+/// The refusal, with a placeholder for what an option names and this store does not have, when there is one to ask.
+pub fn settled(stop: Stop, client: Option<&Client>) -> Stop {
     let Stop::Misread(mut refused, next) = stop else {
         return stop;
     };
-    let Told::Again(words, view) = *next else {
+    let Told::Again(mut words, view) = *next else {
         return Stop::Misread(refused, next);
     };
-    let (words, why) = opened(words, client);
-    let mut said = refused["message"].as_str().unwrap_or_default().to_owned();
-    for why in why {
-        said += &format!(". Besides, {why}");
+    if let Some(client) = client {
+        let (with_open, why) = opened(words, client);
+        words = with_open;
+        besides(&mut refused, why);
     }
-    refused["message"] = said.into();
-    Stop::misread(refused, Told::Again(words, view))
+    Stop::misread(refused, Told::Again(with_one_view(words), view))
 }
 
 /// What is said of the options that are gone among these words, and the words with what takes their place. `None` when

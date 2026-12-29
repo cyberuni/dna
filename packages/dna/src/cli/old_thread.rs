@@ -3,6 +3,7 @@
 
 use super::{
     facts::{command, written},
+    gone_options,
     links::typed_as_text,
     names::{is_identity, Names},
     run::{Stop, Told},
@@ -141,10 +142,18 @@ fn asked(of: &Asked, names: Option<&Names<'_>>, is_aside: bool) -> Map<String, V
 
 /// The datum that a text leads to. In a question of the whole store when no view is in use.
 pub fn led(names: &Names<'_>, text: &str) -> Option<String> {
-    match names.view_if_any() {
-        Some(_) => names.datum(text).ok(),
-        None => names.of_whole_store().datum(text).ok(),
+    let led = match names.view_if_any() {
+        Some(_) => names.datum(text),
+        None => names.of_whole_store().datum(text),
+    };
+    let stop = match led {
+        Ok(id) => return Some(id),
+        Err(stop) => stop,
+    };
+    if let Some(why) = gone_options::why_none(stop) {
+        names.led_nowhere.borrow_mut().push((text.to_owned(), why));
     }
+    None
 }
 
 /// A list in a command that is offered: as it was typed, unless it leads to nothing.

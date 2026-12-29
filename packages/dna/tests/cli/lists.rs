@@ -366,9 +366,11 @@ fn what_was_typed_for_a_thread_and_is_not_there_is_no_part_of_an_offer() {
     ] {
         ada.not_understood(typed);
         let told = ada.run(typed);
-        for gone in ["Nolist", "\"X\"", "Nobody", "Zed", "zork", "--help", "unrecognized"] {
-            assert!(!told.out.contains(gone), "{typed:?}: {}", told.out);
+        let offered = told.help().join(" ");
+        for gone in ["Nolist", "\"X\"", "Nobody", "Zed", "zork", "--help"] {
+            assert!(!offered.contains(gone), "{typed:?}: {}", told.out);
         }
+        assert!(!told.out.contains("unrecognized"), "{typed:?}: {}", told.out);
         assert!(!told.help().is_empty(), "{typed:?}: {}", told.out);
         for next in told.help() {
             // A request takes identities, and nothing is put on a list twice.
@@ -487,7 +489,8 @@ fn a_post_offers_no_text_of_several_and_no_removed_view() {
     ] {
         let told = ada.run(typed);
         assert_eq!(told.help().len(), 2, "{typed:?}: {}", told.out);
-        assert!(!told.out.contains(gone), "{typed:?}: {}", told.out);
+        assert!(!told.help().join(" ").contains(gone), "{typed:?}: {}", told.out);
+        assert!(told.out.contains(". Besides, "), "commands#R1369: {}", told.out);
     }
 }
 

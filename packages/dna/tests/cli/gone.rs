@@ -481,7 +481,11 @@ fn change_offers_the_log_that_shows_the_same() {
                 Some(_) => ada.place.run(&typed),
             };
             assert_eq!(told.status, 2, "R1369: {typed:?}: {}", told.out);
-            assert_eq!(said(&told), "error: `change` is now `log`", "R1369");
+            let why = match view {
+                Some("nowhere") => "error: \"`change` is now `log`. Besides, \\\"nowhere\\\" does not exist\"",
+                _ => "error: `change` is now `log`",
+            };
+            assert_eq!(said(&told), why, "R1369");
             let help = told.help();
             let (_, after) = help[0].split_once(".dna ").unwrap();
             assert_eq!(
@@ -537,6 +541,14 @@ fn an_instance_is_a_view_and_a_voice_is_a_person() {
             &["fact", "add", "Ben", "size=big", "--by", "Ada", "--instance=nowhere"],
             "fact add Ben size=big --by Ada --view <view>",
         ),
+        (
+            &["datum", "show", "Ben", "--instance", "chat", "--view", "nowhere"],
+            "datum show Ben --view <view>",
+        ),
+        (
+            &["datum", "show", "Ben", "--view", "chat", "--instance", "chat"],
+            "datum show Ben",
+        ),
         (&["log", "--voice", "nobody"], "log --only <datum>"),
         (
             &["log", "--limit=3", "--voice", "Ben", "--voice", "nobody"],
@@ -570,16 +582,39 @@ fn an_option_that_led_to_nothing_says_why() {
     let ada = Ada::new();
     ada.done(&["datum", "add", "Ben"]);
     let told = ada.run(&["datum", "show", "Ben", "--instance", "nowhere", "--voice", "nobody"]);
-    let said = said(&told);
+    let why = said(&told);
     for part in [
         "now `--view`",
         "now `--only`",
         "nowhere\\\" does not exist",
         "nobody\\\" does not exist",
     ] {
-        assert!(said.contains(part), "R1369: {part}: {said}");
+        assert!(why.contains(part), "R1369: {part}: {why}");
     }
     assert_eq!(offers(&told), ["datum show Ben --view <view> --only <datum>"]);
+    // A command that is gone says it too, but only of what it does not offer.
+    ada.done(&["list", "add", "todo"]);
+    for (typed, whys) in [
+        (
+            &["set", "add", "todo", "Ben", "--view", "nowhere"][..],
+            &["\"nowhere\" does not exist"][..],
+        ),
+        (&["set", "remove", "todo", "Nob"], &["\"Nob\" does not exist"]),
+        (&["set", "add", "todo", "Eggs"], &[]),
+        (&["instance", "set-up", "w", "--voice", "every"], &[]),
+    ] {
+        let told = ada.run(typed);
+        let said: serde_json::Value =
+            serde_json::from_str(&ada.run(&[typed, &["--format", "json"]].concat()).err).unwrap();
+        let said = said["message"].as_str().unwrap();
+        assert_eq!(
+            said.matches("does not exist").count(),
+            whys.len(),
+            "R1369: {typed:?}: {said}"
+        );
+        assert!(whys.iter().all(|why| said.contains(why)), "R1369: {typed:?}: {said}");
+        assert_eq!(told.status, 2);
+    }
     // What nobody typed is not told of.
     let told = ada.run(&["datum", "show", "Ben", "--instance"]);
     assert!(!told.out.contains("does not exist"), "R1369: {}", told.out);

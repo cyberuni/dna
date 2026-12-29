@@ -513,3 +513,5 @@ The build of step 9, 2026-12-28 (C1, C2): the coordinating agent decided that a 
 The commands of 0.2.0, 2026-12-28 (decisions#D294): `--limit` takes the place of `--full`. Updated: text.
 
 The merge of the command with the commands of 0.2.0, 2026-12-29 (decisions#D294): the two changes joined. Updated: text.
+
+The rethink before round 11 of the judge, 2026-12-29 (decisions#D294): J30. What failed: that each gap can be closed in the statement in which it was found. Four of the five findings, J245, J253, J257, and J278, were about what another statement decides, capture#R1342 or commands#R581, said here again in other words or not at all. What a removal changes is said only in capture#R1342 now, and when more rows are offered only in commands#R581. A statement here names its lines and tables, and cites those. So the offer of `--limit all` goes. Updated: text.

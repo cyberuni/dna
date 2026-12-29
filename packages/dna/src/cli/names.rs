@@ -38,6 +38,8 @@ pub struct Names<'a> {
     entry: RefCell<Option<Value>>,
     /// The fields that were typed by the name of a word of DNA without its prefix.
     beside: RefCell<Vec<String>>,
+    /// Each text that led to nothing where a placeholder can take its place, and why.
+    pub led_nowhere: RefCell<Vec<(String, String)>>,
     /// Each view that is there, with its name, once they were asked for.
     views: RefCell<Option<Vec<(String, String)>>>,
 }
@@ -111,6 +113,7 @@ impl<'a> Names<'a> {
             outside: RefCell::default(),
             entry: RefCell::default(),
             beside: RefCell::default(),
+            led_nowhere: RefCell::default(),
             views: RefCell::default(),
         }
     }

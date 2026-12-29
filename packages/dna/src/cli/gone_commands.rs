@@ -13,7 +13,7 @@ use super::{
     old_set::{self, SetDo},
     old_thread::{self, led, ThreadDo},
     run::{valued, walk, Stop, Told},
-    steps::{Word, DATUM, IDENTITY, REST, VIEW},
+    steps::{unwritten, Word, DATUM, IDENTITY, REST, VIEW},
     Format, Typed, What,
 };
 use crate::service::Client;
@@ -473,6 +473,26 @@ impl Inbox {
         }
         gone(message, vec![search, command(&["gui"])], None)
     }
+}
+
+/// The refusal, with why each of these texts leads to nothing, where the text is in no command that is offered.
+pub fn saying_why(stop: Stop, nowhere: impl Iterator<Item = (String, String)>) -> Stop {
+    let Stop::Misread(mut refused, next) = stop else {
+        return stop;
+    };
+    let is_offered = |text: &str| match &*next {
+        Told::Commands(commands, view) => {
+            let mut words = commands.iter().flatten().map(|word| unwritten(word).unwrap_or(word));
+            words.any(|word| word == text) || view.as_deref() == Some(text)
+        }
+        _ => true,
+    };
+    // This word was no name, but stood for everybody.
+    let nowhere: Vec<_> = nowhere
+        .filter(|(text, _)| text != "every" && !is_offered(text))
+        .collect();
+    gone_options::besides(&mut refused, nowhere);
+    Stop::misread(refused, *next)
 }
 
 /// The refusal, whose offered commands have the options for any command that were typed. `--full` is one of those that are

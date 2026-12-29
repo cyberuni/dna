@@ -445,10 +445,8 @@ pub fn run() -> ExitCode {
                 let place = store.clone().map(PathBuf::from).or_else(|| usual_place().ok());
                 let client = place.filter(|place| place.exists());
                 let client = client.and_then(|place| Client::of(&place).ok());
-                let stop = match client.map(|client| client.on_trial(Trial::within(ASKED_FOR))) {
-                    Some(client) => gone_options::settled(stop, &client),
-                    None => stop,
-                };
+                let client = client.map(|client| client.on_trial(Trial::within(ASKED_FOR)));
+                let stop = gone_options::settled(stop, client.as_ref());
                 return refuse(stop, format, &path, programs, (&words, store.as_deref()), false);
             }
             if lacks_who(&error) {
@@ -2344,11 +2342,10 @@ fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<Strin
     let set = setting::named();
     let named = view.and_then(Option::as_deref).or(set.as_deref());
     let named = named.filter(|_| wrong.is_none());
-    let is_there = |view: &&str| {
-        let client = client.as_ref();
-        client.is_none_or(|client| Names::new(client, Some(view)).view_entry().is_ok())
-    };
-    let is_lost = named.is_some_and(|view| !is_there(&view));
+    let entry = |view: &str| Names::new(client.as_ref()?, Some(view)).view_entry().err();
+    let not_there = named.and_then(entry);
+    let is_lost = not_there.is_some();
+    let lost = not_there.and_then(gone_options::why_none);
     let named = named.filter(|_| !is_lost);
     let stop = match &typed.what {
         // What it names is told by identity where a request has it.
@@ -2360,6 +2357,9 @@ fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<Strin
                 is_aside: wrong.is_some(),
                 is_lost,
             });
+            let lost = lost.zip(view.and_then(Option::clone)).map(|(why, view)| (view, why));
+            let nowhere = names.iter().flat_map(|names| names.led_nowhere.take());
+            let stop = gone_commands::saying_why(stop, lost.into_iter().chain(nowhere));
             gone_commands::keeping(stop, typed)
         }
         _ => stop,

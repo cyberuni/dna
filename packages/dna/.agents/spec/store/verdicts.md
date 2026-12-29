@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Found | Limit | Closing | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 0 |  | claude-sonnet-5-6 |  |  |  | 6 (default) |  | https://github.com/cyberuni/dna/issues/161#issuecomment-8167707346 | 156a9d0dc65f | 2026-12-28 | da494b25 |
+| README.md | 0, 0 |  | claude-sonnet-5-6 |  |  |  | 6 (default) |  | https://github.com/cyberuni/dna/issues/161#issuecomment-8167707346 | 8a285a5ccb83 | 2026-12-29 | 29abbe92 |

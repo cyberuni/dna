@@ -1501,6 +1501,35 @@ fn a_text_that_another_view_made_an_alias_is_found_only_there() {
     });
 }
 
+/// R1069: a story is named also when more than a thousand datums of other stories were recorded after its own.
+#[test]
+fn a_story_is_named_whose_datum_is_older_than_very_many_of_others() {
+    in_two_views(|world, _, store, _| {
+        let mut say = |story: Id, thing: Id, many: usize| {
+            let fact = NewDatum::fact(thing, world.fields[0]).with("zebra");
+            let capture = Capture {
+                datums: vec![fact.link(v::CLAIMED_IN, story); many],
+                by: Some(world.people[0].into()),
+                view: Some(world.view),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap();
+        };
+        say(world.stories[0], world.things[0], 1);
+        say(world.stories[1], world.things[1], 1_100);
+        let asked = Asked {
+            words: Some("zebra"),
+            ..Default::default()
+        };
+        let (found, ..) = searched(store, &Settings::of(world.view, NOW), &asked, Limits::default());
+        assert_eq!(
+            (found[0].count, &found[0].also_in),
+            (0, &world.stories[..2].to_vec()),
+            "R1069"
+        );
+    });
+}
+
 /// Nothing in a search may need more room for each step of a chain, or a service would stop.
 #[test]
 fn a_remark_at_the_end_of_a_long_chain_tells_of_its_thing() {

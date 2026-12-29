@@ -175,28 +175,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let parts = self.parts(search)?;
         let mut work = Work::of(search, scope, search.limits);
         let fitting = self.fitting(search, &parts, &mut work)?;
-        let mut also_in = vec![];
-        // A datum of another scope fits one part. Whether the others fit there too is asked there.
-        for other in std::mem::take(&mut work.elsewhere) {
-            if self.scopes.contains(&Some(other)) || also_in.len() == MOST_SCOPES {
-                continue;
-            }
-            let limits = Limits {
-                proposed: search.limits.proposed.min(1000),
-                ..search.limits
-            };
-            let mut there = Work::of(search, Some(other), limits);
-            let found = match self.at(Some(other)) {
-                Err(Refusal::NotOnTimeline { .. }) => continue,
-                at => at.and_then(|_| self.fitting(search, &parts, &mut there))?,
-            };
-            for (thing, its) in &found {
-                if !fitting.contains_key(thing) && self.is_one_of_scope(its, other)? {
-                    also_in.push(other);
-                    break;
-                }
-            }
-        }
+        let also_in = self.also_in(search, &parts, &fitting, &mut work)?;
         let count = fitting.len();
         let mut found: Vec<Found> = fitting
             .into_iter()
@@ -221,6 +200,152 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             also_in,
             history_dropped: self.would_have_fitted(&parts, search.history_too, scope)?,
         })
+    }
+
+    /// The scopes, few of them, in which something fits that is not given here (R1069). A datum of another scope fits one
+    /// part. Whether the others fit there too is asked there.
+    fn also_in(
+        &self,
+        search: &Search<'_>,
+        parts: &[Part<'_, '_>],
+        given: &HashMap<Id, Fitting>,
+        work: &mut Work,
+    ) -> Result<Vec<Id>, Refusal> {
+        let mut others = std::mem::take(&mut work.elsewhere);
+        others.retain(|other| !self.scopes.contains(&Some(*other)));
+        let mut also_in = vec![];
+        if others.is_empty() {
+            return Ok(also_in);
+        }
+        let of_scopes = self.fitting_of_scopes(parts, &others, search.limits.proposed)?;
+        let mut telling = HashMap::new();
+        for other in others {
+            if also_in.len() == MOST_SCOPES {
+                break;
+            }
+            let its = of_scopes
+                .as_ref()
+                .map(|all| all.get(&other).map_or(&[][..], Vec::as_slice));
+            if its.is_some_and(<[_]>::is_empty) {
+                continue;
+            }
+            match self.at(Some(other)) {
+                Err(Refusal::NotOnTimeline { .. }) => continue,
+                at => at?,
+            };
+            let is_there = match its {
+                Some(its) => {
+                    let mut there = Work::of(search, Some(other), search.limits);
+                    // These are the same in every scope.
+                    std::mem::swap(&mut there.given, &mut work.given);
+                    std::mem::swap(&mut there.fits, &mut work.fits);
+                    let is_there = self.is_fitted_by_one_of(its, parts, given, &mut telling, &mut there)?;
+                    std::mem::swap(&mut there.given, &mut work.given);
+                    std::mem::swap(&mut there.fits, &mut work.fits);
+                    is_there
+                }
+                None => {
+                    let limits = Limits {
+                        proposed: search.limits.proposed.min(1000),
+                        ..search.limits
+                    };
+                    let mut is_there = false;
+                    for (thing, its) in &self.fitting(search, parts, &mut Work::of(search, Some(other), limits))? {
+                        is_there |= !given.contains_key(thing) && self.is_one_of_scope(its, other)?;
+                    }
+                    is_there
+                }
+            };
+            if is_there {
+                also_in.push(other);
+            }
+        }
+        Ok(also_in)
+    }
+
+    /// The datums of each of these scopes that may fit a part, with the part, so that not all of them are looked at again
+    /// for each scope. `None` when more may fit than are at hand.
+    #[allow(clippy::type_complexity)]
+    fn fitting_of_scopes(
+        &self,
+        parts: &[Part<'_, '_>],
+        scopes: &BTreeSet<Id>,
+        most: usize,
+    ) -> Result<Option<HashMap<Id, Vec<(usize, Id)>>>, Refusal> {
+        let mut of_scopes: HashMap<Id, Vec<(usize, Id)>> = HashMap::new();
+        for (at, part) in parts.iter().enumerate() {
+            let (proposed, is_all) = self.proposed(part, most)?;
+            if !is_all || proposed.len() > most {
+                return Ok(None);
+            }
+            for one in proposed {
+                for scope in self.scopes_of(one.datum)? {
+                    if scopes.contains(&scope) {
+                        of_scopes.entry(scope).or_default().push((at, one.datum));
+                    }
+                }
+            }
+        }
+        Ok(Some(of_scopes))
+    }
+
+    /// Whether one of these datums of a scope tells of a thing that is not given, and that every part fits there.
+    fn is_fitted_by_one_of(
+        &self,
+        those: &[(usize, Id)],
+        parts: &[Part<'_, '_>],
+        given: &HashMap<Id, Fitting>,
+        telling: &mut HashMap<Id, Vec<Vec<Id>>>,
+        there: &mut Work,
+    ) -> Result<bool, Refusal> {
+        for &(at, id) in those {
+            if !self.is_told(id, there.scope)? {
+                continue;
+            }
+            for (thing, _) in self.evidence(&parts[at], id, there)? {
+                if given.contains_key(&thing) {
+                    continue;
+                }
+                if let std::collections::hash_map::Entry::Vacant(place) = telling.entry(thing) {
+                    place.insert(self.may_fit_each(parts, thing)?);
+                }
+                let of_it = &telling[&thing];
+                if of_it.iter().any(Vec::is_empty) {
+                    continue;
+                }
+                let mut fits = true;
+                for other in (0..parts.len()).filter(|other| *other != at) {
+                    fits = fits && self.is_fitted(&parts[other], &of_it[other], thing, there)?;
+                }
+                if fits {
+                    return Ok(true);
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// Of all that tells of a thing, what may fit each part by what it says itself.
+    fn may_fit_each(&self, parts: &[Part<'_, '_>], thing: Id) -> Result<Vec<Vec<Id>>, Refusal> {
+        let mut each = vec![vec![]; parts.len()];
+        for id in self.what_tells_of(thing, usize::MAX)?.unwrap_or_default() {
+            let datum = self.held(id)?;
+            for (part, its) in parts.iter().zip(&mut each) {
+                if may_fit(part, &datum) {
+                    its.push(id);
+                }
+            }
+        }
+        Ok(each)
+    }
+
+    fn is_fitted(&self, part: &Part<'_, '_>, of_it: &[Id], thing: Id, work: &mut Work) -> Result<bool, Refusal> {
+        for id in of_it {
+            if self.is_told(*id, work.scope)? && self.evidence(part, *id, work)?.iter().any(|(of, _)| *of == thing) {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// Whether something that fits is claimed in a scope.

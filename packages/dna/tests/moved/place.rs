@@ -58,6 +58,7 @@ impl Place {
             .env("HOME", concat!(env!("CARGO_TARGET_TMPDIR"), "/home"))
             .env_remove("XDG_DATA_HOME")
             .env_remove("DNA_VIEW")
+            .env_remove("DNA_FORMAT")
             .env_remove("DNA_BY")
             .arg("--store")
             .arg(self.at(store))
@@ -231,8 +232,8 @@ pub fn ends_within(process: u64, time: Duration) {
 
 /// The state of a service is told, and it is stopped, also where every other request is refused.
 pub fn controls(place: &Place, store: &str) {
-    for asks in ["status", "stop"] {
-        let told = place.dna(store, &["service", asks]).unwrap();
+    for asks in [&["service"][..], &["service", "stop"]] {
+        let told = place.dna(store, asks).unwrap();
         assert_eq!(told["running"], false, "{told}");
     }
 }

@@ -488,9 +488,12 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 		return error.message
 	}
 	try {
-		assert.equal(await refusal('0.0.1'), `${why}. A restart of the service may bring it: \`dna service restart\``)
+		assert.equal(
+			await refusal('0.0.1'),
+			`${why}. The DNA that is on the machine now is newer and may have it: after \`dna service stop\`, the next command starts it`,
+		)
 		const newer = `${why}. If that part is spelled right, a newer DNA may have it: run \`${program} update\``
-		assert.equal(await refusal('999.0.0'), newer, 'R557, R962: a restart would not bring it')
+		assert.equal(await refusal('999.0.0'), newer, 'R557, R962: a newer service would not have it')
 		for (const mistake of ['missing field `by`', 'invalid type: integer `1`, expected a string']) {
 			why = mistake
 			assert.equal(await refusal('0.0.1'), mistake, 'R962: a plain mistake does not blame the version')

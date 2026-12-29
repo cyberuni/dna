@@ -1,6 +1,7 @@
 //! Writes a value as TOON, or as text for a person.
 
 use super::steps::ERASURES;
+use jiff::{tz::TimeZone, Timestamp};
 use serde_json::{Map, Value};
 
 /// A value as TOON: a list of things with the same plain parts is a table, and a single thing is `name: value` lines.
@@ -172,7 +173,7 @@ fn text_named(name: &str, value: &Value) -> Vec<String> {
             lines.extend(said.split('\n').map(|line| indent(escaped(line))));
             lines
         }
-        plain => vec![format!("{name}: {}", word(plain))],
+        plain => vec![format!("{name}: {}", word_of(&name, plain))],
     }
 }
 
@@ -184,11 +185,28 @@ fn word(value: &Value) -> String {
     }
 }
 
+/// The parts of an answer that say when something was.
+const TIMES: [&str; 6] = ["at", "excluded_at", "recorded_at", "removed_at", "since", "until"];
+
+/// The value of a part with this name. A time that DNA wrote is shown as the clock of the person has it, to the minute
+/// (commands#R577). A date that somebody gave says no more than that, and stays.
+fn word_of(name: &str, value: &Value) -> String {
+    let time = value.as_str().filter(|_| TIMES.contains(&name)).and_then(|text| {
+        let time: Timestamp = text.parse().ok()?;
+        Some(
+            time.to_zoned_datetime(TimeZone::system())
+                .strftime("%Y-%m-%d %H:%M")
+                .to_string(),
+        )
+    });
+    time.unwrap_or_else(|| word(value))
+}
+
 fn table(columns: &[String], all: &[Value]) -> Vec<String> {
     let mut rows = vec![columns.to_vec()];
     rows.extend(
         all.iter()
-            .map(|item| columns.iter().map(|column| word(&item[column.as_str()])).collect()),
+            .map(|item| columns.iter().map(|one| word_of(one, &item[one.as_str()])).collect()),
     );
     let widths: Vec<usize> = (0..columns.len())
         .map(|at| rows.iter().map(|row| row[at].chars().count()).max().unwrap_or(0))

@@ -401,7 +401,10 @@ impl Home {
     /// Asks the installed DNA something of a store.
     fn ask(&self, store: &Path, typed: &[&str]) -> Result<Value, Value> {
         let mut command = Command::new(self.link());
-        command.env("HOME", self.at("")).env_remove("XDG_DATA_HOME");
+        command
+            .env("HOME", self.at(""))
+            .env_remove("XDG_DATA_HOME")
+            .env_remove("DNA_FORMAT");
         command.args(["--format", "json", "--store"]).arg(store).args(typed);
         if needs_a_view(typed) {
             command.env("DNA_VIEW", "chat");
@@ -1616,9 +1619,9 @@ fn dna_looks_for_a_version_only_when_it_is_asked_to() {
         &["view", "add", "chat", "--by", "me"],
         &["change", "list"],
         &["store", "check"],
-        &["service", "status"],
-        &["service", "restart"],
-        &["open", "--no-browser"],
+        &["service"],
+        &["service", "start"],
+        &["gui", "--no-browser"],
         &["mcp"],
         &["speaks"],
         &["--version"],
@@ -1644,7 +1647,7 @@ impl Home {
             .env("HOME", self.at(""))
             .arg("--store")
             .arg(store)
-            .args(["do", "-"]);
+            .args(["request", "-"]);
         command
             .stdin(fs::File::open(self.store("request")).unwrap())
             .stdout(Stdio::null());
@@ -1705,7 +1708,7 @@ fn an_update_waits_for_a_copy() {
                 .expect("R862: it goes on answering");
             if at % 3 == 2 {
                 // A person who does not want to wait still ends the copy.
-                let told = home.ask(&store, &["service", "restart", "--now"]).unwrap();
+                let told = home.ask(&store, &["service", "stop", "--now"]).unwrap();
                 ended += told["copies_ended"].as_array().unwrap().len();
             }
         }
@@ -2485,20 +2488,19 @@ fn an_update_goes_on_when_nobody_reads_what_it_says() {
 
     let service = StandIn::new(&home, "b.dna");
     let store = service.store.clone();
-    let mut restart = home.command(home.link(), &site);
-    let mut restart = restart
+    let mut stop = home.command(home.link(), &site);
+    let mut stop = stop
         .arg("--store")
         .arg(&store)
-        .args(["service", "restart"])
+        .args(["service", "stop"])
         .spawn()
         .unwrap();
-    drop(restart.stderr.take());
+    drop(stop.stderr.take());
     service.answer("409 Conflict");
     service.answer("200 OK");
     service.end();
-    let output = restart.wait_with_output().unwrap();
-    assert!(output.status.success(), "reach#R563: {output:?}");
-    assert_eq!(served_by(&store), later(1));
+    let output = stop.wait_with_output().unwrap();
+    assert!(output.status.success(), "reach#R569: {output:?}");
 }
 
 /// The 20 seconds for a service to end begin when its copy ended.

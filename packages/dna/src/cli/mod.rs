@@ -7,7 +7,7 @@ mod encode;
 mod examples;
 mod facts;
 mod gone;
-mod inbox;
+mod gone_commands;
 mod included;
 mod init;
 mod links;
@@ -37,9 +37,8 @@ pub use run::run;
 use crate::service::version;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use facts::FactDo;
+use gone_commands::Gone;
 use names::Names;
-use old_answer::AnswerDo;
-use old_thread::ThreadDo;
 use run::Stop;
 use serde_json::{json, Map, Value};
 use sets::SetDo;
@@ -59,7 +58,7 @@ struct Typed {
     /// The file of the store. Without it, your own store is used.
     #[arg(long, global = true, env = "DNA_STORE")]
     store: Option<PathBuf>,
-    /// How the answer is written. TOON without it, and text for `open`, `update`, and `service`
+    /// How the answer is written. Without it, `DNA_FORMAT` says it, and without both it is TOON
     #[arg(long, global = true, value_enum)]
     format: Option<Format>,
     /// Show every part of each item, cut no text, and do not stop at 30 items
@@ -134,38 +133,22 @@ enum What {
         #[command(subcommand)]
         what: Option<SetDo>,
     },
-    /// The group of 0.1.0 for lists of messages
-    #[command(args_conflicts_with_subcommands = true, hide = true)]
-    Thread {
-        /// The view in use, by name or identity
-        #[arg(long, env = "DNA_VIEW")]
-        view: Option<String>,
-        #[command(subcommand)]
-        what: Option<ThreadDo>,
-    },
-    /// The messages that wait for a person
-    Inbox(inbox::Inbox),
-    /// The group of 0.1.0 for what was worked out from datums
-    #[command(args_conflicts_with_subcommands = true, hide = true)]
-    Answer {
-        /// The view in use, by name or identity
-        #[arg(long, env = "DNA_VIEW")]
-        view: Option<String>,
-        #[command(subcommand)]
-        what: Option<AnswerDo>,
-    },
     /// What changed in the store
     Change {
         #[command(subcommand)]
         what: Option<ChangeDo>,
     },
-    /// Open the dashboard in the browser
-    Open {
-        /// The address of a page of the dashboard, to come back to it
+    /// Open the GUI in the browser
+    Gui {
+        /// A datum to open the page of, in the view in use, or the address of a page, to come back to it
+        #[arg(value_name = "DATUM")]
         page: Option<String>,
-        /// Only print the address, which opens the dashboard once
+        /// Only print the address, which opens the GUI once
         #[arg(long)]
         no_browser: bool,
+        /// The view in use for the datum, by name or identity
+        #[arg(long, env = "DNA_VIEW")]
+        view: Option<String>,
     },
     /// Make yourself and the first view of a store, `general`. Start here
     Init(init::Init),
@@ -189,11 +172,12 @@ enum What {
         view: Option<String>,
     },
     /// Send any request, written as JSON
-    Do {
+    Request {
+        /// The request. Without it, it is read from standard input
         #[arg(default_value = "-")]
         json: String,
     },
-    /// See or control the service of the store. It starts by itself when it is needed, so this is seldom necessary
+    /// The service of the store: alone its state. It starts by itself when it is needed, so this is seldom necessary
     Service {
         #[command(subcommand)]
         what: Option<Control>,
@@ -238,6 +222,9 @@ enum What {
         #[arg(long, default_value_t = 60)]
         idle_minutes: u64,
     },
+    /// What DNA has no more. No word is parsed as it: it is read in a tree of its own
+    #[command(skip)]
+    Gone(Gone),
 }
 
 #[derive(Subcommand)]
@@ -307,16 +294,6 @@ enum DatumDo {
     /// `a fact that links to it`, `an alias of it`, `the word of an alias of it`, `merged with it`, `a reason for it`, or
     /// `links to it as` and the role, such as `answers`.
     Erase(remove::Erase),
-    /// What 0.1.0 found by an alias
-    #[command(hide = true)]
-    Find(old_datum::Find),
-    /// The names that `show` and `do` had in 0.1.0
-    #[command(hide = true)]
-    Get(old_datum::Get),
-    #[command(hide = true)]
-    Connections(old_datum::Connections),
-    #[command(hide = true)]
-    Capture(old_datum::Capture),
 }
 
 #[derive(Subcommand)]
@@ -352,18 +329,10 @@ enum ChangeDo {
 
 #[derive(Subcommand)]
 enum Control {
-    /// Tell whether the service runs, its version, and the version that a restart would bring
-    Status,
     /// Start the service, when none runs
     Start,
     /// Stop the service. The next request to the store starts one again
     Stop {
-        /// Do not wait for a copy that is being made. It ends unfinished
-        #[arg(long)]
-        now: bool,
-    },
-    /// Stop the service, and start one from the current DNA
-    Restart {
         /// Do not wait for a copy that is being made. It ends unfinished
         #[arg(long)]
         now: bool,

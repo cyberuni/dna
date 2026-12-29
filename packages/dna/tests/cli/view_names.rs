@@ -391,7 +391,7 @@ fn a_thing_found_only_with_all_counts_beside_the_view() {
     let thing = ada.content(1);
     let datums = json!([{ "connects": { "subject": thing, "field": "dna:name" }, "content": "chat" }]);
     let capture = json!({ "do": "capture", "view": "chat", "by": ben, "datums": datums });
-    ada.done(&["do", &capture.to_string()]);
+    ada.done(&["request", &capture.to_string()]);
     assert_eq!(several(&ada, &["datum", "show", "chat", "--all"]).len(), 2);
 }
 

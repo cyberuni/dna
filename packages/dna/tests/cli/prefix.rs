@@ -215,7 +215,7 @@ fn a_field_of_a_person_and_the_word_of_dna_are_two_fields() {
     let tom = ada.add(&["Tom", "from=Oslo"]);
     let datums = json!([{ "content": "Ada", "connects": { "subject": tom, "field": "dna:from" } }]);
     let capture = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
-    ada.json(&["do", &capture.to_string()]);
+    ada.json(&["request", &capture.to_string()]);
     let shown = ada.json(&["fact", "show", &tom]);
     let fields: Vec<&Value> = shown["facts"]
         .as_array()
@@ -305,7 +305,7 @@ fn an_erase_of_a_field_names_the_fact_there_that_is_also_about_something_else() 
     let field = ada.json(&["fact", "show", &other, "text"])["facts"][0]["field"].clone();
     let datums = json!([{ "content": "shared", "connects": { "subject": [note, other], "field": field } }]);
     let capture = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
-    let fact = ada.json(&["do", &capture.to_string()])["ids"][0].clone();
+    let fact = ada.json(&["request", &capture.to_string()])["ids"][0].clone();
     for more in [&[][..], &["--yes"]] {
         let typed = [&["datum", "erase", "Note", "--field", "text"], more].concat();
         let answer = ada.json(&typed);
@@ -334,7 +334,7 @@ fn an_erase_of_a_field_that_has_no_alias_does_not_say_that_the_field_is_empty() 
         { "content": "a secret", "connects": { "subject": note, "field": "#text" } },
     ]);
     let capture = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
-    let field = ada.json(&["do", &capture.to_string()])["keys"]["text"].clone();
+    let field = ada.json(&["request", &capture.to_string()])["keys"]["text"].clone();
     let field = field.as_str().unwrap();
     let typed = ["datum", "erase", "Note", "--field", "text", "--yes"];
     ada.refused(&typed, "no-fact");

@@ -768,7 +768,7 @@ test('a post whose answer is lost keeps its text and is not sent again (R654, R6
 	await page.until(has('it is not known whether this was kept'))
 	assert.equal(await page.run('document.getElementById("say").value'), 'is it there')
 	assert.ok(await page.run(has('Then run the checks.')), 'what was shown stays')
-	assert.ok((await page.run('document.getElementById("connection").textContent')).includes('dna open'))
+	assert.ok((await page.run('document.getElementById("connection").textContent')).includes('dna gui'))
 })
 
 test('a long thread opens at its newest hundred, and an edited message says so (R643 to R646)', async () => {

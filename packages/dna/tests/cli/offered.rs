@@ -302,7 +302,7 @@ fn a_view_never_includes_what_does_not_exist() {
 #[test]
 fn a_request_never_has_a_view_include_what_does_not_exist() {
     let ada = Ada::new();
-    let ask = |request: Value| ada.run(&["do", &request.to_string(), "--format", "json"]);
+    let ask = |request: Value| ada.run(&["request", &request.to_string(), "--format", "json"]);
     let last = ada.last();
     for request in [
         json!({ "do": "change-view", "view": "chat", "by": ada.me, "include": ["Tomm"], "exclude": ["Kim"] }),
@@ -464,7 +464,6 @@ fn each_offered_step_can_be_run() {
         ],
         &["change", "recent"],
         &["change", "list"],
-        &["inbox", "--by", "Ada"],
     ];
     ada.done(&["service", "stop"]);
     let file = ada.place.store();
@@ -694,7 +693,7 @@ fn one_of_two_merged_views_that_was_removed_can_be_included() {
     let capture = |connects: Value| {
         let datums = json!([{ "connects": connects }]);
         let ask = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
-        ada.done(&["do", &ask.to_string()]);
+        ada.done(&["request", &ask.to_string()]);
     };
     capture(json!({ "duplicate": old, "of": new }));
     // `datum remove` takes away both at once.
@@ -832,17 +831,17 @@ fn a_request_for_a_view_can_only_tell() {
         json!({ "do": "new-view", "name": "n", "by": ada.me, "include": [include], "only_tell": true }).to_string()
     };
     let before = ada.last();
-    let told = ada.json(&["do", &change(&json!({ "include": ["Tom"] }))]);
+    let told = ada.json(&["request", &change(&json!({ "include": ["Tom"] }))]);
     assert_eq!(told["included"], json!([tom]), "{told}");
     assert_eq!(
         (&told["excluded"], &told["only_told"]),
         (&json!([]), &json!(true)),
         "{told}"
     );
-    assert_eq!(ada.json(&["do", &new("Tom")])["only_told"], true);
+    assert_eq!(ada.json(&["request", &new("Tom")])["only_told"], true);
     assert_eq!(ada.last(), before, "nothing was recorded");
-    ada.refused(&["do", &change(&json!({ "include": ["Nob"] }))], "not-found");
-    ada.refused(&["do", &new("Nob")], "not-found");
+    ada.refused(&["request", &change(&json!({ "include": ["Nob"] }))], "not-found");
+    ada.refused(&["request", &new("Nob")], "not-found");
     ada.refused(&["view", "show", "n"], "not-a-view");
 }
 
@@ -946,11 +945,11 @@ fn nothing_is_left_out_of_offers_that_are_none() {
 fn a_refused_request_sets_a_wrong_view_aside() {
     let ada = Ada::new();
     let ask = json!({ "do": "capture", "by": "zzz/9", "view": "chat", "datums": [{ "content": "x" }] }).to_string();
-    let told = ada.place.run_in("nope", &["do", &ask]);
+    let told = ada.place.run_in("nope", &["request", &ask]);
     assert_eq!(told.status, 1, "{}", told.out);
     assert_eq!(told.help()[0], "unset DNA_VIEW", "{}", told.out);
     assert!(told.help()[1].contains("change recent"), "{}", told.out);
-    let told = ada.run(&["do", &ask]);
+    let told = ada.run(&["request", &ask]);
     assert!(!told.out.contains("unset"), "{}", told.out);
 }
 

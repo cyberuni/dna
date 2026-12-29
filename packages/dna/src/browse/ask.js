@@ -25,7 +25,7 @@ function connected(is) {
 	if (connection.hidden === is) return
 	connection.textContent = is
 		? ''
-		: 'Not connected to DNA. What is shown may be out of date. To open the dashboard here again, run: dna open "' +
+		: 'Not connected to DNA. What is shown may be out of date. To open the dashboard here again, run: dna gui "' +
 			location.href +
 			'"'
 	connection.hidden = is

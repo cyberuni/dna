@@ -83,7 +83,7 @@ fn a_name_of_two_is_never_taken_to_remove_or_erase_one() {
     let me = place.json(&["datum", "show", "Ada"])["datum"].clone();
     let merge =
         json!({ "by": me, "view": "general", "datums": [{ "connects": { "duplicate": ids[0], "of": ids[1] } }] });
-    place.run(&["do", &captured(&merge.to_string())]).done();
+    place.run(&["request", &captured(&merge.to_string())]).done();
     refused(
         &place.run(&["datum", "erase", "Eve", "--yes", "--by", "Ada"]),
         "several-named",

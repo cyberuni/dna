@@ -44,17 +44,6 @@ pub enum FactDo {
     /// Show the facts about a thing, those of one field, or one fact. `--history` adds what no longer holds
     #[command(override_usage = "dna fact show <DATUM> [FIELD] [--history]\n       dna fact show <FACT> [--history]")]
     Show(Show),
-    #[command(hide = true)]
-    History(Old),
-    /// The name that `change` and `correct` had in 0.1.0
-    #[command(hide = true)]
-    Edit(Old),
-    /// The name that `remove` had in 0.1.0
-    #[command(hide = true)]
-    Withdraw(Old),
-    /// A command of 0.1.0 that the command line has no more
-    #[command(hide = true)]
-    DropReplaced(Old),
 }
 
 #[derive(Args)]
@@ -1009,7 +998,7 @@ fn verbs_of(meaning: Option<&str>) -> &'static [&'static str] {
 impl Old {
     /// `drop-replaced` of 0.1.0: no command can set the schema that it needs, so only a program asks for it, and there is no
     /// command to offer.
-    fn dropped() -> Stop {
+    pub fn dropped() -> Stop {
         Stop::NotUnderstood(
             "`fact drop-replaced` is gone: no command can set the schema that allows a drop. A program asks for it with \
              the request `drop`"
@@ -1017,7 +1006,13 @@ impl Old {
         )
     }
 
-    fn told(&self, old: &str, verbs: &[&str]) -> Stop {
+    /// `old` is the command of 0.1.0, by its name.
+    pub fn told(&self, old: &str) -> Stop {
+        let verbs = match old {
+            "fact edit" => verbs_of(self.meaning.as_deref()),
+            "fact withdraw" => &["remove"],
+            _ => &["show"],
+        };
         let typed = Typed {
             words: &self.words,
             fact: self.fact.as_deref(),
@@ -1910,10 +1905,6 @@ impl FactDo {
             FactDo::Change(change) => change.understood("change"),
             FactDo::Correct(change) => change.understood("correct"),
             FactDo::Remove(remove) => remove.understood(),
-            FactDo::Edit(old) => Err(old.told("fact edit", verbs_of(old.meaning.as_deref()))),
-            FactDo::Withdraw(old) => Err(old.told("fact withdraw", &["remove"])),
-            FactDo::DropReplaced(_) => Err(Old::dropped()),
-            FactDo::History(old) => Err(old.told("fact history", &["show"])),
             FactDo::Show(show) => show.understood(),
         }
     }
@@ -1925,8 +1916,6 @@ impl FactDo {
             FactDo::Correct(change) => change.run(cli, "correct"),
             FactDo::Remove(remove) => remove.run(cli),
             FactDo::Show(show) => show.run(cli),
-            // Refused before anything is asked.
-            FactDo::Edit(_) | FactDo::Withdraw(_) | FactDo::History(_) | FactDo::DropReplaced(_) => self.understood(),
         }
     }
 }

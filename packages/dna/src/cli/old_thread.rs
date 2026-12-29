@@ -65,9 +65,9 @@ fn gone(offered: Vec<Vec<Word>>, view: Option<&String>) -> Stop {
     Stop::misread(refused, Told::Commands(offered, view.cloned()))
 }
 
-/// A request, as `do` sends it.
+/// A request, as `request` sends it.
 fn sent(request: &Value) -> Vec<Word> {
-    [command(&["do"]), written(&[&request.to_string()])].concat()
+    [command(&["request"]), written(&[&request.to_string()])].concat()
 }
 
 /// The threads of a view, which only a request lists.
@@ -108,7 +108,7 @@ fn asked(of: &Asked, names: Option<&Names<'_>>, is_aside: bool) -> Map<String, V
 }
 
 /// The datum that a text leads to. In a question of the whole store when no view is in use.
-fn led(names: &Names<'_>, text: &str) -> Option<String> {
+pub fn led(names: &Names<'_>, text: &str) -> Option<String> {
     match names.view_if_any() {
         Some(_) => names.datum(text).ok(),
         None => names.of_whole_store().datum(text).ok(),

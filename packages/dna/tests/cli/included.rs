@@ -210,7 +210,7 @@ fn what_was_merged_with_what_was_taken_out_is_out_too() {
     let merges = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": [
         { "connects": { "duplicate": thomas, "of": tom } },
     ] });
-    ada.done(&["do", &merges.to_string()]);
+    ada.done(&["request", &merges.to_string()]);
     ada.done(&["view", "change", "chat", "--exclude", &tom]);
     for one in [&tom, &thomas] {
         let told = ada.done(&["datum", "show", one]);
@@ -262,7 +262,7 @@ fn the_name_of_a_removed_view_makes_no_new_datum() {
     let (ada, side) = nested();
     ada.done(&["view", "remove", "side"]);
     let before = ada.last();
-    let program = |request: Value| ada.run(&["do", &request.to_string()]);
+    let program = |request: Value| ada.run(&["request", &request.to_string()]);
     for told in [
         ada.run(&["view", "change", "chat", "--include", "side"]),
         ada.run(&["view", "add", "new", "--include", "side"]),
@@ -313,7 +313,7 @@ fn nothing_new_is_said_with_may_erase() {
     std::fs::copy(fixture, old.store()).unwrap();
     let shown = old.json(&["view", "show", "chat"]);
     let (chat, by) = (&shown["view"], &shown["recording"]["by"]);
-    let ask = |request: Value| old.run(&["do", &request.to_string(), "--format", "json"]);
+    let ask = |request: Value| old.run(&["request", &request.to_string(), "--format", "json"]);
     let found = |id: usize| {
         let mark = chat.as_str().unwrap().split_once('/').unwrap().0;
         let told = ask(json!({ "do": "get", "ids": [format!("{mark}/{id}")] }));

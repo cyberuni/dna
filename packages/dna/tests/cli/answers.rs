@@ -286,7 +286,7 @@ fn members_corrections_and_erasure_are_told_apart() {
     let note = ada.content("a note");
     ada.done(&["datum", "add", "Of the note", "says=x", "--derived-from", &note]);
     let other = json!({ "by": ada.me, "datums": [{ "content": "new", "connects": { "replaces": note } }] });
-    ada.done(&["do", &captured(&other.to_string())]);
+    ada.done(&["request", &captured(&other.to_string())]);
     assert_eq!(stale(&ada, "Of the note", "says"), "a note was corrected", "R1081");
 
     ada.add(&["Secret", "code=1234"]);
@@ -310,7 +310,7 @@ fn a_datum_whose_name_or_text_was_worked_out_has_a_line() {
     let sales = ada.add(&["Sales", "spring=9"]);
     let best = ada.add(&["Spring was best", "--derived-from", "Sales"]);
     let note = json!({ "by": ada.me, "datums": [{ "content": "of 0.1.0", "connects": { "derived_from": sales } }] });
-    let note = ada.json(&["do", &captured(&note.to_string())])["ids"][0].clone();
+    let note = ada.json(&["request", &captured(&note.to_string())])["ids"][0].clone();
     let note = note.as_str().unwrap();
     for id in [best.as_str(), note] {
         let json = ada.json(&["datum", "show", id]);
@@ -399,9 +399,9 @@ fn the_group_answer_is_gone_and_each_command_tells_its_new_form() {
     );
     // The requests stay.
     let derived = json!({ "do": "derived", "from": [one], "asked": { "view": "chat" } });
-    let out = ada.done(&["do", &derived.to_string()]);
+    let out = ada.done(&["request", &derived.to_string()]);
     assert!(out.starts_with("answers["), "R1083: {out}");
-    ada.follow_all(&ada.run(&["do", &derived.to_string()]));
+    ada.follow_all(&ada.run(&["request", &derived.to_string()]));
 }
 
 /// R1081: a field that holds many values does not fill the answer (dna#132).
@@ -667,7 +667,7 @@ fn what_came_after_the_sources_were_read_is_new() {
                 _ => datums.push(json!({ "key": "t", "content": last["at"] })),
             }
             let request = json!({ "by": ada.me, "datums": datums }).to_string();
-            ada.json(&["do", &captured(&request)])["ids"][0]
+            ada.json(&["request", &captured(&request)])["ids"][0]
                 .as_str()
                 .unwrap()
                 .to_owned()
@@ -748,7 +748,7 @@ fn a_plan_that_was_changed_is_not_told_as_if_it_had_held() {
     let mut connects = ada.got(&plan)["connects"].clone();
     connects["replaces"] = json!([plan]);
     let again = json!({ "by": ada.me, "datums": [{ "content": "Astoria", "connects": connects }] });
-    ada.done(&["do", &captured(&again.to_string())]);
+    ada.done(&["request", &captured(&again.to_string())]);
     let told = stale(&ada, &text, "dna:name");
     assert_eq!(told, "Trip: hotel was to be Astoria, and was said again", "R1081");
     // It came true before its day.
@@ -979,7 +979,7 @@ fn what_is_there_in_place_of_a_plan_is_told() {
 fn add_word(ada: &Ada, thing: &str, field: &str) -> String {
     let connects = json!({ "subject": [thing], "field": [field] });
     let fact = json!({ "by": ada.me, "datums": [{ "content": "large", "connects": connects }] });
-    let made = ada.json(&["do", &captured(&fact.to_string())]);
+    let made = ada.json(&["request", &captured(&fact.to_string())]);
     made["ids"][0].as_str().unwrap().to_owned()
 }
 
@@ -989,16 +989,16 @@ fn a_fact_of_a_sum_that_is_gone_is_told_by_the_total() {
     let ada = Ada::new();
     let size = ada.content("size");
     let view = json!({ "do": "views" });
-    let view = ada.json(&["do", &view.to_string()])["views"][0]["id"].clone();
+    let view = ada.json(&["request", &view.to_string()])["views"][0]["id"].clone();
     let sum =
         json!({ "by": ada.me, "datums": [{ "connects": { "view": view, "reads": size, "by_rule": "dna:sum" } }] });
-    ada.done(&["do", &captured(&sum.to_string())]);
+    ada.done(&["request", &captured(&sum.to_string())]);
     let eel = ada.add(&["Eel"]);
     let add = |value: i64| {
         let fact = json!({ "by": ada.me, "datums": [
             { "content": value, "connects": { "subject": [eel], "field": [size] } }
         ] });
-        let made = ada.json(&["do", &captured(&fact.to_string())]);
+        let made = ada.json(&["request", &captured(&fact.to_string())]);
         made["ids"][0].as_str().unwrap().to_owned()
     };
     let (five, seven) = (add(5), add(7));
@@ -1032,11 +1032,11 @@ fn a_fact_that_had_ended_is_not_told_as_a_plan() {
     let old = shown["facts"][0]["fact"].as_str().unwrap();
     ada.done(&["fact", "change", old, "Ritz"]);
     let text = json!({ "by": ada.me, "datums": [{ "content": "a text", "connects": { "derived_from": [old] } }] });
-    let made = ada.json(&["do", &captured(&text.to_string())]);
+    let made = ada.json(&["request", &captured(&text.to_string())]);
     let mut connects = ada.got(old)["connects"].clone();
     connects["replaces"] = json!([old]);
     let request = json!({ "by": ada.me, "datums": [{ "content": "Hotel", "connects": connects }] });
-    ada.done(&["do", &captured(&request.to_string())]);
+    ada.done(&["request", &captured(&request.to_string())]);
     let shown = ada.json(&["datum", "show", made["ids"][0].as_str().unwrap()]);
     assert_eq!(shown["stale"], "Trip: hotel Hilton was corrected", "R1081: {shown}");
 }
@@ -1048,7 +1048,7 @@ fn a_fact_of_a_merged_thing_is_beside_the_source() {
     let one = ada.add(&["Eel", "note=a"]);
     let two = ada.add(&["Aal", "note=b"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": [two], "of": [one] } }] });
-    ada.done(&["do", &captured(&merge.to_string())]);
+    ada.done(&["request", &captured(&merge.to_string())]);
     let source = note_of(&ada, &one, "a");
     let text = ada.add(&["A text", "--derived-from", &source]);
     ada.done(&["fact", "correct", &source, "c"]);
@@ -1065,7 +1065,7 @@ fn a_removed_list_is_named_as_the_reason() {
     let ben = ada.add(&["Ben"]);
     let trip = ada.add(&["Trip to Rome"]);
     let member = json!({ "by": ada.me, "datums": [{ "connects": { "member": ben, "set": trip } }] });
-    let made = ada.json(&["do", &captured(&member.to_string())]);
+    let made = ada.json(&["request", &captured(&member.to_string())]);
     let member = made["ids"][0].as_str().unwrap();
     let text = ada.add(&["Ben comes along", "--derived-from", member]);
     assert_eq!(stale(&ada, &text, "dna:name"), Value::Null);
@@ -1079,7 +1079,7 @@ fn a_removed_list_is_named_as_the_reason() {
     let list = ada.add(&["Trip to Oslo"]);
     let cleo = ada.add(&["Cleo"]);
     let member = json!({ "by": ada.me, "datums": [{ "connects": { "member": cleo, "set": list } }] });
-    let made = ada.json(&["do", &captured(&member.to_string())]);
+    let made = ada.json(&["request", &captured(&member.to_string())]);
     let member = made["ids"][0].as_str().unwrap();
     let text = ada.add(&["Cleo comes along", "--derived-from", member]);
     ada.done(&["datum", "remove", member]);
@@ -1117,7 +1117,7 @@ fn two_of_one_name_are_told_apart() {
     let text = ada.add(&["Still friends", "--derived-from", &cleo]);
     let twin = ada.add(&["Ben"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": [twin], "of": [ben] } }] });
-    ada.done(&["do", &captured(&merge.to_string())]);
+    ada.done(&["request", &captured(&merge.to_string())]);
     ada.done(&["fact", "add", &cleo, &format!("friend=@{twin}")]);
     let told = stale(&ada, &text, "dna:name");
     let told = told.as_str().unwrap();
@@ -1137,7 +1137,7 @@ fn a_number_and_the_same_as_a_text_are_told_apart() {
             .unwrap()
             .extend(more.as_object().unwrap().clone());
         let fact = json!({ "by": ada.me, "datums": [{ "content": content, "connects": connects }] });
-        let made = ada.json(&["do", &captured(&fact.to_string())]);
+        let made = ada.json(&["request", &captured(&fact.to_string())]);
         made["ids"][0].as_str().unwrap().to_owned()
     };
     let number = put(json!(5), json!({}));
@@ -1158,7 +1158,10 @@ fn a_place_in_a_list_is_named_by_its_member_and_its_list() {
             { "content": "driver", "connects": { "subject": "#place", "field": [role] } },
             { "connects": { "of": "#place" } },
         ]);
-        let made = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
+        let made = ada.json(&[
+            "request",
+            &captured(&json!({ "by": ada.me, "datums": datums }).to_string()),
+        ]);
         let ids: Vec<String> = made["ids"]
             .as_array()
             .unwrap()
@@ -1194,7 +1197,10 @@ fn a_place_in_a_list_is_named_by_its_member_and_its_list() {
     let (_, _, ids, _) = trip("Trip to Linz");
     ada.done(&["fact", "change", &ids[1], "cook"]);
     let text = json!({ "content": "a text", "connects": { "derived_from": [ids[1]] } });
-    let made = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": [text] }).to_string())]);
+    let made = ada.json(&[
+        "request",
+        &captured(&json!({ "by": ada.me, "datums": [text] }).to_string()),
+    ]);
     let shown = ada.json(&["datum", "show", made["ids"][0].as_str().unwrap()]);
     assert_eq!(
         shown["unsure"], "role driver of Ben in Trip to Linz had ended before this was said",
@@ -1223,7 +1229,7 @@ fn erased_and_without_a_name_are_two_things() {
     // Only what it holds goes, and its name stays.
     let content = |id: &str| {
         ada.json(&[
-            "do",
+            "request",
             &json!({ "do": "erase", "datums": [id], "by": ada.me }).to_string(),
         ]);
     };
@@ -1241,7 +1247,10 @@ fn erased_and_without_a_name_are_two_things() {
             { "key": "place", "connects": { "member": "#ben", "set": "#trip" } },
             { "key": "role", "content": "driver", "connects": { "subject": "#place", "field": [role] } },
         ]);
-        let made = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
+        let made = ada.json(&[
+            "request",
+            &captured(&json!({ "by": ada.me, "datums": datums }).to_string()),
+        ]);
         let id = |key: &str| made["keys"][key].as_str().unwrap().to_owned();
         let [ben, job, trip, hotel, role] = ["ben", "job", "trip", "hotel", "role"].map(id);
         let from = |sources: &[&String]| {

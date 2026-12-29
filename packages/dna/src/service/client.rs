@@ -309,7 +309,8 @@ fn lacking(request: &Value, door: &Door, refusal: Refused, until: Instant) -> Re
     let (version, why) = (&door.program.version, refusal["message"].as_str().unwrap_or_default());
     let mut message = format!("the service of this store, DNA {version}, does not have this: {why}");
     if Program::current(until).is_ok_and(|current| current.is_newer_than(&door.program)) {
-        message += ". A restart of the service may bring it: `dna service restart`";
+        message += ". The DNA that is on the machine now is newer and may have it: after `dna service stop`, the next command \
+                    starts it";
     }
     refused("not-understood", message)
 }

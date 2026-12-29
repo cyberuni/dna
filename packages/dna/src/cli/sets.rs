@@ -97,7 +97,7 @@ impl Show {
         let is_json = |text: &&String| text.trim_start().starts_with('{');
         if self.without.iter().any(|text| is_json(&text)) {
             let why = "--without takes a field, or <field>=<value>. A condition as JSON goes into a request, such as \
-                       one that `do` sends";
+                       one that `request` sends";
             return Err(Stop::NotUnderstood(why.into()));
         }
         if self.without_fields.is_empty() {

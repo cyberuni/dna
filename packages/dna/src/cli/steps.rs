@@ -62,9 +62,11 @@ fn is_placeholder(word: &str) -> bool {
 }
 
 /// The flags of offered commands that take no value, and those that take one.
-const SWITCHES: [&str; 8] = [
+const SWITCHES: [&str; 10] = [
     "--help",
     "--full",
+    "--no-browser",
+    "--now",
     "--follow",
     "--corrected-too",
     "--all",
@@ -113,7 +115,7 @@ pub struct Typed<'a> {
     /// The words after the name of the program.
     pub words: &'a [String],
     pub store: Option<&'a str>,
-    /// The request that `do` sent, which takes no flags of its own, so the next one is written into it.
+    /// The request that `request` sent, which takes no flags of its own, so the next one is written into it.
     pub sent: Option<&'a Value>,
 }
 
@@ -300,7 +302,7 @@ impl<'a> Steps<'a> {
     }
 
     fn send(&mut self, request: &Value) {
-        self.offer(&["do", &request.to_string()], None);
+        self.offer(&["request", &request.to_string()], None);
     }
 
     /// The command that was typed, with the view that it read in, which the environment may have named.

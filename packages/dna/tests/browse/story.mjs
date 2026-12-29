@@ -18,7 +18,7 @@ export function store() {
 	const isRecorded = (request) => ['capture', 'post'].includes(request.do) && !('view' in request)
 	const ask = (request) => {
 		const sent = isRecorded(request) ? { ...request, view: first } : request
-		const answer = JSON.parse(run('do', JSON.stringify(sent), '--format', 'json'))
+		const answer = JSON.parse(run('request', JSON.stringify(sent), '--format', 'json'))
 		if (request.do === 'new-view') first ??= request.name
 		return answer
 	}
@@ -31,12 +31,12 @@ export function store() {
 		inView,
 		run,
 		open: (...page) =>
-			run('open', '--no-browser', '--format', 'text', ...page)
+			run('gui', '--no-browser', '--format', 'text', ...page)
 				.trim()
 				.replace(/^address: /, ''),
 		refusal: (request) =>
 			JSON.parse(
-				spawnSync(program, ['do', JSON.stringify(request), '--format', 'json'], { env, encoding: 'utf8' }).stderr,
+				spawnSync(program, ['request', JSON.stringify(request), '--format', 'json'], { env, encoding: 'utf8' }).stderr,
 			),
 		door,
 		stop: () => process.kill(door().process),

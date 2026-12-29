@@ -33,7 +33,7 @@ dna set add release-2 changelog
 The agent looks at what waits for it, starts, and gets stuck. Here you type its part yourself:
 
 ```sh
-dna inbox --by builder
+dna datum search dna:awaits=@builder
 dna datum add "Last version" dna:text="Which version did people install last?" dna:awaits=@Ada --alias last-version --by builder
 dna set add release-2 last-version --by builder
 ```
@@ -43,26 +43,22 @@ dna set add release-2 last-version --by builder
 This is the one place to look, whatever the number of agents and tasks:
 
 ```sh
-dna inbox
+dna gui
 ```
 
-```text
-messages[1]{id,threads,by,text,recorded_at}:
-  b5jwtk3d/25,b5jwtk3d/11,builder (b5jwtk3d/8),Which version did people install last?,"2026-12-28T21:37:08.454458Z"
-help[2]:
-  dna set show b5jwtk3d/11 --view work
-  dna do '{"do":"post","by":"b5jwtk3d/3","thread":"b5jwtk3d/11","answers":"b5jwtk3d/25","text":"<text>","view":"work"}'
-```
+Open **Inbox** and say that you are Ada. The question of the builder is there, with a field for your answer. Write `1.8.` and choose **Answer**. An answered message leaves your inbox.
 
-The last `help` line is the request that answers the message. Put your answer in place of `<text>`. An answered message leaves your inbox:
+In the terminal, a search finds what was to wait for you, also what you answered already:
 
 ```sh
-dna do '{"do":"post","by":"b5jwtk3d/3","thread":"b5jwtk3d/11","answers":"b5jwtk3d/25","text":"1.8.","view":"work"}'
-dna inbox
+dna datum search dna:awaits=@Ada
 ```
 
 ```text
-messages: 0 messages wait for Ada
+found[1]{datum,name,field,links_to}:
+  1s023ryh/47,Last version,"dna:awaits",Ada (1s023ryh/3)
+help[1]:
+  dna datum show 1s023ryh/47 --view work
 ```
 
 ## 5. Add another agent
@@ -79,7 +75,7 @@ dna datum add reviewer
 claude mcp add dna -- dna mcp --by builder --view work
 ```
 
-Then start it with one sentence, and find its question in `dna inbox`, or in the [dashboard](/dna/using/dashboard/) with `dna open`:
+Then start it with one sentence, and find its question in the inbox of the [dashboard](/dna/using/dashboard/), which `dna gui` opens:
 
 - "Look in DNA for what waits for you, and do it. When you need something from me, post the question on the same list and let it wait for Ada."
 

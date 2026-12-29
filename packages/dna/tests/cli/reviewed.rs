@@ -6,7 +6,7 @@ use serde_json::{json, Value};
 
 fn capture(ada: &Ada, datums: Value) -> Value {
     let request = json!({ "by": ada.me, "datums": datums });
-    ada.json(&["do", &captured(&request.to_string())])["keys"].clone()
+    ada.json(&["request", &captured(&request.to_string())])["keys"].clone()
 }
 
 fn members(ada: &Ada, set: &str) -> Vec<String> {
@@ -20,7 +20,7 @@ fn one_included_with_no_name_fact_is_known_by_its_content() {
     let ada = Ada::new();
     // Set up as `do` sends it, which records no name, and as a new view that was stopped half way leaves it.
     let request = json!({ "do": "new-view", "name": "home", "by": "Cy", "include": ["Cy"] });
-    ada.done(&["do", &request.to_string()]);
+    ada.done(&["request", &request.to_string()]);
     let thing = ada.add(&["x", "--by", "Cy", "--view", "home"]);
     assert!(!thing.is_empty(), "R882");
     ada.refused(

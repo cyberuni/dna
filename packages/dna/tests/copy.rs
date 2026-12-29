@@ -846,7 +846,11 @@ impl Place {
 
     fn start(&self, store: &str, typed: &[&str]) -> Child {
         let mut command = program();
-        command.current_dir(self.0.path()).env_remove("DNA_VIEW").arg("--store");
+        command
+            .current_dir(self.0.path())
+            .env_remove("DNA_VIEW")
+            .env_remove("DNA_FORMAT")
+            .arg("--store");
         command.arg(self.at(store)).args(as_json(typed)).args(typed);
         if needs_a_view(typed) {
             command.env("DNA_VIEW", "copying");
@@ -875,7 +879,7 @@ impl Place {
         let request = json!({ "do": "capture", "by": me, "view": "copying", "datums": datums }).to_string();
         fs::write(self.at("request"), request).unwrap();
         let mut command = program();
-        command.arg("--store").arg(self.at("a.dna")).args(["do", "-"]);
+        command.arg("--store").arg(self.at("a.dna")).args(["request", "-"]);
         command
             .stdin(fs::File::open(self.at("request")).unwrap())
             .stdout(Stdio::null());
@@ -942,7 +946,7 @@ fn a_person_copies_a_store_and_goes_on_from_either() {
     let place = Place::new();
     let me = place.me();
     let capture = json!({ "do": "capture", "by": me, "view": "copying", "datums": [{ "content": "secret" }] });
-    let secret = place.dna("a.dna", &["do", &capture.to_string()]).unwrap()["ids"][0].clone();
+    let secret = place.dna("a.dna", &["request", &capture.to_string()]).unwrap()["ids"][0].clone();
     let secret = secret.as_str().unwrap();
     let why = place
         .dna("a.dna", &["datum", "add", "before the move", "--by", &me])
@@ -1025,7 +1029,7 @@ fn a_request_to_copy_is_refused_for_the_first_cause_that_holds() {
     let me = place.me();
     fs::write(place.at("taken"), "").unwrap();
     let before = (files(place.0.path()), place.dna("a.dna", &["store", "show"]).unwrap());
-    let ask = |request: Value| place.dna("a.dna", &["do", &request.to_string()]).unwrap_err()["cause"].clone();
+    let ask = |request: Value| place.dna("a.dna", &["request", &request.to_string()]).unwrap_err()["cause"].clone();
     let taken = place.at("taken").to_str().unwrap().to_owned();
     assert_eq!(ask(json!({ "do": "copy", "place": "taken" })), "no-author", "R707");
     let unknown = format!("{}/999999", me.split('/').next().unwrap());
@@ -1206,7 +1210,7 @@ fn replaced<T>(before: impl FnOnce(&Place, &str) -> T) -> (Place, Value, T) {
             let request = json!({ "do": "capture", "by": me, "view": "copying", "datums": datums }).to_string();
             fs::write(place.at("request"), request).unwrap();
             let mut command = program();
-            command.arg("--store").arg(place.at(store)).args(["do", "-"]);
+            command.arg("--store").arg(place.at(store)).args(["request", "-"]);
             let asked = fs::File::open(place.at("request")).unwrap();
             assert!(command.stdin(asked).stdout(Stdio::null()).status().unwrap().success());
         }
@@ -1246,11 +1250,7 @@ fn is_refused_until_the_log_is_gone(place: &Place, held: &Value, typed: &[&str])
 #[test]
 fn nothing_of_an_earlier_store_gets_into_the_copy_when_its_service_ends() {
     thread::scope(|scope| {
-        for typed in [
-            &["service", "restart"][..],
-            &["service", "stop"],
-            &["service", "restart", "--now"],
-        ] {
+        for typed in [&["service", "stop"][..], &["service", "stop", "--now"]] {
             scope.spawn(move || {
                 let (place, held, ()) = replaced(|_, _| ());
                 place.dna("a.dna", typed).unwrap();
@@ -1319,10 +1319,11 @@ fn a_log_that_its_service_could_not_empty_is_not_taken_for_that_of_the_copy() {
                 place.dna("a.dna", &["datum", "add", "later", "--by", me]).unwrap();
                 reader
             });
-            let refused = place.dna("a.dna", &["service", "restart"]).unwrap_err();
+            place.dna("a.dna", &["service", "stop"]).unwrap();
+            let refused = place.dna("a.dna", &["service", "start"]).unwrap_err();
             assert_eq!(refused["cause"], "leftovers", "R722: {refused}");
             drop(reader);
-            is_refused_until_the_log_is_gone(&place, &held, &["service", "restart"]);
+            is_refused_until_the_log_is_gone(&place, &held, &["service", "start"]);
         });
     });
 }
@@ -1617,7 +1618,7 @@ fn agents_and_the_dashboard_make_no_copy() {
     agent.kill().unwrap();
     agent.wait().unwrap();
 
-    let opened = place.dna("a.dna", &["open", "--no-browser"]).unwrap();
+    let opened = place.dna("a.dna", &["gui", "--no-browser"]).unwrap();
     let address = opened["address"].as_str().unwrap();
     let port = place.door("a.dna")["port"].as_u64().unwrap() as u16;
     let send = |head: String, body: &str| {
@@ -1679,8 +1680,7 @@ fn a_stop_waits_for_a_copy_and_the_service_goes_on_meanwhile() {
             continue;
         }
         let before = place.door("a.dna")["process"].clone();
-        let what = if at % 2 == 0 { "stop" } else { "restart" };
-        let mut stop = place.start("a.dna", &["service", what]);
+        let mut stop = place.start("a.dna", &["service", "stop"]);
         let mut said = BufReader::new(stop.stderr.take().unwrap());
         let mut line = String::new();
         said.read_line(&mut line).unwrap();
@@ -1701,11 +1701,7 @@ fn a_stop_waits_for_a_copy_and_the_service_goes_on_meanwhile() {
             stop.wait().unwrap();
             assert!(is_finished(&place, &name, asked), "R569");
             assert!(place.dna("a.dna", &["store", "show"]).is_ok());
-            assert_eq!(
-                place.door("a.dna")["process"],
-                before,
-                "R569: neither stopped nor restarted"
-            );
+            assert_eq!(place.door("a.dna")["process"], before, "R569: it was not stopped");
         } else {
             let meanwhile = place.start("a.dna", &["store", "copy", &second, "--by", &me]);
             let mut told = String::new();
@@ -1748,8 +1744,7 @@ fn a_stop_without_waiting_names_the_copies_it_ended() {
             door["speaks"] = 0.into();
             fs::write(place.at("a.dna.door"), door.to_string()).unwrap();
         }
-        let what = if at % 2 == 0 { "stop" } else { "restart" };
-        let told = place.dna("a.dna", &["service", what, "--now"]).expect("R566");
+        let told = place.dna("a.dna", &["service", "stop", "--now"]).expect("R566");
         assert_eq!(told["stopped"], true, "R566");
         let expected = if is_finished(&place, &name, asked) {
             json!([])

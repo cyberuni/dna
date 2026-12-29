@@ -100,10 +100,10 @@ dna datum add Plans --alias list:plans
 dna datum add 'Ship it?' dna:text='Shall we ship?' dna:awaits=@<person> --alias ask:ship
 dna set add list:plans ask:ship
 dna set show list:plans --part last --most 20
-dna inbox
+dna datum search dna:awaits=@<you>
 ```
 
-`inbox` lists what waits for you, and offers the request that answers it. To end a wait without an answer, take the identity under `fact` in the row `dna:awaits` of `dna datum show <message>`, and run `dna fact add <fact> dna:dealt_with=true`.
+It also finds what you answered already. `dna docs commands/others` has the request that answers. To end a wait without an answer: `dna fact add <fact> dna:dealt_with=true`, with the `fact` of the row `dna:awaits`.
 
 ### Keep what you worked out
 

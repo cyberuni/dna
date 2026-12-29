@@ -19,7 +19,7 @@ fn a_text_that_names_nothing_offers_a_search_for_it() {
     let ada = Ada::new();
     // What a note says does not stand for it, as its name would.
     let note = json!({ "by": ada.me, "datums": [{ "content": "Bread starters", "connects": { "answers": ada.me } }] });
-    let thing = ada.json(&["do", &captured(&note.to_string())])["ids"][0]
+    let thing = ada.json(&["request", &captured(&note.to_string())])["ids"][0]
         .as_str()
         .unwrap()
         .to_owned();
@@ -68,7 +68,7 @@ fn a_store_from_before_words_were_kept_is_searched_at_once_and_prepared_by_its_s
     let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/before-words.dna");
     std::fs::copy(fixture, &store).unwrap();
     let request = r#"{"do":"words","words":"DNA","asked":{"view":"nb","only":"every"}}"#;
-    let found = ada.json(&["do", request]);
+    let found = ada.json(&["request", request]);
     assert_eq!(found["answers"][0]["datums"][0]["content"], "東京DNA会議", "R941, E880");
     let left = || {
         let file = rusqlite::Connection::open(&store).unwrap();
@@ -82,7 +82,7 @@ fn a_store_from_before_words_were_kept_is_searched_at_once_and_prepared_by_its_s
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     assert_eq!(left(), 0, "R941: it is prepared while the store is used");
-    assert_eq!(ada.json(&["do", request]), found, "R941");
+    assert_eq!(ada.json(&["request", request]), found, "R941");
     assert_eq!(ada.json(&["store", "check"])["whole"], true);
 }
 
@@ -159,7 +159,7 @@ fn the_time_of_a_recording_is_called_recorded_at() {
     let request = json!({ "do": "recent", "most": 5 }).to_string();
     let copy = ada.place.folder.path().join("copy.dna");
     ada.done(&["store", "copy", copy.to_str().unwrap()]);
-    let typed: [&[&str]; 22] = [
+    let typed: [&[&str]; 21] = [
         &[],
         &["store"],
         &["store", "show"],
@@ -178,7 +178,6 @@ fn the_time_of_a_recording_is_called_recorded_at() {
         &["set", "show", thread, "--history"],
         &["change", "recent"],
         &["change", "list"],
-        &["inbox"],
         &["fact", "add", "ann", "note=x"],
         &["datum", "erase", "ann"],
         &["view", "list"],
@@ -223,12 +222,15 @@ fn the_time_of_a_recording_is_called_recorded_at() {
         "R1178, R1048: {out}"
     );
     // What a program sends for itself is answered as the service answers it.
-    let sent = ada.json(&["do", &request]);
+    let sent = ada.json(&["request", &request]);
     assert!(
         has_part(&sent, "at") && !has_part(&sent, "recorded_at"),
         "R1178: {sent}"
     );
-    assert!(ada.done(&["do", &request, "--full"]).contains("recorded_at: "), "R1178");
+    assert!(
+        ada.done(&["request", &request, "--full"]).contains("recorded_at: "),
+        "R1178"
+    );
     // A field of a user keeps its name.
     ada.done(&["fact", "add", "ann", "at=noon"]);
     let shown = ada.done(&["set", "show", &set, "--field", "at"]);

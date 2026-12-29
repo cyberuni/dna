@@ -40,7 +40,7 @@ impl Ada {
 
     /// A datum as it was captured.
     pub fn got(&self, id: &str) -> Value {
-        let got = self.json(&["do", &json!({ "do": "get", "ids": [id] }).to_string()]);
+        let got = self.json(&["request", &json!({ "do": "get", "ids": [id] }).to_string()]);
         got["datums"][0].clone()
     }
 
@@ -48,7 +48,7 @@ impl Ada {
     pub fn content(&self, content: impl Into<Value>) -> String {
         let capture =
             json!({ "do": "capture", "by": self.me, "view": "chat", "datums": [{ "content": content.into() }] });
-        self.json(&["do", &capture.to_string()])["ids"][0]
+        self.json(&["request", &capture.to_string()])["ids"][0]
             .as_str()
             .unwrap()
             .to_owned()
@@ -60,7 +60,7 @@ impl Ada {
         for (part, value) in more.as_object().into_iter().flatten() {
             post[part] = value.clone();
         }
-        let posted = self.json(&["do", &post.to_string()]);
+        let posted = self.json(&["request", &post.to_string()]);
         posted["message"].as_str().unwrap().to_owned()
     }
 
@@ -101,7 +101,7 @@ impl Ada {
             { "connects": { "alias": "#alias", "of": id } },
         ]);
         let capture = serde_json::json!({ "by": self.me, "datums": datums });
-        self.done(&["do", &captured(&capture.to_string())]);
+        self.done(&["request", &captured(&capture.to_string())]);
         id
     }
 
@@ -203,7 +203,7 @@ fn a_datum_is_named_by_identity_word_or_handle() {
         r##"{{"by":"{}","datums":[{{"key":"h","content":"shop/tea"}},{{"connects":{{"alias":"#h","of":"{tea}"}}}}]}}"##,
         ada.me
     );
-    ada.done(&["do", &captured(&alias)]);
+    ada.done(&["request", &captured(&alias)]);
     ada.done(&["datum", "show", "shop/tea", "--recorded-by", &before]);
 
     let told = ada.run(&["datum", "show", "nothing"]);
@@ -222,7 +222,7 @@ fn a_datum_is_named_by_identity_word_or_handle() {
         r##"{{"by":"{}","datums":[{{"key":"h","content":"both"}},{{"connects":{{"alias":"#h","of":["{id}"]}}}},{{"connects":{{"alias":"#h","of":["{other}"]}}}}]}}"##,
         ada.me
     );
-    ada.done(&["do", &captured(&two)]);
+    ada.done(&["request", &captured(&two)]);
     let refused = ada.refused(&["datum", "show", "both"], "several-named");
     assert_eq!(refused["found"].as_array().unwrap().len(), 2, "R881: {refused}");
     assert!(refused["message"].as_str().unwrap().contains(&other), "R881: {refused}");
@@ -253,7 +253,6 @@ fn a_person_is_named_by_identity_alias_or_name() {
     ada.refused(&["fact", "add", &thread, "size=big", "--by", "Bob"], "not-named");
     ada.follow_all(&ada.run(&["fact", "add", &thread, "size=big", "--by", "Bob"]));
     ada.refused(&["datum", "show", &thread, "--only", "Bob"], "not-named");
-    ada.refused(&["inbox", "--by", "Bob"], "not-named");
     ada.refused(&["datum", "add", "x", "--by", "dna:subject"], "not-a-person");
     ada.done(&["datum", "show", &thread, "--all"]);
     ada.done(&["datum", "show", &thread, "--only", "Ada"]);
@@ -272,12 +271,12 @@ fn a_person_is_named_by_identity_alias_or_name() {
         ada.me,
         ada.json(&["view", "list"])["views"][0]["id"].as_str().unwrap()
     );
-    ada.done(&["do", &captured(&second)]);
+    ada.done(&["request", &captured(&second)]);
     let refused = ada.refused(&["datum", "add", "x", "--by", "Cy"], "several-named");
     assert_eq!(refused["found"].as_array().unwrap().len(), 2, "R882: {refused}");
 
     // Also the only view of a store has to be named (store#R1214).
-    let told = ada.place.run(&["inbox", "--by", "Ada"]);
+    let told = ada.place.run(&["datum", "add", "y", "--by", "Ada"]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-view"),
         "R883: {}",
@@ -294,10 +293,8 @@ fn the_environment_names_the_author_and_by_wins() {
     assert_ne!(by, *ada.me, "R884");
     let told = ada.place.run(&["datum", "add", "x"]);
     assert_eq!(told.status, 2, "R884: {}", told.out);
-    let told = ada.place.run(&["inbox", "--view", "chat"]);
-    assert_eq!(told.status, 2, "R884: {}", told.out);
-    // What `do` sends is sent as it was written.
-    let told = ada.run(&["do", r#"{"do":"capture","datums":[{"content":1}]}"#]);
+    // What `request` sends is sent as it was written.
+    let told = ada.run(&["request", r#"{"do":"capture","datums":[{"content":1}]}"#]);
     assert!(
         told.status == 1 && told.out.contains("cause: no-author"),
         "R884: {}",
@@ -539,7 +536,7 @@ fn a_new_view_takes_a_name_for_a_new_person() {
         r##"{{"by":"{}","datums":[{{"key":"h","content":"both"}},{{"connects":{{"alias":"#h","of":"{}"}}}},{{"connects":{{"alias":"#h","of":"{person}"}}}}]}}"##,
         ada.me, ada.me
     );
-    ada.done(&["do", &captured(&two)]);
+    ada.done(&["request", &captured(&two)]);
     ada.refused(&["view", "add", "more", "--by", "both"], "several-named");
 }
 
@@ -582,9 +579,9 @@ fn every_command_takes_a_name_where_it_takes_a_person_or_a_datum() {
     // Every role of a datum is in its one row.
     let why = got_id(&ada, "n/why");
     let both = json!({ "by": ada.me, "datums": [{ "content": "y", "connects": { "because": why, "of": why } }] });
-    let twice = ada.json(&["do", &captured(&both.to_string())])["ids"][0].clone();
+    let twice = ada.json(&["request", &captured(&both.to_string())])["ids"][0].clone();
     let asked = json!({ "do": "connecting", "connects": [{ "to": why }], "asked": { "view": "chat" } });
-    let listed = ada.done(&["do", &asked.to_string()]);
+    let listed = ada.done(&["request", &asked.to_string()]);
     let twice = twice.as_str().unwrap();
     let rows: Vec<_> = listed.lines().filter(|row| row.contains(twice)).collect();
     assert!(rows.len() == 1 && rows[0].contains(",because of,y"), "R260: {listed}");

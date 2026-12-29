@@ -1599,6 +1599,10 @@ Each thing that only `skill` said is now in the help of the command that it is a
 Alternative: a page in `docs` with the old text, which an agent would have to know of, as with `skill`.
 What would change it: a plugin for agents, of which `dna --help` then says how to install it.
 
+**D296. A library tells the time by the clock of the machine.** Agent, on 2026-12-28, assumed. Text shows a time as the clock there has it (commands#R577), and the standard library of Rust knows no time zones. `jiff` does. It reads the zone of the machine, and brings the table of zones along for a machine that has none, such as Windows.
+Alternatives: ask the program `date`, which Windows does not have; or show UTC with a note, which leaves the counting to the person.
+What would change it: the standard library learns time zones, or the program becomes too large by it.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

@@ -290,7 +290,7 @@ fn history_finds_what_no_longer_holds_and_says_what_became_of_it() {
     let note = ada.content("a quokka");
     let removal =
         json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "connects": { "withdraws": note } }] });
-    ada.done(&["do", &removal.to_string()]);
+    ada.done(&["request", &removal.to_string()]);
     let out = ada.done(&["datum", "search", "quokka", "--history"]);
     assert!(rows(&out, "found")[0].ends_with(",removed"), "R1079: {out}");
     ada.done(&["alias", "remove", "ben"]);
@@ -340,7 +340,7 @@ fn scopes_and_who_counts_are_kept_and_another_scope_is_offered() {
     let tale = ada.add(&["Tale", "--alias", "tale"]);
     let fact = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "content": "dragon",
         "connects": { "subject": trip, "field": "dna:name", "claimed_in": tale } }] });
-    ada.done(&["do", &fact.to_string()]);
+    ada.done(&["request", &fact.to_string()]);
     let told = ada.run(&["datum", "search", "dragon"]);
     assert!(told.out.contains("also_in[1]"), "R1077: {}", told.out);
     let next = told.help()[0].clone();
@@ -554,12 +554,12 @@ fn a_number_is_found_as_a_word_and_an_alias_as_a_field() {
     // The place of a member is no number that is said of it.
     let place = json!({ "do": "capture", "view": "chat", "by": ada.me,
         "datums": [{ "content": 77, "connects": { "member": ben, "set": bill } }] });
-    ada.done(&["do", &place.to_string()]);
+    ada.done(&["request", &place.to_string()]);
     assert!(found(&ada.done(&["datum", "search", "77"])).is_empty(), "ask#R1062");
     // A fact that names a set as well is a fact, whatever comes first in it.
     let both = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "content": 78,
         "connects": { "member": ben, "set": bill, "subject": ben, "field": "dna:name" } }] });
-    ada.done(&["do", &both.to_string()]);
+    ada.done(&["request", &both.to_string()]);
     assert_eq!(found(&ada.done(&["datum", "search", "78"])).len(), 1, "ask#R1062");
 }
 
@@ -610,7 +610,7 @@ fn a_merge_of_anybody_joins_what_was_worked_out() {
     };
     assert!(of_ben().is_empty(), "derive#R1073");
     let merge = json!({ "do": "capture", "view": "chat", "by": eve, "datums": [{ "connects": { "duplicate": trip, "of": ben } }] });
-    ada.done(&["do", &merge.to_string()]);
+    ada.done(&["request", &merge.to_string()]);
     assert_eq!(of_ben(), [note.as_str()], "derive#R1073");
 }
 
@@ -774,7 +774,7 @@ fn what_dna_is_unsure_of_is_in_a_table_beside_what_is_stale() {
     let old = |of: &str, field: &str, says: &str, from: &str| {
         let old = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "key": "it", "content": says,
             "connects": { "subject": of, "field": field, "derived_from": from } }] });
-        let kept = ada.json(&["do", &old.to_string()]);
+        let kept = ada.json(&["request", &old.to_string()]);
         kept["keys"]["it"].as_str().unwrap().to_owned()
     };
     let asks = old(&ben, "dna:text", "Ask the nurse", &nurse);
@@ -876,7 +876,7 @@ fn each_table_of_what_is_stale_stops_by_itself() {
     ada.done(&["fact", "change", &cleo, "job=doctor"]);
     let texts = (0..35).map(|at| json!({ "content": format!("Tip {at}"), "connects": { "derived_from": nurse } }));
     let all = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": texts.collect::<Vec<_>>() });
-    ada.done(&["do", &all.to_string()]);
+    ada.done(&["request", &all.to_string()]);
     let told = ada.run(&["datum", "search", "--stale"]);
     assert!(
         told.out.contains("\nunsure_count: 35\nunsure[30]{"),
@@ -903,7 +903,7 @@ fn a_text_on_a_plan_that_was_called_off_before_is_never_fresh() {
     ada.done(&["fact", "remove", &plan]);
     let raw = json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": [{ "content": "Pack for Rome",
         "connects": { "subject": ben, "field": "dna:text", "derived_from": plan } }] });
-    ada.done(&["do", &raw.to_string()]);
+    ada.done(&["request", &raw.to_string()]);
     let out = ada.done(&["datum", "search", "--stale"]);
     let row = format!("{ben},Ben,\"dna:text\",Pack for Rome,trip Rome of Cleo had ended before this was said");
     assert_eq!(rows(&out, "unsure"), [row.as_str()], "derive#R820: {out}");

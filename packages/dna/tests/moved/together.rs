@@ -36,7 +36,7 @@ fn fills(place: &Place, store: &str, many: usize, long: usize) {
     let request = json!({ "do": "capture", "by": by(place, store), "view": "home", "datums": datums }).to_string();
     fs::write(place.at("request"), request).unwrap();
     let mut fill = Command::new(env!("CARGO_BIN_EXE_dna"));
-    fill.arg("--store").arg(place.at(store)).args(["do", "-"]);
+    fill.arg("--store").arg(place.at(store)).args(["request", "-"]);
     fill.stdin(fs::File::open(place.at("request")).unwrap())
         .stdout(Stdio::null());
     assert!(fill.status().unwrap().success());

@@ -67,7 +67,7 @@ fn a_request_with_an_old_name_is_refused_with_its_new_name() {
             "the word is now \\\"dna:includes\\\"",
         ),
     ] {
-        let told = place.run(&["do", request, "--format", "json"]);
+        let told = place.run(&["request", request, "--format", "json"]);
         assert_ne!(told.status, 0, "{request}: {}", told.out);
         assert!(told.err.contains(said), "{request}: {}", told.err);
     }
@@ -117,7 +117,7 @@ fn a_field_of_a_person_that_is_called_as_a_word_of_dna_stays_theirs() {
         r##"{{"do":"capture","view":"chat","by":"{me}","datums":[{{"key":"field","content":"view"}},{{"key":"alias","content":"field:view"}},
         {{"connects":{{"alias":"#alias","of":"#field"}}}}]}}"##
     );
-    let answer = place.json(&["do", &made]);
+    let answer = place.json(&["request", &made]);
     let field = answer["keys"]["field"].as_str().unwrap();
     // The answer names the word of DNA until the thing holds a value in the field.
     let told = run(&["fact", "show", "srv", "view"]);
@@ -203,7 +203,7 @@ fn a_name_beside_the_datum_that_has_it_is_that_datum() {
     assert!(!told.out.contains("new["), "{}", told.out);
     // A thing with only content is named by it, so it is that datum too (reach#R880).
     let capture = captured(&json!({ "by": me, "datums": [{ "content": "Mia" }] }).to_string());
-    let added = place.json(&["do", &capture]);
+    let added = place.json(&["request", &capture]);
     let mia = added["ids"][0].as_str().unwrap();
     let typed = [
         "view",

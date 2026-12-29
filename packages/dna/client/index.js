@@ -100,9 +100,9 @@ async function reach(program, store) {
 async function advice(program, store, why) {
 	// The words of the service for a part that it has no name for. A request that is wrong in another way has others.
 	if (!/^unknown (variant|field) `/.test(why)) return ''
-	const { current_is_newer } = await run(program, store, ['service', 'status', '--format', 'json']).catch(() => ({}))
-	return current_is_newer
-		? '. A restart of the service may bring it: `dna service restart`'
+	const { newer_version } = await run(program, store, ['service', '--format', 'json']).catch(() => ({}))
+	return newer_version
+		? '. The DNA that is on the machine now is newer and may have it: after `dna service stop`, the next command starts it'
 		: `. If that part is spelled right, a newer DNA may have it: run \`${program} update\``
 }
 

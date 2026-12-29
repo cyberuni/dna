@@ -96,7 +96,7 @@ fn during_a_copy(place: &Place, happens: impl FnOnce()) -> Result<Value, Value> 
     let request = json!({ "do": "capture", "by": by, "view": "home", "datums": datums }).to_string();
     fs::write(place.at("request"), &request).unwrap();
     let mut fill = Command::new(env!("CARGO_BIN_EXE_dna"));
-    fill.arg("--store").arg(place.at("a/x.dna")).args(["do", "-"]);
+    fill.arg("--store").arg(place.at("a/x.dna")).args(["request", "-"]);
     fill.stdin(fs::File::open(place.at("request")).unwrap())
         .stdout(Stdio::null());
     assert!(fill.status().unwrap().success());
@@ -136,8 +136,11 @@ fn a_store_that_is_moved_while_a_copy_is_made_finishes_the_copy() {
             "the copy was done before the move, so this showed nothing"
         );
         // The service still runs at the old place. It goes on, and the store is not gone.
-        let refused = place.dna("a/x.dna", &["service", "restart"]).unwrap_err();
-        assert_eq!(refused["cause"], "store-moved", "{refused}");
+        let state = place.dna("a/x.dna", &["service"]).unwrap();
+        assert!(
+            state["trouble"].as_str().unwrap().contains("was moved away"),
+            "R1373: {state}"
+        );
     })
     .unwrap();
     ends(service);
@@ -150,7 +153,7 @@ fn a_store_that_is_moved_while_a_copy_is_made_finishes_the_copy() {
 /// reach#R507
 #[test]
 fn a_request_through_another_name_does_not_cut_a_copy_short() {
-    for asks in [&["change", "recent"][..], &["service", "restart", "--now"]] {
+    for asks in [&["change", "recent"][..], &["service", "start"]] {
         let (place, said) = Place::new();
         fs::hard_link(place.at("a/x.dna"), place.at("b/x.dna")).unwrap();
         let service = place.process("a/x.dna");
@@ -260,11 +263,11 @@ fn a_service_that_lost_a_file_beside_its_store_records_nothing_twice() {
 ///
 /// reach#R1106
 #[test]
-fn a_restart_at_the_old_place_says_that_the_store_was_moved() {
+fn a_start_at_the_old_place_says_that_the_store_was_moved() {
     for _ in 0..5 {
         let (place, said) = Place::new();
         place.moves("a/x.dna", "b/x.dna", FILE);
-        let refused = place.dna("a/x.dna", &["service", "restart"]).unwrap_err();
+        let refused = place.dna("a/x.dna", &["service", "start"]).unwrap_err();
         assert_eq!(refused["cause"], "store-moved", "{refused}");
         assert!(!place.at("a/x.dna").exists());
         place.holds("b/x.dna", &said);
@@ -291,11 +294,14 @@ fn the_old_place_of_a_store_makes_no_new_one() {
         let refused = place.say("a/x.dna", "lost", 1).unwrap_err();
         assert!(message(&refused).contains(&place.text("a/x.dna.door")), "{refused}");
         controls(&place, "a/x.dna");
-        for asks in ["start", "restart"] {
-            let refused = place.dna("a/x.dna", &["service", asks]).unwrap_err();
-            assert!(message(&refused).contains("was moved away"), "{refused}");
-            assert!(!place.at("a/x.dna").exists());
-        }
+        let refused = place.dna("a/x.dna", &["service", "start"]).unwrap_err();
+        assert!(message(&refused).contains("was moved away"), "{refused}");
+        assert!(!place.at("a/x.dna").exists());
+        let state = place.dna("a/x.dna", &["service"]).unwrap();
+        assert!(
+            state["trouble"].as_str().unwrap().contains("was moved away"),
+            "R1373: {state}"
+        );
         place.holds("b/x.dna", &said);
         // What it says to do for a new store.
         fs::remove_file(place.at("a/x.dna.door")).unwrap();
@@ -694,7 +700,7 @@ fn a_store_never_takes_the_log_of_another_one() {
             let text = format!("many {at}.");
             let datums: Vec<Value> = (0..20).map(|_| json!({ "content": text })).collect();
             let request = json!({ "do": "capture", "by": by, "view": "home", "datums": datums });
-            other.dna("a/x.dna", &["do", &request.to_string()]).unwrap();
+            other.dna("a/x.dna", &["request", &request.to_string()]).unwrap();
             said.push(text);
         }
         other.stop();

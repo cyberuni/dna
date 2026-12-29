@@ -194,7 +194,7 @@ fn what_was_erased_since_does_not_come_back_with_the_rest() {
     let beate = ada.add(&["Beate", "city=Rome"]);
     let merge = json!([{ "connects": { "duplicate": beate, "of": bea } }]);
     ada.done(&[
-        "do",
+        "request",
         &json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": merge }).to_string(),
     ]);
     let removal = line(&ada.done(&["datum", "remove", &bea]), "removal");
@@ -246,7 +246,8 @@ fn a_list_a_view_a_note_and_a_fact_are_removed_too() {
         refused.out
     );
     let id = text(
-        &ada.json(&["do", &json!({ "do": "get", "ids": [view] }).to_string()])["datums"][0]["connects"]["removes"][0],
+        &ada.json(&["request", &json!({ "do": "get", "ids": [view] }).to_string()])["datums"][0]["connects"]["removes"]
+            [0],
     );
     let named = ada.run(&["datum", "--view", "side"]);
     assert!(
@@ -281,7 +282,12 @@ fn a_list_a_view_a_note_and_a_fact_are_removed_too() {
 fn what_cannot_be_removed_is_refused_with_the_reason() {
     let world = World::new();
     let ada = &world.ada;
-    let city = text(&ada.json(&["do", r#"{"do":"alias","alias":"field:city","asked":{"view":"chat"}}"#])["datums"][0]);
+    let city = text(
+        &ada.json(&[
+            "request",
+            r#"{"do":"alias","alias":"field:city","asked":{"view":"chat"}}"#,
+        ])["datums"][0],
+    );
     for (typed, cause) in [
         ("dna:name", "of-dna"),
         (city.as_str(), "field-in-use"),
@@ -421,8 +427,10 @@ fn an_erasure_says_first_what_goes_and_then_leaves_only_the_identity() {
     }
     ada.refused(&["datum", "show", "xan-alias"], "not-named");
     let removal = text(
-        &ada.json(&["do", &json!({ "do": "get", "ids": [xan], "view": "chat" }).to_string()])["datums"][0]
-            ["removed_by"][0],
+        &ada.json(&[
+            "request",
+            &json!({ "do": "get", "ids": [xan], "view": "chat" }).to_string(),
+        ])["datums"][0]["removed_by"][0],
     );
     ada.refused(&["datum", "remove", &removal], "erased");
     let again = ada.run(&["datum", "erase", &xan, "--yes"]);

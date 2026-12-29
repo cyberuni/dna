@@ -156,7 +156,6 @@ fn does(client: &Client, what: Option<&What>, names_a_view: bool, named: &str) -
             | What::Fact { .. }
             | What::Set { .. }
             | What::Alias { .. }
-            | What::Inbox(_)
             | What::Change {
                 what: None | Some(ChangeDo::List { .. } | ChangeDo::Recent { .. }),
             },

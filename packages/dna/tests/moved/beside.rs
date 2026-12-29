@@ -161,7 +161,7 @@ fn a_copy_of_a_folder_is_a_store_of_its_own() {
     let mut copy = Command::new("cp");
     copy.arg("-r").args([place.at("a"), place.at("c")]);
     assert!(copy.status().unwrap().success());
-    let told = place.dna("c/x.dna", &["service", "status"]).unwrap();
+    let told = place.dna("c/x.dna", &["service"]).unwrap();
     assert_eq!(told["running"], false, "{told}");
     let before = said.clone();
     said.extend(place.say("c/x.dna", "in the copy", 5).unwrap());

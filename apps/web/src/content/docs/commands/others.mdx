@@ -9,13 +9,13 @@ These groups have no page of their own yet. For every option of a command, run i
 | --- | --- |
 | Begin a new store | [`dna init`](#begin) |
 | Keep a list or an outline | [`dna set`](#lists) |
-| Write to somebody, and see what waits for you | [`dna inbox`](#ask-somebody) |
+| Write to somebody, and see what waits for you | [`dna datum search`](#ask-somebody) |
 | See what was recorded last | [`dna change`](#what-changed) |
 | Check or copy the store | [`dna store`](#check-a-store) |
 | See or stop the service | [`dna service`](#the-service) |
 | Get the newest DNA | [`dna update`](#update-dna) |
-| Send any request from a program | [`dna do`](#requests-as-json) |
-| See your store in the browser | `dna open`, described under [Dashboard](/dna/using/dashboard/) |
+| Send any request from a program | [`dna request`](#requests-as-json) |
+| See your store in the browser | `dna gui`, described under [Dashboard](/dna/using/dashboard/) |
 | Give an agent the store | `dna mcp` and `dna skill`, described under [Agents](/dna/using/agents/) |
 | Read these pages in the terminal | `dna docs`. They fit the version that is installed |
 
@@ -82,18 +82,23 @@ dna datum add Ben
 dna datum add Builds
 dna datum add 'Old build' dna:text='May I delete the old build?' dna:awaits=@Ben
 dna set add Builds 'Old build'
-dna inbox --by Ben
+dna datum search dna:awaits=@Ben
 ```
 
 ```text
-messages[1]{id,threads,by,text,recorded_at}:
-  qrke3mjn/37,qrke3mjn/34,Ada (qrke3mjn/3),May I delete the old build?,"2026-12-28T21:16:27.598801Z"
-help[2]:
-  dna set show qrke3mjn/34 --view notebook
-  dna do '{"do":"post","by":"qrke3mjn/31","thread":"qrke3mjn/34","answers":"qrke3mjn/37","text":"<text>","view":"notebook"}'
+found[1]{datum,name,field,links_to}:
+  1s023ryh/19,Old build,"dna:awaits",Ben (1s023ryh/13)
+help[1]:
+  dna datum show 1s023ryh/19 --view notebook
 ```
 
-It stays in the inbox of each of them, which the [dashboard](/dna/using/dashboard/#see-what-waits-for-you) shows too, until that person answers it, or says it is dealt with. The last `help` line is the request that answers it, once you put your text in place of `<text>`. An answer by anybody else leaves it there. DNA wakes nobody: an agent sees it when it asks. [Hand work to an agent](/dna/playbooks/hand-work-to-an-agent/) shows a whole talk.
+The search finds every message that was to wait for Ben, also one that Ben answered. The inbox in the [dashboard](/dna/using/dashboard/#see-what-waits-for-you) has only those that still wait: a message stays there until that person answers it, or says it is dealt with. An answer by anybody else leaves it there. To answer from the terminal, send the request `post`, with the identities that `dna datum show` gives:
+
+```sh
+dna request '{"do":"post","by":"<you>","view":"<view>","thread":"<list>","answers":"<message>","text":"<text>"}'
+```
+
+DNA wakes nobody: an agent sees it when it asks. [Hand work to an agent](/dna/playbooks/hand-work-to-an-agent/) shows a whole talk.
 
 To say only that a message refers to somebody, add a fact: `dna fact add <message> dna:mentions=@Ben`. It waits for nothing, and tells nobody.
 
@@ -109,7 +114,7 @@ To say only that a message refers to somebody, add a fact: `dna fact add <messag
 
 One small service has the store open, and the commands ask it. The first command starts it, and it stops by itself after an hour without a request, or after five minutes when the file of the store was deleted. You do not need to manage it. While it runs, a file beside the store, ending in `.door`, tells the commands how to reach it.
 
-`dna service status` tells whether it runs, and its version. `dna service restart` starts one from the DNA that is on the machine now, such as after you built a newer one. A stop and a restart wait for a [copy](/dna/using/copies/) that is being made, unless you add `--now`: that copy then ends unfinished. When the file of the store was deleted or moved, a restart is refused, because it would begin an empty store.
+`dna service` tells whether it runs, its version, whether a newer DNA is on the machine, and what is wrong. When you built a newer one, run `dna service stop`: the next command starts the service from the DNA that is on the machine now. A stop waits for a [copy](/dna/using/copies/) that is being made, unless you add `--now`: that copy then ends unfinished. When the file of the store was deleted or moved while the service runs, only the service still has the data, and `dna service` says so. Do not stop it then.
 
 ## Update DNA
 
@@ -124,7 +129,7 @@ It updates a DNA that was installed from a release. One that you built with carg
 
 ## Requests as JSON
 
-`dna do` sends any request, as an argument or piped in. A capture records several datums, all or none:
+`dna request` sends any request, as an argument or piped in. A capture records several datums, all or none:
 
 ```json
 {

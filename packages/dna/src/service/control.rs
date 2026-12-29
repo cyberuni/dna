@@ -42,27 +42,39 @@ enum Left {
 }
 
 impl Client {
-    /// Tells whether a service runs, and whether it and the current program can work with each other.
-    pub fn state(&self) -> Result<Value, Refused> {
+    /// Tells whether a service runs, and what is wrong with it, such as when it and the current program cannot work with
+    /// each other. With it, whether it is the last that has the data of the store.
+    pub fn state(&self) -> Result<(Value, bool), Refused> {
+        let lost = self.lacks_its_file();
         let door = self.running(Instant::now() + SOON)?;
         let current = Program::current(Instant::now() + SOON);
-        let trouble = current.as_ref().err().map(|refusal| refusal["message"].clone());
+        let mut trouble: Vec<String> = vec![];
+        let failed = current.as_ref().err();
+        let whys = lost.iter().chain(failed).filter_map(|why| why["message"].as_str());
+        trouble.extend(whys.map(Into::into));
         let current = current.ok();
         let both = door.as_ref().map(|door| &door.program).zip(current.as_ref());
-        let too_old = both.and_then(|(service, current)| match current {
-            _ if current.finds_too_old(service) => Some("service"),
-            _ if current.is_too_old_for(service) => Some("current program"),
-            _ => None,
-        });
-        Ok(json!({
+        trouble.extend(both.and_then(|(service, current)| {
+            let (serves, version) = (&service.version, &current.version);
+            match current {
+                _ if current.finds_too_old(service) => Some(format!(
+                    "the service, DNA {serves}, is too old for DNA {version}, which is on the machine now"
+                )),
+                _ if current.is_too_old_for(service) => Some(format!(
+                    "DNA {version}, which is on the machine now, is too old for the service, DNA {serves}"
+                )),
+                _ => None,
+            }
+        }));
+        let newer = both.filter(|(service, current)| current.is_newer_than(service));
+        let told = json!({
             "store": self.store.to_string_lossy(),
             "running": door.is_some(),
             "version": door.as_ref().map(|door| &door.program.version),
-            "current_version": current.as_ref().map(|current| &current.version),
-            "current_is_newer": both.is_some_and(|(service, current)| current.is_newer_than(service)),
-            "too_old": too_old,
-            "trouble": trouble,
-        }))
+            "newer_version": newer.map(|(_, current)| &current.version),
+            "trouble": (!trouble.is_empty()).then(|| trouble.join(". ")),
+        });
+        Ok((told, lost.is_some() && door.is_some()))
     }
 
     /// Starts a service when none runs.
@@ -93,27 +105,6 @@ impl Client {
         }))
     }
 
-    /// Has a new service of the current program run, whether or not one ran before.
-    pub fn restart(&self, now: bool, waits: impl Fn()) -> Result<Value, Refused> {
-        let until = Instant::now() + SOON;
-        let door = Door::here(&self.store).filter(|_| is_owned(&self.store).unwrap_or(true));
-        let keeps = || self.keeps_its_file().map_err(|gone| self.moved().unwrap_or(gone));
-        if self.is_served()? {
-            keeps()?;
-        }
-        // Whether the next one can serve the store is known before this one ends (R563).
-        self.successor(door.as_ref(), until)?;
-        let ended = self.end(now, |_| true, keeps, waits, until)?;
-        if ended.is_some() {
-            keeps()?;
-        }
-        let door = self.begin()?;
-        Ok(json!({
-            "store": self.store.to_string_lossy(), "running": true, "stopped": ended.is_some(),
-            "version": door.program.version, "copies_ended": ended.unwrap_or_default()["copies_ended"],
-        }))
-    }
-
     /// The refusal for a store whose file is not there because it was moved. While its service runs, that one has the file
     /// open where it is now. Later there is a note.
     fn moved(&self) -> Option<Refused> {
@@ -127,6 +118,19 @@ impl Client {
         }
         let left = opens(&self.store).err()?;
         (left.cause == "store-moved").then(|| as_refused(&left))
+    }
+
+    /// Why the store has no file any more, though it was there: it was deleted while its service runs, or it was moved.
+    pub fn lacks_its_file(&self) -> Option<Refused> {
+        if self.store.try_exists().unwrap_or(true) {
+            return None;
+        }
+        let is_running = matches!(self.running(Instant::now() + SOON), Ok(Some(_)));
+        self.moved().or_else(|| {
+            let store = self.store.display();
+            let message = format!("the file of the store at {store} is gone, and only its service still has the data");
+            is_running.then(|| refused("store-gone", message))
+        })
     }
 
     /// Why DNA would not make a new store at this place, where no file of one is. Nothing is made or started to tell.
@@ -197,7 +201,7 @@ impl Client {
         if why["cause"] == "cannot-tell" {
             why["message"] = format!(
                 "the service is too old to tell whether it is making a copy, so it was left as it is. When no copy is \
-                 being made, run: dna --store {} service restart --now",
+                 being made, run: dna --store {} service stop --now",
                 typed(&self.store)
             )
             .into();
@@ -410,7 +414,7 @@ mod tests {
         let why = why["message"].as_str().unwrap();
         let store = client.store.to_str().unwrap();
         assert!(
-            why.contains(&format!("dna --store '{store}' service restart --now")),
+            why.contains(&format!("dna --store '{store}' service stop --now")),
             "R862: {why}"
         );
         assert_eq!(client.with_a_way_on(refused("trouble", "x"))["message"], "x");

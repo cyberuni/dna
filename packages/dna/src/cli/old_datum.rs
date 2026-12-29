@@ -118,8 +118,8 @@ impl Connections {
         let mut message = "`datum connections` is now `datum show`, which shows what links to a datum".to_owned();
         if let Some(request) = self.request(to) {
             message += ". One role or a condition is asked for with the request `connecting`";
-            // The view is in the request, and `do` takes none.
-            let mut words = command(&["do"]);
+            // The view is in the request, and `request` takes none.
+            let mut words = command(&["request"]);
             words.extend(written(&[&request.to_string()]));
             if self.asked.view.is_none() {
                 offered.push(words);
@@ -197,12 +197,12 @@ impl Capture {
                     request[&name] = value;
                 }
                 request["do"] = "capture".into();
-                [command(&["do"]), written(&[&request.to_string()])].concat()
+                [command(&["request"]), written(&[&request.to_string()])].concat()
             }
-            _ => command(&["do", "--help"]),
+            _ => command(&["request", "--help"]),
         };
         gone(
-            "`datum capture` is now `do` with \"do\": \"capture\" in the request",
+            "`datum capture` is now `request` with \"do\": \"capture\" in the request",
             vec![offered],
             None,
         )

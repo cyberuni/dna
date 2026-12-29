@@ -87,8 +87,8 @@ fn what_only_tells_the_website_how_to_build_the_page_is_left_out() {
 fn a_note_keeps_its_title_and_text() {
     assert_eq!(shown(":::note\nPlain.\n:::"), "> **Note**\n>\n> Plain.", "R915");
     assert_eq!(
-        shown(":::caution[Mind this]\nOne.\n\n```sh\ndna open\n```\n:::"),
-        "> **Caution: Mind this**\n>\n> One.\n>\n> ```sh\n> dna open\n> ```",
+        shown(":::caution[Mind this]\nOne.\n\n```sh\ndna gui\n```\n:::"),
+        "> **Caution: Mind this**\n>\n> One.\n>\n> ```sh\n> dna gui\n> ```",
         "R915"
     );
 }
@@ -96,11 +96,11 @@ fn a_note_keeps_its_title_and_text() {
 #[test]
 fn a_part_that_arranges_text_keeps_the_text_and_each_label_and_title() {
     let body = "<Deck label=\"A deck\">\n<Slide title=\"Step 1\">\n\nOne.\n\n</Slide>\n<Slide title='Step 2'>\n\n\
-                Two.\n\n</Slide>\n</Deck>\n\n<Tabs>\n\t<TabItem label=\"Here\">\n\t\tThree.\n\n\t\t```sh\n\t\t  dna open\n\
+                Two.\n\n</Slide>\n</Deck>\n\n<Tabs>\n\t<TabItem label=\"Here\">\n\t\tThree.\n\n\t\t```sh\n\t\t  dna gui\n\
                 \t\t```\n\t</TabItem>\n</Tabs>\n\n<SideBySide>\n\tFour.\n</SideBySide>";
     assert_eq!(
         shown(body),
-        "**A deck**\n\n**Step 1**\n\nOne.\n\n**Step 2**\n\nTwo.\n\n**Here**\n\nThree.\n\n```sh\n  dna open\n```\n\nFour.",
+        "**A deck**\n\n**Step 1**\n\nOne.\n\n**Step 2**\n\nTwo.\n\n**Here**\n\nThree.\n\n```sh\n  dna gui\n```\n\nFour.",
         "R915"
     );
 }
@@ -208,14 +208,14 @@ fn a_page_that_cannot_be_shown_ends_the_build() {
 
 #[test]
 fn a_command_is_what_starts_with_dna_up_to_where_a_shell_ends_it() {
-    let text = "Run `dna open`, not `cargo run`, or `dna datum get <datum>...`.\n\n| `dna docs a \\| b` |\n\n\
+    let text = "Run `dna gui`, not `cargo run`, or `dna datum get <datum>...`.\n\n| `dna docs a \\| b` |\n\n\
                 ```sh\n  dna thread post <thread> \"a | b\" --by $ME # why\nclaude mcp add dna -- dna mcp\n\
-                dna datum capture <<END\n{ }\nEND\ndna store show > out; dna open\ndna fact add a b \\\n  c\n\
-                ADA=$(dna x)\ndna do '{ \"a\": 1,\n  \"b\": 2 }'\n```\n\n> ```sh\n> dna service status && echo\n> ```";
+                dna datum capture <<END\n{ }\nEND\ndna store show > out; dna gui\ndna fact add a b \\\n  c\n\
+                ADA=$(dna x)\ndna request '{ \"a\": 1,\n  \"b\": 2 }'\n```\n\n> ```sh\n> dna service && echo\n> ```";
     assert_eq!(
         pages::commands(text),
         [
-            "dna open",
+            "dna gui",
             "dna datum get <datum>...",
             "dna docs a",
             "dna thread post <thread> \"a | b\" --by $ME",
@@ -223,8 +223,8 @@ fn a_command_is_what_starts_with_dna_up_to_where_a_shell_ends_it() {
             "dna datum capture",
             "dna store show",
             "dna fact add a b  c",
-            "dna do '{ \"a\": 1, \"b\": 2 }'",
-            "dna service status",
+            "dna request '{ \"a\": 1, \"b\": 2 }'",
+            "dna service",
         ],
         "R929"
     );

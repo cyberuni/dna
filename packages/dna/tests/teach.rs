@@ -236,7 +236,7 @@ fn skill_prints_the_instructions() {
         "dna fact show",
         "dna set add",
         "dna:awaits=@<person>",
-        "dna inbox",
+        "dna:awaits=@<you>",
         "--derived-from",
         "dna datum search --stale",
         "its sources are then what holds now",

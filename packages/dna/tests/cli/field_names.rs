@@ -167,11 +167,14 @@ fn what_is_not_understood_is_offered_with_names_that_fit() {
         ),
         (
             &["fact", "edit", "m1", "status", "done"],
-            &["fact change m1 status=done", "fact correct m1 status=done"],
+            &[
+                "fact change m1 status=done --format json",
+                "fact correct m1 status=done --format json",
+            ],
         ),
         (
             &["fact", "edit", "m1", "due date", "friday"],
-            &["fact add m1 due_date=friday"],
+            &["fact add m1 due_date=friday --format json"],
         ),
         (
             &["datum", "add", "--name", "n", "--connect", "made of=m1"],
@@ -210,16 +213,16 @@ fn a_raw_capture_gives_no_field_a_new_name_that_does_not_fit() {
         "Field:9",
         "field:",
     ] {
-        ada.refused(&["do", &named(alias)], "not-a-name");
+        ada.refused(&["request", &named(alias)], "not-a-name");
     }
     for alias in ["field:due_date", "FIELD:Other", "due date", "a field:b c", "fields:x y"] {
-        ada.done(&["do", &named(alias)]);
+        ada.done(&["request", &named(alias)]);
     }
     // A text that the store holds already is looked at as well.
     let text = ada.content("field:a b");
     let of = ada.add(&["thing"]);
     let connects = json!({ "by": ada.me, "datums": [{ "connects": { "alias": text, "of": of } }] });
-    ada.refused(&["do", &captured(&connects.to_string())], "not-a-name");
+    ada.refused(&["request", &captured(&connects.to_string())], "not-a-name");
 }
 
 /// R986
@@ -341,11 +344,11 @@ fn nobody_records_a_new_fact_in_the_type_of_dna() {
         captured(&json!({ "by": ada.me, "datums": [{ "content": "x", "connects": connects }] }).to_string())
     };
     ada.refused(
-        &["do", &raw(json!({ "subject": ada.me, "field": "dna:type" }))],
+        &["request", &raw(json!({ "subject": ada.me, "field": "dna:type" }))],
         "takes-no-fact",
     );
     // A typing is no fact.
-    ada.done(&["do", &raw(json!({ "typed": ada.me, "type": ada.me }))]);
+    ada.done(&["request", &raw(json!({ "typed": ada.me, "type": ada.me }))]);
 }
 
 /// store#R1294, reach#R1281
@@ -379,7 +382,7 @@ fn an_old_fact_in_the_type_of_dna_is_shown_and_removed_and_not_changed() {
     assert_eq!(offers, [format!("fact add {tom} type=pirate")], "R1294, R1281");
     let edit =
         json!({ "do": "edit", "fact": fact, "content": "pirate", "meaning": "happened", "by": old.me, "view": "chat" });
-    let told = old.run(&["do", &edit.to_string()]);
+    let told = old.run(&["request", &edit.to_string()]);
     assert!(
         told.status == 1 && told.out.contains("takes-no-fact"),
         "R1294: {}{}",
@@ -781,7 +784,7 @@ fn a_request_with_an_older_name_is_told_the_name_of_today() {
         ),
     ] {
         let raw = json!({ "by": ada.me, "datums": [{ "content": "x", "connects": connects }] });
-        let refused = ada.refused(&["do", &captured(&raw.to_string())], "not-an-identity");
+        let refused = ada.refused(&["request", &captured(&raw.to_string())], "not-an-identity");
         let message = refused["message"].as_str().unwrap();
         assert!(message.contains(&format!("the word is now {now:?}")), "R983: {message}");
     }
@@ -798,7 +801,7 @@ fn a_fact_about_two_things_is_only_shown() {
     let raw = json!({ "by": ada.me, "datums": [
         { "content": "late", "connects": { "subject": [m1, m2], "field": field } },
     ] });
-    ada.done(&["do", &captured(&raw.to_string())]);
+    ada.done(&["request", &captured(&raw.to_string())]);
     let refused = ada.refused(&["fact", "change", "m1", "status=done", "a b=1"], "not-a-name");
     assert_eq!(
         short(&refused),

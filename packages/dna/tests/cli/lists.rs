@@ -80,7 +80,7 @@ fn what_was_on_a_list_for_a_time_ended_by_itself() {
         { "connects": { "member": "#tea", "set": list, "starts_at": "#from", "ends_at": "#to" } },
         { "connects": { "member": milk, "set": list, "starts_at": "#from", "ends_at": "#far" } },
     ] });
-    ada.done(&["do", &days.to_string()]);
+    ada.done(&["request", &days.to_string()]);
     let rows = before(&ada, &[]);
     assert_eq!(rows.len(), 1, "{rows:?}");
     assert!(rows[0]["since"].as_str().unwrap().starts_with("2026-01-01"));
@@ -132,7 +132,7 @@ fn an_end_that_was_undone_is_none() {
     let capture = |connects: Value| {
         let datums = json!([{ "connects": connects }]);
         let ask = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
-        ada.json(&["do", &ask.to_string()])["ids"][0].clone()
+        ada.json(&["request", &ask.to_string()])["ids"][0].clone()
     };
     let ends = [
         capture(json!({ "withdraws": place(&milk) })),
@@ -196,7 +196,7 @@ fn a_new_place_on_a_list_is_no_end() {
     let list = ada.json(&["datum", "show", "todo"])["datum"].clone();
     let of = json!({ "do": "connecting", "connects": [{ "role": "set", "to": list }], "kind": "membership",
         "asked": { "view": "chat" } });
-    let first = ada.json(&["do", &of.to_string()])["answers"][0]["datums"].clone();
+    let first = ada.json(&["request", &of.to_string()])["answers"][0]["datums"].clone();
     let first = first
         .as_array()
         .unwrap()
@@ -207,7 +207,7 @@ fn a_new_place_on_a_list_is_no_end() {
     let moved = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": [
         { "connects": { "member": milk, "set": list, "replaces": first["id"] } },
     ] });
-    ada.done(&["do", &moved.to_string()]);
+    ada.done(&["request", &moved.to_string()]);
     assert!(before(&ada, &[]).is_empty());
     ada.done(&["set", "move", "Milk", "--from", "todo", "--to", "later"]);
     let rows = before(&ada, &[]);
@@ -272,7 +272,7 @@ fn members_are_left_out_by_the_value_of_a_field() {
     let without = json!([{ "role": "subject", "content": "done" }]);
     let list = ada.json(&["datum", "show", "todo"])["datum"].clone();
     let ask = json!({ "do": "members", "set": list, "without": without, "asked": { "view": "chat" } });
-    let told = ada.run(&["do", &ask.to_string()]);
+    let told = ada.run(&["request", &ask.to_string()]);
     assert!(told.status != 0 && told.out.contains("`content`"), "{}", told.out);
 }
 
@@ -281,7 +281,7 @@ fn members_are_left_out_by_the_value_of_a_field() {
 fn the_group_thread_is_gone_and_leads_on() {
     let (ada, _) = todo();
     for (typed, offered) in [
-        (&["thread"][..], &["do '{\"do\":\"threads\""][..]),
+        (&["thread"][..], &["request '{\"do\":\"threads\""][..]),
         (&["thread", "list", "--most", "3"], &["\"most\":3"]),
         (&["thread", "read", "todo", "--most", "2"], &["set show todo --most 2"]),
         (
@@ -293,7 +293,7 @@ fn the_group_thread_is_gone_and_leads_on() {
         ),
         (
             &["thread", "post", "todo", "Yes", "--answers", "Milk"],
-            &["do '{\"do\":\"capture\""],
+            &["request '{\"do\":\"capture\""],
         ),
     ] {
         ada.not_understood(typed);
@@ -309,10 +309,10 @@ fn the_group_thread_is_gone_and_leads_on() {
     let ben = ada.json(&["datum", "show", "Ben"])["datum"].clone();
     let todo = ada.json(&["datum", "show", "todo"])["datum"].clone();
     let asked = ada.post(todo.as_str().unwrap(), "Shall we?", json!({ "awaits": [ben] }));
-    assert!(ada.done(&["inbox", "--by", "Ben"]).contains("Shall we?"));
+    let waits = ada.done(&["datum", "search", "dna:awaits=@Ben"]);
+    assert!(waits.contains("Shall we?"), "{waits}");
     let told = ada.run(&["thread", "post", "todo", "Yes", "--answers", &asked, "--by", "Ben"]);
     ada.follow(&told.help()[0]).done();
-    assert!(ada.done(&["inbox", "--by", "Ben"]).contains("0 messages wait"));
     assert!(ada.done(&["set", "show", "todo"]).contains("Yes"));
 }
 
@@ -429,12 +429,17 @@ fn the_instructions_for_a_message_can_be_followed() {
     let block = rest.split("```").nth(1).unwrap();
     let lines: Vec<&str> = block.lines().filter(|line| line.starts_with("dna ")).collect();
     assert!(lines.len() > 3, "{block}");
-    for line in &lines[..lines.len() - 1] {
+    for line in lines {
         let store = format!("dna --store '{}' ", ada.place.store().display());
-        ada.follow(&line.replace("<person>", "Ben").replacen("dna ", &store, 1))
-            .done();
+        ada.follow(
+            &line
+                .replace("<person>", "Ben")
+                .replace("<you>", "Ben")
+                .replacen("dna ", &store, 1),
+        )
+        .done();
     }
-    assert!(ada.done(&["inbox", "--by", "Ben"]).contains("Shall we ship?"));
+    assert!(ada.done(&["datum", "search", "dna:awaits=@Ben"]).contains("Ship it?"));
 }
 
 /// lists#R894, commands#R583: one text for two is no part of an offer, and a removed view neither.
@@ -471,7 +476,7 @@ fn a_post_that_ends_in_a_line_break_is_offered_whole() {
 
 fn membership(ada: &Ada, connects: Value) {
     let ask = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": [{ "connects": connects }] });
-    ada.done(&["do", &ask.to_string()]);
+    ada.done(&["request", &ask.to_string()]);
 }
 
 /// lists#R1313: a place ends no earlier than it began.
@@ -513,7 +518,7 @@ fn a_place_that_was_over_before_the_thing_was_removed_ended_by_itself() {
         { "key": "from", "content": "2026-01-01" }, { "key": "to", "content": "2026-02-01" },
         { "connects": { "member": tea, "set": list, "starts_at": "#from", "ends_at": "#to" } },
     ] });
-    ada.done(&["do", &days.to_string()]);
+    ada.done(&["request", &days.to_string()]);
     ada.done(&["datum", "remove", &tea]);
     let rows = before(&ada, &[]);
     assert_eq!(rows.len(), 1, "{rows:?}");

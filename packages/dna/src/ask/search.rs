@@ -11,7 +11,7 @@ use super::{
 use crate::datum::{vocabulary as v, Content, Datum, Id};
 use std::{
     cell::RefCell,
-    collections::{BTreeSet, HashMap, HashSet},
+    collections::{hash_map::Entry, BTreeSet, HashMap, HashSet},
 };
 
 /// The value that a fact is asked to have.
@@ -151,6 +151,18 @@ struct Told {
 /// The datums that fit each part, for one thing.
 type Fitting = Vec<Vec<Evidence>>;
 
+/// All that may fit a part, for the question in which other scopes more fits.
+struct AtHand {
+    /// Those that belong to each scope, for each part.
+    of_scopes: HashMap<Id, Vec<Vec<Id>>>,
+    /// Those that can count in every scope, for each part.
+    everywhere: Vec<BTreeSet<Id>>,
+    /// Of these, what may tell of one thing.
+    own: HashMap<Id, Option<Vec<Vec<Id>>>>,
+    /// How many datums may still be looked at to find that. With more it is quicker to look at `everywhere` in each scope.
+    most_own: usize,
+}
+
 /// What is remembered while one scope is searched.
 struct Work {
     scope: Option<Id>,
@@ -163,6 +175,12 @@ struct Work {
     given: HashMap<Id, Option<Id>>,
     fits: HashMap<Id, bool>,
     elsewhere: BTreeSet<Id>,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// How many times searches looked at a datum.
+    pub(crate) static LOOKED_AT: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 impl<N: Network + ?Sized> Reader<'_, N> {
@@ -220,29 +238,29 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         if others.is_empty() {
             return Ok(also_in);
         }
-        let of_scopes = self.fitting_of_scopes(parts, &others, search.limits.proposed)?;
-        let mut telling = HashMap::new();
+        let mut at_hand = self.at_hand(parts, &others, search.limits.proposed)?;
         for other in others {
             if also_in.len() == MOST_SCOPES {
                 break;
             }
-            let its = of_scopes
-                .as_ref()
-                .map(|all| all.get(&other).map_or(&[][..], Vec::as_slice));
-            if its.is_some_and(<[_]>::is_empty) {
-                continue;
-            }
+            let its = match &mut at_hand {
+                Some(at_hand) => match at_hand.of_scopes.remove(&other) {
+                    Some(its) => Some((its, at_hand)),
+                    None => continue,
+                },
+                None => None,
+            };
             match self.at(Some(other)) {
                 Err(Refusal::NotOnTimeline { .. }) => continue,
                 at => at?,
             };
             let is_there = match its {
-                Some(its) => {
+                Some((its, at_hand)) => {
                     let mut there = Work::of(search, Some(other), search.limits);
                     // These are the same in every scope.
                     std::mem::swap(&mut there.given, &mut work.given);
                     std::mem::swap(&mut there.fits, &mut work.fits);
-                    let is_there = self.is_fitted_by_one_of(its, parts, given, &mut telling, &mut there)?;
+                    let is_there = self.is_more_there(&its, at_hand, parts, given, &mut there)?;
                     std::mem::swap(&mut there.given, &mut work.given);
                     std::mem::swap(&mut there.fits, &mut work.fits);
                     is_there
@@ -266,16 +284,15 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(also_in)
     }
 
-    /// The datums of each of these scopes that may fit a part, with the part, so that not all of them are looked at again
-    /// for each scope. `None` when more may fit than are at hand.
-    #[allow(clippy::type_complexity)]
-    fn fitting_of_scopes(
-        &self,
-        parts: &[Part<'_, '_>],
-        scopes: &BTreeSet<Id>,
-        most: usize,
-    ) -> Result<Option<HashMap<Id, Vec<(usize, Id)>>>, Refusal> {
-        let mut of_scopes: HashMap<Id, Vec<(usize, Id)>> = HashMap::new();
+    /// All that may fit a part and can count in one of these scopes, so that the store is not asked again for each of them.
+    /// `None` when more may fit than are at hand.
+    fn at_hand(&self, parts: &[Part<'_, '_>], scopes: &BTreeSet<Id>, most: usize) -> Result<Option<AtHand>, Refusal> {
+        let mut at_hand = AtHand {
+            of_scopes: HashMap::new(),
+            everywhere: vec![BTreeSet::new(); parts.len()],
+            own: HashMap::new(),
+            most_own: 0,
+        };
         for (at, part) in parts.iter().enumerate() {
             let (proposed, is_all) = self.proposed(part, most)?;
             if !is_all || proposed.len() > most {
@@ -284,73 +301,102 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             for one in proposed {
                 for scope in self.scopes_of(one.datum)? {
                     if scopes.contains(&scope) {
-                        of_scopes.entry(scope).or_default().push((at, one.datum));
+                        let its = at_hand.of_scopes.entry(scope);
+                        its.or_insert_with(|| vec![vec![]; parts.len()])[at].push(one.datum);
+                    }
+                }
+                // A part that is asked for alone is fitted by what belongs to the scope.
+                if parts.len() > 1 && self.can_count_everywhere(part, one.datum)? {
+                    at_hand.everywhere[at].insert(one.datum);
+                }
+            }
+        }
+        let everywhere: usize = at_hand.everywhere.iter().map(BTreeSet::len).sum();
+        at_hand.most_own = everywhere * at_hand.of_scopes.len();
+        Ok(Some(at_hand))
+    }
+
+    /// Whether a datum that fits a part counts in scopes that it does not belong to, as `evidence` has it.
+    fn can_count_everywhere(&self, part: &Part<'_, '_>, id: Id) -> Result<bool, Refusal> {
+        let datum = self.held(id)?;
+        // Who recorded a thing is told by the thing itself (R1330).
+        Ok(asks_who(part).is_some() && is_for_itself(&datum)
+            || (datum.is_correction() || datum.is_removal()) && !datum.is_fact()
+            || is_of_every_scope(&datum) && self.in_scope(id, None)?
+            // An alias counts as what connects it says, wherever the text belongs (R1064).
+            || !matches!(part, Part::Fact(..)) && self.has_role(id, v::ALIAS)?)
+    }
+
+    /// Whether one of the datums of a scope tells of a thing that is not given, and that every part fits there. `its` has
+    /// those that may fit each part.
+    fn is_more_there(
+        &self,
+        its: &[Vec<Id>],
+        at_hand: &mut AtHand,
+        parts: &[Part<'_, '_>],
+        given: &HashMap<Id, Fitting>,
+        there: &mut Work,
+    ) -> Result<bool, Refusal> {
+        // The things that each part fits by a datum of the scope, and by any that counts in every scope. Each is worked out
+        // once for the scope, and only when it is asked for.
+        let (mut of_scope, mut of_all) = (vec![None; parts.len()], vec![None; parts.len()]);
+        for (at, part) in parts.iter().enumerate() {
+            let mut looked_at = HashSet::new();
+            for id in &its[at] {
+                for thing in self.told_by(part, *id, there)? {
+                    // Very many can tell of the same thing.
+                    if given.contains_key(&thing) || !looked_at.insert(thing) {
+                        continue;
+                    }
+                    let mut fits = true;
+                    for other in (0..parts.len()).filter(|other| *other != at) {
+                        fits = self.is_among(&mut of_scope[other], &parts[other], &its[other], thing, there)?;
+                        if !fits && !at_hand.everywhere[other].is_empty() {
+                            fits = match at_hand.own_of(self, thing)? {
+                                Some(own) => self.is_among(&mut None, &parts[other], &own[other], thing, there)?,
+                                None => {
+                                    // The newest first, as the store proposes them.
+                                    let all = at_hand.everywhere[other].iter().rev();
+                                    self.is_among(&mut of_all[other], &parts[other], all, thing, there)?
+                                }
+                            };
+                        }
+                        if !fits {
+                            break;
+                        }
+                    }
+                    if fits {
+                        return Ok(true);
                     }
                 }
             }
         }
-        Ok(Some(of_scopes))
+        Ok(false)
     }
 
-    /// Whether one of these datums of a scope tells of a thing that is not given, and that every part fits there.
-    fn is_fitted_by_one_of(
+    /// Whether these datums, by which a part may be fitted, tell of a thing. All that they tell of is kept in `known`.
+    fn is_among<'i>(
         &self,
-        those: &[(usize, Id)],
-        parts: &[Part<'_, '_>],
-        given: &HashMap<Id, Fitting>,
-        telling: &mut HashMap<Id, Vec<Vec<Id>>>,
+        known: &mut Option<HashSet<Id>>,
+        part: &Part<'_, '_>,
+        those: impl IntoIterator<Item = &'i Id>,
+        thing: Id,
         there: &mut Work,
     ) -> Result<bool, Refusal> {
-        for &(at, id) in those {
-            if !self.is_given(id)? {
-                continue;
+        if known.is_none() {
+            let mut told = HashSet::new();
+            for id in those {
+                told.extend(self.told_by(part, *id, there)?);
             }
-            for (thing, _) in self.evidence(&parts[at], id, there)? {
-                if given.contains_key(&thing) {
-                    continue;
-                }
-                if let std::collections::hash_map::Entry::Vacant(place) = telling.entry(thing) {
-                    place.insert(self.may_fit_each(parts, thing)?);
-                }
-                let of_it = &telling[&thing];
-                if of_it.iter().any(Vec::is_empty) {
-                    continue;
-                }
-                let mut fits = true;
-                for other in (0..parts.len()).filter(|other| *other != at) {
-                    fits = fits && self.is_fitted(&parts[other], &of_it[other], thing, there)?;
-                }
-                if fits {
-                    return Ok(true);
-                }
-            }
+            *known = Some(told);
         }
-        Ok(false)
+        Ok(known.as_ref().is_some_and(|told| told.contains(&thing)))
     }
 
-    /// Of all that tells of a thing, what may fit each part by what it says itself.
-    fn may_fit_each(&self, parts: &[Part<'_, '_>], thing: Id) -> Result<Vec<Vec<Id>>, Refusal> {
-        let mut each = vec![vec![]; parts.len()];
-        for id in self.what_tells_of(thing, usize::MAX)?.unwrap_or_default() {
-            let datum = self.held(id)?;
-            for (part, its) in parts.iter().zip(&mut each) {
-                // Who recorded a thing is told by the thing itself (R1330).
-                let is_who = asks_who(part).is_some() && is_for_itself(&datum);
-                if is_who || may_fit(part, &datum) {
-                    its.push(id);
-                }
-            }
-        }
-        Ok(each)
-    }
-
-    fn is_fitted(&self, part: &Part<'_, '_>, of_it: &[Id], thing: Id, work: &mut Work) -> Result<bool, Refusal> {
-        for id in of_it {
-            if self.evidence(part, *id, work)?.iter().any(|(of, _)| *of == thing) {
-                return Ok(true);
-            }
-        }
-        Ok(false)
+    /// The things that a datum tells of, when the question gives it and it fits a part.
+    fn told_by(&self, part: &Part<'_, '_>, id: Id, work: &mut Work) -> Result<Vec<Id>, Refusal> {
+        let evidence = self.evidence(part, id, work)?;
+        Ok(evidence.into_iter().map(|(thing, _)| thing).collect())
     }
 
     /// Whether something that fits is claimed in a scope.
@@ -484,7 +530,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 let found = match &of_it {
                     Some(of_it) => self.those_that_fit(&parts[at], of_it, thing, work)?,
                     None => {
-                        if let std::collections::hash_map::Entry::Vacant(place) = told.entry(at) {
+                        if let Entry::Vacant(place) = told.entry(at) {
                             place.insert(self.telling_of(&parts[at], &proposed[at].0, work)?);
                         }
                         let found = told[&at].get(&thing).cloned().unwrap_or_default();
@@ -692,6 +738,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     /// The things that a datum tells of, when it fits a part and counts for them. What it says itself counts where it is
     /// shown. That it is an alias counts where what connects it is.
     fn evidence(&self, part: &Part<'_, '_>, id: Id, work: &mut Work) -> Result<Vec<(Id, Evidence)>, Refusal> {
+        #[cfg(test)]
+        LOOKED_AT.with(|all| all.set(all.get() + 1));
         let datum = self.held(id)?;
         if let (Some(by), true) = (asks_who(part), is_for_itself(&datum)) {
             return match self.is_given(id)? {
@@ -1056,6 +1104,8 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         while next < all.len() {
             let id = all[next];
             next += 1;
+            #[cfg(test)]
+            LOOKED_AT.with(|all| all.set(all.get() + 1));
             let mut more = vec![];
             for role in self.network.roles(id)? {
                 if super::TELLS_OF.contains(&role) {
@@ -1149,6 +1199,28 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             removed_by,
             ..Default::default()
         })
+    }
+}
+
+impl AtHand {
+    /// For each part, those that count in every scope and may tell of a thing. `None` when too much tells of it.
+    fn own_of<N: Network + ?Sized>(
+        &mut self,
+        reader: &Reader<'_, N>,
+        thing: Id,
+    ) -> Result<Option<&Vec<Vec<Id>>>, Refusal> {
+        let place = match self.own.entry(thing) {
+            Entry::Occupied(known) => return Ok(known.into_mut().as_ref()),
+            Entry::Vacant(place) => place,
+        };
+        let all = reader.what_tells_of(thing, self.most_own)?;
+        self.most_own -= all.as_ref().map_or(self.most_own, Vec::len);
+        let own = all.map(|all| {
+            let of_part =
+                |everywhere: &BTreeSet<Id>| all.iter().copied().filter(|id| everywhere.contains(id)).collect();
+            self.everywhere.iter().map(of_part).collect()
+        });
+        Ok(place.insert(own).as_ref())
     }
 }
 

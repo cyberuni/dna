@@ -81,12 +81,13 @@ pub fn is_for_itself(datum: &Datum) -> bool {
 
 /// What a datum makes a list of the newest give though no entry brings it into a view by itself: whatever it merges, because
 /// such a one can be in a view by another, and itself, when it is a note that says something of others.
+/// One that lost its content is in no such list, and does not tell any more whether it had a text and so was a note.
 pub fn listed_apart(datum: &Datum) -> Vec<Id> {
     let mut all = vec![];
     if datum.one(v::DUPLICATE).is_some() {
         all.extend(datum.all(v::DUPLICATE).chain(datum.all(v::OF)));
     }
-    if is_for_itself(datum) && Keys::of(datum).is_saying() {
+    if !datum.is_gone() && is_for_itself(datum) && Keys::of(datum).is_saying() {
         all.push(datum.id);
     }
     all.retain(|id| !id.is_vocabulary());

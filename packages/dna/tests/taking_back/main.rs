@@ -496,5 +496,50 @@ fn a_removal_by_somebody_else_keeps_nothing_and_a_correction_what_it_names() {
         w.edit(w.ben, red, "white", RecordedWrongly);
         let taking = w.taking_back(w.bot);
         assert_eq!((&taking.names[..], stays(&taking)), (&[][..], vec![milk]), "R1340");
+        w.thing(w.bot, "Bread");
+        w.take_back(w.bot).unwrap();
+        assert_eq!(w.says(milk, v::TEXT), ["white"], "R1340: what Ben said is not lost");
+        assert!(!w.reader(Some(w.mission)).is_away(milk).unwrap());
     });
+}
+
+/// What Ada said is read afterwards as before: also what her correction only takes over keeps what it names.
+#[test]
+fn a_correction_by_somebody_else_keeps_all_that_it_says() {
+    let since = |datum: NewDatum, day: Id| datum.link(v::STARTS_AT, day);
+    for says_all in [true, false] {
+        both(|mut w| {
+            let (milk, ben) = (w.thing(w.bot, "Milk"), w.thing(w.bot, "Ben"));
+            let buyer = w.thing(w.ada, "buyer");
+            let named = w.put(w.bot, NewDatum::fact(milk, buyer).link(v::VALUE, ben));
+            let day = w.thing(w.ada, "2026-12-01");
+            if says_all {
+                let edit = Edit {
+                    value: Some(ben),
+                    meaning: Some(RecordedWrongly),
+                    start: Some(Start::Point(day)),
+                    ..Edit::of(named, w.ada)
+                };
+                w.try_edit(w.ada, w.mission, edit).unwrap();
+            } else {
+                w.put(w.ada, since(NewDatum::fact(milk, buyer).link(v::REPLACES, named), day));
+            }
+            let before = w.says(milk, buyer);
+            let taking = w.taking_back(w.bot);
+            assert_eq!(
+                (&taking.names[..], stays(&taking)),
+                (&[][..], vec![ben, milk]),
+                "R1340: {says_all}"
+            );
+            w.thing(w.bot, "Bread");
+            w.take_back(w.bot).unwrap();
+            assert_eq!(w.says(milk, buyer), before, "R1340: {says_all}");
+            if says_all {
+                assert_eq!(before, [format!("{ben}")]);
+            }
+            for one in [milk, ben] {
+                assert!(!w.reader(Some(w.mission)).is_away(one).unwrap(), "R1340: {says_all}");
+            }
+        });
+    }
 }

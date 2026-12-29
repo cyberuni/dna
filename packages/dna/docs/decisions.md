@@ -1601,6 +1601,7 @@ The removal names also what Bot corrected or removed since, else king would come
 A question about an earlier day answers afterwards as if Bot had not said it, and one as recorded by that day answers as before, as after any withdrawal.
 Alternatives: to leave the fields empty and to count them, which was the first form; to record the earlier values again, which would be said by whoever removes and not by Ada, and would not be undone in one step; to keep what Ben's change follows, which needs no new rule for reading and leaves the cook in the past.
 What would change it: people who want to keep some of what the person changed.
+
 **D290. `list`, `log`, `request`, `gui`, and `service` take the place of `set`, `change`, `do`, `open`, and `service status`.** Owner, on 2026-12-25 and 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221)). On the GUI, the owner: "about the portal/dashboard, I think we should name it `dna gui`". The thing itself is called the GUI everywhere. The rest is the agent's, on 2026-12-28, assumed.
 
 - `gui --code` is not in 0.2.0. It shows a code that the GUI asks for before it restores or erases, and the GUI of 0.2.0 does neither. An option that shows a code that nothing asks for would puzzle people.

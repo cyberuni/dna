@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Found | Limit | Closing | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 0, 0 |  | claude-sonnet-5-6 |  |  |  | 6 (default) |  | https://github.com/cyberuni/dna/issues/161#issuecomment-8167707346 | d3361384117f | 2026-12-28 | 2a2f13d5 |
+| README.md | 0, 0, 1, 0, 0 |  | claude-sonnet-5-6 |  |  | [case] J286 R1332: whether the alias is matched with dna:name in any letter case | 6 (default) |  | Q232, https://github.com/cyberuni/dna/issues/161#issuecomment-8167707346 | d3361384117f | 2026-12-28 | 2a2f13d5 |

@@ -343,6 +343,7 @@ The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D294): J278: 
 The commands of 0.2.0, round 3 of the judge, 2026-12-28 (decisions#D294): J280: when `--limit all` is offered is said in commands#R581 only. Updated: text.
 
 The owner approved that `datum search` takes `--limit`, to 1,000, and no `--cursor` in 0.2.0, 2026-12-28 (decisions#D294). The text stays.
+
 The commands on fields, 2026-12-28 (decisions#D276): a description is words too. Updated: text.
 
 ## R1078
@@ -486,6 +487,7 @@ Cold judge, 2026-12-27, a new judge, first round (F4). Updated through the comma
 Review of the switch, 2026-12-27 (decisions#D176): F3: `datum add` needs a view now. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
 ## R1343
 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.
@@ -497,3 +499,5 @@ What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier
 Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J253: one table for all that is different then, with a word for each kind. Updated: text.
 
 Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J257: a line for how many are in doubt or stale afterwards. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D294): `--limit` takes the place of `--full`. Updated: text.

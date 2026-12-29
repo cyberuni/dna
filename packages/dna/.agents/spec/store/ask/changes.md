@@ -1093,6 +1093,7 @@ The switch, 2026-12-27 (decisions#D228): Such a record is `held`, so without thi
 Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a new thing outside of the view was given by store#R12 and not by this. Updated: text.
 
 The judge of the built paging, 2026-12-29 (decisions#D297): F2: a point was not looked at without a view, so a page showed what was recorded after the first one. Updated: text.
+
 The commands on fields, 2026-12-28 (decisions#D275): a field that is made before it is used was a thing among the newest. Updated: text.
 
 ## R1052
@@ -1422,6 +1423,7 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
 
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J306: merged things of which one is a list. Updated: text.
+
 ## R1330
 
 The commands on fields, 2026-12-28 (decisions#D277): the owner decided it (Q149 of [dna#161](https://github.com/cyberuni/dna/issues/161)). Added.

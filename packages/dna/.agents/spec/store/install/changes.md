@@ -352,6 +352,8 @@ Second cold judge for R571, 2026-12-23. R857 was not excepted. Updated through t
 
 Third cold judge for K48, 2026-12-23. R866 was not excepted. Updated through the command: text. Updated through the command: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
+
 ## R864
 
 From D109. An older DNA can then still open every store. That the other services go back too is an agent choice, asked in the parent, Q49. The limit is that of reach#R549, Q27.

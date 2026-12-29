@@ -180,6 +180,8 @@ The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (dec
 
 The owner approved that `--starts` becomes `--since`, 2026-12-25 (decisions#D147). Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Removed.
+
 ## R1016
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
@@ -213,6 +215,8 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 A list showed what another added under the name of who posted, found by a review, 2026-12-25 (decisions#D147). Updated: text.
 
 `datum get` went, 2026-12-25 (decisions#D148). Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
 
 ## R1023
 
@@ -293,6 +297,8 @@ The field of `fact show` can be left out, as the brief of the work asked, 2026-1
 ## R1030
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Updated: text.
 
 ## R1031
 

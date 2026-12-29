@@ -579,7 +579,7 @@ a service at all. `dna update` changes only a program that was installed this wa
 
 **D107. What a program and a service say to each other has a number of its own.** Agent, on 2026-12-23. The service tells its number, and a program says the oldest number it can work
 with. Outside `dna update`, a newer program replaces a service only when that service is too old for it. Before, any newer version did (R506). The other cases are told apart too: a program that is too
-old for the service, and an action that the service does not have. A person can see, start, stop and restart a service with `dna service`. Alternative: compare versions, rejected because most
+old for the service, and an action that the service does not have. A person can see, start and stop a service with `dna service`. Alternative: compare versions, rejected because most
 versions change nothing that the two say to each other. This follows the owner's correction in D105, and settles what D102 left open: the client compares the same number.
 
 **D108. GitHub Releases hold the program.** Agent, on 2026-12-23. A workflow builds and tests each file. On Linux it is linked statically, so that the age of the system does not
@@ -808,19 +808,18 @@ request that an older installed DNA does not know. The protocol numbers do not c
 that a newer DNA may have it, and how to update. Alternative: raise the protocol number for each new request, which would refuse every older DNA for
 requests that most applications never send. What would change it: the service telling which parts it knows, so the client can say for certain.
 
-**D126. The program holds its own documentation and the instructions for an agent.** Agent, on 2026-12-24, on [dna#41](https://github.com/cyberuni/dna/issues/41), while the owner was away. Every choice here is the agent's. The rules are in the
+**D126. The program holds its own documentation.** Agent, on 2026-12-24, on [dna#41](https://github.com/cyberuni/dna/issues/41), while the owner was away. Every choice here is the agent's. The rules are in the
 [teach spec](../.agents/spec/store/teach/README.md).
 Why: the website describes the newest DNA, so an agent with an older one gives a wrong answer with confidence. Text that is built into the program fits it, needs no network, and is new after an update with nothing else to do.
 The capability has a spec of its own, because reading it reaches no store.
-A topic is the path of a page on the website, so a link and a topic are the same words, and no second list of names is kept. A page and the instructions are printed as their own Markdown, because an escaped text in TOON is hard to read, and they are never cut, because half a page misleads.
+A topic is the path of a page on the website, so a link and a topic are the same words, and no second list of names is kept. A page is printed as its own Markdown, because an escaped text in TOON is hard to read, and they are never cut, because half a page misleads.
 A drawing gives way to the words the page already gives it. Drawing it in text would be a second renderer for each kind of drawing.
 The home page, the ten slides and the cynapse pages are left out. The first two show again what other pages say, and cynapse is the design of another application, written from data that the website computes.
 The build fails on a page that it cannot turn into text, so that nothing drops out unseen, and every command written in a page must be one that the program understands, so that a page cannot go stale inside it.
-The instructions are not a page of the website, because they are written for an agent with the program, and the pages already say the same for people. They have a limit of 8,000 characters, about 2,000 tokens, so that they are read whole each time.
-What the instructions and the guide over MCP both say is written once, so that they cannot disagree. Nothing tests this, so it is no criterion. The rest differs: one speaks of commands, the other of tools.
-The pages and instructions are no datums. They are part of the program, as help is, and are not kept in any store.
+The pages are no datums. They are part of the program, as help is, and are not kept in any store.
 Alternatives: keep several versions of the website, which costs upkeep, needs a network, and helps only an agent that knows its version; have the program write skills into the folders of agent tools, which must then know them all and changes files of other tools; or check versions when an agent asks, which finds a difference and does not remove it.
-What would change it: people who stay on older versions and read in a browser, agents that miss what a drawing showed, or instructions that no longer fit the limit.
+What would change it: people who stay on older versions and read in a browser, agents that miss what a drawing showed.
+The instructions for an agent, which `dna skill` printed, went with D295.
 
 **D127. A question can pick datums by the words they say.** Agent, on 2026-12-24, on [dna#46](https://github.com/cyberuni/dna/issues/46), while the owner was away and had said to decide without waiting. The owner can turn it down in the review of the pull request. It changes one sentence of
 `spec.md`, under "Asking": "by what they are connected to" becomes "by what they are connected to or by the words they say". The rules are in the [ask spec](../.agents/spec/store/ask/README.md) (UC45, R935 to R942) and the [reach spec](../.agents/spec/store/reach/README.md) (R943 and R944).
@@ -1503,10 +1502,9 @@ Not done: `datum show --history` does not add former lists to `member_of`.
 Alternatives: former members between the others with a mark, by which a program that counts rows counts wrong.
 What would change it: people who ask for the list as it was on a day, together with its history.
 
-**D267. `thread` goes, and `inbox` stays for now.** The owner approved on 2026-12-25 that both leave the commands ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8061800896)). The notes for this step name only `thread` ([dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8140936822)). That it goes now, and `inbox` with the other new names, is the agent's, assumed.
-`thread read` did what `set show` does. `thread post` is `datum add` and `set add`, and `thread list` is a request. What was recorded, the requests, the tools for agents, and the dashboard stay. So Q202, on what `thread post` takes, falls away.
-Against it speaks that no command says any more that a message answers another. That takes a request through `do`, until something replaces it.
-Alternative: to leave `thread` until `inbox` goes, which keeps an old group in 0.2.0 for longer and changes the pages once in place of twice.
+**D267. `thread` goes.** The owner approved on 2026-12-25 that it leaves the commands ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8061800896)). That it goes before the other new names is the agent's, assumed. `inbox` went later, with D291.
+`thread read` did what `list show` does. `thread post` is `datum add` and `list change --add`, and `thread list` is a request. What was recorded, the requests, the tools for agents, and the GUI stay. So Q202, on what `thread post` takes, falls away.
+Against it speaks that no command says any more that a message answers another. That takes a request, until something replaces it.
 What would change it: the playbooks, if they get worse without it.
 
 **D268. Nothing new is recorded with `may_erase`, and an inclusion can have an end.** Agent, on 2026-12-28, assumed.
@@ -1546,6 +1544,56 @@ What would change it: a store in which the look takes long enough to be felt.
 
 Alternative: old names that still work beside the new ones, by which each help page and each playbook could show either.
 What would change it: a GUI that restores or erases, for `--code`, and a service that hangs and that `stop` does not end, for `restart`.
+
+**D291. One rule and one table say what takes the place of what is gone.** Agent, on 2026-12-28, assumed. That these commands go is the owner's ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221)).
+Six statements each had the same rule for another group: it is not understood, records nothing, and offers the command of today. commands#R1369 says it once, and the table beside it has a row for each old form. A command that goes later is a new row.
+`inbox` offers `datum search dna:awaits=@<person>`, and says what that does not do: it also finds what was answered already, because an answer does not remove the fact that somebody is awaited. `fact remove <message> dna:awaits` ends a wait, and the search then finds it no more, as was tried on 2026-12-28. The inbox of the GUI, and the request `connecting`, still leave out what was answered.
+Alternative: a search that takes `dna:awaits` for more than a fact, and leaves out what was answered. It would be a special rule for one field. Messages between agents are the job of cynapse and not of DNA.
+What would change it: agents that work with `dna` alone, and answer messages twice because of this.
+
+**D292. A list is a thing that is said to be one, and its order is written down only where somebody placed something.** The commands and the order are the owner's, on 2026-12-25 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8065208945)): "Is it an ordered list, or ordering should be a "view" (not `dna view`)". The rest is the agent's, on 2026-12-28, assumed.
+
+- An empty list was open. It is marked by a typing with the word `dna:set`, which DNA has already, so the form of the store stays and an older DNA can read it. A word of its own, `dna:list`, would raise the form, and [dna#193](https://github.com/cyberuni/dna/issues/193) keeps that word for the type of a value.
+- Whatever has something on it is a list too, so the lists of 0.1.0 are there without a change.
+- `list change --add` makes an item of a name that nobody has, as was settled. `view change --include` refuses such a name (D269). The two differ because most of what goes on a list is new, and most of what a view includes is there already. The answer marks what is new.
+- "The refusal tells when it is done": DNA has no word for done, so the refusal shows the facts of the item.
+- The order that was seen is written down only as far as it is needed: the items before the place that is named, and those next to it, get a number. `--first` and `--last` need none for the others. What the view does not show gets none, because a number would bring it into the view. So it can move in a view that shows it.
+- One command gives at most 1,000 items a number. In a longer list `--first` and `--last` still work.
+- Two who place at once are taken one after the other by the service.
+- An item is looked for on the list first, so `--remove Eggs` works although another Eggs is somewhere else.
+- `list add groceries` is refused when a list of that name is there, although `datum add` takes a name twice. Two lists of one name would make each later command ambiguous.
+- Taking off is a removal, so `datum remove` of it puts the item back where it was.
+- A new request for each: `lists` and `change-list`. A program would otherwise read the order and write it in two steps.
+
+Alternatives: numbers for all items at the first placing, which writes the whole of a long list; an item that says after which other one it comes, for which a page of a long list would have to follow a chain; or the order as a fact of the list, which two people would overwrite for each other.
+What would change it: lists in which people place by hand all the time and in the middle, or views that share a list and see its order differ.
+
+**D293. `log` shows steps, each in columns.** Owner, on 2026-12-25 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8075226797)): "need to make sure the data are separated by structure. follow axi". The columns, `--only`, `--since`, `--follow`, and what is left out in a view are settled there. The rest is the agent's, on 2026-12-28, assumed.
+
+- `change recent` showed a change as `Eggs / 2`, which tells nobody that Eggs was put on a list. A step says it in a word from a short list, with what, where, and what was there before.
+- What one command did is one row for each step, with one `point`, and `log <point>` shows just that. A row for the whole command would need a sentence, or many values in one column.
+- The words are found by DNA, in a request `log`, because the GUI and programs need the same ones.
+- `log` needs a view or `--all`, as every other command that asks. `change recent` needed none.
+- `log --follow` writes a line of JSON for each step. TOON says first how many rows come, which nobody knows then. `change list --follow` gave whole changes. The request `changes` still does.
+- A log has no total, because counting would read all of it.
+
+Alternative: to keep the changes as they are recorded, and to let whoever reads work out what they mean.
+What would change it: a word that people read in another way, or a program that has to have whole changes from the command line.
+
+**D294. `--limit`, `--cursor`, `--reverse`, and `--no-truncate` take the place of `--most`, `--part`, and `--full`.** Owner, on 2026-12-25 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8065351401)): "yes, drop `--full` and add `--no-truncate`". How it is laid out is the agent's, on 2026-12-28, assumed.
+
+- A command that gives one list takes all three. One that shows one thing with several tables takes only `--limit`, because a cursor would have to say of which table.
+- `datum search` takes only `--limit` too, to 1,000. It gives those found by name first and then the newest (D150), and one more word helps more than a second page. This is less than was agreed, which was every command that lists.
+- `--limit all` still ends where DNA itself ends, and says so.
+- An item of `list show` always has its name. `--field due` left the name out, so the rows were numbers with dates.
+
+Alternative: a cursor for each table and for the search.
+What would change it: agents that page through what a search finds.
+
+**D295. The help says how to use DNA well, and `skill` goes.** Owner, on 2026-12-25 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8076468524)): an agent "would not likely" run it, and "It will just use the help or query the surface area". How the help is laid out is the agent's, on 2026-12-28, assumed.
+Each thing that only `skill` said is now in the help of the command that it is about, so whoever reads the help of `fact change` learns when it is `fact correct`. What an agent needs before any command is in `dna --help`. The help of one command is at most 4,000 characters, about 1,000 tokens, because an agent reads several. The guide that the tools for agents give stays.
+Alternative: a page in `docs` with the old text, which an agent would have to know of, as with `skill`.
+What would change it: a plugin for agents, of which `dna --help` then says how to install it.
 
 ## Known tensions
 

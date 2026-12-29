@@ -134,7 +134,7 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
 - **K51** (assumed) Topic: the name of a page of the website (K50) on the command line. It is the path of the page on the website, without the address of the site and without slashes at its ends, such as `using/command-line`.
   <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
-- **K52** (assumed) Instructions: the text that tells an agent when to use DNA and how, which `dna skill` prints.
+- **K52** (assumed) Help: what the command line prints when it is asked how to use `dna`, a group, or a command, with `--help`.
   <!-- ail sdd.from: docs-issue; sdd.decided-by: decisions#D126 -->
 - **K55** (assumed) Word: what a question reads a text by. A text is first put in one form: decomposed by Unicode compatibility (NFKD), without the marks U+0300 to U+036F, each letter as the small form of its capital form wherever it stands (σ and ς are one, ß is ss), then composed (NFC). So `CAFÉ` is `cafe`, and か and が stay two. A word is a longest run of letters and numbers (Unicode L and N) with the marks (M) that follow them. Anything else ends it, such as `_`, an apostrophe, or an emoji: `cyberuni/dna#12` has three, and an emoji alone has none. A word also ends where characters of the scripts Han, Hiragana, Katakana (with ー), Thai, Lao, Khmer, and Myanmar meet others: `東京DNA会議` has three. What is asked for is split the same way. A text holds a word asked for when one of its words begins with it (`starters` holds `start`, `sourdough` does not hold `dough`) or, in those scripts, has it anywhere: 東京で会議室 holds 会議, and 会議、室 does not hold 会議室. The words may stand in any order.
   <!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D127 -->
@@ -174,6 +174,8 @@ into DNA owes its actor. Each capability has a spec of its own, listed under Use
   <!-- ail sdd.decided-by: decisions#{D227, D228, D251} -->
 - **K75** (assumed) Name of a field: what follows `field:` in an alias that begins so, in whatever letter case. DNA finds a field by it (commands#R880). It fits when it is one letter from A to Z, in upper or lower case, and after it any number of such letters, digits from 0 to 9, `_`, and `-`, such as `due_date`. An identity, by which a field can be typed too, is no name.
   <!-- ail sdd.decided-by: decisions#D250 -->
+- **K86** (assumed) List: a thing of which a datum says that it is one, or that has something on it. What says so connects the thing as `typed` and the word `dna:set` as `type`, and is counted and neither corrected nor removed. Something is on it while a membership (ask#R243) names it as the set. So a list on which nothing was put yet is a list, and so is each thing with members that an older DNA recorded. A set is the same thing: a command calls it a list.
+- **K87** (assumed) Step: one thing that somebody did to a store, such as to say one fact, to put one thing on a list, or to remove one datum. One change of the change feed (K7) holds one step or several, in the order of its datums, and all have the point (K14) of that change.
 
 ## Goals
 

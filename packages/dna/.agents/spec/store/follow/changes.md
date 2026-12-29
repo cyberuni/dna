@@ -177,3 +177,35 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Upda
 Agent's choice, 2026-12-24, from the independent spec judge's findings. R314 covered only a question with no point, and no criterion gave the default. It says what the program did already.
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. The default held only with a point, and the command line was left out. Updated: text.
+
+## UC55
+
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
+
+## UC55.1
+
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
+
+## UC55.2
+
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
+
+## R1375
+
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
+
+## R1376
+
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
+
+## R1377
+
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
+
+## R1378
+
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
+
+## R1379
+
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.

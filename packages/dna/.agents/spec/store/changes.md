@@ -1100,6 +1100,8 @@ Agent's choice, 2026-12-24 (decisions#D126).
 
 Agent's choice, 2026-12-24 (decisions#D126).
 
+The commands of 0.2.0, 2026-12-28 (decisions#D295): The help takes the place of the instructions. Updated: text.
+
 ## A11.3
 
 Agent's wording of the need in the issue (decisions#D126).
@@ -2043,3 +2045,11 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Upda
 ## Q29
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+## K86
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+## K87
+
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.

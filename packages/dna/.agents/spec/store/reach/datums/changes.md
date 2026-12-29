@@ -50,6 +50,8 @@ Review of the switch, 2026-12-27 (decisions#D176): F3: R885 says it. Updated: te
 
 Round 1 of the judge on the switch, 2026-12-28: J204: an alias is looked for in the view in use, as in R985 and R1004. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
 ## R984
 
 The owner approved `alias add` as the command, 2026-12-25 (decisions#D145). Added.
@@ -98,6 +100,8 @@ Added (decisions#D145).
 
 Added (decisions#D145). Field aliases are counted and not listed, which the owner agreed, and the list goes in parts (decisions#D145).
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## R998
 
 Added (decisions#D145). Says what `--by` then means (decisions#D145).
@@ -111,6 +115,8 @@ Added (decisions#D145).
 Letter case (decisions#D146). Updated: text.
 
 `--name` of `datum add` went, 2026-12-25 (decisions#D148). Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
 
 ## R1000
 
@@ -126,11 +132,15 @@ Independent review, 2026-12-25 (decisions#D146). Two aliases of one command lead
 
 `--name` of `datum add` went, 2026-12-25 (decisions#D148). Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
 ## R1006
 
 The owner approved that `datum find` goes, 2026-12-25 (decisions#D146). Added.
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Removed.
 
 ## R1045
 
@@ -178,6 +188,8 @@ The commands on views, 2026-12-28 (decisions#D261): Two lines more. Updated: tex
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
 ## R1047
 
 The brief of the work asked that a long list stops at 30 with the total, 2026-12-25 (decisions#D148). The limits of the count and of JSON are the agent's choice. Added.
@@ -193,6 +205,8 @@ Revised again on 2026-12-25 after a third cold judge (decisions#D148). Updated: 
 Revised on 2026-12-25 after a last cold judge and the test over random stores (decisions#D148). Updated: text.
 
 `datum show` and `fact show` read every fact of a thing to show 30, 2026-12-26 ([dna#113](https://github.com/cyberuni/dna/issues/113), decisions#D153). Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
 ## R1048
 
@@ -226,6 +240,8 @@ the second round of the judge found it, after the review of dna#147 Updated thro
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## R1050
 
 The owner approved that the old forms go, and that each is refused with the new one, 2026-12-25 (decisions#D148). Added.
@@ -235,6 +251,8 @@ Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Removed.
 
 ## R1051
 
@@ -272,6 +290,8 @@ The names of fields, 2026-12-28 (decisions#D254): `due=..2026` is a text today a
 
 The names of fields, 2026-12-28 (decisions#D254): A value that is always a text is never a range, so it is not refused, and a value such as `../src` can still be found in its field. Decided by the coordinating agent. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## R1076
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -287,6 +307,8 @@ Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a s
 The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
 
 The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
 ## R1077
 
@@ -306,6 +328,8 @@ The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. 
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## R1078
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -314,9 +338,13 @@ Revised on 2026-12-26 after an independent review of the work (decisions#D150). 
 
 Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## R1079
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
 ## R1080
 
@@ -360,6 +388,8 @@ The judge's fourth round, 2026-12-27: the statement did not say where an erased 
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## R1082
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -371,6 +401,8 @@ Revised on 2026-12-26 after an independent review of the work (decisions#D150). 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
 The review of step 6, 2026-12-28 (decisions#D267): F54: `answer zork` offered the help of a group that is gone, as `thread zork` did. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Removed.
 
 ## R1084
 
@@ -433,3 +465,5 @@ Cold judge, 2026-12-27, second round (G3): `set add --name` was not named. Updat
 Cold judge, 2026-12-27, a new judge, first round (F4). Updated through the command: text.
 
 Review of the switch, 2026-12-27 (decisions#D176): F3: `datum add` needs a view now. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.

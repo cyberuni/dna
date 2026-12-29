@@ -88,6 +88,18 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC9.4** (assumed) The continuation belongs to another question, or this store never gave it: refused (E234).
     <!-- ail -->
 
+### **UC54** (assumed) — See which lists there are (A6.1, A8.1)
+<!-- ail sdd.serves: store#{A6.1, A8.1}; sdd.decided-by: decisions#D292 -->
+
+- **Trigger:** an actor wants the lists that somebody made, without knowing what they are called.
+- **Entry node:** `J` for the lists, and `Q` for the question.
+- **Entry points:** the local service (primary); the command line.
+- **Inputs:** the view in use; whose lists, or everyone's; and, for a part, how many, and from which end or continuation (K32).
+- **Success:** the lists, the one recorded last first, each with how many things are on it.
+- **Extensions:**
+  - **UC54.1** (assumed) There is none: the answer says so (E933).
+    <!-- ail -->
+
 ### **UC10** (induced) — Reach a datum by another name (A3.1)
 <!-- ail sdd.from: dna-spec; sdd.serves: store#A3.1 -->
 
@@ -259,6 +271,9 @@ flowchart TD
   M -->|E219: any other| m2[It gives no member]
   M -->|E220: there is none| m3[The set has no member]
   M -->|E232: a part of the members is asked for| m4[That part, and whether there is more]
+  J([A question for the lists])
+  J -->|E932: lists are there, and are seen in the view| j1[Each, with how much is on it, in parts]
+  J -->|E933: none is| j2[Told that there is none]
   H([An alias])
   H -->|E221: attached to one datum| h1[That datum]
   H -->|E222: attached to no datum| h2[Told that nothing has it]
@@ -470,6 +485,11 @@ flowchart TD
   <!-- ail sdd.from: UC9; sdd.decided-by: decisions#D221 -->
 - **R285** (assumed) A question for a part that does not say how many it asks for is answered as one that asks for 100, and one that names neither an end nor a continuation starts from the first (R269, R270) (E232, E233).
   <!-- ail sdd.from: UC9, UC11; sdd.decided-by: decisions#D68 -->
+
+### UC54
+
+- **R1360** (assumed) The request `lists` gives each list (store#K86) that is seen in the view, is not removed, and is not corrected, the one recorded last first (K25), and of those that are merged one, as R1039 says for the newest things. Without a view it looks at the whole store. Each comes with its name, who recorded it and when, and `items`, how many things a question for its members in no scope would give (R243, R248), counted to 1,000. When there are more, the answer says that it did not count them all. The lists are given in parts, 100 when no number is asked for. R270 to R274 hold for these parts, in this order and with lists in place of matches (E932, E933, E234).
+  <!-- ail sdd.from: UC54; sdd.decided-by: decisions#D292 -->
 
 ### UC10
 

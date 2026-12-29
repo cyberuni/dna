@@ -12,6 +12,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 The switch, 2026-12-27 (decisions#D221): Everybody counts. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D291): `inbox` goes, and a search takes its place. Removed.
+
 ## R894
 
 Agent's choice, 2026-12-24 (decisions#D123). Reading a thread was a command about sets.
@@ -25,6 +27,8 @@ The review of step 6, 2026-12-28 (decisions#D267): F44: the offer for `x=1` reco
 The review of step 6, round 2, 2026-12-28 (decisions#D271): F58: a text of several, somebody who is not there after `--by`, `--awaits`, `--only`, or `--after`, and a view that is not there or was removed were still part of what was offered. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Removed.
 
 ## R899
 
@@ -44,6 +48,8 @@ The commands on views, 2026-12-28 (decisions#D266): `thread read` goes, and the 
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
 ## R900
 
 Agent's choice, 2026-12-24 (decisions#D123). What is left on a list is asked for often, and the condition had to be written as JSON.
@@ -51,6 +57,8 @@ Agent's choice, 2026-12-24 (decisions#D123). What is left on a list is asked for
 The commands on views, 2026-12-28 (decisions#D266): A value can be named, and one option takes the place of two. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Updated: text.
 
 ## R901
 
@@ -64,6 +72,8 @@ Agent's choice, 2026-12-24 (decisions#D123). A fresh spec judge showed that a me
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## R902
 
 Agent's choice, 2026-12-24 (decisions#D123). Putting something on a list needed hand-written JSON.
@@ -71,6 +81,8 @@ Agent's choice, 2026-12-24 (decisions#D123). Putting something on a list needed 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
 
 ## R903
 
@@ -85,6 +97,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text.
 
 Review of the switch, 2026-12-27 (decisions#D230): F10: a task that is on the list by another view. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
 
 ## R904
 
@@ -102,6 +116,8 @@ The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisio
 
 The switch, 2026-12-27 (decisions#D221): A withdrawal brings nothing into a view (store#K64). So a task that was in a mission only by its place on a list would leave the mission when somebody moved it from `main`. A replacement of an entry is an entry of that view too. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
 ## R905
 
 Agent's choice, 2026-12-24 (decisions#D123). A move of what was moved meanwhile would leave the datum in two lists.
@@ -116,6 +132,8 @@ The switch, 2026-12-27 (decisions#D222): Who acts decides nothing. Updated: text
 
 Review of the switch, 2026-12-27 (decisions#D230): F10: as R903. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
 ## R1313
 
 The commands on views, 2026-12-28 (decisions#D266): [dna#207](https://github.com/cyberuni/dna/issues/207): what Ada took off a list was found nowhere. Added.
@@ -128,6 +146,8 @@ The review of step 6, round 2, 2026-12-28 (decisions#D271): F62: what was remove
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## Q202
 
 The commands on views, 2026-12-28 (decisions#D267): `thread post` goes. Removed.
@@ -135,3 +155,35 @@ The commands on views, 2026-12-28 (decisions#D267): `thread post` goes. Removed.
 ## Q203
 
 The commands on views, 2026-12-28 (decisions#D266): Answered by R900 and commands#R574. Removed.
+
+## R1361
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+## R1362
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+## R1363
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+## R1364
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+## R1365
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+## R1366
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+## R1367
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+## R1368
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.

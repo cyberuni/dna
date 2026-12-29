@@ -92,6 +92,8 @@ Updated through the command: text.
 
 Updated through the command: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
+
 ## R574
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Nothing is released, so no old name is kept.
@@ -132,6 +134,8 @@ The commands on views, 2026-12-28 (decisions#D267): `thread` goes. How the point
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -143,6 +147,8 @@ Revised on 2026-12-24 after the cold judge's first round. Updated through the co
 The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8111888021), 2026-12-26 (decisions#D160). Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
 
 ## R576
 
@@ -176,6 +182,8 @@ The commands on views, 2026-12-28 (decisions#D263): The new notes and parts are 
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
+
 ## R577
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -183,6 +191,8 @@ Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
 Agent's choice, 2026-12-24 (decisions#D126). A page is a text of its own, which TOON would escape. Updated through the command: text; added sdd.decided-by decisions#D126.
 
 The commands on views, 2026-12-28 (decisions#D261): The views are a tree in text. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
 
 ## R578
 
@@ -228,6 +238,8 @@ The commands on views, 2026-12-28 (decisions#D261): What an item of the views sh
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): `--full` goes, and an item of a list always has its name. Updated: text.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -249,6 +261,8 @@ Revised on 2026-12-24 after the cold judge's first round. Updated through the co
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
 ## R581
 
@@ -278,9 +292,13 @@ The commands on views, 2026-12-28 (decisions#D261): Threads have no list, and ro
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
 ## R583
 
@@ -352,6 +370,8 @@ Cold judge, 2026-12-26, second round on dna#100 (decisions#D162, decisions#D163)
 
 The commands on views, 2026-12-28 (decisions#D267): `thread` goes. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
+
 ## R585
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -406,6 +426,8 @@ The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](ht
 
 The commands on views, 2026-12-28 (decisions#D261): Who works in one view sees that there are others. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Updated: text.
+
 ## R880
 
 Agent's choice, 2026-12-24 (decisions#D123). Commands took identities only, so common jobs needed one command to find a number and another to use it.
@@ -453,6 +475,8 @@ Second review of the switch, 2026-12-28 (decisions#D230): F14: as R1285. Updated
 The switch, 2026-12-28 (decisions#D232): The offer took the view that was set up first when several have what the text leads to. Updated: text.
 
 The commands on views, 2026-12-28 (decisions#D264): The words are those of R881. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
 
 ## R881
 
@@ -508,6 +532,8 @@ Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): Nobody could as
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
+
 ## R883
 
 Agent's choice, 2026-12-24 (decisions#D123). A handle and a voice are read in an instance, so each command that reads one must be able to name it.
@@ -556,6 +582,8 @@ The commands on views, round 1 of the judge, 2026-12-28 (decisions#D263): J233: 
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
+
 ## R884
 
 Agent's choice, 2026-12-24 (decisions#D123). An agent sets who it is once, as it already does for `mcp`.
@@ -567,6 +595,8 @@ Agent's choice, 2026-12-24 (decisions#D123). `mcp` takes `--by` and needs none. 
 The judge of the joined text with dna#129, 2026-12-27 (J38): the question for the views, which a command that does not say who acts can send, was not told of here. The words are the agent's. Updated through the command: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Updated: text.
 
 ## R898
 
@@ -616,6 +646,8 @@ The rethink after round 2 of the judge on the names of fields, 2026-12-28: J227:
 
 Round 5 of the judge on the names of fields, 2026-12-28 (decisions#D253): J235: a command that is given `voice` as a field was to tell the name of today, also where R1281 is quiet. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Updated: text.
+
 ## R988
 
 So that two of one name can be told apart without another option (decisions#D145). Added. Offers `alias add` (decisions#D145).
@@ -627,6 +659,8 @@ An independent review, 2026-12-27: with no view in use, the commands that were o
 ## R990
 
 The names that `handle` had are refused as those of the rename before are (decisions#D144, D145). Added.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Removed.
 
 ## R1002
 
@@ -786,6 +820,28 @@ The review of the offers that are tried, 2026-12-28 (decisions#D271): F91: when 
 
 The judge on the offers that are tried, 2026-12-28 (decisions#D271): J266: it could be read as a promise to tell every fault. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D291): Which rule says that a name is gone. Updated: text.
+
 ## Q201
 
 The commands on views, 2026-12-28 (decisions#D263): Answered by R883 and R1184. Removed.
+
+## R1370
+
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
+
+## R1371
+
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
+
+## R1372
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Added.
+
+## R1373
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form without a setting. Added.
+
+## R1369
+
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule for all that is gone, in place of one for each. Added.

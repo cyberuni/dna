@@ -278,9 +278,9 @@ fn the_reasons_name_what_changed() {
 fn members_corrections_and_erasure_are_told_apart() {
     let ada = Ada::new();
     let team = ada.add(&["Team"]);
-    ada.done(&["set", "add", "Team", "--name", "Ann"]);
+    ada.done(&["list", "change", "Team", "--add", "Ann"]);
     ada.done(&["datum", "add", "About the team", "size=1", "--derived-from", "Team"]);
-    ada.done(&["set", "add", "Team", "--name", "Bob"]);
+    ada.done(&["list", "change", "Team", "--add", "Bob"]);
     assert_eq!(stale(&ada, "About the team", "size"), "Bob is new in Team", "R1081");
 
     let note = ada.content("a note");

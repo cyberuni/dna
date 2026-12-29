@@ -546,9 +546,9 @@ fn an_offered_command_quotes_what_was_typed() {
     let mark = ada.place.folder.path().join("ran");
     let alias = format!("a b'$(touch {})", mark.display());
     let set = ada.add(&["--alias", &alias]);
-    let out = ada.run(&["set", "add", &alias, "--name", "one"]);
+    let out = ada.run(&["list", "change", &alias, "--add", "one"]);
     ada.follow_all(&out);
-    ada.follow_all(&ada.run(&["set", "show", &alias]));
+    ada.follow_all(&ada.run(&["list", "show", &alias]));
     ada.follow_all(&ada.run(&["datum", "show", &alias]));
     ada.follow_all(&ada.run(&["fact", "add", &alias, "a $(field)=1"]));
     ada.follow_all(&ada.run(&["fact", "add", &alias, "a $(field)=2"]));
@@ -556,8 +556,11 @@ fn an_offered_command_quotes_what_was_typed() {
     assert!(!mark.exists(), "R583");
     assert!(!set.is_empty());
     // The next command names the datum as it was typed.
-    let help = ada.run(&["set", "show", &alias]).help();
-    assert!(help.iter().any(|one| one.contains("set add 'a b")), "R583: {help:?}");
+    let help = ada.run(&["list", "show", &alias]).help();
+    assert!(
+        help.iter().any(|one| one.contains("list change 'a b")),
+        "R583: {help:?}"
+    );
     // This one offers to take the alias away, so it is followed last.
     ada.follow_all(&ada.run(&["datum", "add", "again", "--alias", &alias]));
 }

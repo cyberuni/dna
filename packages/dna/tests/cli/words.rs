@@ -159,7 +159,7 @@ fn the_time_of_a_recording_is_called_recorded_at() {
     let ada = Ada::new();
     let ann = ada.add(&["Ann", "--alias", "ann", "job=nurse", "dna:text=hello"]);
     let set = ada.add(&["Things"]);
-    ada.done(&["set", "add", "Things", &ann]);
+    ada.done(&["list", "change", "Things", "--add", &ann]);
     let thread = ada.json(&["datum", "add", "Talk", "type=thread"])["datum"].clone();
     let thread = thread.as_str().unwrap();
     ada.post(thread, "May I?", json!({ "awaits": [ada.me] }));
@@ -179,10 +179,10 @@ fn the_time_of_a_recording_is_called_recorded_at() {
         &["alias"],
         &["alias", "show", "ann"],
         &["alias", "list"],
-        &["set"],
-        &["set", "show", "Things"],
-        &["set", "show", "Things", "--depth", "2"],
-        &["set", "show", thread, "--history"],
+        &["list"],
+        &["list", "show", "Things"],
+        &["list", "show", "Things", "--depth", "2"],
+        &["list", "show", thread, "--history"],
         &["change", "recent"],
         &["change", "list"],
         &["fact", "add", "ann", "note=x"],
@@ -236,6 +236,6 @@ fn the_time_of_a_recording_is_called_recorded_at() {
     );
     // A field of a user keeps its name.
     ada.done(&["fact", "add", "ann", "at=noon"]);
-    let shown = ada.done(&["set", "show", &set, "--field", "at"]);
-    assert!(shown.contains(",at}:") && shown.contains("noon"), "R1178: {shown}");
+    let shown = ada.done(&["list", "show", &set, "--field", "at"]);
+    assert!(shown.contains(",at,by}:") && shown.contains("noon"), "R1178: {shown}");
 }

@@ -40,7 +40,7 @@ fn what_does_not_exist_is_told_in_the_same_words() {
         (&["alias", "remove", "nope"], "nope"),
         (&["change", "list", "--after", "nope"], "nope"),
         (&["change", "recent", "--before", "nope"], "nope"),
-        (&["set", "show", "nope"], "nope"),
+        (&["list", "show", "nope"], "nope"),
         (&["datum", "show", &far], &far),
         (&["view", "show", &far], &far),
     ] {
@@ -121,7 +121,7 @@ fn a_removed_view_of_the_environment_is_refused_or_told() {
 #[test]
 fn a_new_store_offers_init_whatever_the_environment_names() {
     let place = Place::new();
-    for typed in [&["datum"][..], &["fact"], &["alias"], &["set"]] {
+    for typed in [&["datum"][..], &["fact"], &["alias"], &["list"]] {
         let told = place.run_in("nothing", typed);
         assert_eq!(told.status, 1, "{typed:?}: {}", told.out);
         assert_eq!(told.help().len(), 2, "{}", told.out);
@@ -145,7 +145,7 @@ fn what_was_removed_is_offered_back() {
     let side = text(&ada.json(&["view", "add", "side"])["view"]);
     let team = ada.add(&["Team"]);
     let tom = ada.add(&["Tom"]);
-    ada.done(&["set", "add", "Team", "Tom"]);
+    ada.done(&["list", "change", "Team", "--add", "Tom"]);
     ada.done(&["view", "change", "chat", "--include", &team, "--include", &tom]);
     let of_view = text(&ada.json(&["view", "remove", "side"])["removal"]);
     let of_list = text(&ada.json(&["datum", "remove", "Team"])["removal"]);
@@ -154,15 +154,15 @@ fn what_was_removed_is_offered_back() {
     let back = |of: &str| format!("datum remove {of} --by <your-identity>");
     for typed in [&["view", "show", "chat"][..], &["view", "show", "chat", "--history"]] {
         assert!(offers(typed, &back(&of_view)) && offers(typed, &format!("datum --view {side}")));
-        assert!(offers(typed, &back(&of_list)) && offers(typed, &format!("set show {team}")));
+        assert!(offers(typed, &back(&of_list)) && offers(typed, &format!("list show {team}")));
         assert!(!offers(typed, &back(&of_tom)), "it is no view and no list");
     }
     assert!(offers(&["view", "show", "side"], &format!("datum --view {side}")));
-    assert!(offers(&["datum", "show", &team], &format!("set show {team}")));
-    assert!(offers(&["set", "show", &team], &back(&of_list)));
+    assert!(offers(&["datum", "show", &team], &format!("list show {team}")));
+    assert!(offers(&["list", "show", &team], &back(&of_list)));
     assert!(offers(
         &["datum", "search", "Team", "--history"],
-        &format!("set show {team}")
+        &format!("list show {team}")
     ));
     // Nothing brings back what was erased as a whole.
     ada.done(&["datum", "erase", &side, "--yes"]);
@@ -330,8 +330,8 @@ fn each_offered_step_can_be_run() {
     ada.done(&["datum", "add", "--", "-odd = name"]);
     ada.done(&["alias", "add", "Tom", "tommy"]);
     ada.done(&["datum", "add", "Team"]);
-    ada.done(&["set", "add", "Team", "Tom"]);
-    ada.done(&["set", "add", "Team", "--name", "Eve"]);
+    ada.done(&["list", "change", "Team", "--add", "Tom"]);
+    ada.done(&["list", "change", "Team", "--add", "Eve"]);
     ada.done(&["fact", "change", "Tom", "job=doctor"]);
     ada.done(&["datum", "add", "Old", "--view", "side"]);
     ada.done(&["view", "change", "side", "--include", "Tom", "--include", "Team"]);
@@ -343,7 +343,7 @@ fn each_offered_step_can_be_run() {
         &["view"],
         &["datum"],
         &["fact"],
-        &["set"],
+        &["list"],
         &["alias"],
         &["change"],
         &["store"],
@@ -440,13 +440,13 @@ fn each_offered_step_can_be_run() {
         &["alias", "list"],
         &["alias", "show", "tommy"],
         &["alias", "remove", "tommy", "--by", "Ada"],
-        &["set", "show", "Team"],
-        &["set", "show", "Team", "--depth", "2"],
-        &["set", "add", "Team", "Old", "--by", "Ada"],
-        &["set", "show", "Team", "--history"],
-        &["set", "show", "Team", "--without", "job=nurse", "--without", "size"],
-        &["set", "show", "Team", "--without-field", "size"],
-        &["set", "show", "Team", "--without", "nope"],
+        &["list", "show", "Team"],
+        &["list", "show", "Team", "--depth", "2"],
+        &["list", "change", "Team", "--add", "Old", "--by", "Ada"],
+        &["list", "show", "Team", "--history"],
+        &["list", "show", "Team", "--without", "job=nurse", "--without", "size"],
+        &["list", "show", "Team", "--without-field", "size"],
+        &["list", "show", "Team", "--without", "nope"],
         &["thread"],
         &["thread", "list", "--most", "3"],
         &["thread", "read", "Team", "--most", "3"],
@@ -617,7 +617,7 @@ fn a_change_offers_back_only_what_it_is_about() {
     assert_eq!(offers(&told), ["dna view show chat"]);
     // It names the view that it knows.
     let team = ada.add(&["Team"]);
-    ada.done(&["set", "add", "Team", "Kim"]);
+    ada.done(&["list", "change", "Team", "--add", "Kim"]);
     ada.done(&["view", "change", "chat", "--include", &team]);
     ada.done(&["datum", "remove", "Team"]);
     let told = ada
@@ -629,7 +629,7 @@ fn a_change_offers_back_only_what_it_is_about() {
         told.out
     );
     assert!(
-        offers(&told).contains(&format!("dna set show {team} --view chat")),
+        offers(&told).contains(&format!("dna list show {team} --view chat")),
         "{}",
         told.out
     );
@@ -785,11 +785,11 @@ fn an_offer_that_would_be_refused_is_not_made() {
     assert!(said.contains(&format!(". Besides, {view} is the view")), "{said}");
     let said = message(&change(&["--include", "dup", "--include", "dna:name"]));
     assert!(said.contains(". Besides, dna:name is a word of DNA"), "{said}");
-    ada.done(&["set", "add", "tom", "--name", "tea"]);
+    ada.done(&["list", "change", "tom", "--add", "tea"]);
     ada.done(&["fact", "add", "tea", "state=done"]);
     for typed in [
-        &["set", "show", "tom", "--without", "nam=x", "--without", "name"][..],
-        &["set", "move", "tea", "--from", "tom", "--to", "nowhere", "--view", "m"],
+        &["list", "show", "tom", "--without", "nam=x", "--without", "name"][..],
+        &["list", "move", "tea", "--from", "tom", "--to", "nowhere", "--view", "m"],
         &["datum", "erase", "tea", "--field", "job", "--view", "m"],
     ] {
         let told = ada.run(typed);

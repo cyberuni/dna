@@ -10,20 +10,20 @@ fn todo() -> (Ada, [String; 3]) {
     ada.add(&["Todo", "--alias", "todo"]);
     ada.add(&["Later", "--alias", "later"]);
     let made = ["Milk", "Bread", "Eggs"].map(|name| {
-        ada.done(&["set", "add", "todo", "--name", name]);
+        ada.done(&["list", "change", "todo", "--add", name]);
         ada.json(&["datum", "show", name])["datum"].as_str().unwrap().to_owned()
     });
     (ada, made)
 }
 
 fn before(ada: &Ada, more: &[&str]) -> Vec<Value> {
-    let told = ada.json(&[&["set", "show", "todo", "--history"][..], more].concat());
+    let told = ada.json(&[&["list", "show", "todo", "--history"][..], more].concat());
     told["before"].as_array().unwrap().clone()
 }
 
 /// Each member that is shown, by identity.
 fn left(ada: &Ada, more: &[&str]) -> Vec<String> {
-    let told = ada.json(&[&["set", "show", "todo"][..], more].concat());
+    let told = ada.json(&[&["list", "show", "todo"][..], more].concat());
     let all = told["sets"][0]["members"].as_array().unwrap().iter();
     all.map(|one| one["id"].as_str().unwrap().to_owned()).collect()
 }
@@ -32,12 +32,12 @@ fn left(ada: &Ada, more: &[&str]) -> Vec<String> {
 #[test]
 fn a_list_tells_what_was_on_it_before() {
     let (ada, [milk, bread, eggs]) = todo();
-    let none = ada.done(&["set", "show", "todo", "--history"]);
+    let none = ada.done(&["list", "show", "todo", "--history"]);
     assert!(none.contains("\nbefore: nothing else was on it\n"), "{none}");
-    assert!(!ada.done(&["set", "show", "todo"]).contains("before"));
-    ada.done(&["set", "move", "Eggs", "--from", "todo", "--to", "later", "--by", "Ben"]);
-    ada.done(&["set", "move", "Milk", "--from", "todo", "--to", "later"]);
-    let told = ada.done(&["set", "show", "todo", "--history"]);
+    assert!(!ada.done(&["list", "show", "todo"]).contains("before"));
+    ada.done(&["list", "move", "Eggs", "--from", "todo", "--to", "later", "--by", "Ben"]);
+    ada.done(&["list", "move", "Milk", "--from", "todo", "--to", "later"]);
+    let told = ada.done(&["list", "show", "todo", "--history"]);
     assert!(told.contains("\nbefore[2]{datum,since,by,until,ended_by}:\n"), "{told}");
     // The one that ended last is first.
     let rows = before(&ada, &[]);
@@ -54,7 +54,7 @@ fn a_list_tells_what_was_on_it_before() {
     assert_eq!(before(&ada, &["--only", "Ada"]).len(), 2);
     assert!(before(&ada, &["--only", "Ben"]).is_empty());
     // It came back, and was there before all the same.
-    ada.done(&["set", "move", "Eggs", "--from", "later", "--to", "todo"]);
+    ada.done(&["list", "move", "Eggs", "--from", "later", "--to", "todo"]);
     assert_eq!(left(&ada, &[]), [bread, eggs]);
     assert_eq!(before(&ada, &[]).len(), 2);
     for with in [
@@ -65,7 +65,7 @@ fn a_list_tells_what_was_on_it_before() {
         &["--cursor", "e.x"],
         &["--depth", "2"],
     ] {
-        ada.not_understood(&[&["set", "show", "todo", "--history"][..], with].concat());
+        ada.not_understood(&[&["list", "show", "todo", "--history"][..], with].concat());
     }
 }
 
@@ -95,7 +95,7 @@ fn what_was_removed_or_erased_was_on_the_list_before() {
     let gone = ada.done(&["datum", "remove", "Milk", "--by", "Ben"]);
     let removal = gone.lines().find_map(|line| line.strip_prefix("removal: ")).unwrap();
     ada.done(&["datum", "erase", "Bread", "--yes"]);
-    ada.done(&["set", "move", "Eggs", "--from", "todo", "--to", "later"]);
+    ada.done(&["list", "move", "Eggs", "--from", "todo", "--to", "later"]);
     // Its place on this list ended first.
     ada.done(&["datum", "remove", "Eggs", "--by", "Ben"]);
     let rows = before(&ada, &[]);
@@ -104,7 +104,7 @@ fn what_was_removed_or_erased_was_on_the_list_before() {
     let ben = ada.json(&["datum", "show", "Ben"])["datum"].clone();
     let by: Vec<&Value> = rows.iter().map(|row| &row["ended_by"]).collect();
     assert_eq!(by, [&json!(ada.me), &json!(ada.me), &ben], "{rows:?}");
-    let told = ada.done(&["set", "show", "todo", "--history"]);
+    let told = ada.done(&["list", "show", "todo", "--history"]);
     assert!(told.contains(&format!("Milk (removed) ({milk})")), "{told}");
     assert!(!told.contains("Bread") && told.contains(&bread), "{told}");
 
@@ -116,7 +116,7 @@ fn what_was_removed_or_erased_was_on_the_list_before() {
     // That the list itself is gone says nothing of what was on it.
     let list = ada.json(&["datum", "show", "todo"])["datum"].clone();
     ada.done(&["datum", "remove", "todo"]);
-    let told = ada.json(&["set", "show", list.as_str().unwrap(), "--history"]);
+    let told = ada.json(&["list", "show", list.as_str().unwrap(), "--history"]);
     assert_eq!(told["before"].as_array().unwrap().len(), 2, "{told}");
 }
 
@@ -125,7 +125,7 @@ fn what_was_removed_or_erased_was_on_the_list_before() {
 fn an_end_that_was_undone_is_none() {
     let (ada, [milk, bread, eggs]) = todo();
     let place = |of: &str| {
-        let shown = ada.json(&["set", "show", "todo"]);
+        let shown = ada.json(&["list", "show", "todo"]);
         let all = shown["sets"][0]["members"].as_array().unwrap().clone();
         all.iter().find(|one| one["id"] == *of).unwrap()["membership"].clone()
     };
@@ -152,7 +152,7 @@ fn an_end_that_was_undone_is_none() {
             "{at}"
         );
     }
-    let told = ada.done(&["set", "show", "todo", "--history"]);
+    let told = ada.done(&["list", "show", "todo", "--history"]);
     assert!(told.contains("nothing else was on it"), "{told}");
 }
 
@@ -161,8 +161,8 @@ fn an_end_that_was_undone_is_none() {
 fn what_left_a_list_and_is_not_in_the_view_is_counted() {
     let (ada, [milk, bread, _]) = todo();
     ada.done(&["view", "change", "chat", "--exclude", "Milk"]);
-    ada.done(&["set", "move", &milk, "--from", "todo", "--to", "later"]);
-    let told = ada.run(&["set", "show", "todo", "--history"]);
+    ada.done(&["list", "move", &milk, "--from", "todo", "--to", "later"]);
+    let told = ada.run(&["list", "show", "todo", "--history"]);
     assert!(
         !told.out.contains("nothing else was on it") && !told.out.contains(&milk),
         "{}",
@@ -176,16 +176,16 @@ fn what_left_a_list_and_is_not_in_the_view_is_counted() {
     let next = told.help().into_iter().find(|one| one.contains("--all")).unwrap();
     let shown = ada.follow(&next).done();
     assert!(shown.contains(&milk) && !shown.contains("before_outside"), "{shown}");
-    let told = ada.json(&["set", "show", "todo", "--history"]);
+    let told = ada.json(&["list", "show", "todo", "--history"]);
     assert_eq!((&told["before"], &told["before_outside"]), (&json!([]), &json!(1)));
 
-    ada.done(&["set", "move", "Bread", "--from", "todo", "--to", "later"]);
-    let told = ada.json(&["set", "show", "todo", "--history"]);
+    ada.done(&["list", "move", "Bread", "--from", "todo", "--to", "later"]);
+    let told = ada.json(&["list", "show", "todo", "--history"]);
     assert_eq!(
         (&told["before"][0]["datum"], &told["before_outside"]),
         (&json!(bread), &json!(1))
     );
-    let ben = ada.json(&["set", "show", "todo", "--history", "--only", "Ben"]);
+    let ben = ada.json(&["list", "show", "todo", "--history", "--only", "Ben"]);
     assert!(ben["before_outside"].is_null(), "{ben}");
 }
 
@@ -209,7 +209,7 @@ fn a_new_place_on_a_list_is_no_end() {
     ] });
     ada.done(&["request", &moved.to_string()]);
     assert!(before(&ada, &[]).is_empty());
-    ada.done(&["set", "move", "Milk", "--from", "todo", "--to", "later"]);
+    ada.done(&["list", "move", "Milk", "--from", "todo", "--to", "later"]);
     let rows = before(&ada, &[]);
     assert_eq!(rows.len(), 1, "{rows:?}");
     assert_eq!(rows[0]["since"], first["recording"]["at"], "{rows:?}");
@@ -220,10 +220,10 @@ fn a_new_place_on_a_list_is_no_end() {
 fn a_long_history_of_a_list_is_cut() {
     let (ada, _) = todo();
     for at in 0..31 {
-        ada.done(&["set", "add", "todo", "--name", &format!("t{at}")]);
-        ada.done(&["set", "move", &format!("t{at}"), "--from", "todo", "--to", "later"]);
+        ada.done(&["list", "change", "todo", "--add", &format!("t{at}")]);
+        ada.done(&["list", "move", &format!("t{at}"), "--from", "todo", "--to", "later"]);
     }
-    let told = ada.run(&["set", "show", "todo", "--history"]);
+    let told = ada.run(&["list", "show", "todo", "--history"]);
     assert!(
         told.out.contains("\nbefore[30]{") && told.out.contains("\nbefore_count: 31\n"),
         "{}",
@@ -251,7 +251,7 @@ fn members_are_left_out_by_the_value_of_a_field() {
         left(&ada, &["--without", "state=done", "--without", "state=open"]),
         std::slice::from_ref(&bread)
     );
-    let refused = ada.refused(&["set", "show", "todo", "--without", "for=@Nobody"], "not-named");
+    let refused = ada.refused(&["list", "show", "todo", "--without", "for=@Nobody"], "not-named");
     assert!(
         refused["message"]
             .as_str()
@@ -259,11 +259,11 @@ fn members_are_left_out_by_the_value_of_a_field() {
             .contains("\"Nobody\" does not exist"),
         "{refused}"
     );
-    ada.not_understood(&["set", "show", "todo", "--without", r#"{"role":"answers"}"#]);
-    let told = ada.run(&["set", "show", "todo", "--without-field", "state", "--limit", "3"]);
+    ada.not_understood(&["list", "show", "todo", "--without", r#"{"role":"answers"}"#]);
+    let told = ada.run(&["list", "show", "todo", "--without-field", "state", "--limit", "3"]);
     assert_eq!(told.status, 2);
     assert!(
-        told.help()[0].contains("set show todo --without state --limit 3"),
+        told.help()[0].contains("list show todo --without state --limit 3"),
         "{}",
         told.out
     );
@@ -283,12 +283,15 @@ fn the_group_thread_is_gone_and_leads_on() {
     for (typed, offered) in [
         (&["thread"][..], &["request '{\"do\":\"threads\""][..]),
         (&["thread", "list", "--most", "3"], &["\"most\":3"]),
-        (&["thread", "read", "todo", "--most", "2"], &["set show todo --limit 2"]),
+        (
+            &["thread", "read", "todo", "--most", "2"],
+            &["list show todo --limit 2"],
+        ),
         (
             &["thread", "post", "todo", "Shall we?", "--awaits", "Ben"],
             &[
                 "datum add <name> 'dna:text=Shall we?' dna:awaits=@Ben",
-                "set add todo <datum>",
+                "list change todo --add <datum>",
             ],
         ),
         (
@@ -313,7 +316,7 @@ fn the_group_thread_is_gone_and_leads_on() {
     assert!(waits.contains("Shall we?"), "{waits}");
     let told = ada.run(&["thread", "post", "todo", "Yes", "--answers", &asked, "--by", "Ben"]);
     ada.follow(&told.help()[0]).done();
-    assert!(ada.done(&["set", "show", "todo"]).contains("Yes"));
+    assert!(ada.done(&["list", "show", "todo"]).contains("Yes"));
 }
 
 /// lists#R894: the offer records the message letter by letter, as a text.
@@ -372,7 +375,8 @@ fn what_was_typed_for_a_thread_and_is_not_there_is_no_part_of_an_offer() {
             let somebody = ada.add(&["Somebody"]);
             let next = next
                 // Only one that was on the list can stand there.
-                .replace(" --after <datum>", "")
+                .replace(" --after <item>", "")
+                .replace("<list>", "todo")
                 .replace("\"<datum>\"", &json!(somebody).to_string())
                 .replace("<datum>", &somebody)
                 .replace("<view>", "chat")
@@ -409,11 +413,11 @@ fn a_value_that_is_left_out_is_compared_as_in_a_search() {
 #[test]
 fn a_field_that_is_not_there_is_told_before_its_value() {
     let (ada, _) = todo();
-    let refused = ada.refused(&["set", "show", "todo", "--without", "who=@Nobody"], "not-named");
+    let refused = ada.refused(&["list", "show", "todo", "--without", "who=@Nobody"], "not-named");
     assert!(refused["message"].as_str().unwrap().contains("\"who\""), "{refused}");
-    ada.follow_all(&ada.run(&["set", "show", "todo", "--without", "who=@Nobody"]));
+    ada.follow_all(&ada.run(&["list", "show", "todo", "--without", "who=@Nobody"]));
     for (typed, offer) in [("name=Milk", "--without dna:name=Milk"), ("name", "--without dna:name")] {
-        let told = ada.run(&["set", "show", "todo", "--without", typed]);
+        let told = ada.run(&["list", "show", "todo", "--without", typed]);
         assert!(told.help()[0].contains(offer), "{}", told.out);
         ada.follow_all(&told);
     }

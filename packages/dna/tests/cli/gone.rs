@@ -63,7 +63,7 @@ fn each_command_that_is_gone_offers_what_takes_its_place() {
 fn an_offer_keeps_every_option_that_has_a_place() {
     let ada = Ada::new();
     ada.done(&["datum", "add", "Ben"]);
-    ada.done(&["datum", "add", "todo"]);
+    ada.done(&["list", "add", "todo"]);
     ada.done(&["view", "add", "other"]);
     let odd = ada.json(&["datum", "add", "@odd"])["datum"]
         .as_str()
@@ -98,21 +98,21 @@ fn an_offer_keeps_every_option_that_has_a_place() {
         ),
         (
             &["thread", "read", "-i", "other", "todo"],
-            vec!["set show todo --view other".into()],
+            vec!["list show todo --view other".into()],
         ),
         (
             &["thread", "read", "todo", "--most", "many", "--voice", "Ben"],
-            vec!["set show todo --only Ben".into()],
+            vec!["list show todo --only Ben".into()],
         ),
         (
             &["thread", "read", "--nope", "x", "todo"],
-            vec!["set show --help".into()],
+            vec!["list show --help".into()],
         ),
         (
             &["thread", "post", "todo", "hi", "--by", "Ben", "-i", "other"],
             vec![
                 "datum add <name> dna:text=hi --by Ben --view other".into(),
-                "set add todo <datum> --by Ben --view other".into(),
+                "list change todo --add <datum> --by Ben --view other".into(),
             ],
         ),
         (
@@ -146,6 +146,92 @@ fn an_offer_keeps_every_option_that_has_a_place() {
         let mut all = offers(&told);
         all.retain(|one| one != "gui");
         assert_eq!(all, offered, "R1369: {typed:?}");
+    }
+}
+
+/// Each command of `set`, with what is offered in its place. Each offer that names all is done as it stands.
+#[test]
+fn each_command_of_set_offers_the_one_of_list() {
+    for (typed, offered) in [
+        (&["set"][..], &["list"][..]),
+        (&["set", "show"], &["list show --help"]),
+        (&["set", "show", "todo"], &["list show todo"]),
+        (
+            &["set", "show", "todo", "--field", "size", "--most", "1"],
+            &["list show todo --field size --limit 1"],
+        ),
+        (
+            &[
+                "set",
+                "show",
+                "todo",
+                "--without",
+                "done=true",
+                "--without-field",
+                "size",
+            ],
+            &["list show todo --without done=true --without size"],
+        ),
+        (
+            &["set", "show", "todo", "--after", "Milk"],
+            &["list show todo --after Milk"],
+        ),
+        (&["set", "show", "todo", "--history"], &["list show todo --history"]),
+        (
+            &["set", "show", "todo", "--part", "last"],
+            &["list show todo --reverse"],
+        ),
+        (&["set", "show", "todo", "--depth", "2"], &["list show todo --depth 2"]),
+        (&["set", "show", "nolist"], &["list show <list>"]),
+        (
+            &["set", "add", "todo", "Eggs", "--by", "Ada"],
+            &["list change todo --add Eggs --by Ada"],
+        ),
+        (
+            &["set", "add", "todo", "--name", "Eggs", "--by", "Ada"],
+            &["list change todo --add Eggs --by Ada"],
+        ),
+        (
+            &["set", "add", "todo", "Eggs", "--alias", "egg", "--by", "Ada"],
+            &[
+                "datum add Eggs --alias egg --by Ada",
+                "list change todo --add egg --by Ada",
+            ],
+        ),
+        (
+            &["set", "add", "todo", "Eggs", "--by", "Nob"],
+            &["list change todo --add Eggs --by <your-identity>"],
+        ),
+        (&["set", "add"], &["list change --help"]),
+        (
+            &["set", "move", "Milk", "--from", "todo", "--to", "later", "--by", "Ada"],
+            &["list move Milk --from todo --to later --by Ada"],
+        ),
+        (
+            &["set", "remove", "todo", "Milk", "--by", "Ada"],
+            &["list change todo --remove Milk --by Ada"],
+        ),
+        // What takes something away is offered only for what was typed.
+        (
+            &["set", "remove", "todo", "--by", "Ada"],
+            &["list change todo --remove <item> --by Ada"],
+        ),
+    ] {
+        let ada = Ada::new();
+        ada.done(&["list", "add", "later"]);
+        ada.done(&["list", "add", "todo"]);
+        ada.done(&["list", "change", "todo", "--add", "Milk", "--add", "Bread"]);
+        ada.done(&["fact", "add", "Milk", "size=big", "done=true"]);
+        let last = ada.last();
+        let told = ada.run(typed);
+        assert_eq!(told.status, 2, "R1369: {typed:?}: {}", told.out);
+        assert!(said(&told).contains("`set` is now `list`"), "R1369: {}", told.out);
+        assert_eq!(ada.last(), last, "R1369: nothing was recorded");
+        assert_eq!(offers(&told), offered, "R1369: {typed:?}");
+        // Nothing that is on the list stands for the placeholder.
+        if !offered[0].contains("--remove <item>") {
+            ada.follow_all(&told);
+        }
     }
 }
 
@@ -299,12 +385,12 @@ fn text_never_changes_the_value_of_a_field() {
     let facts: Vec<&str> = facts.iter().map(String::as_str).collect();
     ada.done(&[&["datum", "add", "Pool"], &facts[..]].concat());
     ada.done(&["datum", "add", "L"]);
-    ada.done(&["set", "add", "L", "Pool"]);
+    ada.done(&["list", "change", "L", "--add", "Pool"]);
     let fields: Vec<&str> = names.iter().flat_map(|name| ["--field", name]).collect();
     let set = [("TZ", "Asia/Tokyo"), ("DNA_VIEW", "chat")];
     for typed in [
-        [&["set", "show", "L"], &fields[..]].concat(),
-        [&["set", "show", "L", "--depth", "2"], &fields[..]].concat(),
+        [&["list", "show", "L"], &fields[..]].concat(),
+        [&["list", "show", "L", "--depth", "2"], &fields[..]].concat(),
         vec!["datum", "show", "Pool"],
         vec!["fact", "show", "Pool"],
     ] {

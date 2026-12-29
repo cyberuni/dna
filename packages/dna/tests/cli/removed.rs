@@ -23,8 +23,8 @@ impl World {
         let ben = ada.add(&["Ben", "job=nurse", "city=Rome", "--alias", "ben", "--alias", "benny"]);
         let ann = ada.add(&["Ann", "friend=@ben", "--alias", "ann"]);
         let team = ada.add(&["Team", "--alias", "team"]);
-        ada.done(&["set", "add", "team", "ben"]);
-        ada.done(&["set", "add", "team", "ann"]);
+        ada.done(&["list", "change", "team", "--add", "ben"]);
+        ada.done(&["list", "change", "team", "--add", "ann"]);
         ada.done(&["fact", "change", "ben", "job=doctor"]);
         let note = ada.add(&["Summary", "dna:text=heals people", "--derived-from", "ben"]);
         World {
@@ -49,7 +49,7 @@ impl World {
             &["datum", "search", "--stale"],
             &["datum", "search", "--history", "nurse"],
             &["alias", "list"],
-            &["set", "show", "team"],
+            &["list", "show", "team"],
             &["fact", "show", &self.ben, "--history"],
             &["fact", "show", &self.ann],
         ];
@@ -96,7 +96,7 @@ fn a_thing_is_taken_away_and_brought_back_as_it_was() {
         &["datum"][..],
         &["datum", "search", "doctor"],
         &["alias", "list"],
-        &["set", "show", "team"],
+        &["list", "show", "team"],
     ] {
         let out = ada.done(typed);
         assert!(
@@ -227,7 +227,7 @@ fn a_list_a_view_a_note_and_a_fact_are_removed_too() {
     let (_, list) = world.remove("team");
     let shown = ada.done(&["datum", "show", "ann"]);
     assert!(!shown.contains("member_of"), "R1148: {shown}");
-    let members = ada.done(&["set", "show", &world.team]);
+    let members = ada.done(&["list", "show", &world.team]);
     assert!(
         members.contains("Ann") && members.contains("Ben"),
         "R1142, R1148: {members}"

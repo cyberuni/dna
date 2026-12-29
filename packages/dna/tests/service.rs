@@ -514,7 +514,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 29);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 31);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -1046,12 +1046,12 @@ fn a_command_reads_the_end_of_a_long_list() {
     for at in ["1", "2", "3"] {
         let one = place.note(at, &me).unwrap()["ids"][0].as_str().unwrap().to_owned();
         place
-            .dna(&["set", "add", &set, &one, "--by", &me, "--view", "chat"])
+            .dna(&["list", "change", &set, "--add", &one, "--by", &me, "--view", "chat"])
             .unwrap();
         ids.push(one);
     }
     let read = |part: &[&str]| {
-        let typed = ["set", "show", &set, "--reverse", "--limit", "2", "--view", "chat"];
+        let typed = ["list", "show", &set, "--reverse", "--limit", "2", "--view", "chat"];
         place.dna(&[&typed[..], part].concat()).unwrap()
     };
     let last = read(&[])["sets"][0].clone();
@@ -1067,8 +1067,11 @@ fn a_command_reads_the_end_of_a_long_list() {
 
     let newest = place.dna(&["change", "recent", "--limit", "1"]).unwrap();
     assert_eq!(
-        (newest["changes"][0]["datums"][0]["content"].as_i64(), &newest["more"]),
-        (Some(3), &Value::Bool(true))
+        (
+            newest["changes"][0]["datums"][0]["connects"]["member"][0].as_str(),
+            &newest["more"]
+        ),
+        (Some(&*ids[2]), &Value::Bool(true))
     );
 }
 
@@ -1897,6 +1900,7 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "fields",
                 "fresh",
                 "get",
+                "lists",
                 "members",
                 "named",
                 "newest",
@@ -1910,7 +1914,15 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "views",
                 "words"
             ],
-            vec!["capture", "change_view", "edit", "new_view", "post", "remove"],
+            vec![
+                "capture",
+                "change_list",
+                "change_view",
+                "edit",
+                "new_view",
+                "post",
+                "remove"
+            ],
             vec!["drop", "erase"],
         ],
         "R533"

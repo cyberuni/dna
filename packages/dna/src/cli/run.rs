@@ -11,7 +11,7 @@ use super::{
     paging::{Limit, Page, Paged, Texts, EVERY},
     setting::{self, Setting, UNSET},
     shown::{self, who, How, Shown},
-    steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, ITEM, NAME, VALUE, VIEW},
+    steps::{self, called, Steps, Word, ALIAS, FILE, IDENTITY, NAME, VALUE, VIEW},
     teach, views,
     was_member::{self, Before},
     ChangeDo, Control, DatumDo, Format, StoreDo, Typed, ViewDo, What,
@@ -1985,8 +1985,13 @@ pub fn tell_outside(
 ) -> Result<(), Stop> {
     let views = names.views_with_more(set, asked)?;
     let of = names.typed(set);
+    // It stands beside the number of members in the answer about a datum.
+    let part = match shown.has("members") {
+        true => "members_outside",
+        false => "items_outside",
+    };
     shown.put(
-        "items_outside",
+        part,
         match views.is_empty() {
             true => format!("{of} has items that are not in this view, and in no other"),
             false => format!(
@@ -2024,22 +2029,13 @@ fn fact_in(recent: &Value) -> Option<&Value> {
     })
 }
 
-/// The set of the first membership among them.
-fn set_in(recent: &Value) -> Option<&str> {
-    newest(recent)
-        .filter(|datum| datum["connects"]["member"].is_array())
-        .find_map(|datum| datum["connects"]["set"][0].as_str())
-}
-
 /// A group typed alone: data of the store, and then the commands of the group.
 fn group(client: &Client, out: &Out<'_>, what: &What) -> Result<(), Stop> {
     let ask = |request: &Value| client.ask(request, Duration::ZERO);
     let (request, view) = match what {
         What::Store { .. } => (json!({ "do": "about" }), None),
         What::View { .. } => (all_views(), None),
-        What::Fact { .. } | What::List { .. } | What::Change { .. } => {
-            (json!({ "do": "recent", "most": NEWEST }), None)
-        }
+        What::Fact { .. } | What::Change { .. } => (json!({ "do": "recent", "most": NEWEST }), None),
         What::Alias { view: Some(view), .. } => (
             json!({ "do": "aliases", "without_fields": true, "part": { "most": SHOWN }, "asked": { "view": view } }),
             Some(view.as_str()),
@@ -2089,7 +2085,7 @@ fn group(client: &Client, out: &Out<'_>, what: &What) -> Result<(), Stop> {
             }
             None => steps.command(&init::command(), None),
         },
-        What::Change { .. } | What::Fact { .. } | What::List { .. } => {
+        What::Change { .. } | What::Fact { .. } => {
             // Facts and members are read in a view, so the next command names one.
             let views = ask(&json!({ "do": "views", "most": 1 }))?;
             let first_view = called(&views["views"][0]);
@@ -2106,14 +2102,6 @@ fn group(client: &Client, out: &Out<'_>, what: &What) -> Result<(), Stop> {
                         }
                     }
                     _ => steps.offer(&["fact", "add", "--help"], None),
-                },
-                What::List { .. } => match (set_in(&answer), first_view) {
-                    (Some(set), Some(view)) => {
-                        steps.offer(&["list", "show", set], Some(view));
-                        let words = ["list", "change", set, "--add", ITEM, "--by", IDENTITY];
-                        steps.offer(&words, Some(view));
-                    }
-                    _ => steps.offer(&["list", "show", "--help"], None),
                 },
                 _ => {
                     steps.offer(&["change", "recent"], None);

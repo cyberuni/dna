@@ -6,7 +6,7 @@ use super::{
     links::typed_as_text,
     names::{is_identity, Names},
     run::{Stop, Told},
-    steps::{Word, DATUM, IDENTITY, NAME, TEXT, VIEW},
+    steps::{Word, DATUM, IDENTITY, ITEM, LIST, NAME, TEXT, VIEW},
     Asked,
 };
 use clap::{Args, Subcommand};
@@ -151,7 +151,7 @@ pub fn led(names: &Names<'_>, text: &str) -> Option<String> {
 fn list(names: Option<&Names<'_>>, text: Option<&String>) -> Vec<Word> {
     match text {
         Some(text) if names.is_none_or(|names| led(names, text).is_some()) => written(&[text]),
-        _ => vec![DATUM.into()],
+        _ => vec![LIST.into()],
     }
 }
 
@@ -213,7 +213,7 @@ impl Read {
         }
         let mut words = [command(&["list", "show"]), list(names, self.thread.as_ref())].concat();
         if let Some(after) = &self.after {
-            words.extend(["--after".into(), or_open(names, after, DATUM)]);
+            words.extend(["--after".into(), or_open(names, after, ITEM)]);
         }
         words.extend(self.part.words());
         words.extend(settings(&self.asked, names));

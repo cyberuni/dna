@@ -320,7 +320,7 @@ fn nothing_is_lost(place: &Place, view: &str) {
                     continue;
                 };
                 *counts.entry(table).or_default() += 1;
-                // `set show` lists the members, and here they are only counted.
+                // `list show` lists the members, and here they are only counted.
                 assert!(
                     found.contains(&other) || table == "members",
                     "R1056: {role} of {other} {:?}\nis missing: {}",

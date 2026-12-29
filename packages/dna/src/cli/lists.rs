@@ -5,10 +5,10 @@ use super::{
     alias::tell_also_name_of,
     datum_show::COUNTED,
     facts::{command, pair, with_by, written},
-    included::Placed,
+    included::{add_note, Placed},
     links::{all_lead, meant, Meant, Reads, MOST_OFFERED},
     names::{can_be_given, listed, Names},
-    new_datum::{differing_by_case, hinted, name_is_alias_of, New},
+    new_datum::{differing_by_case, hinted, name_is_alias_of, notes_of_name, tell_name_is_also_of, New},
     paging::{Paged, EVERY},
     remove,
     run::{hides_members, tell_outside, Cli, Stop, Told},
@@ -213,6 +213,12 @@ fn a_list(names: &Names<'_>, found: Result<String, Stop>) -> Result<String, Stop
 /// A text that stands for an item that has to be on this list.
 fn an_item(names: &Names<'_>, found: Result<String, Stop>, list: &str) -> Result<String, Stop> {
     Ok(the_one(found, |id| is_on(names, id, list))?.0)
+}
+
+/// A name with a `=` can be meant as a fact, which no command of a list takes.
+fn looks_like_a_fact(name: &str) -> Option<String> {
+    let note = || format!("{name:?} is the name of something new. `fact add` says something of a thing");
+    name.contains('=').then(note)
 }
 
 fn show_of(names: &Names<'_>, list: &str) -> Vec<Word> {
@@ -646,6 +652,8 @@ impl Add {
             from: vec![],
         };
         new.can_be_made(&names)?;
+        let mut notes = notes_of_name(&names, &self.name)?;
+        notes.extend(looks_like_a_fact(&self.name));
         let also = names.having_with_views(&self.name, false)?;
         let taken = name_is_alias_of(&names, Some(&self.name));
         let like = differing_by_case(&names, Some(&self.name));
@@ -680,15 +688,12 @@ impl Add {
             lead.push(("aliases", aliases.clone().into()));
             answer["aliases"] = aliases.clone().into();
         }
-        if !also.is_empty() {
-            let also: Vec<Value> = also.into_iter().map(Value::from).collect();
-            hinted(cli, &names, "name_is_also_of", also, &mut lead, &mut answer);
-        }
+        tell_name_is_also_of(cli, &names, also, &mut lead, &mut answer);
         hinted(cli, &names, "name_is_alias_of", taken, &mut lead, &mut answer);
         hinted(cli, &names, "name_differs_by_case_from", like, &mut lead, &mut answer);
-        if let Some(note) = tell_also_name_of(cli, &names, &aliases, &id, &mut lead, &mut answer) {
-            lead.push(("note", note.clone().into()));
-            answer["note"] = note.into();
+        notes.extend(tell_also_name_of(cli, &names, &aliases, &id, &mut lead, &mut answer));
+        if !notes.is_empty() {
+            add_note(&mut lead, &mut answer, &notes.join(". "));
         }
         cli.told_apart(&answer, &lead, steps);
         Ok(())
@@ -752,12 +757,29 @@ impl Change {
         with_by(words, &self.by)
     }
 
+    /// A list that is not there can be made first.
+    fn without_a_list(&self, names: &Names<'_>, stop: Stop) -> Stop {
+        let (Stop::Offered(refused, _) | Stop::Refused(refused)) = &stop else {
+            return stop;
+        };
+        if refused["cause"] != "not-named" || can_be_given(&self.list).is_err() {
+            return stop;
+        }
+        let add = [command(&["list", "add"]), written(&[&self.list])].concat();
+        let search = [command(&["datum", "search"]), written(&[&self.list])].concat();
+        let offered = vec![with_by(add, &self.by), search];
+        Stop::offered(
+            refused.clone(),
+            Told::Commands(offered, names.view_if_any().map(Into::into)),
+        )
+    }
+
     fn read(&self, names: &Names<'_>) -> Result<Read, Stop> {
         let found = match self.removes.is_empty() {
             true => names.datum(&self.list),
             false => names.changed(&self.list),
         };
-        let list = a_list(names, found)?;
+        let list = a_list(names, found).map_err(|stop| self.without_a_list(names, stop))?;
         let mut others = vec![];
         let mut adds = vec![];
         for text in &self.adds {
@@ -817,6 +839,12 @@ impl Change {
         let added: Vec<String> = strings_of(&answer["added"], "item");
         let things: Vec<&str> = added.iter().map(String::as_str).chain([read.list.as_str()]).collect();
         cli.tell_taken_out(&names, (&things, &self.by), &mut lead, &mut answer, &mut steps);
+        // A text with a `=` can be meant as a fact, and it is a name here.
+        let new = read.adds.iter().filter_map(|(_, one)| one["new"].as_str());
+        let notes: Vec<String> = new.filter_map(looks_like_a_fact).collect();
+        if !notes.is_empty() {
+            add_note(&mut lead, &mut answer, &notes.join(". "));
+        }
         cli.told_apart(&answer, &lead, steps);
         Ok(())
     }
@@ -834,9 +862,12 @@ impl Change {
             .collect();
         let mut offered = vec![];
         if !rest.is_empty() || !self.removes.is_empty() {
-            offered.push(self.typed(&rest, self.spot.words()));
+            // Without anything to add, a place is for nothing.
+            let spot = if rest.is_empty() { vec![] } else { self.spot.words() };
+            offered.push(self.typed(&rest, spot));
         }
-        if let ([one], [_], true) = (found.as_slice(), read.adds.as_slice(), self.spot.is_there()) {
+        let is_one = self.removes.is_empty() && self.spot.is_there();
+        if let ([one], [_], true) = (found.as_slice(), read.adds.as_slice(), is_one) {
             let mut words = [command(&["list", "move"]), written(&[&names.said(one)])].concat();
             words.push("--in".into());
             words.extend(written(&[&self.list]));

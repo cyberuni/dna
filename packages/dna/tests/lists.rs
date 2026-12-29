@@ -1,0 +1,415 @@
+//! The requests `lists` and `change-list`, as a program writes them (ask#R1360, lists#R1368).
+
+mod both;
+
+use both::Both;
+use dna::api;
+use serde_json::{json, Value};
+
+struct Lists {
+    both: Both,
+    view: String,
+    ada: String,
+}
+
+fn text(value: &Value) -> String {
+    value.as_str().unwrap_or_else(|| panic!("no text: {value}")).to_owned()
+}
+
+fn ids(rows: &Value, part: &str) -> Vec<String> {
+    rows.as_array()
+        .into_iter()
+        .flatten()
+        .map(|row| text(&row[part]))
+        .collect()
+}
+
+impl Lists {
+    fn new() -> Self {
+        let mut both = Both::new();
+        let view = both.view("main", None);
+        let ada = text(&both.last()["by"]);
+        Lists { both, view, ada }
+    }
+
+    fn whole(&self, mut request: Value) -> Value {
+        request["do"] = "change-list".into();
+        request["by"] = self.ada.as_str().into();
+        if request["view"].is_null() {
+            request["view"] = self.view.as_str().into();
+        }
+        request
+    }
+
+    fn change(&mut self, request: Value) -> Value {
+        let request = self.whole(request);
+        self.both.ask(request)
+    }
+
+    /// The cause, and nothing was recorded. The same request that asks only to be told is refused the same.
+    fn refused(&mut self, request: Value) -> String {
+        let mut request = self.whole(request);
+        let cause = self.both.refused(request.clone());
+        request["only_tell"] = true.into();
+        assert_eq!(self.both.refused(request.clone()), cause, "R1368: {request}");
+        cause
+    }
+
+    fn list(&mut self, name: &str) -> String {
+        text(&self.change(json!({ "name": name }))["list"])
+    }
+
+    /// A list with new things of these names on it.
+    fn with(&mut self, name: &str, items: &[&str]) -> (String, Vec<String>) {
+        let list = self.list(name);
+        let add: Vec<Value> = items.iter().map(|one| json!({ "new": one })).collect();
+        let added = self.change(json!({ "list": list, "add": add }));
+        (list, ids(&added["added"], "item"))
+    }
+
+    fn capture(&mut self, datums: Value) -> Vec<String> {
+        let request = json!({ "do": "capture", "by": self.ada, "view": self.view, "datums": datums });
+        let made = self.both.ask(request);
+        made["ids"].as_array().unwrap().iter().map(text).collect()
+    }
+
+    /// What is on a list, in order.
+    fn on(&mut self, list: &str) -> Vec<String> {
+        let asked = json!({ "view": self.view });
+        let answer = self.both.ask(json!({ "do": "members", "set": list, "asked": asked }));
+        ids(&answer["sets"][0]["members"], "id")
+    }
+
+    fn places(&mut self, list: &str) -> Vec<Value> {
+        let asked = json!({ "view": self.view });
+        let answer = self.both.ask(json!({ "do": "members", "set": list, "asked": asked }));
+        let places = ids(&answer["sets"][0]["members"], "membership");
+        let got = self.both.ask(json!({ "do": "get", "ids": places }));
+        let datums = got["datums"].as_array().unwrap().iter();
+        datums.map(|one| one["content"].clone()).collect()
+    }
+
+    fn lists(&mut self, part: Value) -> Value {
+        let asked = json!({ "view": self.view });
+        self.both.ask(json!({ "do": "lists", "asked": asked, "part": part }))
+    }
+}
+
+/// lists#{R1362, R902, R1363, R1364}, store#K86
+#[test]
+fn a_list_is_made_and_changed_in_one_capture_each() {
+    let mut own = Lists::new();
+    let made = own.change(json!({ "name": "groceries", "aliases": ["shop"] }));
+    let list = text(&made["list"]);
+    assert_eq!(made["name"], "groceries");
+    assert_eq!(own.on(&list), [] as [&str; 0]);
+    assert_eq!(ids(&own.lists(json!({}))["lists"], "id"), std::slice::from_ref(&list));
+    let changed =
+        own.change(json!({ "list": list, "add": [{ "new": "Milk" }, { "new": "Bread" }, { "new": "Milk" }] }));
+    let added = ids(&changed["added"], "item");
+    assert_eq!(added.len(), 2, "R902: {changed}");
+    assert_eq!(own.on(&list), added);
+    assert_eq!(own.places(&list), [Value::Null, Value::Null], "R902: no position");
+    assert!(changed["added"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|one| one["new"] == true));
+
+    let before = own.both.last();
+    let tea = own.capture(json!([{ "key": "it" }]))[0].clone();
+    let changed = own.change(json!({ "list": list, "add": [tea, tea], "remove": [added[0], added[0]] }));
+    assert_eq!(changed["added"][0]["new"], false);
+    assert_eq!(ids(&changed["removed"], "item"), [added[0].as_str()]);
+    assert_eq!(own.on(&list), [added[1].as_str(), &tea]);
+    assert_ne!(own.both.last(), before);
+    // What was taken off comes back at its old place.
+    let undo = json!({ "do": "remove", "datum": changed["removal"], "by": own.ada, "view": own.view });
+    own.both.ask(undo);
+    assert_eq!(own.on(&list), [added[0].as_str(), &added[1], &tea], "R1364");
+
+    // Only told.
+    let tell = own.whole(json!({ "list": list, "add": [{ "new": "Eggs" }], "remove": [tea], "only_tell": true }));
+    let last = own.both.last();
+    let told = own.both.ask(tell);
+    assert_eq!(
+        (&told["only_told"], &told["added"][0]["new"]),
+        (&json!(true), &json!(true)),
+        "{told}"
+    );
+    assert_eq!(told["removed"], json!([tea]));
+    assert_eq!(own.both.last(), last, "R1368");
+}
+
+/// lists#{R902, R903, R905, R1362, R1365}
+#[test]
+fn a_change_that_cannot_be_made_is_refused_whole() {
+    let mut own = Lists::new();
+    let (list, on) = own.with("groceries", &["Milk", "Bread"]);
+    let other = own.list("later");
+    let ada = own.ada.clone();
+    let foreign = "nothing/1";
+    for (request, cause) in [
+        (json!({}), "not-understood"),
+        (json!({ "list": list }), "not-understood"),
+        (json!({ "list": list, "name": "x" }), "not-understood"),
+        (json!({ "name": "x", "add": [ada] }), "not-understood"),
+        (
+            json!({ "list": list, "aliases": ["x"], "add": [ada] }),
+            "not-understood",
+        ),
+        (json!({ "list": list, "move": [on[0]] }), "not-understood"),
+        (
+            json!({ "list": list, "move": [on[0]], "add": [ada], "place": "first" }),
+            "not-understood",
+        ),
+        (
+            json!({ "list": list, "remove": [on[0]], "place": "first" }),
+            "not-understood",
+        ),
+        (
+            json!({ "list": list, "add": [on[0]], "remove": [on[0]] }),
+            "not-understood",
+        ),
+        (
+            json!({ "list": list, "add": [ada], "place": { "before": ada } }),
+            "not-understood",
+        ),
+        (
+            json!({ "list": list, "move": [on[0]], "place": { "after": on[0] } }),
+            "not-understood",
+        ),
+        (
+            json!({ "list": list, "add": [ada], "remove": [on[0]], "place": { "before": on[0] } }),
+            "not-understood",
+        ),
+        (
+            json!({ "list": other, "from": list, "add": [{ "new": "x" }] }),
+            "not-understood",
+        ),
+        (
+            json!({ "list": other, "from": list, "add": [on[0]], "remove": [ada] }),
+            "not-understood",
+        ),
+        (json!({ "list": list, "add": [on[0], ada] }), "already-there"),
+        (json!({ "list": list, "add": [{ "new": "milk" }] }), "already-there"),
+        (json!({ "name": "Groceries" }), "already-there"),
+        (json!({ "list": list, "remove": [on[0], ada] }), "not-a-member"),
+        (
+            json!({ "list": list, "add": [ada], "place": { "after": other } }),
+            "not-a-member",
+        ),
+        (json!({ "list": other, "from": list, "add": [ada] }), "not-a-member"),
+        (json!({ "list": list, "add": [{ "new": " " }] }), "not-named"),
+        (json!({ "list": list, "add": [{ "new": "dna:x" }] }), "not-a-name"),
+        (json!({ "list": "dna:name", "add": [ada] }), "not-a-list"),
+        (json!({ "list": foreign, "add": [ada] }), "another-store"),
+        (json!({ "list": list, "add": [foreign] }), "another-store"),
+    ] {
+        assert_eq!(own.refused(request.clone()), cause, "{request}");
+    }
+    assert_eq!(own.on(&list), on);
+}
+
+/// lists#R1365
+#[test]
+fn items_go_where_they_are_asked_to_be() {
+    let mut own = Lists::new();
+    let (list, on) = own.with("abc", &["a", "b", "c"]);
+    let [a, b, c] = [0, 1, 2].map(|at| on[at].clone());
+    let [x, y] = ["x", "y"].map(|_| own.capture(json!([{ "key": "it" }]))[0].clone());
+    own.change(json!({ "list": list, "add": [x, y], "place": "first" }));
+    assert_eq!(own.on(&list), [&x, &y, &a, &b, &c].map(Clone::clone));
+    assert_eq!(
+        own.places(&list)[2..],
+        [Value::Null, Value::Null, Value::Null],
+        "R1365: --first gives none to others"
+    );
+    own.change(json!({ "list": list, "move": [c, x], "place": { "before": b } }));
+    assert_eq!(own.on(&list), [&y, &a, &c, &x, &b].map(Clone::clone));
+    own.change(json!({ "list": list, "move": [y], "place": { "after": c } }));
+    assert_eq!(own.on(&list), [&a, &c, &y, &x, &b].map(Clone::clone));
+    own.change(json!({ "list": list, "move": [a], "place": "last" }));
+    assert_eq!(own.on(&list), [&c, &y, &x, &b, &a].map(Clone::clone));
+    own.change(json!({ "list": list, "move": [a], "place": { "after": c } }));
+    // As often as one likes between the same two, until no number is left there.
+    for round in 0..70 {
+        let (one, beside) = if round % 2 == 0 { (&b, &c) } else { (&a, &c) };
+        own.change(json!({ "list": list, "move": [one], "place": { "after": beside } }));
+        let order = own.on(&list);
+        assert_eq!((&order[0], &order[1]), (&c, one), "round {round}");
+        assert_eq!(order[3..], [y.clone(), x.clone()], "round {round}");
+    }
+}
+
+/// lists#R1365: numbers so large that one more is the same number.
+#[test]
+fn a_place_is_found_beside_very_large_numbers() {
+    let mut own = Lists::new();
+    let list = own.list("old");
+    let far = 1_800_000_000_000_000_000_i64;
+    let made = own.capture(json!([
+        { "key": "a" }, { "key": "b" }, { "key": "c" },
+        { "content": far, "connects": { "member": "#a", "set": list } },
+        { "content": far, "connects": { "member": "#b", "set": list } },
+        { "content": far + 1, "connects": { "member": "#c", "set": list } },
+    ]));
+    let [a, b, c] = [0, 1, 2].map(|at| made[at].clone());
+    let x = own.ada.clone();
+    own.change(json!({ "list": list, "add": [x], "place": { "after": a } }));
+    assert_eq!(own.on(&list), [&a, &x, &b, &c].map(Clone::clone));
+    own.change(json!({ "list": list, "move": [c], "place": "first" }));
+    assert_eq!(own.on(&list), [&c, &a, &x, &b].map(Clone::clone));
+}
+
+/// lists#{R1364, R904}: what else a membership lists stays where it was.
+#[test]
+fn a_membership_that_lists_others_too_is_replaced() {
+    let mut own = Lists::new();
+    let (one, other) = (own.list("one"), own.list("other"));
+    let made = own.capture(json!([
+        { "key": "a" }, { "key": "b" },
+        { "content": 7, "connects": { "member": ["#a", "#b"], "set": [one, other] } },
+    ]));
+    let (a, b) = (made[0].clone(), made[1].clone());
+    let changed = own.change(json!({ "list": one, "remove": [a] }));
+    assert!(changed["removal"].is_null(), "R1364: {changed}");
+    assert_eq!(own.on(&one), std::slice::from_ref(&b));
+    assert_eq!(own.on(&other), [a.clone(), b.clone()]);
+    assert_eq!(own.places(&one), [json!(7)], "R904");
+    let third = own.list("third");
+    own.change(json!({ "list": third, "from": other, "add": [b] }));
+    assert_eq!(own.on(&other), std::slice::from_ref(&a));
+    assert_eq!((own.on(&third), own.on(&one)), (vec![b.clone()], vec![b]));
+}
+
+/// lists#{R1364, R1365}: the same request takes off what is at the place where another goes.
+#[test]
+fn what_is_taken_off_gets_no_new_place() {
+    let mut own = Lists::new();
+    let (list, on) = own.with("abc", &["a", "b", "c"]);
+    let x = own.ada.clone();
+    own.change(json!({ "list": list, "add": [x], "remove": [on[0]], "place": { "before": on[2] } }));
+    assert_eq!(own.on(&list), [&on[1], &x, &on[2]].map(Clone::clone));
+
+    // One membership lists both the one that goes and one that gets a number.
+    let both = own.list("both");
+    let made = own.capture(json!([
+        { "key": "a" }, { "key": "b" }, { "connects": { "member": ["#a", "#b"], "set": both } },
+    ]));
+    let changed = own.change(json!({ "list": both, "add": [x], "remove": [made[0]], "place": { "after": made[1] } }));
+    assert_eq!(own.on(&both), [&made[1], &x].map(Clone::clone));
+    assert!(
+        changed["removal"].is_null(),
+        "R1364: a removal would not bring it back: {changed}"
+    );
+}
+
+/// lists#{R903, R905}, store#R12
+#[test]
+fn what_the_view_does_not_show_is_on_the_list_all_the_same() {
+    let mut own = Lists::new();
+    let (list, on) = own.with("groceries", &["Milk"]);
+    let main = std::mem::take(&mut own.view);
+    let made = own
+        .both
+        .ask(json!({ "do": "new-view", "name": "bare", "by": own.ada, "include": [own.ada, list] }));
+    own.view = text(&made["view"]);
+    assert_eq!(
+        own.refused(json!({ "list": list, "add": [on[0]] })),
+        "already-there",
+        "R903"
+    );
+    let changed = own.change(json!({ "list": list, "remove": [on[0]] }));
+    assert!(changed["removal"].is_string(), "{changed}");
+    own.view = main;
+    assert_eq!(
+        own.on(&list),
+        [] as [&str; 0],
+        "store#R12: it holds in whichever view it was recorded"
+    );
+}
+
+/// lists#R902, store#K30: things that were merged are one item.
+#[test]
+fn of_merged_things_one_is_on_the_list() {
+    let mut own = Lists::new();
+    let (list, on) = own.with("groceries", &["Milk", "Bread"]);
+    let cream = own.capture(json!([{ "key": "it" }]))[0].clone();
+    own.capture(json!([{ "connects": { "duplicate": on[0], "of": cream } }]));
+    assert_eq!(own.refused(json!({ "list": list, "add": [cream] })), "already-there");
+    assert_eq!(
+        own.refused(json!({ "list": list, "add": [cream], "remove": [on[0]] })),
+        "not-understood"
+    );
+    let later = own.list("later");
+    let moved = own.change(json!({ "list": later, "from": list, "add": [cream, on[0]] }));
+    assert_eq!(moved["moved"].as_array().unwrap().len(), 1, "{moved}");
+    assert_eq!(own.on(&list), [on[1].as_str()]);
+    assert_eq!(own.on(&later), std::slice::from_ref(&cream));
+    own.change(json!({ "list": later, "remove": [on[0]] }));
+    assert_eq!(own.on(&later), [] as [&str; 0]);
+}
+
+/// store#K86, ask#R1360: a list of an older DNA stays one when the last item leaves it.
+#[test]
+fn a_list_that_nobody_said_to_be_one_stays_one_when_it_is_empty() {
+    let mut own = Lists::new();
+    let made = own.capture(json!([
+        { "key": "one" }, { "key": "two" }, { "key": "a" }, { "key": "b" },
+        { "connects": { "member": "#a", "set": "#one" } }, { "connects": { "member": "#b", "set": "#two" } },
+    ]));
+    let new = own.list("new");
+    own.change(json!({ "list": new, "from": made[0], "add": [made[2]] }));
+    own.change(json!({ "list": made[1], "remove": [made[3]] }));
+    assert_eq!(
+        ids(&own.lists(json!({}))["lists"], "id"),
+        [&new, &made[1], &made[0]].map(Clone::clone),
+        "the one recorded last first"
+    );
+}
+
+/// ask#R1360
+#[test]
+fn the_lists_are_given_in_parts() {
+    let mut own = Lists::new();
+    let mut all: Vec<String> = (0..5).map(|at| own.list(&format!("l{at}"))).collect();
+    let on = json!([{ "new": "x" }, { "new": "y" }]);
+    own.change(json!({ "list": all[1], "add": on }));
+    all.reverse();
+    let whole = own.lists(json!({}));
+    assert_eq!(ids(&whole["lists"], "id"), all);
+    assert_eq!(
+        (&whole["lists"][3]["items"], &whole["lists"][3]["counted_all"]),
+        (&json!(2), &json!(true))
+    );
+    // The place where a part ended is a text of each store, so each is asked alone.
+    for store in &mut own.both.stores {
+        let mark = store.marks().unwrap()[0].1.clone();
+        for from_the_end in [false, true] {
+            let mut from = if from_the_end { json!("last") } else { Value::Null };
+            let mut found = vec![];
+            for left in [3, 1, 0] {
+                let asked = json!({ "view": own.view.replace('~', &mark) });
+                let ask = json!({ "do": "lists", "asked": asked, "part": { "most": 2, "from": from } });
+                let part = api::run(&mut **store, &serde_json::from_value(ask).unwrap(), both::NOW).unwrap();
+                found.extend(ids(&part["lists"], "id"));
+                assert_eq!(part["more"], left > 0, "{part}");
+                from = part["next"].clone();
+                assert_eq!(from.is_string(), left > 0, "{part}");
+            }
+            let mut wanted: Vec<String> = all.iter().map(|one| one.replace('~', &mark)).collect();
+            if from_the_end {
+                wanted.reverse();
+            }
+            assert_eq!(found, wanted, "{from_the_end}");
+        }
+    }
+    // A typing can name several, and one that is taken back makes no list.
+    let made = own
+        .capture(json!([{ "key": "a" }, { "key": "b" }, { "connects": { "typed": ["#a", "#b"], "type": "dna:set" } }]));
+    let both = [made[1].clone(), made[0].clone()];
+    assert_eq!(ids(&own.lists(json!({}))["lists"], "id")[..2], both);
+    own.capture(json!([{ "connects": { "withdraws": made[2] } }]));
+    assert_eq!(ids(&own.lists(json!({}))["lists"], "id"), all);
+}

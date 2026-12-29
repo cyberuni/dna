@@ -100,6 +100,8 @@ struct Here<'a> {
     store: &'a dyn Store,
     names: Names<'a>,
     reader: Whole<'a>,
+    /// The same question of the whole store. What is on a list is on it whether the view shows that or not (store#R12).
+    everybody: Whole<'a>,
 }
 
 impl<'a> Here<'a> {
@@ -114,13 +116,17 @@ impl<'a> Here<'a> {
         self.store.find(id)?.ok_or_else(|| Failure::not_held(id))
     }
 
-    /// What makes an item a member of a list in no scope.
+    /// What makes an item a member of a list in no scope, also by the identity of one that it is merged with.
     fn memberships(&self, item: Id, list: Id) -> Result<Vec<Id>, Failure> {
-        let named = [(Some(v::MEMBER), item), (Some(v::SET), list)];
-        let part = self
-            .reader
-            .connecting_part(&named, false, None, None, Toward::End, EVERY)?;
-        Ok(part.matches.iter().map(|one| one.datum).collect())
+        let mut found = BTreeSet::new();
+        for one in self.ones(item)? {
+            let named = [(Some(v::MEMBER), one), (Some(v::SET), list)];
+            let part = self
+                .everybody
+                .connecting_part(&named, false, None, None, Toward::End, EVERY)?;
+            found.extend(part.matches.iter().map(|one| one.datum));
+        }
+        Ok(found.into_iter().collect())
     }
 
     /// What is on a list as the view shows it, in order.
@@ -162,19 +168,10 @@ impl<'a> Here<'a> {
         let held = self.datum(membership)?;
         let members: Vec<Id> = held.all(v::MEMBER).collect();
         let sets: Vec<Id> = held.all(v::SET).collect();
-        let lists = self.ones(list)?;
-        // One member, or one set, is the one that is taken, whatever identity it is named by.
-        let others = |all: &[Id], gone: &dyn Fn(&Id) -> bool| -> Vec<Id> {
-            match all.len() {
-                1 => vec![],
-                _ => all.iter().filter(|one| !gone(one)).copied().collect(),
-            }
-        };
-        let other_members = others(&members, &|one| items.contains(one));
-        let other_sets = others(&sets, &|one| lists.contains(one));
-        let this_list: Vec<Id> = sets.iter().filter(|one| !other_sets.contains(one)).copied().collect();
+        let other_members = members.iter().filter(|one| !items.contains(one)).copied().collect();
+        let other_sets = sets.iter().filter(|one| **one != list).copied().collect();
         let mut kept = vec![];
-        for (members, sets) in [(other_members, this_list), (members, other_sets)] {
+        for (members, sets) in [(other_members, vec![list]), (members, other_sets)] {
             if members.is_empty() || sets.is_empty() {
                 continue;
             }
@@ -208,6 +205,11 @@ enum Spot {
     After(Id),
 }
 
+/// How far apart two numbers of this size are put. Beyond 2^53 a step of 1 is lost.
+fn step(near: f64) -> f64 {
+    (near.abs() * f64::EPSILON * 4.0).max(1.0)
+}
+
 /// The numbers that placing `many` items takes: those of the items, and those that others get or get anew, by where they
 /// are in the order. `order` has the number of each item that the view shows and that stays where it is.
 fn numbers(order: &[Option<f64>], at: usize, up_to: usize, many: usize) -> (Vec<f64>, BTreeMap<usize, f64>) {
@@ -216,7 +218,7 @@ fn numbers(order: &[Option<f64>], at: usize, up_to: usize, many: usize) -> (Vec<
     let mut last = None;
     for (index, position) in order.iter_mut().enumerate().take(up_to) {
         if position.is_none() {
-            *position = Some(last.map_or(1.0, |last: f64| last + 1.0));
+            *position = Some(last.map_or(1.0, |last: f64| last + step(last)));
             others.insert(index, position.unwrap_or_default());
         }
         last = *position;
@@ -224,14 +226,15 @@ fn numbers(order: &[Option<f64>], at: usize, up_to: usize, many: usize) -> (Vec<
     let low = at.checked_sub(1).and_then(|before| order[before]);
     let high = order.get(at).copied().flatten();
     #[allow(clippy::cast_precision_loss)]
-    let steps = |from: f64, step: f64| (1..=many).map(|one| from + step * one as f64).collect::<Vec<_>>();
+    let count = many as f64;
     #[allow(clippy::cast_precision_loss)]
+    let steps = |from: f64, step: f64| (1..=many).map(|one| from + step * one as f64).collect::<Vec<_>>();
     let new = match (low, high) {
         (None, None) => steps(0.0, 1.0),
-        (None, Some(high)) => steps(high - many as f64 - 1.0, 1.0),
-        (Some(low), None) => steps(low, 1.0),
+        (None, Some(high)) => steps(high - step(high) * (count + 1.0), step(high)),
+        (Some(low), None) => steps(low, step(low)),
         (Some(low), Some(high)) => {
-            let between = steps(low, (high - low) / (many as f64 + 1.0));
+            let between = steps(low, (high - low) / (count + 1.0));
             let fits = between.windows(2).all(|two| two[0] < two[1])
                 && between.first().is_some_and(|first| low < *first)
                 && between.last().is_some_and(|last| *last < high);
@@ -239,12 +242,12 @@ fn numbers(order: &[Option<f64>], at: usize, up_to: usize, many: usize) -> (Vec<
                 true => between,
                 // No number is left between the two, so those after get new ones.
                 false => {
-                    let new = steps(low, 1.0);
+                    let new = steps(low, step(low));
                     let mut last = new.last().copied().unwrap_or(low);
                     for (index, position) in order.iter().enumerate().skip(at) {
                         match position {
                             Some(position) if *position <= last => {
-                                last += 1.0;
+                                last += step(last);
                                 others.insert(index, last);
                             }
                             _ => break,
@@ -266,17 +269,17 @@ struct Placing {
     others: Vec<(Member, f64)>,
 }
 
-/// `moving` are not counted where they are now.
-fn placing(here: &Here<'_>, list: Option<Id>, spot: Spot, moving: &[Id]) -> Result<Placing, Failure> {
+/// Where `many` items go. Those that are `leaving` their place are not counted there.
+fn placing(here: &Here<'_>, list: Id, spot: Spot, many: usize, leaving: &[Id]) -> Result<Placing, Failure> {
     let unnumbered = Placing {
-        items: vec![None; moving.len()],
+        items: vec![None; many],
         others: vec![],
     };
-    let (Some(list), false) = (list, matches!(spot, Spot::End)) else {
+    if matches!(spot, Spot::End) {
         return Ok(unnumbered);
-    };
+    }
     let mut gone = HashSet::new();
-    for one in moving {
+    for one in leaving {
         gone.extend(here.ones(*one)?);
     }
     let order: Vec<(Place, Member)> = here
@@ -305,8 +308,9 @@ fn placing(here: &Here<'_>, list: Option<Id>, spot: Spot, moving: &[Id]) -> Resu
         return Ok(unnumbered);
     }
     let positions: Vec<Option<f64>> = order.iter().map(|(place, _)| place.position).collect();
-    let (new, others) = numbers(&positions, at, up_to, moving.len());
-    if new.len() + others.len() > MOST_NUMBERED {
+    let (new, others) = numbers(&positions, at, up_to, many);
+    let is_number = new.iter().chain(others.values()).all(|one| one.is_finite());
+    if !is_number || new.len() + others.len() > MOST_NUMBERED {
         let message = format!(
             "this would give more than {MOST_NUMBERED} items of {} a number. Place them first or last",
             here.names.text(list)
@@ -346,13 +350,14 @@ fn lists_called(here: &Here<'_>, name: &str) -> Result<Vec<Id>, Failure> {
         found.extend(here.reader.by_alias_as(name, any_case)?);
         found.sort_unstable();
         found.dedup();
+        let leads = !found.is_empty();
         let mut lists = vec![];
         for one in found {
             if here.reader.is_list(one)? {
                 lists.push(one);
             }
         }
-        if !lists.is_empty() {
+        if leads {
             return Ok(lists);
         }
     }
@@ -395,10 +400,12 @@ fn plan(store: &dyn Store, asked: &AskedListChange, now: i64) -> Result<(Plan, S
     let names = Names::of(store)?;
     let view = names.view(asked.view.as_deref())?.ok_or(Refusal::NoView)?;
     let settings = Settings::of(view, now);
+    let reader = Reader::new(store, &settings)?;
     let here = Here {
         store,
-        reader: Reader::new(store, &settings)?,
         names,
+        everybody: reader.of_everybody()?,
+        reader,
     };
     let by = asked.by.as_deref().ok_or_else(Failure::no_author)?;
     let by = person(here.names.id(by)?)?;
@@ -408,7 +415,6 @@ fn plan(store: &dyn Store, asked: &AskedListChange, now: i64) -> Result<(Plan, S
             view: here.names.view_to_record_in(asked.view.as_deref())?,
             ..Capture::default()
         },
-        is_all_removed: true,
         ..Plan::default()
     };
     match &asked.name {
@@ -459,14 +465,27 @@ enum Item<'t> {
     New(&'t str),
 }
 
+/// These identities, each thing once, whichever of those it is merged with is named. They stay in the order in which they
+/// came.
+fn once(here: &Here<'_>, texts: &[String]) -> Result<Vec<Id>, Failure> {
+    let (mut seen, mut all) = (HashSet::new(), vec![]);
+    for text in texts {
+        let id = here.held(text)?;
+        if seen.insert(here.reader.merged_into(id)?) {
+            all.push(id);
+        }
+    }
+    Ok(all)
+}
+
 /// Each item once, in the order in which they came.
 fn items<'t>(here: &Here<'_>, asked: &'t [AskedItem]) -> Result<Vec<Item<'t>>, Failure> {
-    let (mut ids, mut new, mut items) = (HashSet::new(), HashSet::new(), vec![]);
+    let (mut held, mut new, mut items) = (HashSet::new(), HashSet::new(), vec![]);
     for one in asked {
         match one {
             AskedItem::Held(text) => {
                 let id = here.held(text)?;
-                if ids.insert(id) {
+                if held.insert(here.reader.merged_into(id)?) {
                     items.push(Item::Held(id));
                 }
             }
@@ -481,22 +500,26 @@ fn items<'t>(here: &Here<'_>, asked: &'t [AskedItem]) -> Result<Vec<Item<'t>>, F
     Ok(items)
 }
 
+/// Whether one of these is, or is merged with, one of those.
+fn meet(here: &Here<'_>, these: &[Id], those: &[Id]) -> Result<bool, Failure> {
+    for one in these {
+        let ones = here.ones(*one)?;
+        if those.iter().any(|other| ones.contains(other)) {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<(), Failure> {
     let list = here.held(asked.list.as_deref().unwrap_or_default())?;
-    plan.list = Some(list);
-    let ids = |texts: &[String]| -> Result<Vec<Id>, Failure> {
-        let mut all = vec![];
-        for text in texts {
-            let id = here.held(text)?;
-            if !all.contains(&id) {
-                all.push(id);
-            }
-        }
-        Ok(all)
-    };
     let from = asked.from.as_deref().map(|from| here.held(from)).transpose()?;
-    let removed = ids(&asked.remove)?;
-    let moved = ids(&asked.moved)?;
+    if [Some(list), from].into_iter().flatten().any(Id::is_vocabulary) {
+        return Err(Failure::new("not-a-list", "a word of DNA is no list"));
+    }
+    plan.list = Some(list);
+    let removed = once(here, &asked.remove)?;
+    let moved = once(here, &asked.moved)?;
     let added = items(here, &asked.add)?;
     let held: Vec<Id> = added
         .iter()
@@ -505,18 +528,34 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
             Item::New(_) => None,
         })
         .collect();
-    if removed.iter().any(|one| held.contains(one)) {
+    if meet(here, &removed, &held)? {
         return Err(not_understood("one item is named both to be added and to be removed"));
     }
-    // What has to be on the list that it leaves, or on this one.
-    let source = from.unwrap_or(list);
-    let leaving: Vec<Id> = match from {
-        Some(_) => held.clone(),
-        None => removed.iter().chain(&moved).copied().collect(),
-    };
     if from.is_some() && held.len() != added.len() {
         return Err(not_understood("what leaves a list is named by identity"));
     }
+    let spot = match &asked.place {
+        None | Some(AskedPlace::Last) => Spot::End,
+        Some(AskedPlace::First) => Spot::First,
+        Some(AskedPlace::Before(anchor)) => Spot::Before(here.held(anchor)?),
+        Some(AskedPlace::After(anchor)) => Spot::After(here.held(anchor)?),
+    };
+    if let Spot::Before(anchor) | Spot::After(anchor) = spot {
+        if meet(here, &[anchor], &[&held[..], &moved].concat())? {
+            return Err(not_understood("nothing is placed beside itself"));
+        }
+        if meet(here, &[anchor], &removed)? {
+            return Err(not_understood(
+                "nothing is placed beside what the same request takes off",
+            ));
+        }
+    }
+
+    // What has to be on the list that it leaves, or on this one.
+    let (source, leaving) = match from {
+        Some(from) => (from, held.clone()),
+        None => (list, [&removed[..], &moved].concat()),
+    };
     let mut memberships: BTreeMap<Id, Vec<Id>> = BTreeMap::new();
     let mut absent = vec![];
     for item in &leaving {
@@ -536,90 +575,82 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
         }
     }
     // Who makes a thing with a name that another command just put there is told of that one.
-    let on_it: Vec<Id> = here.order(list)?.into_iter().map(|(_, member)| member.datum).collect();
+    let order = here.order(list)?;
     for one in &added {
         if let Item::New(name) = one {
             let called = here.reader.by_name_as(name, true)?;
-            there.extend(called.into_iter().filter(|one| on_it.contains(one)));
+            let is_on = |one: &Id| order.iter().any(|(_, member)| member.datum == *one);
+            there.extend(called.into_iter().filter(is_on));
         }
     }
     if !there.is_empty() {
         return Err(here.on_it(&there, list));
     }
-    let spot = match &asked.place {
-        None | Some(AskedPlace::Last) => Spot::End,
-        Some(AskedPlace::First) => Spot::First,
-        Some(AskedPlace::Before(anchor)) => Spot::Before(here.held(anchor)?),
-        Some(AskedPlace::After(anchor)) => Spot::After(here.held(anchor)?),
-    };
-    if let Spot::Before(anchor) | Spot::After(anchor) = spot {
-        if held.contains(&anchor) || moved.contains(&anchor) {
-            return Err(not_understood("nothing is placed beside itself"));
-        }
-    }
-    // What gets a place, when it is one that is there.
-    let placed: Vec<Id> = match moved.is_empty() {
-        true => added
-            .iter()
-            .map(|one| match one {
-                Item::Held(id) => *id,
-                // A word of DNA stands for one that is on no list yet.
-                Item::New(_) => v::SET,
-            })
-            .collect(),
-        false => moved.clone(),
-    };
-    let placing = placing(here, Some(list), spot, &placed)?;
+
+    let many = added.len().max(moved.len());
+    let placing = placing(here, list, spot, many, &[&removed[..], &moved].concat())?;
     let renumbered: Vec<Id> = placing.others.iter().map(|(member, _)| member.datum).collect();
     for item in &renumbered {
-        let found = here.memberships(*item, list)?;
-        memberships.insert(*item, found);
+        memberships.insert(*item, here.memberships(*item, list)?);
     }
 
-    // What each membership that ends or is replaced lists of these items on their list.
+    // Each membership that ends, with those of its members that this takes away from the list that it lists them on.
     let mut taken: BTreeMap<(Id, Id), BTreeSet<Id>> = BTreeMap::new();
-    let mut of: Vec<(Id, Id)> = leaving.iter().map(|item| (*item, source)).collect();
-    of.extend(renumbered.iter().map(|item| (*item, list)));
-    for (item, on) in of {
-        let ones = here.ones(item)?;
-        for membership in &memberships[&item] {
-            taken.entry((*membership, on)).or_default().extend(ones.iter().copied());
+    let from_source = leaving.iter().map(|item| (item, source));
+    for (item, on) in from_source.chain(renumbered.iter().map(|item| (item, list))) {
+        let ones = here.ones(*item)?;
+        for membership in &memberships[item] {
+            taken.entry((*membership, on)).or_default().extend(&ones);
         }
     }
+    // One that a new membership takes the place of is replaced, and only one that nothing does is removed.
+    let replaced: HashSet<Id> = memberships
+        .iter()
+        .filter(|(item, _)| !removed.contains(item))
+        .flat_map(|(_, all)| all.iter().copied())
+        .collect();
     let mut gone = vec![];
     for ((membership, on), items) in &taken {
         let others = here.others(*membership, items, *on)?;
-        let is_removal = others.is_empty() && removed.iter().any(|item| memberships[item].contains(membership));
-        if is_removal {
+        if others.is_empty() && !replaced.contains(membership) {
             gone.push(*membership);
-        }
-        if !removed.is_empty() && !others.is_empty() {
-            plan.is_all_removed = false;
         }
         for datum in others {
             plan.push(datum);
         }
     }
+    let mut ended = removed.iter().flat_map(|item| &memberships[item]);
+    plan.is_all_removed = ended.all(|one| gone.contains(one));
     if !gone.is_empty() {
         let removal = gone.iter().fold(NewDatum::new(), |new, one| new.link(v::REMOVES, *one));
         plan.removal = Some(plan.push(removal.link(v::STARTS_AT, Ref::Recording)));
     }
     plan.removed = removed;
 
+    let replacing = |new: NewDatum, item: &Id| {
+        let old = memberships[item].iter();
+        old.fold(new, |new, one| new.link(v::REPLACES, *one))
+    };
     // Those that get a number keep what else their place says.
     for (member, position) in &placing.others {
-        let old = &memberships[&member.datum];
-        let mut new = here
+        let new = here
             .also_says(&here.datum(member.membership)?)
             .with(number(*position))
             .link(v::MEMBER, member.datum)
             .link(v::SET, list);
-        for one in old {
-            new = new.link(v::REPLACES, *one);
-        }
-        plan.push(new);
+        plan.push(replacing(new, &member.datum));
     }
-
+    for (at, item) in moved.iter().enumerate() {
+        // What the place says beside the number stays.
+        let ones = here.ones(*item)?;
+        let shown = order.iter().find(|(_, member)| ones.contains(&member.datum));
+        let old = shown.map_or(memberships[item][0], |(_, member)| member.membership);
+        let mut new = here.also_says(&here.datum(old)?);
+        new.content = placing.items[at].map(number);
+        let new = new.link(v::MEMBER, *item).link(v::SET, list);
+        let made = plan.push(replacing(new, item));
+        plan.moved.push((*item, made));
+    }
     let put = |member: Ref, position: Option<f64>| {
         let new = NewDatum::new().link(v::MEMBER, member).link(v::SET, list);
         match position {
@@ -627,55 +658,32 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
             None => new,
         }
     };
-    for (at, item) in moved.iter().enumerate() {
-        let old = &memberships[item];
-        // What the place says beside the number stays.
-        let first = here.order(list)?.into_iter().find(|(_, member)| member.datum == *item);
-        let first = first
-            .map(|(_, member)| member.membership)
-            .or_else(|| old.first().copied());
-        let mut new = match first {
-            Some(first) => here.also_says(&here.datum(first)?),
-            None => NewDatum::new(),
-        };
-        new.content = placing.items[at].map(number);
-        new = new.link(v::MEMBER, *item).link(v::SET, list);
-        for one in old {
-            new = new.link(v::REPLACES, *one);
-        }
-        let made = plan.push(new);
-        plan.moved.push((*item, made));
-    }
-    for (at, item) in added.iter().enumerate() {
-        let position = placing.items.get(at).copied().flatten();
+    for (item, position) in added.iter().zip(&placing.items) {
         match item {
+            Item::Held(id) if from.is_some() => {
+                let made = plan.push(replacing(put((*id).into(), *position), id));
+                plan.moved.push((*id, made));
+            }
             Item::Held(id) => {
-                let mut new = put((*id).into(), position);
-                if from.is_some() {
-                    for one in &memberships[id] {
-                        new = new.link(v::REPLACES, *one);
-                    }
-                }
-                let made = plan.push(new);
-                match from {
-                    Some(_) => plan.moved.push((*id, made)),
-                    None => plan.added.push(((*id).into(), made)),
-                }
+                let made = plan.push(put((*id).into(), *position));
+                plan.added.push(((*id).into(), made));
             }
             Item::New(name) => {
                 let new = Ref::New(thing(plan, name));
-                let made = plan.push(put(new, position));
+                let made = plan.push(put(new, *position));
                 plan.added.push((new, made));
             }
         }
     }
     // What is a list stays one, also with nothing left on it.
-    let mut is_said = false;
-    for one in here.ones(list)? {
-        is_said |= here.reader.of_everybody()?.is_said_to_be_a_list(one)?;
-    }
-    if !is_said {
-        plan.push(NewDatum::new().link(v::TYPED, list).link(v::TYPE, v::SET));
+    for one in from.into_iter().chain([list]) {
+        let mut is_said = false;
+        for one in here.ones(one)? {
+            is_said |= here.everybody.is_said_to_be_a_list(one)?;
+        }
+        if !is_said {
+            plan.push(NewDatum::new().link(v::TYPED, one).link(v::TYPE, v::SET));
+        }
     }
     Ok(())
 }

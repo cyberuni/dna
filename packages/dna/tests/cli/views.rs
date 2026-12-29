@@ -282,7 +282,7 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
     for typed in [
         &["datum"][..],
         &["fact"],
-        &["set"],
+        &["list"],
         &["change"],
         &["alias"],
         &["change", "list"],
@@ -300,9 +300,9 @@ fn a_wrong_view_of_the_environment_is_ignored_or_refused() {
         &["alias", "add", milk, "m", "--by", me],
         &["alias", "change", "m", "n", "--by", me],
         &["alias", "remove", "m", "--by", me],
-        &["set", "show", milk],
-        &["set", "add", milk, milk, "--by", me],
-        &["set", "move", milk, "--from", milk, "--to", milk, "--by", me],
+        &["list", "show", milk],
+        &["list", "change", milk, "--add", milk, "--by", me],
+        &["list", "move", milk, "--from", milk, "--to", milk, "--by", me],
         &["fact", "show", milk],
         &["fact", "add", milk, "a=b", "--by", me],
         &["fact", "change", fact, "big", "--by", me],
@@ -507,7 +507,7 @@ fn a_store_without_a_view_leads_to_init() {
         &["datum", "show", "milk"],
         &["fact", "add", "x", "a=1", "--by", "Ada"],
         &["fact", "show", "x"],
-        &["set", "show", "x"],
+        &["list", "show", "x"],
         &["alias", "list"],
         &["datum", "add", "milk", "--by", "Ada", "--view", "general"],
         &["view", "show", "general"],
@@ -540,9 +540,9 @@ fn the_only_view_is_named_too() {
         &["datum", "add", "Tea", "--by", "Ada"][..],
         &["fact", "change", "Milk", "price=3", "--by", "Ada"],
         &["alias", "add", "Milk", "n", "--by", "Ada"],
-        &["set", "add", "m", "--name", "Oat milk", "--by", "Ada"],
+        &["list", "change", "m", "--add", "Oat milk", "--by", "Ada"],
         &["fact", "show", "m"],
-        &["set", "show", "m"],
+        &["list", "show", "m"],
         &["datum", "show", "m", "--history"],
         &["datum", "search", "oat"],
         &["datum", "remove", "Milk", "--by", "Ada"],
@@ -571,7 +571,7 @@ fn all_needs_no_view() {
     let ada = Ada::new();
     ada.done(&["view", "add", "side", "--include", "Zed", "--by", "Zed"]);
     ada.done(&["datum", "add", "Car", "color=red", "--alias", "my-car"]);
-    ada.done(&["set", "add", "Car", "--name", "Wheel"]);
+    ada.done(&["list", "change", "Car", "--add", "Wheel"]);
     let place = &ada.place;
     for typed in [
         &["datum", "search", "car"][..],
@@ -579,8 +579,8 @@ fn all_needs_no_view() {
         &["datum", "show", "my-car", "--history"],
         &["fact", "show", "Car"],
         &["fact", "show", "Car", "color", "--history"],
-        &["set", "show", "my-car"],
-        &["set", "show", "my-car", "--depth", "2"],
+        &["list", "show", "my-car"],
+        &["list", "show", "my-car", "--depth", "2"],
         &["alias", "list"],
     ] {
         // Aliases are listed of a view.
@@ -690,8 +690,8 @@ fn many_views_are_not_all_named() {
     let view = |at: usize| json!({ "do": "new-view", "name": format!("v{at}"), "by": "Ada" });
     made(&place, (1..=50).map(view));
     for typed in [
-        &["set", "add", "Tea", "--name", "Oat", "--by", "Ada"][..],
-        &["set", "add", "Tea", "--name", "Oat", "--by", "Zed"],
+        &["list", "change", "Tea", "--add", "Oat", "--by", "Ada"][..],
+        &["list", "change", "Tea", "--add", "Oat", "--by", "Zed"],
         &["fact", "show", "Tea"],
     ] {
         let told = place.run(typed);
@@ -1008,7 +1008,7 @@ fn nothing_is_recorded_in_a_removed_view() {
         &["fact", "correct", &price, "3"],
         &["fact", "remove", &price],
         &["alias", "add", &milk, "m"],
-        &["set", "add", &milk, "--name", "Oat"],
+        &["list", "change", &milk, "--add", "Oat"],
         &["datum", "remove", &milk],
         &["view", "add", "new", "--include", &ada],
     ] {

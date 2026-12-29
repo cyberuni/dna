@@ -118,6 +118,8 @@ Letter case (decisions#D146). Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
 
+The review of the built commands on lists, 2026-12-28 (decisions#D299): `list change --add` makes nothing of a text that leads to a datum, so this cannot happen there. Updated: text.
+
 ## R1000
 
 Added (decisions#D145). Merged datums, and who gave what was connected again (decisions#D145).
@@ -133,6 +135,8 @@ Independent review, 2026-12-25 (decisions#D146). Two aliases of one command lead
 `--name` of `datum add` went, 2026-12-25 (decisions#D148). Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
+The review of the built commands on lists, 2026-12-28 (decisions#D299): `list change --add` makes nothing of a text that leads to a datum, so this cannot happen there. Updated: text.
 
 ## R1006
 
@@ -487,6 +491,8 @@ Cold judge, 2026-12-27, a new judge, first round (F4). Updated through the comma
 Review of the switch, 2026-12-27 (decisions#D176): F3: `datum add` needs a view now. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
+The review of the built commands on lists, 2026-12-28 (decisions#D299): `list change --add` makes nothing of a text that leads to a datum. Updated: text.
 
 ## R1343
 

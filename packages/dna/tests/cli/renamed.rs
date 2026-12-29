@@ -12,7 +12,7 @@ fn an_old_command_or_option_is_refused_with_its_new_name() {
         (&["view", "set-up", "chat"], "set-up", "add"),
         (&["datum", "add", "--handle", "x"], "--handle", "--alias"),
         (&["datum", "add", "--handle=x"], "--handle", "--alias"),
-        (&["set", "add", "x", "--handle", "y"], "--handle", "--alias"),
+        (&["list", "add", "x", "--handle", "y"], "--handle", "--alias"),
         (&["view", "add-voice", "Ann"], "add-voice", "change"),
         (&["datum", "show", "x", "--instance", "chat"], "--instance", "--view"),
         (&["datum", "show", "x", "-i", "chat"], "-i", "--view"),

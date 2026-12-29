@@ -133,24 +133,27 @@ fn the_first_view_stays_by_its_name_and_by_its_identity() {
 #[test]
 fn a_list_whose_members_are_in_another_view_says_so() {
     let place = started();
-    place.run(&["datum", "add", "Tasks", "--by", "Ada"]).done();
-    let empty = place.run_in("mission", &["set", "show", "Tasks"]).done();
-    assert!(!empty.contains("members_outside"), "R1286: {empty}");
+    place.run(&["list", "add", "Tasks", "--by", "Ada"]).done();
+    let empty = place.run_in("mission", &["list", "show", "Tasks"]).done();
+    assert!(!empty.contains("items_outside"), "R1286: {empty}");
     place
-        .run(&["set", "add", "Tasks", "--name", "one", "--by", "Ada"])
+        .run(&["list", "change", "Tasks", "--add", "one", "--by", "Ada"])
         .done();
-    for typed in [&["set", "show", "Tasks"][..], &["datum", "show", "Tasks"]] {
+    for (typed, outside) in [
+        (&["list", "show", "Tasks"][..], "items_outside: "),
+        (&["datum", "show", "Tasks"], "members_outside: "),
+    ] {
         let told = place.run_in("mission", typed);
         assert_eq!(told.status, 0);
-        assert!(told.out.contains("members_outside: "), "R899: {}", told.out);
+        assert!(told.out.contains(outside), "R899: {}", told.out);
         assert!(!told.out.contains("one"), "R899: it does not show them: {}", told.out);
         let there = told.help().into_iter().find(|line| line.ends_with("--view general"));
         let there = place
             .follow_in("mission", &there.expect("R899: the view that has it"), "Ada")
             .done();
-        assert!(!there.contains("members_outside"), "R899: {there}");
+        assert!(!there.contains(outside), "R899: {there}");
         let all = place.run_in("mission", &[typed, &["--all"]].concat()).done();
-        assert!(!all.contains("members_outside"), "R899: {all}");
+        assert!(!all.contains(outside), "R899: {all}");
     }
 }
 

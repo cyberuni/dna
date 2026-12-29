@@ -185,7 +185,9 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     pub fn lists(&self) -> Result<Vec<Id>, Refusal> {
         let mut said = BTreeSet::new();
         for (_, typing) in self.network.attached(v::SET, Some(v::TYPE))? {
-            said.extend(self.datum(typing)?.and_then(|typing| typing.one(v::TYPED)));
+            if let Some(typing) = self.datum(typing)? {
+                said.extend(typing.all(v::TYPED));
+            }
         }
         let mut after = None;
         loop {

@@ -111,7 +111,7 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         &[
             "dna list show groceries --view <view>",
             "dna list show groceries --field state --without state=done --view <view>",
-            "dna list show <datum> --depth 3 --view <view>",
+            "dna list show trips --depth 3 --view <view>",
         ],
     ),
     (

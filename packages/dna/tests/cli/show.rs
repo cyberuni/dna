@@ -268,7 +268,7 @@ fn a_value_beside_others_is_shown_with_who_said_it() {
     let bo = ada.json(&["datum", "show", "Bo"])["datum"].clone();
     let message = ada.post(&thread, "Hello?", json!({ "by": bo, "awaits": [ada.me] }));
     ada.done(&["fact", "add", &message, "dna:text=Other text"]);
-    let out = ada.done(&["set", "show", "t/launch"]);
+    let out = ada.done(&["list", "show", "t/launch"]);
     assert!(out.contains("Hello? (Bo) / Other text (Ada)"), "R1018: {out}");
 }
 

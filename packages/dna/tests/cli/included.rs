@@ -44,11 +44,11 @@ fn each_view_that_includes_a_thing_is_named_whatever_view_is_in_use() {
     );
     // A view that has it only through a list names the list, and not what is on it.
     ada.done(&["datum", "add", "Team"]);
-    ada.done(&["set", "add", "Team", &ada.me]);
+    ada.done(&["list", "change", "Team", "--add", &ada.me]);
     ada.done(&["view", "change", "side", "--include", "Team"]);
-    let set = ada.json(&["set", "show", "Team"]);
+    let set = ada.json(&["list", "show", "Team"]);
     assert_eq!(set["included_in"], json!([side]), "{set}");
-    let deep = ada.done(&["set", "show", "Team", "--depth", "2"]);
+    let deep = ada.done(&["list", "show", "Team", "--depth", "2"]);
     assert!(deep.contains(&format!("included_in: side ({side})")), "{deep}");
     assert!(ada.json(&["datum", "show", &ada.me])["included_in"].is_null());
     assert_eq!(ada.json(&["view", "show", "side"])["included_in"], json!([chat]));
@@ -154,6 +154,7 @@ fn a_store_without_a_view_lists_none() {
 fn what_was_taken_out_stays_out_and_is_said_to_be() {
     let ada = Ada::new();
     let tom = ada.add(&["Tom"]);
+    ada.done(&["list", "change", &tom, "--add", "Bag"]);
     ada.done(&["datum", "add", "Team"]);
     ada.done(&["datum", "add", "Crew"]);
     let change = |what: &str| ada.json(&["view", "change", "chat", what, &tom]);
@@ -168,7 +169,7 @@ fn what_was_taken_out_stays_out_and_is_said_to_be() {
     );
     assert!(told.out.contains(&format!("excluded_at: \"{at}\"")), "{}", told.out);
     assert!(told.help()[0].contains(&back), "{}", told.out);
-    let told = ada.json(&["set", "show", &tom]);
+    let told = ada.json(&["list", "show", &tom]);
     assert_eq!(
         (&told["excluded_by"], &told["excluded_at"]),
         (&json!(ada.me), &json!(at)),
@@ -179,8 +180,8 @@ fn what_was_taken_out_stays_out_and_is_said_to_be() {
         &["fact", "add", "Tom", "town=Bern"][..],
         &["fact", "change", fact.as_str().unwrap(), "doctor"],
         &["alias", "add", "Tom", "tommy"],
-        &["set", "add", "Team", "Tom"],
-        &["set", "move", &tom, "--from", "Team", "--to", "Crew"],
+        &["list", "change", "Team", "--add", "Tom"],
+        &["list", "move", &tom, "--from", "Team", "--to", "Crew"],
         &["fact", "remove", &tom, "town"],
     ] {
         let told = ada.run(typed);
@@ -229,7 +230,7 @@ fn what_a_view_includes_has_a_kind() {
     for what in [&tom, &team, &fact] {
         include(what);
     }
-    ada.done(&["set", "add", "Team", "Tom"]);
+    ada.done(&["list", "change", "Team", "--add", "Tom"]);
     let kinds = |part: &str, view: &str| {
         let shown = ada.json(&["view", "show", view]);
         let rows = shown[part].as_array().unwrap().iter();

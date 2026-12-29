@@ -31,6 +31,7 @@ pub static VALUE: &str = "<value>";
 pub static FILE: &str = "<file>";
 pub static VIEW: &str = "<view>";
 pub static ITEM: &str = "<item>";
+pub static LIST: &str = "<list>";
 
 /// Before words that are all taken as they are, also one with a hyphen or a `=`. A command that is offered has it once.
 /// It is known by being this very text, as a placeholder is.
@@ -54,8 +55,8 @@ fn is_the_text(one: &str, word: &str) -> bool {
     std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len()
 }
 
-static PLACEHOLDERS: [&&str; 13] = [
-    &YOU, &IDENTITY, &DATUM, &FIELD, &ALIAS, &TEXT, &NAME, &TOPIC, &WORDS, &VALUE, &FILE, &VIEW, &ITEM,
+static PLACEHOLDERS: [&&str; 14] = [
+    &YOU, &IDENTITY, &DATUM, &FIELD, &ALIAS, &TEXT, &NAME, &TOPIC, &WORDS, &VALUE, &FILE, &VIEW, &ITEM, &LIST,
 ];
 
 fn is_placeholder(word: &str) -> bool {

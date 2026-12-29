@@ -5,7 +5,7 @@ use super::{
     names::Names,
     old_thread::{led, settings, Part},
     run::{Stop, Told},
-    steps::{Word, DATUM, FIELD, IDENTITY, ITEM, NAME, VIEW},
+    steps::{Word, FIELD, IDENTITY, ITEM, LIST, NAME, VIEW},
     views::cause,
     Asked,
 };
@@ -163,7 +163,7 @@ impl Show {
         if self.set.is_none() {
             return gone(vec![command(&["list", "show", "--help"])], None);
         }
-        let mut words = [command(&["list", "show"]), vec![held(names, self.set.as_ref(), DATUM)]].concat();
+        let mut words = [command(&["list", "show"]), vec![held(names, self.set.as_ref(), LIST)]].concat();
         for field in &self.fields {
             let is_there = names.is_none_or(|names| names.field(field).is_ok());
             words.push("--field".into());
@@ -205,7 +205,7 @@ impl Add {
         let change = |item: Word| {
             let words = [
                 command(&["list", "change"]),
-                vec![held(names, self.set.as_ref(), DATUM), "--add".into(), item],
+                vec![held(names, self.set.as_ref(), LIST), "--add".into(), item],
             ];
             self.who.by(names, words.concat())
         };
@@ -235,8 +235,8 @@ impl Move {
         let words = [
             command(&["list", "move"]),
             vec![held(names, self.datum.as_ref(), ITEM), "--from".into()],
-            vec![held(names, self.from.as_ref(), DATUM), "--to".into()],
-            vec![held(names, self.to.as_ref(), DATUM)],
+            vec![held(names, self.from.as_ref(), LIST), "--to".into()],
+            vec![held(names, self.to.as_ref(), LIST)],
         ];
         gone(vec![self.who.by(names, words.concat())], view)
     }
@@ -248,11 +248,7 @@ impl Remove {
         if self.set.is_none() {
             return alone(view);
         }
-        let mut words = [
-            command(&["list", "change"]),
-            vec![held(names, self.set.as_ref(), DATUM)],
-        ]
-        .concat();
+        let mut words = [command(&["list", "change"]), vec![held(names, self.set.as_ref(), LIST)]].concat();
         for item in &self.items {
             words.extend(["--remove".into(), held(names, Some(item), ITEM)]);
         }

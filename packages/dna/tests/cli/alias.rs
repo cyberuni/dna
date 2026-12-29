@@ -158,8 +158,8 @@ fn each_place_that_takes_a_datum_takes_a_name() {
         &["fact", "remove", "Ann", "city"],
         &["datum", "show", "Ann"],
         &["datum", "add", "note", "about=@Ann"],
-        &["set", "add", "Todo", "Ann"],
-        &["set", "show", "Todo"],
+        &["list", "change", "Todo", "--add", "Ann"],
+        &["list", "show", "Todo"],
         &["datum", "add", "All well", "--derived-from", "Ann"],
         &["alias", "add", "Ann", "annie"],
     ] {
@@ -462,9 +462,12 @@ fn an_answer_says_when_a_text_is_an_alias_and_a_name() {
     }
     let made = ada.json(&["datum", "add", "Ada the second"]);
     assert_eq!(made["name_is_alias_of"], json!([two]));
-    let todo = ada.add(&["Todo"]);
-    let out = ada.done(&["set", "add", &todo, "--name", "Ada the second"]);
+    let out = ada.done(&["list", "add", "Ada the second"]);
     assert!(out.contains("name_is_alias_of[1]"), "{out}");
+    // After `--add` the text is read as the alias, so nothing new is made.
+    let todo = ada.add(&["Todo"]);
+    let added = ada.json(&["list", "change", &todo, "--add", "Ada the second"]);
+    assert_eq!(added["added"][0]["item"], *two, "lists#R1363: {added}");
     let out = ada.done(&["datum", "add", "Nobody else"]);
     assert!(!out.contains("name_is_alias_of"), "{out}");
 }
@@ -553,7 +556,7 @@ fn an_alias_of_a_datum_that_is_no_field_names_no_field() {
         &["alias", "add", &bob, "field:age"][..],
         &["alias", "change", "robert", "field:age"],
         &["datum", "add", "x", "--alias", "field:age"],
-        &["set", "add", &thing, "--alias", "field:age"],
+        &["list", "add", "Ages", "--alias", "field:age"],
     ] {
         ada.refused(typed, "not-an-alias");
     }
@@ -563,10 +566,9 @@ fn an_alias_of_a_datum_that_is_no_field_names_no_field() {
 #[test]
 fn the_alias_of_a_new_datum_is_refused_as_any_alias_is() {
     let ada = Ada::new();
-    let set = ada.add(&["Todo"]);
     for alias in ["", " ", "x/4", "dna:member", "field:x"] {
         ada.refused(&["datum", "add", "x", "--alias", alias], "not-an-alias");
-        ada.refused(&["set", "add", &set, "--alias", alias], "not-an-alias");
+        ada.refused(&["list", "add", "Ages", "--alias", alias], "not-an-alias");
     }
     let ann = ada.add(&["Ann", "--alias", "ann"]);
     let refused = ada.refused(&["datum", "add", "thing", "--alias", "ann"], "already-there");
@@ -612,15 +614,10 @@ fn a_command_that_takes_a_name_away_offers_what_still_leads_there() {
     ada.follow_all(&withdrawn);
     offers(&withdrawn.done(), &format!("fact show {ann} dna:name --history"));
 
-    let todo = ada.add(&["Todo"]);
     let other = ada.add(&["Later"]);
-    // A member with the name of the set makes that name lead to two.
-    let added = ada.run(&["set", "add", "Todo", "--name", "Todo"]);
+    let added = ada.run(&["list", "change", "Later", "--add", "more"]);
     ada.follow_all(&added);
-    offers(&added.done(), &format!("set show {todo}"));
-    let added = ada.run(&["set", "add", "Later", "--name", "more"]);
-    ada.follow_all(&added);
-    offers(&added.done(), "set show Later");
+    offers(&added.done(), "list show Later");
     assert!(!other.is_empty());
 }
 
@@ -838,7 +835,7 @@ fn an_offered_command_is_understood_with_a_name_that_is_an_option() {
             &["fact", "add", "--", name, "dna:text=white"],
             &["view"],
             &["view", "list"],
-            &["set", "show", "--", name],
+            &["list", "show", "--", name],
             &[
                 "request",
                 &json!({ "do": "alias", "alias": name, "asked": { "view": "chat" } }).to_string(),
@@ -861,10 +858,16 @@ fn a_list_and_a_field_are_named_by_an_option_in_an_offered_command() {
         let list = ada.add(&["Shop"]);
         ada.done(&["alias", "add", &list, "--", name]);
         let typed: [&[&str]; 5] = [
-            &["set", "add", "--", name, &milk],
-            &["set", "add", "--", name, &milk],
-            &["set", "show", "--", name],
-            &["set", "move", &milk, &format!("--from={list}"), &format!("--to={name}")],
+            &["list", "change", "--add", &milk, "--", name],
+            &["list", "change", "--add", &milk, "--", name],
+            &["list", "show", "--", name],
+            &[
+                "list",
+                "move",
+                &milk,
+                &format!("--from={list}"),
+                &format!("--to={name}"),
+            ],
             &["fact", "remove", "--", &milk, name],
         ];
         for one in typed {

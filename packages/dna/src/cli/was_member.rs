@@ -7,7 +7,7 @@ use super::{
 };
 use crate::service::date_time;
 use serde_json::{json, Map, Value};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 /// The moment of a date that a membership names, which is written as text or is a point.
 fn moment(answer: &Value, membership: &Value, role: &str) -> Option<String> {
@@ -125,8 +125,33 @@ impl Known<'_, '_> {
     /// What ended this datum: what took its place, took it back, or removed it. The record of an erasure removes too.
     fn enders(&mut self, of: &Value) -> Result<Vec<Value>, Stop> {
         let ids = ["corrected_by", "removed_by"].map(|part| of[part].as_array().into_iter().flatten());
-        let ids = ids.into_iter().flatten().filter_map(Value::as_str);
-        ids.map(|id| self.get(id)).collect()
+        let ids: Vec<&str> = ids.into_iter().flatten().filter_map(Value::as_str).collect();
+        let mut enders = vec![];
+        for id in ids {
+            enders.extend(self.first_after(of, id)?);
+        }
+        Ok(enders)
+    }
+
+    /// What took the place of this datum itself. An answer names what stands there now, which can be many places later:
+    /// an item that went to another list and came back was away.
+    fn first_after(&mut self, of: &Value, now: &str) -> Result<Vec<Value>, Stop> {
+        let last = self.get(now)?;
+        let id = of["id"].as_str().unwrap_or_default();
+        let (mut found, mut seen, mut open) = (vec![], HashSet::new(), vec![last.clone()]);
+        while let Some(one) = open.pop() {
+            if has(&one, "replaces", id) {
+                found.push(one);
+                continue;
+            }
+            for older in one["connects"]["replaces"].as_array().into_iter().flatten() {
+                let older = older.as_str().unwrap_or_default();
+                if seen.insert(older.to_owned()) {
+                    open.push(self.get(older)?);
+                }
+            }
+        }
+        Ok(if found.is_empty() { vec![last] } else { found })
     }
 
     /// What removed or erased a thing, which is on no list any more. Those that were merged are gone only when each is

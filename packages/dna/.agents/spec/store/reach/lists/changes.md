@@ -86,6 +86,8 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
 
+The review of the built commands on lists, 2026-12-28 (decisions#D299): merged things were several items, a list that an older DNA had recorded was none after its last item had left, and a missing list led nowhere. Updated: text.
+
 ## R903
 
 Agent's choice, 2026-12-24 (decisions#D123). A datum is listed once.
@@ -172,9 +174,13 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
 
+The review of the built commands on lists, 2026-12-28 (decisions#D299): `list add` takes no facts, so the note of datums#R1045 did not fit. Updated: text.
+
 ## R1363
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+The review of the built commands on lists, 2026-12-28 (decisions#D299): a text that is an alias or a name, also in another letter case, leads to its datum and makes nothing, so there is nothing to tell of either. What looks like a fact is told of. Updated: text.
 
 ## R1364
 
@@ -185,6 +191,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
 
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J272: whether a place beside an item that the view does not show is told. Updated: text.
+
+The review of the built commands on lists, 2026-12-28 (decisions#D299): a place beside an item that the same command takes off kept that item on the list, and could take another one off. Updated: text.
 
 ## R1366
 

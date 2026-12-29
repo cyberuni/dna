@@ -10,7 +10,7 @@ fn capture(ada: &Ada, datums: Value) -> Value {
 }
 
 fn members(ada: &Ada, set: &str) -> Vec<String> {
-    let answer = ada.json(&["set", "show", set]);
+    let answer = ada.json(&["list", "show", set]);
     let all = answer["sets"][0]["members"].as_array().unwrap().iter();
     all.map(|one| one["id"].as_str().unwrap().to_owned()).collect()
 }
@@ -93,7 +93,7 @@ fn a_move_keeps_the_others_that_a_membership_holds() {
         &ada,
         json!([{ "content": 1, "connects": { "member": [a, b], "set": [from, other] } }]),
     );
-    ada.done(&["set", "move", &a, "--from", &from, "--to", &to]);
+    ada.done(&["list", "move", &a, "--from", &from, "--to", &to]);
     assert_eq!(members(&ada, &from), std::slice::from_ref(&b), "R904");
     assert_eq!(members(&ada, &to), std::slice::from_ref(&a), "R904");
     let mut kept = members(&ada, &other);
@@ -119,20 +119,22 @@ fn a_withdrawal_does_not_take_a_fact_from_another_thing() {
 fn a_field_that_is_called_like_a_column_is_shown_beside_it() {
     let ada = Ada::new();
     let set = ada.add(&["set"]);
-    let member = ada.json(&["set", "add", &set, "--name", "one"])["keys"]["it"]
+    let member = ada.json(&["list", "change", &set, "--add", "one"])["added"][0]["item"]
         .as_str()
         .unwrap()
         .to_owned();
-    for field in ["id", "by", "depth", "marks"] {
+    for field in ["item", "by", "depth", "marks"] {
         ada.done(&["fact", "add", &member, &format!("{}=zzz", field)]);
     }
     for more in [[].as_slice(), &["--depth", "2"]] {
-        let fields = ["--field", "id", "--field", "by", "--field", "depth", "--field", "marks"];
-        let typed = [&["set", "show", &set][..], &fields, more].concat();
+        let fields = [
+            "--field", "item", "--field", "by", "--field", "depth", "--field", "marks",
+        ];
+        let typed = [&["list", "show", &set][..], &fields, more].concat();
         let told = ada.run(&typed);
         let head = told.out.lines().next().unwrap();
         assert!(
-            head.contains("field:id") && head.contains("field:by"),
+            head.contains("field:item") && head.contains("field:by"),
             "{typed:?}: {}",
             told.out
         );

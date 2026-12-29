@@ -1679,6 +1679,18 @@ The cost: a later page does not show what is new, and the first page is read twi
 Alternatives: say that a list can change between two pages, which makes a program compare them; or a cursor that the service keeps, which has to end some time.
 What would change it: people who page through a list for so long that they miss what is new.
 
+**D299. What a list does with merged things, with its last item, and with a place that goes.** Agent, on 2026-12-28, assumed. A review of the commands of D292, once they were built, found these cases, which nobody had decided.
+
+- Things that were merged are one item. Else `--remove` of the one that was not named left the item on the list, and `--add` put it there twice.
+- A list stays a list when its last item leaves. A list of 0.1.0 is one only by what is on it, so the command that empties it also says that it is a list.
+- A place beside an item that the same command takes off, or places, is not understood. DNA could take the place that was there before, but whoever types this has most likely named the wrong item, and nothing is lost by asking.
+- A text after `--add` that leads to something, also in another letter case, means that thing. So nothing is made whose name is somebody's alias, and the notes that `datum add` gives of such a name are given by `list add` alone.
+- `--add owner=ann` makes a thing of that name, as `datum add` does, and says how to state a fact. To refuse it would keep titles with an `=` off a list.
+- An item that went to another list and came back was away in between, so `list show --history` tells of it. A new place on the same list is no end.
+
+Alternative for the first: each of the merged things an item of its own, as the memberships have it. Then a search and a list would tell a different number of things.
+What would change it: people who use a list to review what was merged.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

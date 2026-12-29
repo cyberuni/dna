@@ -232,11 +232,10 @@ fn the_name_of_a_removed_view_does_not_lead_to_one_that_differs_by_case() {
 }
 
 #[test]
-fn set_add_says_which_view_differs_from_a_new_name_only_by_case() {
+fn list_add_says_which_view_differs_from_a_new_name_only_by_case() {
     let ada = Ada::new();
     let chat = view(&ada, "chat");
-    let list = ada.add(&["todo"]);
-    let added = ada.json(&["set", "add", &list, "--name", "Chat"]);
+    let added = ada.json(&["list", "add", "Chat"]);
     assert_eq!(added["name_differs_by_case_from"], json!([chat]));
 }
 
@@ -311,7 +310,8 @@ fn a_word_that_is_the_name_of_a_removed_view_is_only_kept() {
     ada.done(&["fact", "change", &ben, "place=mission"]);
     ada.done(&["datum", "search", "place=nowhere"]);
     ada.done(&["datum", "search", "place=mission"]);
-    ada.done(&["set", "add", &ben, "--name", "mission"]);
+    // Only a thing takes a name, and this one belongs to the removed view.
+    ada.refused(&["list", "change", &ben, "--add", "mission"], "removed-view");
 }
 
 #[test]

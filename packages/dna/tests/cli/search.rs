@@ -470,7 +470,7 @@ fn what_only_another_view_has_is_found_by_its_name() {
     for typed in [
         &["datum", "add", "Car", "colour=red", "--alias", "car"][..],
         &["datum", "add", "Garage", "--alias", "garage"],
-        &["set", "add", "garage", "car"],
+        &["list", "change", "garage", "--add", "car"],
     ] {
         ada.done(&[typed, &["--by", "Zed", "--view", "solo"]].concat());
     }
@@ -488,9 +488,9 @@ fn what_only_another_view_has_is_found_by_its_name() {
         );
         ada.follow_all(&told);
     }
-    assert!(ada.done(&["set", "show", "garage", "--all"]).contains("Car"), "R1085");
+    assert!(ada.done(&["list", "show", "garage", "--all"]).contains("Car"), "R1085");
     // The list is named and is not in the view, so what is on it is told apart from an empty one (R899).
-    let told = ada.run(&["set", "show", "garage"]);
+    let told = ada.run(&["list", "show", "garage"]);
     assert!(told.out.contains("not_in_view[1]: Garage ("), "store#R12: {}", told.out);
     // A search finds only what is in the view, also when its field is known elsewhere.
     let out = ada.done(&["datum", "search", "colour=red"]);

@@ -1424,6 +1424,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J306: merged things of which one is a list. Updated: text.
 
+The review of the built commands on lists, 2026-12-28 (decisions#D299): the answer for the members of a set said whether it is a list, and no statement said so. Updated: text.
+
 ## R1330
 
 The commands on fields, 2026-12-28 (decisions#D277): the owner decided it (Q149 of [dna#161](https://github.com/cyberuni/dna/issues/161)). Added.

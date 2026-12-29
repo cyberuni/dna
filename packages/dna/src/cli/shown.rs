@@ -55,6 +55,10 @@ impl<'s> Shown<'s> {
         self.shown.insert(name.into(), value.into());
     }
 
+    pub fn has(&self, name: &str) -> bool {
+        self.shown.contains_key(name)
+    }
+
     /// A list, or words that say that it has nothing.
     pub fn list(&mut self, name: &str, items: Vec<Value>, none: &str) {
         match items.is_empty() {
@@ -560,9 +564,11 @@ pub(super) fn item_row(
         true => field_of(answer, member, "dna:name", texts),
         false => name_of(answer, &member["id"]),
     };
-    let called = match is_nothing(&called) {
-        true => content,
-        false => called,
+    // What it says takes the place of a name, and is not told twice.
+    let (called, said) = match is_nothing(&called) {
+        true if member["content"].is_null() => (content, Value::Null),
+        true => (content, said),
+        false => (called, said),
     };
     let mut item = row([("item", member["id"].clone()), ("name", called), ("text", said)]);
     for field in fields {
@@ -686,17 +692,10 @@ pub(super) fn change_parts(answer: &Value) -> Vec<(&'static str, Value)> {
     if !answer["from"].is_null() {
         parts.push(("from", who(answer, &answer["from"])));
     }
-    let called = |one: &Value| {
-        let name = name_of(answer, &one["item"]);
-        match name.is_null() {
-            true => one["item"].clone(),
-            false => name,
-        }
-    };
     for part in ["added", "moved", "removed"] {
         let rows: Vec<Value> = each(answer, part)
             .map(|one| {
-                let mut found = row([("item", one["item"].clone()), ("name", called(one))]);
+                let mut found = row([("item", one["item"].clone()), ("name", name_of(answer, &one["item"]))]);
                 if part == "added" && each(answer, "added").any(|one| one["new"] == true) {
                     found.insert("new".into(), one["new"].clone());
                 }

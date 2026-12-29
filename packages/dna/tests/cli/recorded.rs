@@ -48,7 +48,7 @@ fn each_command_that_records_names_the_view_in_use() {
         &["alias", "add", &tom, "who/thomas"],
         &["alias", "change", "who/thomas", "who/tommy"],
         &["alias", "remove", "who/tommy"],
-        &["set", "add", &list, &tom],
+        &["list", "change", &list, "--add", &tom],
         &["fact", "add", &thread, "size=big"],
         &["datum", "remove", &thread],
     ];

@@ -246,6 +246,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D294): `--full` goes, and an item o
 
 The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
 
+The review of the built commands on lists, 2026-12-28 (decisions#D299): a list of messages showed each message twice. Updated: text.
+
 ## R579
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).

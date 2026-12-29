@@ -202,6 +202,44 @@ pub fn hinted<'a>(
     }
 }
 
+/// Tells which others have the name of a new datum (datums#R1045).
+pub fn tell_name_is_also_of(
+    cli: &Cli<'_>,
+    names: &Names<'_>,
+    also: Vec<String>,
+    lead: &mut Vec<(&str, Value)>,
+    answer: &mut Value,
+) {
+    if also.is_empty() {
+        return;
+    }
+    let also: Vec<Value> = also.into_iter().map(Value::from).collect();
+    let most = also.len().min(cli.out.rows());
+    // Only a hint, told after the write, so what cannot be named is left out (reach#R1246).
+    if let Ok(shown) = cli.named(names, &also[..most]) {
+        if most < also.len() {
+            lead.push(("name_is_also_of_count", also.len().into()));
+        }
+        lead.push(("name_is_also_of", shown.into()));
+        answer["name_is_also_of"] = also.into();
+    }
+}
+
+/// What follows from a name that is read as something else before it is read as a name.
+pub fn notes_of_name(names: &Names<'_>, name: &str) -> Result<Vec<String>, Stop> {
+    let mut notes = vec![];
+    if is_identity(name) {
+        notes.push(format!(
+            "{name:?} has the form of an identity, and is read as one. Name this datum by its identity"
+        ));
+    } else if names.word(name)?.is_some() {
+        notes.push(format!(
+            "{name:?} is a word of DNA, and is read as that word. Name this datum by its identity"
+        ));
+    }
+    Ok(notes)
+}
+
 #[derive(clap::Args)]
 pub struct Add {
     /// What the datum is called, kept as a text exactly as typed. One with spaces needs quotes
@@ -316,26 +354,6 @@ impl Add {
         Ok(())
     }
 
-    /// What follows from a name that is read as something else before it is read as a name.
-    fn notes(&self, names: &Names<'_>, name: &str) -> Result<Vec<String>, Stop> {
-        let mut notes = vec![];
-        if is_identity(name) {
-            notes.push(format!(
-                "{name:?} has the form of an identity, and is read as one. Name this datum by its identity"
-            ));
-        } else if names.word(name)?.is_some() {
-            notes.push(format!(
-                "{name:?} is a word of DNA, and is read as that word. Name this datum by its identity"
-            ));
-        }
-        if name.contains('=') {
-            notes.push(format!(
-                "{name:?} is the name. The name comes first, and field=value after it"
-            ));
-        }
-        Ok(notes)
-    }
-
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(self.view.as_deref());
         // A `name=Tom` in the place of the name can be meant for a word of DNA as much as one after it (reach#R1281).
@@ -399,7 +417,12 @@ impl Add {
         )?;
         let facts = checked(&self.pairs)?;
         new.can_be_made(names)?;
-        let mut notes = self.notes(names, name)?;
+        let mut notes = notes_of_name(names, name)?;
+        if name.contains('=') {
+            notes.push(format!(
+                "{name:?} is the name. The name comes first, and field=value after it"
+            ));
+        }
         let also = names.having_with_views(name, false)?;
         let taken = name_is_alias_of(names, Some(name));
         let like = differing_by_case(names, Some(name));
@@ -444,18 +467,7 @@ impl Add {
             lead.push(("facts", links::shown(cli, names, &rows)?.into()));
         }
         answer["facts"] = rows.into();
-        if !also.is_empty() {
-            let also: Vec<Value> = also.into_iter().map(Value::from).collect();
-            let most = also.len().min(cli.out.rows());
-            // Only a hint, told after the write, so what cannot be named is left out (reach#R1246).
-            if let Ok(shown) = cli.named(names, &also[..most]) {
-                if most < also.len() {
-                    lead.push(("name_is_also_of_count", also.len().into()));
-                }
-                lead.push(("name_is_also_of", shown.into()));
-                answer["name_is_also_of"] = also.into();
-            }
-        }
+        tell_name_is_also_of(cli, names, also, &mut lead, &mut answer);
         hinted(cli, names, "name_is_alias_of", taken, &mut lead, &mut answer);
         hinted(cli, names, "name_differs_by_case_from", like, &mut lead, &mut answer);
         notes.extend(tell_also_name_of(

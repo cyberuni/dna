@@ -87,7 +87,7 @@ fn a_new_alias_that_differs_only_by_case_from_one_in_use_is_refused() {
         &["alias", "add", &bo, "Annie"][..],
         &["alias", "add", &ann, "ANNIE"],
         &["datum", "add", "thing", "--alias", "Annie"],
-        &["set", "add", &bo, "--alias", "aNNie"],
+        &["list", "add", "Team", "--alias", "aNNie"],
     ] {
         let refused = ada.refused(typed, "already-there");
         let message = refused["message"].as_str().unwrap();
@@ -328,13 +328,12 @@ fn a_person_of_the_exact_name_is_taken_first() {
 
 /// R1004
 #[test]
-fn set_add_says_when_a_name_differs_only_by_case() {
+fn list_add_says_when_a_name_differs_only_by_case() {
     let ada = Ada::new();
     let ann = ada.add(&["Ann"]);
-    let list = ada.add(&["Team"]);
-    let out = ada.json(&["set", "add", &list, "--name", "ANN"]);
+    let out = ada.json(&["list", "add", "ANN"]);
     assert_eq!(out["name_differs_by_case_from"], json!([ann]));
-    let out = ada.done(&["set", "add", &list, "--name", "ann"]);
+    let out = ada.done(&["datum", "add", "ann"]);
     assert!(out.contains("name_differs_by_case_from[2]"), "{out}");
 }
 

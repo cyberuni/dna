@@ -104,7 +104,7 @@ fn a_thing_is_shown_with_what_links_to_it_and_the_sets_it_is_in() {
     let ann = ada.add(&["Ann", "--alias", "ann"]);
     let trip = ada.add(&["Trip", "with=@ann"]);
     ada.done(&["fact", "add", &trip, "leader=@ann", "--by", "Bo"]);
-    ada.done(&["set", "add", "Trip", "ann"]);
+    ada.done(&["list", "change", "Trip", "--add", "ann"]);
     let note = json!({ "by": ada.me, "datums": [{ "content": "Ann likes tea", "connects": { "subject": ann } }] });
     let note = text(&ada.json(&["request", &captured(&note.to_string())])["ids"][0]);
 
@@ -135,7 +135,7 @@ fn a_thing_is_shown_with_what_links_to_it_and_the_sets_it_is_in() {
 
     let set = ada.run(&["datum", "show", "Trip"]);
     assert!(
-        set.out.contains("\nmembers: 1\n") && set.help()[0].contains("set show Trip"),
+        set.out.contains("\nmembers: 1\n") && set.help()[0].contains("list show Trip"),
         "R1046: {}",
         set.out
     );
@@ -590,8 +590,8 @@ fn a_link_and_a_word_are_in_columns_of_their_own() {
     let none = ada.done(&["fact", "show", &thing, "to"]);
     assert!(none.starts_with("facts[1]{value,by,fact}:"), "R1044: {none}");
     let set = ada.add(&["Trips"]);
-    ada.done(&["set", "add", &set, &thing]);
-    let out = ada.done(&["set", "show", &set, "--field", "with"]);
+    ada.done(&["list", "change", &set, "--add", &thing]);
+    let out = ada.done(&["list", "show", &set, "--field", "with"]);
     assert!(out.contains(&format!("Ben ({ben})")), "R1044: {out}");
 }
 
@@ -638,7 +638,7 @@ fn what_links_to_one_of_those_that_were_merged_links_to_all() {
     let annie = ada.add(&["Annie", "--alias", "annie"]);
     let ann = ada.add(&["Ann", "--alias", "ann"]);
     let trip = ada.add(&["Trip", "with=@annie", "leader=@ann"]);
-    ada.done(&["set", "add", "Trip", "annie"]);
+    ada.done(&["list", "change", "Trip", "--add", "annie"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": annie, "of": ann } }] });
     ada.done(&["request", &captured(&merge.to_string())]);
     for (name, line) in [("annie", "merged_into"), ("ann", "merged_from")] {

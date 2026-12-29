@@ -7,7 +7,7 @@ These pages describe DNA 0.1.0. An installed `dna` can be another version: `dna 
 ## Start here
 
 - [What is DNA](https://cyberuni.github.io/dna/what-is-dna/): DNA is a database with one building block, the datum. This page shows what that looks like, what it is good for, and what exists today.
-- [Get started](https://cyberuni.github.io/dna/start/): Install the dna program, capture what you know about a person, correct it, ask about the past, and talk in a thread.
+- [Get started](https://cyberuni.github.io/dna/start/): Install the dna program, capture what you know about a person, correct it, ask about the past, and keep a list.
 - [DNA in ten slides](https://cyberuni.github.io/dna/tour/): A short presentation of Datum Network Architecture, from a story to a store that agents and people share, with one figure on each slide.
 - [Rules](https://cyberuni.github.io/dna/principles/): The six rules of Datum Network Architecture, each with what it means in use and an example.
 - [Datums in other stores](https://cyberuni.github.io/dna/implementing/): How DNA treats things that live in GitHub, Asana or Linear. The owning store stays their home, and DNA keeps what it saw and what it connects.

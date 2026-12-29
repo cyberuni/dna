@@ -104,6 +104,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J270: a place was typed, and nothing was offered for it. Updated: text.
 
+The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D292): J276: run one after another, the offers could give another order than the one that was typed. Updated: text.
+
 ## R904
 
 Agent's choice, 2026-12-24 (decisions#D123). A card moves between lists, and must not be left in both or in neither.

@@ -202,6 +202,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `ch
 
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D293): J301: what a command records beside what the person did; J302: what a removal is called that takes back another. Updated: text.
 
+The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D293): J308: a removal that is removed while another one still holds. Updated: text.
+
 ## R1377
 
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
@@ -211,6 +213,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `ch
 The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
 
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D293): J300: which steps of an erasure and a drop a view shows. Updated: text.
+
+The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D293): J307: a single fact that was erased, and a dropped one. Updated: text.
 
 ## R1379
 

@@ -330,6 +330,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
+The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D294): J278: `--limit all` was offered also where it shows no more. Updated: text.
+
 ## R1078
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

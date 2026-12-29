@@ -11,6 +11,6 @@
 
 ## Review rounds
 
-| Spec | Findings | Left | Judge | Assumption | Showed | Found | Sorted | Council | Graded | Date | Commit |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 1, 0 |  | claude-sonnet-5-6 |  |  | J121 R924: each word of DNA is written with its prefix, against K74 for roles, reading rules and what an edit means |  |  | 7636da8bb824 | 2026-12-28 | 2cec6013 |
+| Spec | Findings | Left | Judge | Assumption | Showed | Found | Limit | Closing | Council | Graded | Date | Commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| README.md | 1, 0, 0 |  | claude-sonnet-5-6 |  |  | J121 R924: each word of DNA is written with its prefix, against K74 for roles, reading rules and what an edit means | 6 (default) |  |  | d98981f009e8 | 2026-12-28 | da494b25 |

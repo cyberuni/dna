@@ -849,3 +849,5 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form with
 The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule for all that is gone, in place of one for each. Added.
 
 The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D291): J274: a verb that a gone group never had; J275: a new name for something that is not there yet. Updated: text.
+
+The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D291): J277: an old command without its item could lead to an offer that removes the whole list. Updated: text.

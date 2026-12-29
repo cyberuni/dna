@@ -67,7 +67,7 @@ impl<N: Network + ?Sized> Judge<'_, N> {
                         derived.history_dropped = true;
                         continue;
                     }
-                    let report = self.report(version)?;
+                    let report = self.report_on_found(version)?;
                     if wanted.states.is_empty() || wanted.states.contains(&report.state) {
                         reports.push(report);
                     }
@@ -171,7 +171,7 @@ fn among<'k, N: Network + ?Sized>(
             return Ok(false);
         }
         let Some(state) = state else { return Ok(true) };
-        match judge.borrow_mut().report(id) {
+        match judge.borrow_mut().report_on_found(id) {
             Ok(report) => Ok(report.state == state),
             Err(FreshRefusal::NotDerived(_)) => Ok(false),
             Err(FreshRefusal::Asking(refusal)) => Err(refusal),

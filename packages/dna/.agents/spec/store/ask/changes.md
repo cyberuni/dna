@@ -1024,6 +1024,8 @@ Second round of the judge on dna#240 and the rethink of the coordinating agent, 
 
 Review of 6e19c902 and the decision of the coordinating agent, 2026-12-29 (decisions#D301): P1: a label and its connection have one recording, so what is told of the connection is said. P2: a scope and a time were reasons not to stand, and a search told one label in two ways in a story. P3: with corrected datums an alias that was withdrawn counts too. Updated: text.
 
+Third round of the judge on dna#240, 2026-12-29 (A2): `words` with corrected datums and `search` with the history differ for an unseen text whose alias was withdrawn, and this says so. Updated: text.
+
 ## R1005
 
 A search for an alias gave the text of the alias and not the datum (decisions#D146). The answer is added to, so that programs that read it go on. Added.
@@ -1377,6 +1379,8 @@ As UC52. Added.
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
 Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): R1390 has the rule, and this links to it. Updated: text.
+
+Third round of the judge on dna#240, 2026-12-29 (A1): the exception is for the results of a search too, as R1064 and R1390 have it. Updated: text.
 
 ## R1141
 

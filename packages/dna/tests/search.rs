@@ -1291,12 +1291,11 @@ fn what_only_the_history_shows_of_the_merged_gives_the_first_recorded() {
     }
 }
 
-/// What the search gives, and what the question for words gives, each with what it leads to.
-fn search_and_words(
-    store: &dyn Store,
-    settings: &Settings,
-    said: &'static str,
-) -> (Vec<Id>, Vec<(Id, Option<Vec<Id>>)>) {
+/// The matches of a question for words, each with what it leads to.
+type Leads = Vec<(Id, Option<Vec<Id>>)>;
+
+/// What the search gives, and what the question for words gives.
+fn search_and_words(store: &dyn Store, settings: &Settings, said: &'static str) -> (Vec<Id>, Leads) {
     let asked = Asked {
         words: Some(said),
         ..Default::default()

@@ -971,7 +971,7 @@ fn a_text_that_the_view_took_out_is_still_told_as_an_alias() {
         .both
         .ask(json!({ "do": "change-view", "view": talk, "by": me, "exclude": [own] }));
     let told = quoted.asked(&words);
-    assert_eq!(of(&told), [homer.clone()], "R1198");
+    assert_eq!(of(&told), [&*homer], "R1198");
     let one = &told["answers"][0]["datums"][0];
     assert_eq!(
         (&one["not_in_view"], &one["recording"]),

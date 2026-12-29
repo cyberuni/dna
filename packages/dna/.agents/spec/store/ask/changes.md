@@ -434,6 +434,8 @@ Round 6 of the judge on the switch, 2026-12-28: J126: It did not say which of se
 
 Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: What the filter leaves of a question that follows connections is not settled, and R1292 refuses the two together. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T9: the question for words went by who recorded the text, and a search by who connected it. Updated: text.
+
 ## R240
 
 The specification: a reader who asks can see it.

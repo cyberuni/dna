@@ -624,26 +624,14 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         filled(items, &may_go),
         &nothing_of(&how.request["asked"], how.typed, format!("0 items on {list}")),
     );
-    let merged: Vec<_> = each(answer, "merged")
-        .map(|one| Value::Object(row([("list", one["id"].clone()), ("items", one["items"].clone())])))
-        .collect();
-    let is_merged = !merged.is_empty();
-    if is_merged {
-        shown.list("on_merged_lists", merged, "");
-    }
+    on_merged_lists(answer, &set, shown);
     if more {
         shown.put("more", true);
         for next in nexts {
             shown.steps.go_on("--cursor", next, view);
         }
     }
-    if is_merged {
-        let other = text(&answer["merged"][0]["id"]);
-        match view {
-            Some(_) => shown.steps.offer(&["list", "show", &other], view),
-            None => shown.steps.offer(&["list", "show", &other, "--all"], None),
-        }
-    }
+    offer_merged(answer, view, shown);
     if let Some(first) = first {
         shown.steps.offer(&["datum", "show", &first], view);
     }
@@ -655,6 +643,34 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     shown
         .steps
         .offer(&["list", "change", &list, "--add", ITEM, "--by", IDENTITY], view);
+}
+
+/// The lists that this one, or one that is shown below it, was merged with, where they have items that it has not
+/// (lists#R899).
+pub(super) fn on_merged_lists(answer: &Value, root: &str, shown: &mut Shown<'_>) {
+    let one_of = |one: &Value| {
+        let of = one["set"].as_str().filter(|of| *of != root);
+        row([
+            ("list", one["id"].clone()),
+            ("items", one["items"].clone()),
+            ("merged_with", of.map_or(Value::Null, |of| who(answer, &of.into()))),
+        ])
+    };
+    let merged: Vec<_> = each(answer, "merged").map(one_of).collect();
+    if !merged.is_empty() {
+        shown.list("on_merged_lists", filled(merged, &["merged_with"]), "");
+    }
+}
+
+/// Offers the first of those lists.
+pub(super) fn offer_merged(answer: &Value, view: Option<&str>, shown: &mut Shown<'_>) {
+    let Some(other) = answer["merged"][0]["id"].as_str() else {
+        return;
+    };
+    match view {
+        Some(_) => shown.steps.offer(&["list", "show", other], view),
+        None => shown.steps.offer(&["list", "show", other, "--all"], None),
+    }
 }
 
 /// The lists that there are (lists#R1361).

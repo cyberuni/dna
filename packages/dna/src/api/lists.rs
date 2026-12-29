@@ -115,8 +115,8 @@ struct Plan {
     listed_again: BTreeSet<Id>,
     /// Whether everything that was taken off was taken off by the removal.
     is_all_removed: bool,
-    /// Whether others got a number and what was taken off had none, so that it comes back behind them (lists#R1364).
-    comes_back_later: bool,
+    /// Whether others got a number, and what was taken off comes back at another place among them (lists#R1364).
+    comes_back_elsewhere: bool,
 }
 
 impl Plan {
@@ -133,6 +133,9 @@ struct Here<'a> {
     reader: Whole<'a>,
     /// The same question of the whole store. What is on a list is on it whether the view shows that or not (store#R12).
     everybody: Whole<'a>,
+    /// The same question as `reader`, which names nothing that the request names. What is named counts as seen, and with
+    /// something removed among it, so does all that the view had once (ask#R1142). This one tells what the view shows.
+    unnamed: Whole<'a>,
 }
 
 impl<'a> Here<'a> {
@@ -170,7 +173,31 @@ impl<'a> Here<'a> {
 
     /// What is on a list as the view shows it, in order.
     fn order(&self, list: Id) -> Result<Vec<(Place, Member)>, Failure> {
-        Ok(self.reader.members_part(list, None, None, Toward::End, EVERY)?.members)
+        Ok(self.unnamed.members_part(list, None, None, Toward::End, EVERY)?.members)
+    }
+
+    /// The places at which a list gets items that the view did not show, when this one takes these off it, or off another
+    /// (lists#R904).
+    fn coming_in(&self, leaving: &BTreeMap<Id, Vec<Id>>, source: Id, list: Id) -> Result<Vec<Option<f64>>, Failure> {
+        let mut taken: BTreeMap<Id, BTreeSet<Id>> = BTreeMap::new();
+        for (item, memberships) in leaving {
+            for membership in memberships {
+                taken.entry(*membership).or_default().extend(self.ones(*item)?);
+            }
+        }
+        let mut places = vec![];
+        for (membership, items) in &taken {
+            for again in self.others(*membership, items, source)? {
+                if again
+                    .links
+                    .iter()
+                    .any(|link| link.role == v::SET.into() && link.to == list.into())
+                {
+                    places.push(Place::of(&self.datum(*membership)?).position);
+                }
+            }
+        }
+        Ok(places)
     }
 
     /// The identities of an item and of all that are merged with it.
@@ -309,7 +336,15 @@ struct Placing {
 }
 
 /// Where `many` items go. Those that are `leaving` their place are not counted there.
-fn placing(here: &Here<'_>, list: Id, spot: Spot, many: usize, leaving: &[Id]) -> Result<Placing, Failure> {
+/// `coming_in` are the places at which the same change brings others into the view.
+fn placing(
+    here: &Here<'_>,
+    list: Id,
+    spot: Spot,
+    many: usize,
+    leaving: &[Id],
+    coming_in: &[Option<f64>],
+) -> Result<Placing, Failure> {
     let unnumbered = Placing {
         items: vec![None; many],
         others: vec![],
@@ -342,11 +377,18 @@ fn placing(here: &Here<'_>, list: Id, spot: Spot, many: usize, leaving: &[Id]) -
             (at, at)
         }
     };
+    let mut positions: Vec<Option<f64>> = order.iter().map(|(place, _)| place.position).collect();
+    if matches!(spot, Spot::First) {
+        // Those get no number, and only the lowest one says before which the items go.
+        positions.extend(coming_in);
+        let numbered = positions.iter().flatten().copied();
+        let lowest = numbered.min_by(f64::total_cmp);
+        positions = positions.first().map(|_| lowest).into_iter().collect();
+    }
     // With nothing there, the items come in the order in which they are recorded.
-    if order.is_empty() {
+    if positions.is_empty() {
         return Ok(unnumbered);
     }
-    let positions: Vec<Option<f64>> = order.iter().map(|(place, _)| place.position).collect();
     let (new, others) = numbers(&positions, at, up_to, many);
     let is_number = new.iter().chain(others.values()).all(|one| one.is_finite());
     if !is_number || new.len() + others.len() > MOST_NUMBERED {
@@ -444,6 +486,7 @@ fn plan(store: &dyn Store, asked: &AskedListChange, now: i64) -> Result<(Plan, S
         store,
         names,
         everybody: reader.of_everybody()?,
+        unnamed: Reader::new(store, &settings)?,
         reader,
     };
     let by = asked.by.as_deref().ok_or_else(Failure::no_author)?;
@@ -627,7 +670,8 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
     }
 
     let many = added.len().max(moved.len());
-    let placing = placing(here, list, spot, many, &[&removed[..], &moved].concat())?;
+    let coming_in = here.coming_in(&memberships, source, list)?;
+    let placing = placing(here, list, spot, many, &[&removed[..], &moved].concat(), &coming_in)?;
     let renumbered: Vec<Id> = placing.others.iter().map(|(member, _)| member.datum).collect();
     for item in &renumbered {
         memberships.insert(*item, here.memberships(*item, list)?);
@@ -648,6 +692,11 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
         .filter(|(item, _)| !removed.contains(item))
         .flat_map(|(_, all)| all.iter().copied())
         .collect();
+    let named: HashSet<Id> = [&removed[..], &moved, &held, &[list], from.as_slice()]
+        .concat()
+        .into_iter()
+        .collect();
+    let comes_in = |id: Id| -> Result<bool, Failure> { Ok(!named.contains(&id) && !here.unnamed.is_shown(id)?) };
     let mut gone = vec![];
     for ((membership, on), items) in &taken {
         let others = here.others(*membership, items, *on)?;
@@ -658,7 +707,7 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
             for link in &datum.links {
                 let is_listed = [v::MEMBER, v::SET].map(Ref::Held).contains(&link.role);
                 match link.to {
-                    Ref::Held(id) if is_listed && !here.reader.is_shown(id)? => drop(plan.listed_again.insert(id)),
+                    Ref::Held(id) if is_listed && comes_in(id)? => drop(plan.listed_again.insert(id)),
                     _ => {}
                 }
             }
@@ -667,9 +716,13 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
     }
     let mut ended = removed.iter().flat_map(|item| &memberships[item]);
     plan.is_all_removed = ended.all(|one| gone.contains(one));
-    if !placing.others.is_empty() {
-        for membership in &gone {
-            plan.comes_back_later |= here.datum(*membership)?.content().is_none();
+    for membership in &gone {
+        let back = Place::of(&here.datum(*membership)?);
+        for (member, position) in &placing.others {
+            let was = Place::of(&here.datum(member.membership)?);
+            // The new membership of the other one is recorded last.
+            let is_after = back.position.is_none_or(|back| back > *position);
+            plan.comes_back_elsewhere |= is_after != was.order(&back).is_lt();
         }
     }
     if !gone.is_empty() {
@@ -695,7 +748,18 @@ fn changed(here: &Here<'_>, plan: &mut Plan, asked: &AskedListChange) -> Result<
         // What the place says beside the number stays.
         let ones = here.ones(*item)?;
         let shown = order.iter().find(|(_, member)| ones.contains(&member.datum));
-        let old = shown.map_or(memberships[item][0], |(_, member)| member.membership);
+        let old = match shown {
+            Some((_, member)) => member.membership,
+            // The view does not show it, so the first of its places counts.
+            None => {
+                let mut places = vec![];
+                for one in &memberships[item] {
+                    places.push(Place::of(&here.datum(*one)?));
+                }
+                places.sort_by(Place::order);
+                places[0].membership
+            }
+        };
         let mut new = here.also_says(&here.datum(old)?);
         new.content = placing.items[at].map(number);
         let new = new.link(v::MEMBER, *item).link(v::SET, list);
@@ -803,8 +867,8 @@ pub fn change(store: &mut dyn Store, asked: &AskedListChange, now: i64) -> Answe
     }
     if let (Some(at), true) = (plan.removal, plan.is_all_removed) {
         told["removal"] = names.text(ids[at]).into();
-        if plan.comes_back_later {
-            told["comes_back_later"] = true.into();
+        if plan.comes_back_elsewhere {
+            told["comes_back_elsewhere"] = true.into();
         }
     }
     told["ids"] = names.texts(&ids).into();

@@ -780,8 +780,8 @@ export interface Answers {
 		removed?: { item: Id }[]
 		/** Given when everything that was taken off was removed. Remove it to put it back. */
 		removal?: Id
-		/** Others got a number for the place, so what was taken off would come back behind them. */
-		comes_back_later?: true
+		/** Others got a number for the place, so what was taken off would come back at another place among them. */
+		comes_back_elsewhere?: true
 		/** What only another view had, and is in this one now, because it is listed again beside what changed. */
 		now_in_view?: Id[]
 		ids: Id[]

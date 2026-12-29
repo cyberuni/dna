@@ -440,6 +440,8 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
     let (mut said, mut removed) = (Map::new(), Map::new());
     // The lists that have items which the view leaves out.
     let mut hiding: Vec<String> = vec![];
+    // The lists that they were merged with, each with how many items are only there.
+    let mut merged: Vec<Value> = vec![];
     let mut rows: Vec<Row> = vec![];
     let mut roots = vec![];
     let root = request["set"].as_str().unwrap_or_default().to_owned();
@@ -463,6 +465,13 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
             }
             if hides_members(&answer) && !hiding.iter().any(|one| one == list) {
                 hiding.push(list.to_owned());
+            }
+            for one in answer["merged"].as_array().into_iter().flatten() {
+                let mut one = one.clone();
+                one["set"] = list.into();
+                if !merged.contains(&one) {
+                    merged.push(one);
+                }
             }
             let members = answer["sets"][0]["members"].as_array().into_iter().flatten();
             Ok(members
@@ -526,11 +535,14 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
             answer["members_count"] = order.len().into();
             answer["more"] = true.into();
         }
+        if !merged.is_empty() {
+            answer["merged"] = merged.into();
+        }
         placed.put_json(&mut answer);
         cli.out.json(&answer);
         return Ok(());
     }
-    let answer = json!({ "names": said, "removed": removed });
+    let answer = json!({ "names": said, "removed": removed, "merged": merged });
     let fields: Vec<String> = with_name_and_text(&request["fields"]);
     let typed = |field: &str| names.typed(field);
     let items: Vec<Map<String, Value>> = order[..shown]
@@ -569,10 +581,12 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
         ),
     );
     let view = asked["view"].as_str();
+    shown::on_merged_lists(&answer, &root, &mut listing);
     if order.len() > shown {
         listing.put("more", true);
         listing.steps.again_whole(view);
     }
+    shown::offer_merged(&answer, view, &mut listing);
     for list in &hiding {
         tell_outside(names, cli.out.words(), list, asked, &mut listing)?;
     }
@@ -853,8 +867,9 @@ impl Change {
         // A text with a `=` can be meant as a fact, and it is a name here.
         let new = read.adds.iter().filter_map(|(_, one)| one["new"].as_str());
         let mut notes: Vec<String> = new.filter_map(looks_like_a_fact).collect();
-        if answer["comes_back_later"] == true {
-            let note = "other items got a number for that place, so what was taken off would come back behind them";
+        if answer["comes_back_elsewhere"] == true {
+            let note = "other items got a number for that place, so what was taken off would come back at another place among \
+                        them";
             notes.push(note.into());
         }
         if !notes.is_empty() {

@@ -485,13 +485,13 @@ fn it_is_told_when_the_undo_puts_something_elsewhere() {
     let (list, on) = own.with("abc", &["a", "b", "c", "d"]);
     let ada = own.ada.clone();
     let changed = own.change(json!({ "list": list, "add": [ada], "remove": [on[0]], "place": { "after": on[2] } }));
-    assert_eq!(changed["comes_back_later"], true, "{changed}");
+    assert_eq!(changed["comes_back_elsewhere"], true, "{changed}");
     own.both
         .ask(json!({ "do": "remove", "datum": changed["removal"], "by": ada, "view": own.view }));
     let order = [&on[1], &on[2], &ada, &on[0], &on[3]].map(Clone::clone);
     assert_eq!(own.on(&list), order);
     let changed = own.change(json!({ "list": list, "remove": [on[3]] }));
-    assert!(changed["comes_back_later"].is_null(), "{changed}");
+    assert!(changed["comes_back_elsewhere"].is_null(), "{changed}");
 }
 
 /// lists#{R904, R1365}: whatever a place says stays, for what is listed again, gets a number, or goes to another place.
@@ -618,4 +618,221 @@ fn what_is_on_a_merged_list_is_told_beside_the_other() {
     assert_eq!(of(&mut own, &one)[0]["items"], 3);
     own.change(json!({ "list": two, "remove": others }));
     assert!(of(&mut own, &one).is_null(), "nothing is there that is not on this one");
+}
+
+impl Lists {
+    fn is_seen(&mut self, id: &str) -> bool {
+        let view = self.view.clone();
+        self.both.ask(json!({ "do": "get", "ids": [id], "view": view }))["not_in_view"].is_null()
+    }
+
+    fn remove(&mut self, datum: &Value) {
+        let request = json!({ "do": "remove", "datum": datum, "by": self.ada, "view": self.view });
+        self.both.ask(request);
+    }
+}
+
+/// lists#R1365: also when the request names something that was removed, which asks for what the view had once.
+#[test]
+fn naming_what_was_removed_shows_nothing_that_the_view_does_not() {
+    for adds_it in [false, true] {
+        let mut own = Lists::new();
+        let ((list, on), other) = (own.with("L", &["u1"]), own.list("K"));
+        let main = own.second_view("w2", &[&list]);
+        let made = own.change(json!({ "list": list, "add": [{ "new": "hid" }] }));
+        let hidden = ids(&made["added"], "item").remove(0);
+        own.view = main;
+        let on_too = ids(
+            &own.change(json!({ "list": list, "add": [{ "new": "u2" }, { "new": "old" }] }))["added"],
+            "item",
+        );
+        // The view had it once, and has it no more.
+        let put = own.change(json!({ "list": other, "add": [hidden] }));
+        own.remove(&put["added"][0]["membership"]);
+        assert!(!own.is_seen(&hidden));
+        let gone = &on_too[1];
+        if adds_it {
+            own.change(json!({ "list": list, "remove": [gone] }));
+        }
+        own.remove(&json!(gone));
+        let change = |place: Value| match adds_it {
+            true => json!({ "list": list, "add": [gone], "place": place }),
+            false => json!({ "list": list, "add": [{ "new": "n" }], "remove": [gone], "place": place }),
+        };
+        assert_eq!(own.refused(change(json!({ "after": hidden }))), "not-a-member", "R1365");
+        let changed = own.change(change(json!({ "before": on_too[0] })));
+        assert!(changed["now_in_view"].is_null(), "R1365: {changed}");
+        assert!(!own.is_seen(&hidden), "R1365: {changed}");
+        let shown = own.on(&list);
+        assert_eq!((&shown[0], shown.last().unwrap()), (&on[0], &on_too[0]), "{shown:?}");
+    }
+}
+
+/// lists#{R904, R1365}: whatever a change names, nothing comes into the view untold.
+#[test]
+fn nothing_comes_into_the_view_untold_whatever_is_named() {
+    for start in 1..=15u64 {
+        let mut state = start.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        let mut below = |most: usize| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            usize::try_from(state % most as u64).unwrap()
+        };
+        let mut own = Lists::new();
+        let (list, mut all) = own.with("L", &["a", "b", "c"]);
+        let other = own.list("K");
+        let main = own.view.clone();
+        own.second_view("side", &[&list, &other]);
+        let side = own.view.clone();
+        for step in 0..14 {
+            own.view = if below(3) == 0 { side.clone() } else { main.clone() };
+            let on = if below(3) == 0 { &other } else { &list };
+            let one = all[below(all.len())].clone();
+            let anchor = all[below(all.len())].clone();
+            let place = [
+                json!("first"),
+                json!({ "before": anchor }),
+                json!({ "after": anchor }),
+                Value::Null,
+            ][below(4)]
+            .clone();
+            let new = json!({ "new": format!("n{step}") });
+            let request = match below(7) {
+                0 => json!({ "list": on, "remove": [one] }),
+                1 => json!({ "list": on, "add": [one], "place": place }),
+                2 => json!({ "list": on, "add": [new], "remove": [one], "place": place }),
+                3 => json!({ "list": on, "move": [one], "place": place }),
+                4 => {
+                    // One membership of several, which a change takes apart.
+                    let place =
+                        json!({ "content": below(4), "connects": { "member": [one, anchor], "set": [list, other] } });
+                    own.capture(json!([place]));
+                    continue;
+                }
+                5 => {
+                    // It can be removed already.
+                    let request = json!({ "do": "remove", "datum": one, "by": own.ada, "view": own.view });
+                    let _ = own.both.try_ask(&request);
+                    continue;
+                }
+                _ => json!({ "list": on, "add": [new], "place": place }),
+            };
+            let unseen: Vec<String> = all.iter().filter(|id| !own.is_seen(id)).cloned().collect();
+            let whole = own.whole(request.clone());
+            let Ok(changed) = own.both.try_ask(&whole) else {
+                continue;
+            };
+            for id in &unseen {
+                let is_named = ["add", "remove", "move"]
+                    .map(|part| &request[part])
+                    .contains(&&json!([id]));
+                let told = changed["now_in_view"].as_array();
+                let is_told = is_named || told.is_some_and(|told| told.contains(&json!(id)));
+                assert!(
+                    is_told || !own.is_seen(id),
+                    "{start}, {step}: {id}: {request}: {changed}"
+                );
+            }
+            all.extend(ids(&changed["added"], "item"));
+            all.sort();
+            all.dedup();
+        }
+    }
+}
+
+/// lists#R1364: also where what is taken off has the same number as the others.
+#[test]
+fn it_is_told_when_equal_numbers_bring_it_back_elsewhere() {
+    let mut own = Lists::new();
+    let list = own.list("N");
+    let datums = json!([
+        { "key": "p" }, { "key": "r" }, { "key": "s" },
+        { "content": 5, "connects": { "member": "#p", "set": list } },
+        { "content": 5, "connects": { "member": "#r", "set": list } },
+        { "content": 5, "connects": { "member": "#s", "set": list } },
+    ]);
+    let made = own.capture(datums);
+    let ada = own.ada.clone();
+    let place = json!({ "after": made[0] });
+    let changed = own.change(json!({ "list": list, "remove": [made[2]], "add": [ada], "place": place }));
+    assert_eq!(changed["comes_back_elsewhere"], true, "R1364: {changed}");
+    own.remove(&changed["removal"]);
+    assert_eq!(own.on(&list), [&made[0], &made[2], &ada, &made[1]].map(Clone::clone));
+    // What was behind all that get a number comes back behind them.
+    let (list, on) = own.with("abc", &["a", "b", "c", "d"]);
+    let place = json!({ "after": on[1] });
+    let changed = own.change(json!({ "list": list, "remove": [on[3]], "add": [ada], "place": place }));
+    assert!(changed["comes_back_elsewhere"].is_null(), "R1364: {changed}");
+    own.remove(&changed["removal"]);
+    assert_eq!(own.on(&list), [&on[0], &on[1], &ada, &on[2], &on[3]].map(Clone::clone));
+}
+
+/// lists#{R904, R1365}: first is before what the same change brings into the view.
+#[test]
+fn first_is_before_what_comes_in_with_the_same_change() {
+    for has_others in [false, true] {
+        let mut own = Lists::new();
+        let list = own.list("L");
+        let names: &[&str] = if has_others { &["u"] } else { &[] };
+        let add: Vec<Value> = names.iter().map(|one| json!({ "new": one })).collect();
+        if has_others {
+            own.change(json!({ "list": list, "add": add }));
+        }
+        let a = own.capture(json!([{ "key": "a" }]))[0].clone();
+        let main = own.second_view("side", &[&list, &a]);
+        let made = own.capture(json!([
+            { "key": "hidden" }, { "content": -3, "connects": { "member": [a, "#hidden"], "set": list } },
+        ]));
+        own.view = main;
+        let changed = own.change(json!({ "list": list, "remove": [a], "add": [{ "new": "n" }], "place": "first" }));
+        assert_eq!(changed["now_in_view"], json!([made[0]]), "R904: {changed}");
+        let on = own.on(&list);
+        assert_eq!(
+            on[..2],
+            [text(&changed["added"][0]["item"]), made[0].clone()],
+            "R1365: {on:?}"
+        );
+    }
+}
+
+/// ask#{R1360, R1286}: the number of all counts what an answer gives, and not what is hidden, removed, or left out.
+#[test]
+fn the_number_of_all_is_of_what_is_given() {
+    let mut own = Lists::new();
+    let (list, on) = own.with("L", &["a", "b", "gone", "done", "c"]);
+    let field = own.capture(json!([{ "key": "state", "content": "state" }]))[0].clone();
+    own.capture(json!([{ "content": "over", "connects": { "subject": on[3], "field": field } }]));
+    own.remove(&json!(on[2]));
+    let main = own.second_view("side", &[&list]);
+    own.change(json!({ "list": list, "add": [{ "new": "hidden" }] }));
+    let side = std::mem::replace(&mut own.view, main);
+    let without = json!([{ "role": "subject", "connects": [{ "role": "field", "to": field }] }]);
+    let main = own.view.clone();
+    // A `next` has the mark of its store in it, so one of them is asked.
+    own.both.stores.truncate(1);
+    let mut told = vec![];
+    for (view, without) in [
+        (&main, &json!([])),
+        (&main, &without),
+        (&side, &json!([])),
+        (&side, &without),
+    ] {
+        for most in [1, 9] {
+            let request = json!({
+                "do": "members", "set": list, "count": true, "without": without, "part": { "most": most },
+                "asked": { "view": view },
+            });
+            let answer = own.both.ask(request)["sets"][0].clone();
+            let count = answer["count"].as_u64().unwrap();
+            assert_eq!(
+                answer["members"].as_array().unwrap().len() as u64,
+                count.min(most),
+                "{answer}"
+            );
+            told.push((count, answer["members_outside"] == true));
+        }
+    }
+    let expected = [(4, true), (3, true), (5, false), (4, false)];
+    assert_eq!(told, expected.map(|one| [one; 2]).concat());
 }

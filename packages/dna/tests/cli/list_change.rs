@@ -642,7 +642,10 @@ fn what_a_change_does_beside_is_told() {
     ada.done(&["list", "add", "todo"]);
     ada.done(&["list", "change", "todo", "--add", "a", "--add", "b", "--add", "c"]);
     let told = ada.done(&["list", "change", "todo", "--remove", "a", "--add", "x", "--after", "b"]);
-    assert!(told.contains("would come back behind them"), "R1364: {told}");
+    assert!(
+        told.contains("would come back at another place among them"),
+        "R1364: {told}"
+    );
 
     ada.done(&["view", "add", "side", "--by", "Ada"]);
     ada.done(&["view", "change", "chat", "--exclude", "side"]);
@@ -688,4 +691,24 @@ fn the_items_of_a_merged_list_are_not_lost_from_sight() {
     assert!(told.out.contains(&named), "R899: {}", told.out);
     let other = ada.follow(&told.help()[0]).done();
     assert!(other.contains("items[2]"), "R899: {other}");
+    // Also in an outline, for each list that it goes into.
+    let told = ada.run(&["list", "show", &lists[0], "--depth", "2"]);
+    assert!(told.out.contains(&named), "R899: {}", told.out);
+    assert!(
+        told.help().iter().any(|line| line.contains(&lists[1])),
+        "R899: {}",
+        told.out
+    );
+    ada.done(&["list", "add", "above"]);
+    ada.done(&["list", "change", "above", "--add", &lists[0]]);
+    let told = ada.done(&["list", "show", "above", "--depth", "2"]);
+    let row = format!("on_merged_lists[1]{{list,items,merged_with}}:\n  {},2,", lists[1]);
+    assert!(told.contains(&row), "R899: {told}");
+    let told = ada.json(&["list", "show", "above", "--depth", "2"]);
+    assert_eq!(
+        told["merged"],
+        json!([{ "id": lists[1], "items": 2, "set": lists[0] }]),
+        "R899"
+    );
+    assert!(ada.json(&["list", "show", "above"])["merged"].is_null(), "R899");
 }

@@ -56,6 +56,8 @@ The review of the lists, 2026-12-29 (decisions#D299): M3: items of a merged list
 
 The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D299): J18 and J23: merged things have a row for each membership, and it was not said that `items_count` counts what the view shows. Updated: text.
 
+The second round of the review of the lists, 2026-12-29 (decisions#D299): M12: `--depth` did not tell of merged lists. Updated: text.
+
 ## R900
 
 Agent's choice, 2026-12-24 (decisions#D123). What is left on a list is asked for often, and the condition had to be written as JSON.
@@ -202,6 +204,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 
 The review of the lists, 2026-12-29 (decisions#D292): M4: where an item comes back to when others got a number; M7: what `--at` shows of an item whose membership was replaced. Updated: text.
 
+The second round of the review of the lists, 2026-12-29 (decisions#D299): M11: what had the same number as others came back elsewhere too, and what had none does not always. Updated: text.
+
 ## R1365
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
@@ -211,6 +215,8 @@ The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J272: 
 The review of the built commands on lists, 2026-12-28 (decisions#D299): a place beside an item that the same command takes off kept that item on the list, and could take another one off. Updated: text.
 
 The review of the lists, 2026-12-29 (decisions#D292): M1: a place beside an item that the view does not show was taken, and brought that item into the view; M5: items that one membership lists together. Updated: text.
+
+The second round of the review of the lists, 2026-12-29 (decisions#D299): M13: what is listed again came before what was placed first. Updated: text.
 
 ## R1366
 

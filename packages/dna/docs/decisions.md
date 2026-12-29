@@ -1632,6 +1632,12 @@ A random test compares what is told with what is read afterwards.
 Alternative: read the whole view before and after and compare, which takes as long as the store is large.
 What would change it: people who want to know what comes of a change further on.
 
+**D298. While very many recordings are taken back or brought back, others who capture wait.** The coordinating agent recommended it, and the owner agreed on 2026-12-28 ("q1 agree"). It is a known limit, accepted for now.
+The review of step 9 measured it with a release build, on a store of 166,899 datums, of which 100,000 were taken back. The removal took 8.5 to 9.0 s, and the captures of others waited up to 8.7 s. During the undo they waited up to 11.3 s. To take back 10,000 took 0.34 s.
+To take back so many at once should be rare. Nothing is refused or lost by it.
+Alternative: to remove in batches, but then others could see it half done.
+What would change it: large removals that become routine, or a user to whom such a wait matters.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

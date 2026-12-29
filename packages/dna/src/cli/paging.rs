@@ -260,6 +260,21 @@ impl Page {
         Ok(())
     }
 
+    /// Asks as of now. In a scope with a timeline of its own no date can be asked about (ask#R236), and there the point alone
+    /// says what holds.
+    fn ask_as_of_now(&mut self, names: &Names<'_>, request: &mut Value) -> Result<Value, Stop> {
+        let is_at = !request["asked"]["at"].is_null();
+        self.as_of_now(names, request)?;
+        match names.ask(request) {
+            Err(Stop::Refused(refused)) if !is_at && refused["cause"] == "not-on-timeline" => {
+                self.at = None;
+                request["asked"]["at"] = Value::Null;
+                names.ask(request)
+            }
+            answer => answer,
+        }
+    }
+
     /// Asks for a page, and gives the answer with a cursor in the place of each `next`. The first page is asked for again
     /// when there are more, as of a point that the pages after it can be read by.
     pub fn ask(mut self, names: &Names<'_>, out: &Out<'_>, request: &mut Value, lists: &[&str]) -> Result<Value, Stop> {
@@ -268,25 +283,21 @@ impl Page {
         // To tell whether the view leaves members out, DNA looks at every membership. So this one is read once, as of a
         // point from the beginning, and is counted along.
         let is_of_a_list = request["do"] == "members";
-        if is_of_a_list {
-            if !self.is_later {
-                self.as_of_now(names, request)?;
-            }
-            if request["without"].as_array().is_none_or(Vec::is_empty) {
-                request["count"] = true.into();
-            }
+        if is_of_a_list && request["without"].as_array().is_none_or(Vec::is_empty) {
+            request["count"] = true.into();
         }
         let is_gone_on = self.is_later || matches!(self.list, List::Steps) && self.from.is_some();
-        let mut answer = names.ask(request).map_err(|stop| match is_gone_on {
+        let answer = match is_of_a_list && !self.is_later {
+            true => self.ask_as_of_now(names, request),
+            false => names.ask(request),
+        };
+        let mut answer = answer.map_err(|stop| match is_gone_on {
             true => self.told(out, names, stop),
             false => stop,
         })?;
         if !self.is_later {
             match has_next(&answer, lists) {
-                true if !is_of_a_list => {
-                    self.as_of_now(names, request)?;
-                    answer = names.ask(request)?;
-                }
+                true if !is_of_a_list => answer = self.ask_as_of_now(names, request)?,
                 true => {}
                 // It is all there is, so it is told as it was asked for.
                 false => request["asked"] = as_typed,

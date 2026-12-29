@@ -701,3 +701,103 @@ fn no_help_names_an_option_that_is_gone() {
     }
     assert!(!ada.done(&["datum", "--help"]).contains("--before"));
 }
+
+/// commands#R581, ask#{R229, R236}: a story with a timeline of its own has no date, and its list goes page by page too.
+#[test]
+fn a_list_in_a_story_with_a_timeline_of_its_own_goes_page_by_page() {
+    let ada = Ada::new();
+    let list = ada.add(&["Plans", "--alias", "plans"]);
+    ada.done(&["list", "change", "plans", "--add", "Real", "--add", "True"]);
+    let mut datums = vec![
+        json!({ "key": "story", "content": "story" }),
+        json!({ "key": "nine", "content": "chapter 9" }),
+        json!({ "key": "ten", "content": "chapter 10" }),
+        json!({ "key": "line", "content": "line" }),
+        json!({ "connects": { "member": "#nine", "set": "#line" } }),
+        json!({ "connects": { "member": "#ten", "set": "#line" } }),
+        json!({ "connects": { "subject": "#story", "timeline": "#line" } }),
+        json!({ "key": "over", "content": "over" }),
+        json!({ "connects": { "member": "#over", "set": list, "claimed_in": "#story", "starts_at": "#nine", "ends_at": "#ten" } }),
+    ];
+    for at in 0..5 {
+        let key = format!("told{at}");
+        datums.push(json!({ "key": key, "content": format!("Told {at}") }));
+        let place = json!({ "member": format!("#{key}"), "set": list, "claimed_in": "#story", "starts_at": "#ten" });
+        datums.push(json!({ "connects": place }));
+    }
+    let story = json!({ "by": ada.me, "datums": datums }).to_string();
+    let made = ada.json(&["request", &captured(&story)]);
+    let story = made["keys"]["story"].as_str().unwrap();
+    let told: Vec<String> = (0..5).map(|at| made["keys"][format!("told{at}")].to_string()).collect();
+    for limit in ["2", "all"] {
+        let typed = ["list", "show", "plans", "--scope", story, "--limit", limit];
+        let pages = read(&ada, &typed, |at| {
+            ada.done(&["list", "add", &format!("New {at}")]);
+        });
+        assert_eq!(pages.concat(), told, "R581: {limit}");
+        // The number of all is of the same moment.
+        let shown = ada.done(&typed);
+        assert_eq!(shown.contains("items_count: 5"), limit == "2", "R899: {shown}");
+    }
+    // Each scope goes on by itself.
+    let both = [
+        "list", "show", "plans", "--scope", story, "--scope", "none", "--limit", "1",
+    ];
+    let first = ada.json(&both);
+    assert_eq!(first["sets"].as_array().unwrap().len(), 2, "{first}");
+    for (at, second) in [(0, "Told 1"), (1, "True")] {
+        let next = first["sets"][at]["next"].as_str().unwrap();
+        let page = ada.done(&[&both[..], &["--cursor", next]].concat());
+        assert!(page.contains(second), "R581: {second}: {page}");
+    }
+    // A date is refused there as before when somebody asks for it.
+    ada.refused(
+        &["list", "show", "plans", "--scope", story, "--at", "2026-01-01"],
+        "not-on-timeline",
+    );
+    for typed in [
+        &["list", "show", "plans", "--history"][..],
+        &["list", "show", "plans", "--depth", "2"],
+        &["datum", "show", "plans"],
+        &["datum", "search", "Told"],
+        &["fact", "show", "plans", "dna:name"],
+        &["fact", "show", "plans", "dna:name", "--history"],
+    ] {
+        ada.done(&[typed, &["--scope", story, "--limit", "2"]].concat());
+    }
+}
+
+/// commands#R581: the last recording can have a time after now, such as from another machine. What it says holds on each page.
+#[test]
+fn pages_hold_what_was_recorded_later_than_the_clock_says() {
+    let place = super::Place::new();
+    let mut store = dna::sqlite::Sqlite::open(&place.store()).unwrap();
+    let mut ask = |request: Value| {
+        let since = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap();
+        let later = i64::try_from(since.as_micros()).unwrap() + 3_600_000_000;
+        let request: dna::api::Request = serde_json::from_value(request).unwrap();
+        dna::api::run(&mut store, &request, later).unwrap()
+    };
+    let made = ask(json!({ "do": "new-view", "name": "v", "by": "Ada", "include": ["Ada"] }));
+    let by = made["recording"]["by"]
+        .as_str()
+        .or(made["by"].as_str())
+        .unwrap()
+        .to_owned();
+    let list = ask(json!({ "do": "change-list", "name": "plans", "by": by, "view": made["view"] }))["list"].clone();
+    let add = json!([{ "new": "a" }, { "new": "b" }, { "new": "c" }]);
+    ask(json!({ "do": "change-list", "list": list, "add": add, "by": by, "view": made["view"] }));
+    drop(store);
+    let typed = ["list", "show", "plans", "--limit", "2"];
+    let first = place.json_in("v", &typed);
+    assert_eq!(
+        (rows(&first).len(), &first["sets"][0]["count"]),
+        (2, &json!(3)),
+        "{first}"
+    );
+    let next = end(&first).1.unwrap();
+    let second = place.json_in("v", &[&typed[..], &["--cursor", &next]].concat());
+    assert_eq!((rows(&second).len(), end(&second).0), (1, false), "{second}");
+}

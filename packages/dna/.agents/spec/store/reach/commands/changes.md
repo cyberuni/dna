@@ -202,6 +202,8 @@ The review of `log`, 2026-12-29 (decisions#D290): L5: the time that text shows w
 
 The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D290): J17: `--recorded-by` with the time that text shows left out what was recorded in that minute. N2 of the reviewer: a time in the hour that comes twice was not said to be read as the first. Updated: text.
 
+The third round of the judge of step 6, 2026-12-29 (decisions#D290): J29: beside a cursor from JSON the short form was refused in the running minute, and nothing said so. Updated: text.
+
 ## R578
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).
@@ -325,6 +327,8 @@ The merge of the commands of 0.2.0 with the command that takes back what one per
 The judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D297): J14: another `--limit` with a cursor is accepted, and nothing said so. Updated: text.
 
 The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D297): J19: `--no-truncate` and `--format` can differ too. Updated: text.
+
+The third round of the judge of step 6, 2026-12-29 (decisions#D297): J28: `--field` can differ too. And M9 of the review of the lists: a list in a story with a timeline of its own was refused, because it has no date. Updated: text.
 
 ## R582
 
@@ -915,3 +919,5 @@ The commands of 0.2.0, part 4, 2026-12-29 (decisions#D300): what takes the place
 The judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D291): J2, J4, J5, J10, J11, J16, and L8 and L9 of the review of `log`: `instance`, `--instance`, `--voice`, and `set create` had no row, `change` offered one view where it had shown the store, and `change list --after now` offered a command that does not end. Updated: the table.
 
 The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D291): J21: `--instance`, `--voice`, and what else is kept led to nothing, and only the help was offered; and `--voice every` for a view had no row. Updated: text and the table.
+
+The third round of the judge of step 6, 2026-12-29 (decisions#D291): J26 and J27: a view was offered twice, and only an option told why there is a placeholder. Updated: text.

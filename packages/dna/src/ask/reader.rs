@@ -505,6 +505,12 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         Ok(datum)
     }
 
+    /// A place in an order that the question goes on after. It has to be there, and it does not count as named, because the
+    /// view need not have it, and what it was merged with would come in with it (R12).
+    pub(crate) fn goes_on_after(&self, id: Id) -> Result<(), Refusal> {
+        self.held_then(id).map(drop)
+    }
+
     /// A datum that the store held at the chosen point.
     fn held_then(&self, id: Id) -> Result<Rc<Datum>, Refusal> {
         match self.datum(id)? {

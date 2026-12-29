@@ -840,6 +840,69 @@ fn everything_derived_is_read_in_parts() {
     );
 }
 
+/// store#R12: only what a question names counts as in the view for it. A kept answer that a question finds is not named by
+/// it, and neither is the one that it goes on after, which the view need not have. What these were merged with stays out.
+///
+/// ask#R832 ask#R835
+#[test]
+fn what_is_derived_in_parts_brings_nothing_into_the_view() {
+    let mut w = World::with(|view| view.include = vec![]);
+    let (source, field) = (w.named("source"), w.named("field"));
+    let other = NewView {
+        name: "other".into(),
+        by: Some(Who::Held(w.me)),
+        ..Default::default()
+    };
+    let other = w.store.capture(&other.capture(&w.store).unwrap(), w.now).unwrap().ids()[0];
+    let mine = w.view;
+    let mut put = |view: Id, datum: NewDatum| {
+        w.view = view;
+        w.put(datum)
+    };
+    // By turns, so that a part ends at one that only the other view has. A merge with a fact does not bring in the other.
+    let ours = NewDatum::fact(source, field).with(1).link(v::DERIVED_FROM, source);
+    let ours = put(mine, ours);
+    let theirs = put(other, derived(&[source]));
+    let ours_too = put(mine, derived(&[source]));
+    let theirs_too = put(other, derived(&[source]));
+    put(
+        other,
+        NewDatum::new().link(v::DUPLICATE, theirs).link(v::OF, theirs_too),
+    );
+    let last = put(other, derived(&[source]));
+    put(other, NewDatum::new().link(v::DUPLICATE, last).link(v::OF, ours));
+    w.view = mine;
+    for from in [None, Some(vec![source])] {
+        for most in 1..=4 {
+            let (mut found, mut after) = (vec![], None);
+            loop {
+                let part = w.derived(Wanted {
+                    from: from.clone(),
+                    states: vec![],
+                    after,
+                    most,
+                });
+                found.extend(part.reports.iter().map(|one| one.answer));
+                after = part.next;
+                if after.is_none() {
+                    break;
+                }
+            }
+            assert_eq!(found, [ours, ours_too], "{from:?}, {most} at a time");
+        }
+        // Whoever goes on after one that the view does not have gets no more than that either.
+        let after = Some(theirs);
+        let part = w.derived(Wanted {
+            from,
+            states: vec![],
+            after,
+            most: 9,
+        });
+        let found: Vec<Id> = part.reports.iter().map(|one| one.answer).collect();
+        assert_eq!(found, [ours_too]);
+    }
+}
+
 #[test]
 fn a_change_reaches_every_thing_that_the_ended_fact_was_about() {
     let mut w = World::new();

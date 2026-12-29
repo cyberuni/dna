@@ -7,7 +7,7 @@ use super::{
     names::{is_identity, Names},
     run::{Stop, Told},
     steps::{Word, DATUM, IDENTITY, NAME, TEXT, VIEW},
-    Asked, Part,
+    Asked,
 };
 use clap::{Args, Subcommand};
 use serde_json::{json, Map, Value};
@@ -36,6 +36,38 @@ pub struct Read {
     part: Part,
     #[command(flatten)]
     asked: Asked,
+}
+
+/// The part of a list, as 0.1.0 took it.
+#[derive(Args)]
+pub struct Part {
+    #[arg(long = "part", allow_hyphen_values = true)]
+    from: Option<String>,
+    #[arg(long)]
+    most: Option<usize>,
+}
+
+impl Part {
+    pub fn json(&self) -> Value {
+        if self.from.is_none() && self.most.is_none() {
+            return Value::Null;
+        }
+        json!({ "from": self.from, "most": self.most })
+    }
+
+    /// The options of today in their place.
+    pub fn words(&self) -> Vec<Word> {
+        let mut words = vec![];
+        if let Some(most) = self.most.filter(|most| *most > 0) {
+            words.extend(command(&["--limit", &most.to_string()]));
+        }
+        match self.from.as_deref() {
+            None | Some("first") => {}
+            Some("last") => words.push("--reverse".into()),
+            Some(next) => words.extend(command(&["--cursor", next])),
+        }
+        words
+    }
 }
 
 #[derive(Args)]

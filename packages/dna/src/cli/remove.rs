@@ -4,7 +4,7 @@ use super::{
     facts::{self, command, with_by, written},
     links::MOST_OFFERED,
     names::{is_identity, Names},
-    run::{Cli, Stop, Told, SHOWN},
+    run::{Cli, Stop, Told},
     shown::{self, Shown},
     steps::{Word, ERASURES},
     views::{cause, not_in_use},
@@ -460,7 +460,7 @@ impl Erase {
                 // What connects an alias is known by its word, and the words of `what` say the role.
                 if let Some(alias) = one["alias"].as_str() {
                     let id = one["id"].as_str().unwrap_or_default();
-                    row["datum"] = format!("{} ({id})", shown::cut(alias.into()).as_str().unwrap_or(alias)).into();
+                    row["datum"] = format!("{} ({id})", cli.out.cut(alias.into()).as_str().unwrap_or(alias)).into();
                 }
                 row.shift_remove("role");
                 row.shift_remove("alias");
@@ -519,11 +519,7 @@ impl Erase {
             told.put("about", about);
         }
         told.put("parts", parts);
-        let most = if cli.out.full {
-            left.len()
-        } else {
-            left.len().min(SHOWN)
-        };
+        let most = left.len().min(cli.out.rows());
         if most < left.len() || answer["more_left"] == true && most > 0 {
             let count = left.len();
             told.put(

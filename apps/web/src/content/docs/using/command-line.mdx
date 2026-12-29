@@ -119,7 +119,7 @@ export DNA_BY=Ada          # who is speaking
 
 These options go with nearly every command. A command that records something needs `--by`:
 
-{/* options of dna datum add: --by --view --store --format --full */}
+{/* options of dna datum add: --by --view --store --format --no-truncate */}
 
 | Option | What it does |
 | --- | --- |
@@ -127,7 +127,7 @@ These options go with nearly every command. A command that records something nee
 | `--view <view>` | The view in use, by name or identity |
 | `--store <store>` | The file of the store. Without it, your own store is used |
 | `--format <format>` | How the answer is written. Without it, `DNA_FORMAT` says it, and without both it is TOON |
-| `--full` | Show every part of each item, cut no text, and do not stop at 30 items |
+| `--no-truncate` | Cut no text. Without it, one that is longer than 500 characters is cut |
 
 {/* end of options */}
 
@@ -177,9 +177,23 @@ A command answers in TOON, a compact form that agents read well. `--format` choo
 In TOON and text:
 
 - **`help` lines** offer commands that may come next.
-- **A list stops at 30 items.** The answer then says `more: true`, and a `help` line gives the command that shows more. A search says under `found_count` how many there are.
-- **A text is cut after 500 characters,** and the answer says how long it is.
-- **`--full`** shows every part of each item, cuts no text, and does not stop at 30 items. A search then shows up to 100.
+- **A list stops at 30 items.** The answer then says `more: true`, and a `help` line gives the command that shows more. Where DNA can count them, it says how many there are, as under `found_count` of a search.
+- **A text is cut after 500 characters,** and the answer says how long it is. With `--no-truncate` no text is cut.
+
+`--limit <n>` shows another number of items, and `--limit all` shows them all. `datum show` has at most 100 rows of a table other than `facts`, and a search finds at most 1,000. JSON cuts no text. It has every item unless you give `--limit`, but for `datum`, `datum show` and a search, which give 100.
+
+### The pages of a list
+
+`dna set show`, `dna alias list` and `dna datum` alone each answer with one list, which you can read page by page. The `help` line of a page that is cut gives the command for the next one, with a `--cursor`. In JSON the cursor is in `next`.
+
+```sh
+dna set show list:plans --limit 20
+dna set show list:plans --limit 20 --cursor <next>
+```
+
+All pages show the list as it was when you read the first. So none leaves an item out or shows one twice, also when somebody adds, moves or removes items between two pages. Ask without `--cursor` to see what is new.
+
+`--reverse` begins at the other end: with the last item of a list, the last alias by the alphabet, or the oldest thing.
 
 ### Names in an answer
 

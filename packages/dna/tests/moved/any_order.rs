@@ -241,7 +241,7 @@ impl Run {
     fn opens(&mut self, store: &str) -> Held {
         let mut is_told = false;
         for _ in 0..8 {
-            let refused = match self.place.dna(store, &["change", "list", "--most", "5000"]) {
+            let refused = match self.place.dna(store, &["change", "list", "--limit", "5000"]) {
                 Ok(held) => {
                     let held = numbers(&held);
                     self.judges(store, &held, is_told);

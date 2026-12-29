@@ -304,12 +304,12 @@ pub trait Network {
     fn telling(&self, datums: &[Proposed]) -> Result<Vec<Telling>, Refusal> {
         Ok(vec![Telling::default(); datums.len()])
     }
-    /// The datums that are for themselves by their own words (`newest::is_for_itself`), the newest first, beginning before
-    /// one. Gives none only when there are no more.
-    fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
-    /// What a list of the newest can give though no entry brings it into a view by itself (`newest::listed_apart`), the newest
-    /// first, before one. Gives fewer than `most` only when there are no more.
-    fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// The datums that are for themselves by their own words (`newest::is_for_itself`), in the direction of `way`, beginning
+    /// after one. Gives none only when there are no more.
+    fn newest_for_themselves(&self, from: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// What a list of the newest can give though no entry brings it into a view by itself (`newest::listed_apart`), in
+    /// the direction of `way`, beginning after one. Gives fewer than `most` only when there are no more.
+    fn newest_apart(&self, from: Id, way: Toward, most: usize) -> Result<Vec<Id>, Refusal>;
     /// The last recording of an older DNA, for which a view was a list of authors (R1255). `None` when there is none.
     fn last_before_views(&self) -> Result<Option<Id>, Refusal> {
         Ok(None)
@@ -334,8 +334,16 @@ pub trait Network {
         -> Result<Vec<Id>, Refusal>;
     /// Under what the entries are found that can bring a thing into a view, in any order. Gives fewer than `most` only when there are no more.
     fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<EntriesOf>, Refusal>;
-    /// The things that can be in a view by these entries, each once, the newest thing first, before one, by the same rules.
-    fn newest_in(&self, of: EntriesOf, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// The things that can be in a view by these entries, each once, in the direction of `way`, beginning after one, by the
+    /// same rules.
+    fn newest_in(
+        &self,
+        of: EntriesOf,
+        for_history: bool,
+        from: Id,
+        way: Toward,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal>;
     /// Each member that some membership ever put on a list, with that membership, in recorded order.
     fn ever_on(&self, list: Id) -> Result<Vec<(Id, Id)>, Refusal> {
         let mut found = vec![];

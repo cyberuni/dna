@@ -114,7 +114,7 @@ fn a_topic_prints_its_page_as_markdown_in_full() {
         "# Command line\n\n{}\n\n{text}\n",
         page["description"].as_str().unwrap()
     );
-    for typed in [&[][..], &["--format", "text"], &["--full"]] {
+    for typed in [&[][..], &["--format", "text"], &["--no-truncate"]] {
         let told = done(&[&["docs", "using/command-line"], typed].concat());
         assert_eq!(told, shown, "R914: {typed:?}");
     }
@@ -194,7 +194,7 @@ fn a_topic_before_find_or_find_with_no_word_is_not_understood() {
         &["docs", "--find"],
         &["docs", "--find", ""],
         &["docs", "--find", "  "],
-        &["docs", "--find", "--full"],
+        &["docs", "--find", "--no-truncate"],
         &["docs", "a", "b"],
         &["skill", "x"],
     ] {
@@ -211,7 +211,7 @@ fn skill_prints_the_instructions() {
         .or_else(|| text["instructions"].as_str())
         .unwrap()
         .to_owned();
-    for typed in [&[][..], &["--format", "text"], &["--full"]] {
+    for typed in [&[][..], &["--format", "text"], &["--no-truncate"]] {
         assert_eq!(
             done(&[&["skill"], typed].concat()),
             format!("{text}\n"),

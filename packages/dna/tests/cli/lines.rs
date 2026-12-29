@@ -659,7 +659,7 @@ fn a_long_list_of_what_holds_is_cut() {
         "R1016: {told}"
     );
     assert!(
-        ada.run(&["fact", "remove", &removed(1), "--full"])
+        ada.run(&["fact", "remove", &removed(1), "--no-truncate"])
             .done()
             .contains("holds[30]{"),
         "R1016"

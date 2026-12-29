@@ -87,6 +87,7 @@ help[2]:
 | Option | What it does |
 | --- | --- |
 | `--history` | Also the facts about it that no longer hold, newest first, and what became of each |
+| `--limit <n>` | Show at most this many rows of each list, or `all`. Without it, 30 are shown |
 
 It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do. It also takes the [settings of a question](/dna/using/command-line/#choose-what-is-shown).
 
@@ -141,6 +142,7 @@ Name the one fact that you used as the source, and not all of Ann, and only a ch
 | `--stale` | Only what is stale: a text of which a source has changed since. What DNA is unsure of follows in a table of its own |
 | `--derived-from <datum>` | Only what was derived from this datum. Given several times, from each of them |
 | `--history` | Also find by what no longer holds, or does not hold yet, and tell what became of it |
+| `--limit <n>` | Show at most this many rows of each list, or `all`. Without it, 30 are shown |
 
 It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do. It also takes the [settings of a question](/dna/using/command-line/#choose-what-is-shown).
 
@@ -234,7 +236,9 @@ It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/
 
 | Option | What it does |
 | --- | --- |
-| `--before <datum>` | Go on before this datum, to see the ones recorded earlier |
+| `--limit <n>` | Show at most this many, or `all`. Without it, 30 are shown |
+| `--cursor <next>` | Go on where an answer ended, by the cursor that it offered |
+| `--reverse` | Begin at the other end |
 
 It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 

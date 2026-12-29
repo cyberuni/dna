@@ -3,9 +3,10 @@
 use super::{
     facts::{command, written},
     names::is_identity,
+    old_thread::Part,
     run::{Stop, Told},
     steps::{Word, REST},
-    Asked, Part,
+    Asked,
 };
 use crate::service::is_a_word;
 use clap::Args;

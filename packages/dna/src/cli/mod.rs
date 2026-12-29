@@ -8,6 +8,7 @@ mod examples;
 mod facts;
 mod gone;
 mod gone_commands;
+mod gone_options;
 mod included;
 mod init;
 mod links;
@@ -19,6 +20,7 @@ mod old_datum;
 mod old_thread;
 #[cfg(test)]
 mod options;
+mod paging;
 mod remove;
 mod run;
 mod search;
@@ -61,43 +63,14 @@ struct Typed {
     /// How the answer is written. Without it, `DNA_FORMAT` says it, and without both it is TOON
     #[arg(long, global = true, value_enum)]
     format: Option<Format>,
-    /// Show every part of each item, cut no text, and do not stop at 30 items
+    /// Cut no text. Without it, one that is longer than 500 characters is cut
     #[arg(long, global = true)]
-    full: bool,
+    no_truncate: bool,
+    /// Whether `--full` was typed with a command that is gone.
+    #[arg(skip)]
+    was_full: bool,
     #[command(subcommand)]
     what: Option<What>,
-}
-
-/// Without either, the whole list is shown.
-#[derive(Args)]
-struct Part {
-    /// Show a part of the list: from the `first`, from the `last` back, or on from the `next` of an earlier part
-    #[arg(long = "part", value_name = "FROM")]
-    from: Option<String>,
-    /// Show at most this many
-    #[arg(long)]
-    most: Option<usize>,
-}
-
-impl Part {
-    fn json(&self) -> Value {
-        if self.from.is_none() && self.most.is_none() {
-            return Value::Null;
-        }
-        json!({ "from": self.from, "most": self.most })
-    }
-
-    /// The same options in a command that is offered.
-    fn words(&self) -> Vec<steps::Word> {
-        let mut words = vec![];
-        for (flag, value) in [
-            ("--part", self.from.clone()),
-            ("--most", self.most.map(|most| most.to_string())),
-        ] {
-            words.extend(value.into_iter().flat_map(|value| facts::command(&[flag, &value])));
-        }
-        words
-    }
 }
 
 #[derive(Subcommand)]
@@ -108,9 +81,8 @@ enum What {
         /// The view in use, by name or identity
         #[arg(long, env = "DNA_VIEW")]
         view: Option<String>,
-        /// Go on before this datum, to see the ones recorded earlier
-        #[arg(long, value_name = "DATUM")]
-        before: Option<String>,
+        #[command(flatten)]
+        paged: paging::Paged,
         #[command(subcommand)]
         what: Option<DatumDo>,
     },
@@ -252,7 +224,10 @@ enum StoreDo {
 #[derive(Subcommand)]
 enum ViewDo {
     /// List the views of the store
-    List,
+    List {
+        #[command(flatten)]
+        limited: paging::Limited,
+    },
     /// Make another view. It has nothing in it but what it includes, and is a part of the view in use
     Add(views::Add),
     /// Put something in a view, or take it out
@@ -306,9 +281,8 @@ enum ChangeDo {
         /// Keep going, one change for each line. After `now`, the first line holds only the point
         #[arg(long)]
         follow: bool,
-        /// At most this many
-        #[arg(long)]
-        most: Option<usize>,
+        #[command(flatten)]
+        limited: paging::Limited,
         /// Read the names of datums as this view does
         #[arg(long, env = "DNA_VIEW")]
         view: Option<String>,
@@ -318,9 +292,8 @@ enum ChangeDo {
         /// Only those before this point, such as the `point` of the last answer
         #[arg(long)]
         before: Option<String>,
-        /// At most this many
-        #[arg(long)]
-        most: Option<usize>,
+        #[command(flatten)]
+        limited: paging::Limited,
         /// Read the names of datums as this view does
         #[arg(long, env = "DNA_VIEW")]
         view: Option<String>,

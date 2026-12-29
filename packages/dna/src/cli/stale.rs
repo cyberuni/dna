@@ -3,6 +3,7 @@
 use super::{
     links,
     names::Names,
+    paging::Limit,
     run::{Cli, Stop},
 };
 use serde_json::{json, Map, Value};
@@ -11,9 +12,9 @@ use std::{
     rc::Rc,
 };
 
-/// How many reasons are told without `--full`.
+/// How many reasons are told without `--limit all`.
 const TOLD: usize = 3;
-/// The longest value that is told as it is without `--full`.
+/// The longest value that is told as it is without `--limit all`.
 const LONGEST: usize = 60;
 
 /// What DNA says of one kept answer.
@@ -74,7 +75,7 @@ impl Told {
 
     /// The first reasons, or all of them.
     fn words(&self, cli: &Cli<'_>) -> Value {
-        if cli.out.full {
+        if cli.out.limit == Some(Limit::All) {
             return Some(self.whole())
                 .filter(|all| !all.is_null())
                 .unwrap_or_else(|| "".into());
@@ -82,11 +83,15 @@ impl Told {
         let told = || self.lines.iter().take(TOLD);
         let first: Vec<&str> = told().map(|one| one.short.as_str()).collect();
         let more = self.lines.len().saturating_sub(TOLD);
+        let leaves_out = more > 0 || told().any(|one| one.leaves_out);
+        if leaves_out {
+            cli.out.leaves_out.set(true);
+        }
         match (first.is_empty(), more) {
             (true, _) => "".into(),
-            (false, 0) if told().any(|one| one.leaves_out) => format!("{}; --full shows all", first.join("; ")).into(),
+            (false, 0) if leaves_out => format!("{}; --limit all shows all", first.join("; ")).into(),
             (false, 0) => first.join("; ").into(),
-            (false, more) => format!("{}; and {more} more, --full shows all", first.join("; ")).into(),
+            (false, more) => format!("{}; and {more} more, --limit all shows all", first.join("; ")).into(),
         }
     }
 

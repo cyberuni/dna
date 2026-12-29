@@ -17,6 +17,7 @@ mod lists;
 mod names;
 mod nothing_lost;
 mod offered;
+mod paging;
 mod prefix;
 mod recorded;
 mod removed;
@@ -360,15 +361,11 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
         views.starts_with("views[2]{id,name,included_in,built_in}:\n"),
         "R578: {views}"
     );
-    let changes = place.run(&["change", "recent", "--most", "1"]).done();
+    let changes = place.run(&["change", "recent", "--limit", "1"]).done();
     assert!(
         changes.starts_with("changes[1]{kind,point,by,count,says}:\n"),
         "R578: {changes}"
     );
-    let full = place.run(&["set", "show", &thread, "--view", "chat", "--full"]).done();
-    for part in ["membership:", "recording:", "types[", "names:"] {
-        assert!(full.contains(part), "R578: {part}: {full}");
-    }
 
     let added = place.run(&["datum", "add", "x", "--by", &me]).done();
     assert!(
@@ -474,7 +471,8 @@ fn an_empty_list_says_so_in_words() {
 
 /// The identities in the first column of a table.
 fn ids(out: &str) -> Vec<String> {
-    let rows = out.lines().skip(1).take_while(|line| line.starts_with("  "));
+    let rows = out.lines().skip_while(|line| !line.contains("]{"));
+    let rows = rows.skip(1).take_while(|line| line.starts_with("  "));
     rows.map(|row| row.trim().split(',').next().unwrap().to_owned())
         .collect()
 }
@@ -487,15 +485,17 @@ fn a_long_list_stops_at_30_and_goes_on_with_nothing_left_out() {
 
     let first = place.run(&["set", "show", &thread, "--view", "chat"]);
     assert!(
-        first.out.starts_with("members[30]") && first.out.contains("\nmore: true\n"),
+        first.out.starts_with("members_count: 35\nmembers[30]") && first.out.contains("\nmore: true\n"),
         "R581: {}",
         first.out
     );
-    let next = first.help().into_iter().find(|one| one.contains("--part")).unwrap();
+    let next = first.help().into_iter().find(|one| one.contains("--cursor")).unwrap();
     let rest = place.follow(&next, &me).done();
     assert_eq!([ids(&first.out), ids(&rest)].concat(), messages, "R581");
     assert!(!rest.contains("more: true"), "R581: {rest}");
-    let all = place.run(&["set", "show", &thread, "--view", "chat", "--full"]).done();
+    let all = place
+        .run(&["set", "show", &thread, "--view", "chat", "--limit", "all"])
+        .done();
     assert!(all.starts_with("members[35]"), "R582");
 
     let points = |out: &str| {
@@ -518,7 +518,7 @@ fn a_long_list_stops_at_30_and_goes_on_with_nothing_left_out() {
     let next = first.help().into_iter().find(|one| one.contains("--after")).unwrap();
     let rest = place.follow(&next, &me).done();
     assert_eq!([points(&first.out), points(&rest)].concat(), every, "R581");
-    let exact = place.run(&["change", "list", "--most", &every.len().to_string()]);
+    let exact = place.run(&["change", "list", "--limit", &every.len().to_string()]);
     assert!(!exact.out.contains("more: true"), "R580: {}", exact.out);
 
     let newest = place.run(&["change", "recent"]);
@@ -547,10 +547,16 @@ fn a_long_text_is_cut_and_says_so() {
     let (me, thread) = place.chat();
     let long = "é".repeat(600);
     place.post(&thread, &long, &me);
-    let cut = place.run(&["set", "show", &thread, "--view", "chat"]).done();
-    let said = format!("{}… (600 characters, --full shows all)", "é".repeat(500));
+    let cut = place.run(&["set", "show", &thread, "--view", "chat"]);
+    let next = cut
+        .help()
+        .into_iter()
+        .find(|one| one.contains("--no-truncate"))
+        .unwrap();
+    let cut = cut.done();
+    let said = format!("{}… (600 characters)", "é".repeat(500));
     assert!(cut.contains(&said) && !cut.contains(&"é".repeat(501)), "R582: {cut}");
-    let full = place.run(&["set", "show", &thread, "--view", "chat", "--full"]).done();
+    let full = place.follow(&next, &me).done();
     assert!(full.contains(&long), "R582");
     let json = place.run(&["change", "list", "--format", "json"]).done();
     assert!(json.contains(&long), "R582");
@@ -646,7 +652,7 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
     let place = Place::new();
     let (me, thread) = place.chat();
     let message = place.post(&thread, &"a".repeat(600), &me);
-    let recent = place.run(&["change", "recent", "--most", "1"]).done();
+    let recent = place.run(&["change", "recent", "--limit", "1"]).done();
     assert!(!recent.contains("(540 characters"), "R582: {recent}");
     // A second included person gives the message another text.
     let added = place.json(&["datum", "add", "Ben", "--by", &me, "--view", "chat"]);
@@ -752,7 +758,7 @@ fn every_command_that_is_offered_is_done() {
         assert!(
             offered
                 .iter()
-                .any(|one| one.contains("--full") || one.contains("--part")),
+                .any(|one| one.contains("--limit all") || one.contains("--cursor")),
             "R581: {}",
             told.out
         );

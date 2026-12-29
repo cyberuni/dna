@@ -237,8 +237,8 @@ fn the_reasons_name_what_changed() {
         ada.done(&["fact", "add", "trip", &format!("extra{at}={at}")]);
     }
     let out = ada.done(&["fact", "show", "trip", "summary"]);
-    assert!(out.contains("; and 3 more, --full shows all"), "R1081: {out}");
-    let out = ada.done(&["fact", "show", "trip", "summary", "--full"]);
+    assert!(out.contains("; and 3 more, --limit all shows all"), "R1081: {out}");
+    let out = ada.done(&["fact", "show", "trip", "summary", "--limit", "all"]);
     for part in ["extra0 was nothing, now 0", "extra3 was nothing, now 3", "guide was"] {
         assert!(out.contains(part), "R1081: {out}");
     }
@@ -431,11 +431,11 @@ fn a_reason_with_many_values_counts_them() {
         told.contains("Ann: note: 40 new, such as n0 / n1 / n2"),
         "R1081: {told}"
     );
-    assert!(!told.contains("/ n3") && told.contains("--full"), "R1081: {told}");
+    assert!(!told.contains("/ n3") && told.contains("--limit all"), "R1081: {told}");
     assert!(
-        shown(&["--full"]).contains("n3 / n4 / n5"),
+        shown(&["--limit", "all"]).contains("n3 / n4 / n5"),
         "R1081: {}",
-        shown(&["--full"])
+        shown(&["--limit", "all"])
     );
     let found = ada.done(&["datum", "search", "--stale"]);
     assert!(
@@ -463,7 +463,7 @@ fn a_reason_with_many_values_counts_them() {
         ada.done(&["fact", "remove", &fact(&format!("n{at}"))]);
     }
     assert!(shown(&[]).contains("5 gone, such as "), "R1081: {}", shown(&[]));
-    let whole = shown(&["--full"]);
+    let whole = shown(&["--limit", "all"]);
     assert!(
         whole.contains("5 gone, n") && !whole.contains("such as"),
         "R1081: {whole}"
@@ -490,10 +490,10 @@ fn a_value_that_was_said_again_is_told_as_that() {
     let shown = |full: &[&str]| ada.done(&[&["datum", "show", &many][..], full].concat());
     let short = shown(&[]);
     assert!(
-        short.contains("note is n0 / n1 / n2 and 2 more still, and was said again; --full"),
+        short.contains("note is n0 / n1 / n2 and 2 more still, and was said again; --limit all"),
         "R1081: {short}"
     );
-    let whole = shown(&["--full"]);
+    let whole = shown(&["--limit", "all"]);
     assert!(
         whole.contains("note is n0 / n1 / n2 / n3 / n4 still, and was said again"),
         "R1081: {whole}"
@@ -537,7 +537,7 @@ fn a_changed_fact_counts_only_what_came_in_its_place() {
             "Few: note was v2 / v1, now v2 / w1",
             "R1081: {change}"
         );
-        // Nothing was left out, so `--full` shows no more (F119).
+        // Nothing was left out, so `--limit all` shows no more (F119).
         let shown = ada.done(&["datum", "show", &of_many]);
         assert!(!shown.contains("shows all"), "R1081: {shown}");
     }
@@ -886,7 +886,7 @@ proptest! {
                     continue;
                 }
             }
-            let shown = ada.json(&["fact", "show", "Eel", "note", "--full"]);
+            let shown = ada.json(&["fact", "show", "Eel", "note", "--limit", "all"]);
             let word = |one: &Value, part: &str| one[part].as_str().unwrap().to_owned();
             let facts = shown["facts"].as_array().unwrap().iter();
             holds = facts.map(|one| (word(one, "fact"), word(one, "value"))).collect();
@@ -970,9 +970,9 @@ fn what_is_there_in_place_of_a_plan_is_told() {
     let all = "Trip: note was to be later, now n1 / n2 / n3 / n4 / n5";
     assert_eq!(stale(&ada, &text, "dna:name"), all, "R1081");
     let shown = ada.done(&["datum", "show", &text]);
-    let first = "Trip: note was to be later, now n1 / n2 / n3 and 2 more; --full shows all";
+    let first = "Trip: note was to be later, now n1 / n2 / n3 and 2 more; --limit all shows all";
     assert!(shown.contains(first), "R1081: {shown}");
-    let shown = ada.done(&["datum", "show", &text, "--full"]);
+    let shown = ada.done(&["datum", "show", &text, "--limit", "all"]);
     assert!(shown.contains(all), "R1081: {shown}");
 }
 

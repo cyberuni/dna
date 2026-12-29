@@ -1603,6 +1603,13 @@ What would change it: a plugin for agents, of which `dna --help` then says how t
 Alternatives: ask the program `date`, which Windows does not have; or show UTC with a note, which leaves the counting to the person.
 What would change it: the standard library learns time zones, or the program becomes too large by it.
 
+**D297. A cursor carries the moment of the first page.** Agent, on 2026-12-28, assumed.
+R581 promises that the pages of a list leave nothing out and repeat nothing. DNA keeps that only for a question of a fixed moment (ask#{R272, R273}). A cursor that says just where to go on breaks it: an item that is moved behind the place is missing, and one that is moved ahead of it comes twice. In `dna datum` a corrected note was missing, because the new one stands at the start.
+So the command line takes the last recording and the time when more pages follow the first, reads each page as of these, and writes both into the cursor. The service keeps nothing between two pages.
+The cost: a later page does not show what is new, and the first page is read twice when it is cut. A request, and the GUI, choose for themselves whether to fix the moment.
+Alternatives: say that a list can change between two pages, which makes a program compare them; or a cursor that the service keeps, which has to end some time.
+What would change it: people who page through a list for so long that they miss what is new.
+
 ## Known tensions
 
 - T1. (Settled.) The dna-as-system research recommended a log in git. Its rewrite,

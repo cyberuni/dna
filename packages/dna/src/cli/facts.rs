@@ -9,7 +9,7 @@ use super::{
     links::{self, Kept, Meant, Reads},
     names::{can_be_given, is_identity, listed, Names},
     offers,
-    run::{Cli, Stop, Told, SHOWN},
+    run::{Cli, Stop, Told},
     shown::{self, Shown},
     steps::{self, Word, DATUM, FIELD, IDENTITY, VALUE, VIEW},
     word_beside::{self, WordBeside},
@@ -181,9 +181,7 @@ fn said_by(cli: &Cli<'_>, names: &Names<'_>, mut facts: Vec<Value>) -> Result<Ve
         for fact in &mut facts {
             fact["by"] = shown::who(&people, &fact["by"]);
             fact["links_to"] = shown::who(&people, &fact["links_to"]);
-            if !cli.out.full {
-                fact["value"] = shown::cut(fact["value"].clone());
-            }
+            fact["value"] = cli.out.cut(fact["value"].take());
         }
         facts = without_unused(facts);
     }
@@ -767,10 +765,7 @@ impl Built {
 
 /// How many of the rows are shown.
 fn shown(cli: &Cli<'_>, count: usize) -> usize {
-    match cli.out.full {
-        true => count,
-        false => count.min(SHOWN),
-    }
+    count.min(cli.out.rows())
 }
 
 /// Tells the first rows, and how many there are when there are more.

@@ -718,9 +718,9 @@ fn many_views_are_not_all_named() {
     for typed in [&["view", "list"][..], &["view"], &[]] {
         let list = place.run(typed).done();
         assert!(list.contains("views_count: 50\nviews[31]"), "{list}");
-        assert!(list.contains("view list --full"), "{list}");
+        assert!(list.contains("view list --limit all"), "{list}");
     }
-    let all = place.run(&["view", "list", "--full"]).done();
+    let all = place.run(&["view", "list", "--limit", "all"]).done();
     assert!(all.contains("views[51]") && !all.contains("views_count"), "{all}");
     let all = place.json(&["view", "list"]);
     assert_eq!(all["views"].as_array().unwrap().len(), 51, "and the one of erasures");

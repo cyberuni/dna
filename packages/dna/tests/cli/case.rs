@@ -390,7 +390,7 @@ fn an_alias_of_two_finds_both() {
     let two = ada.add(&["Two"]);
     let connects = json!({ "by": ada.me, "datums": [{ "connects": { "alias": text, "of": two } }] });
     ada.done(&["request", &captured(&connects.to_string())]);
-    let out = ada.done(&["datum", "search", "pair", "--full"]);
+    let out = ada.done(&["datum", "search", "pair"]);
     assert!(times(&out, &one) == 1 && times(&out, &two) == 1, "{out}");
     assert!(!out.contains(&format!("datum show {text}")), "{out}");
 }

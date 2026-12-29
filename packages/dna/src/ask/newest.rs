@@ -124,24 +124,31 @@ pub(super) fn is_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool
     Ok(false)
 }
 
-/// The things and notes that a store holds, the newest first, whether or not they count or hold.
-pub fn newest<N: Network + ?Sized>(network: &N, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
-    newest_that(network, before, most, |datum| {
+/// The things and notes that a store holds, whether or not they count or hold: the newest first, or toward the end, beginning
+/// after one.
+pub fn newest<N: Network + ?Sized>(
+    network: &N,
+    from: Option<Id>,
+    way: Toward,
+    most: usize,
+) -> Result<Vec<Id>, Refusal> {
+    newest_that(network, from, way, most, |datum| {
         Ok(network.find(datum)?.is_some_and(|datum| !datum.is_gone()))
     })
 }
 
 fn newest_that<N: Network + ?Sized>(
     network: &N,
-    before: Option<Id>,
+    mut from: Option<Id>,
+    way: Toward,
     most: usize,
     fits: impl Fn(Id) -> Result<bool, Refusal>,
 ) -> Result<Vec<Id>, Refusal> {
-    let (mut found, mut before) = (vec![], before);
+    let mut found = vec![];
     while found.len() < most {
-        let part = network.newest_for_themselves(before, (most - found.len()).max(16))?;
+        let part = network.newest_for_themselves(from, way, (most - found.len()).max(16))?;
         let Some(last) = part.last() else { break };
-        before = Some(*last);
+        from = Some(*last);
         for id in part {
             if found.len() < most && fits(id)? && !is_a_part(network, id)? {
                 found.push(id);
@@ -152,11 +159,11 @@ fn newest_that<N: Network + ?Sized>(
 }
 
 impl<N: Network + ?Sized> Reader<'_, N> {
-    /// The things and notes that count and were not corrected, removed, erased or dropped, the newest first. They are given
-    /// whatever scope they belong to. Those that were merged are one. A view with the erasures gives their records too.
-    pub fn newest(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+    /// The things and notes that count and were not corrected, removed, erased or dropped, the newest first, or toward the
+    /// end, beginning after one. They are given whatever scope they belong to. Those that were merged are one. A view with the erasures gives their records too.
+    pub fn newest(&self, from: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
         if let Some(inside) = self.sees()? {
-            return inside.newest_that(before, most, |id| {
+            return inside.newest_that(from, way, most, |id| {
                 let datum = self.held(id)?;
                 Ok(self.is_wanted(id)?
                     && (datum.one(v::ERASED).is_some() || is_for_itself(&datum) && !is_a_part(self.network, id)?)
@@ -164,7 +171,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     && self.stands_for_all(id)?)
             });
         }
-        newest_that(self.network, before, most, |id| {
+        newest_that(self.network, from, way, most, |id| {
             Ok(self.is_wanted(id)? && self.is_there(id)? && self.stands_for_all(id)?)
         })
     }

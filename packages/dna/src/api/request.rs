@@ -226,8 +226,11 @@ pub enum Request {
     /// The things and notes that were recorded last, the newest first. What only says something of another datum, such
     /// as a fact, a membership or an alias, is none.
     Newest {
-        /// Go on before this one, the `next` of the part before.
+        /// Go on before this one, the `next` of the part before. With `oldest_first` it goes on after it.
         before: Option<String>,
+        /// Begin with the one recorded first.
+        #[serde(default)]
+        oldest_first: bool,
         most: Option<NonZeroUsize>,
         /// Fields to give the state of, for each.
         #[serde(default)]

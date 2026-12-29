@@ -517,7 +517,7 @@ fn a_store_of_0_1_0_is_changed_the_same_way() {
             continue;
         }
         assert_eq!(told.status, 0, "{}", told.out);
-        assert!(!run(&["datum", "--full"]).out.contains(&thing), "R1140");
+        assert!(!run(&["datum", "--limit", "all"]).out.contains(&thing), "R1140");
         run(&["datum", "remove", &line(&told.out, "removal"), "--by", &me]);
         let after = (
             json(&["datum"]),

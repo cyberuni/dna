@@ -99,7 +99,7 @@ A thread is a list of messages.
 dna datum add Plans --alias list:plans
 dna datum add 'Ship it?' dna:text='Shall we ship?' dna:awaits=@<person> --alias ask:ship
 dna set add list:plans ask:ship
-dna set show list:plans --part last --most 20
+dna set show list:plans --reverse --limit 20
 dna datum search dna:awaits=@<you>
 ```
 
@@ -128,4 +128,4 @@ dna docs <topic>
 dna <command> --help
 ```
 
-These fit the version that is installed. The website describes the newest. `help` lines in an answer offer what may come next, and `--full` shows everything. A refusal says why.
+These fit the version that is installed. The website describes the newest. `help` lines in an answer offer what may come next, and `--limit all` shows all. A refusal says why.

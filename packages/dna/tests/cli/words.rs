@@ -98,8 +98,12 @@ fn a_text_that_begins_like_a_flag_or_has_an_equals_sign_is_searched_as_words() {
     let first = ada.run(&["datum", "search", "--", "-foo"]);
     let rows = |out: &str| out.lines().take(32).collect::<Vec<_>>().join("\n");
     assert_eq!(rows(&ada.follow(&offered(&out)[0]).done()), rows(&first.out), "R944");
-    let next = first.help().into_iter().find(|line| line.contains("--full")).unwrap();
-    assert!(next.ends_with(" --full --view chat -- -foo"), "R583: {next}");
+    let next = first
+        .help()
+        .into_iter()
+        .find(|line| line.contains("--limit all"))
+        .unwrap();
+    assert!(next.ends_with(" --limit all --view chat -- -foo"), "R583: {next}");
     assert!(ada.follow(&next).done().starts_with("found[31]"), "R583");
     let out = ada.run(&["datum", "show", "milk=oa"]).out;
     assert_eq!(
@@ -130,7 +134,10 @@ fn an_offered_line_takes_no_word_for_a_placeholder_and_stays_one_line() {
         ada.content(format!("sour {at}"));
     }
     let out = ada.done(&["datum", "search", "sour\nsour"]);
-    let next = offered(&out).into_iter().find(|line| line.contains("--full")).unwrap();
+    let next = offered(&out)
+        .into_iter()
+        .find(|line| line.contains("--limit all"))
+        .unwrap();
     assert!(next.contains("$(printf %b 'sour\\nsour')"), "R583: {next}");
     assert!(ada.follow(&next).done().starts_with("found[31]"), "R583");
 }
@@ -184,7 +191,7 @@ fn the_time_of_a_recording_is_called_recorded_at() {
     ];
     let mut told_in = 0;
     for typed in typed {
-        for full in [&[][..], &["--full"]] {
+        for full in [&[][..], &["--no-truncate"]] {
             let typed = [typed, full].concat();
             let out = ada.done(&typed);
             let is_old = |line: &str| {
@@ -197,7 +204,7 @@ fn the_time_of_a_recording_is_called_recorded_at() {
             assert!(!has_part(&ada.json(&typed), "at"), "R1178: {typed:?}");
         }
     }
-    assert!(told_in > 20, "R1178: {told_in}");
+    assert!(told_in > 15, "R1178: {told_in}");
     // A removal, and a datum that is shown without a view.
     let extra = ada.add(&["Extra", "note=x"]);
     for typed in [&["fact", "remove", &extra, "note"][..], &["datum", "remove", &extra]] {
@@ -226,10 +233,6 @@ fn the_time_of_a_recording_is_called_recorded_at() {
     assert!(
         has_part(&sent, "at") && !has_part(&sent, "recorded_at"),
         "R1178: {sent}"
-    );
-    assert!(
-        ada.done(&["request", &request, "--full"]).contains("recorded_at: "),
-        "R1178"
     );
     // A field of a user keeps its name.
     ada.done(&["fact", "add", "ann", "at=noon"]);

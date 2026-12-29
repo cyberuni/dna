@@ -471,7 +471,7 @@ fn a_copy_by_hand_that_lacks_a_part_is_refused() {
     assert_eq!(refused["cause"], "leftovers", "{refused}");
     assert_eq!(place.dna("a/x.dna", &["store", "check"]).unwrap()["whole"], true);
     let held = place
-        .dna("a/x.dna", &["change", "list", "--most", "200"])
+        .dna("a/x.dna", &["change", "list", "--limit", "200"])
         .unwrap()
         .to_string();
     assert!(["9 xxx", "159 xxx"].iter().all(|text| held.contains(text)));

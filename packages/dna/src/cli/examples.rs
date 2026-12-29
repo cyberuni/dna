@@ -140,7 +140,7 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
         "change list",
         &["dna change list --after <point>", "dna change list --follow"],
     ),
-    ("change recent", &["dna change recent --most 20"]),
+    ("change recent", &["dna change recent --limit 20"]),
     (
         "gui",
         &["dna gui", "dna gui <datum> --view <view>", "dna gui --no-browser"],

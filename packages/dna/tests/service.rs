@@ -1038,23 +1038,22 @@ fn a_command_reads_the_end_of_a_long_list() {
             .unwrap();
         ids.push(one);
     }
-    let read = |part: &str| {
-        place
-            .dna(&["set", "show", &set, "--part", part, "--most", "2", "--view", "chat"])
-            .unwrap()
+    let read = |part: &[&str]| {
+        let typed = ["set", "show", &set, "--reverse", "--limit", "2", "--view", "chat"];
+        place.dna(&[&typed[..], part].concat()).unwrap()
     };
-    let last = read("last")["sets"][0].clone();
+    let last = read(&[])["sets"][0].clone();
     assert_eq!(
         (last["members"][0]["id"].as_str(), last["members"][1]["id"].as_str()),
         (Some(&*ids[2]), Some(&*ids[1]))
     );
-    let first = read(last["next"].as_str().unwrap())["sets"][0].clone();
+    let first = read(&["--cursor", last["next"].as_str().unwrap()])["sets"][0].clone();
     assert_eq!(
         (first["members"][0]["id"].as_str(), &first["next"]),
         (Some(&*ids[0]), &Value::Null)
     );
 
-    let newest = place.dna(&["change", "recent", "--most", "1"]).unwrap();
+    let newest = place.dna(&["change", "recent", "--limit", "1"]).unwrap();
     assert_eq!(
         (newest["changes"][0]["datums"][0]["content"].as_i64(), &newest["more"]),
         (Some(3), &Value::Bool(true))

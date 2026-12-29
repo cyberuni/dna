@@ -897,9 +897,18 @@ fn newest<N: dna::ask::Network + ?Sized>(store: &dyn Store, reader: &Reader<'_, 
             }
         }
     };
-    assert_eq!(read_by(&|before| newest(store, before, 3).unwrap()), every);
+    assert_eq!(
+        read_by(&|before| newest(store, before, Toward::Start, 3).unwrap()),
+        every
+    );
+    let mut oldest_first = read_by(&|after| newest(store, after, Toward::End, 3).unwrap());
+    oldest_first.reverse();
+    assert_eq!(oldest_first, every);
     // Each one that counts and stands is there, or one that it was merged with is, and none twice.
-    let found = read_by(&|before| reader.newest(before, 3).unwrap());
+    let found = read_by(&|before| reader.newest(before, Toward::Start, 3).unwrap());
+    let mut oldest_first = read_by(&|after| reader.newest(after, Toward::End, 3).unwrap());
+    oldest_first.reverse();
+    assert_eq!(oldest_first, found);
     let stands: Vec<Id> = every
         .iter()
         .copied()

@@ -61,8 +61,8 @@ fn a_list_tells_what_was_on_it_before() {
         &["--at", "2026-01-01"][..],
         &["--recorded-by", "1"],
         &["--after", "Milk"],
-        &["--part", "last"],
-        &["--most", "2"],
+        &["--reverse"],
+        &["--cursor", "e.x"],
         &["--depth", "2"],
     ] {
         ada.not_understood(&[&["set", "show", "todo", "--history"][..], with].concat());
@@ -215,7 +215,7 @@ fn a_new_place_on_a_list_is_no_end() {
     assert_eq!(rows[0]["since"], first["recording"]["at"], "{rows:?}");
 }
 
-/// lists#R1313: at most 30, and all with `--full`.
+/// lists#R1313: at most 30, and all with `--limit all`.
 #[test]
 fn a_long_history_of_a_list_is_cut() {
     let (ada, _) = todo();
@@ -229,7 +229,7 @@ fn a_long_history_of_a_list_is_cut() {
         "{}",
         told.out
     );
-    let next = told.help().into_iter().find(|one| one.contains("--full")).unwrap();
+    let next = told.help().into_iter().find(|one| one.contains("--limit all")).unwrap();
     assert!(ada.follow(&next).done().contains("before[31]"), "{next}");
 }
 
@@ -260,10 +260,10 @@ fn members_are_left_out_by_the_value_of_a_field() {
         "{refused}"
     );
     ada.not_understood(&["set", "show", "todo", "--without", r#"{"role":"answers"}"#]);
-    let told = ada.run(&["set", "show", "todo", "--without-field", "state", "--most", "3"]);
+    let told = ada.run(&["set", "show", "todo", "--without-field", "state", "--limit", "3"]);
     assert_eq!(told.status, 2);
     assert!(
-        told.help()[0].contains("set show todo --without state --most 3"),
+        told.help()[0].contains("set show todo --without state --limit 3"),
         "{}",
         told.out
     );
@@ -283,7 +283,7 @@ fn the_group_thread_is_gone_and_leads_on() {
     for (typed, offered) in [
         (&["thread"][..], &["request '{\"do\":\"threads\""][..]),
         (&["thread", "list", "--most", "3"], &["\"most\":3"]),
-        (&["thread", "read", "todo", "--most", "2"], &["set show todo --most 2"]),
+        (&["thread", "read", "todo", "--most", "2"], &["set show todo --limit 2"]),
         (
             &["thread", "post", "todo", "Shall we?", "--awaits", "Ben"],
             &[

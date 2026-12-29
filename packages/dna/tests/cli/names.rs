@@ -601,7 +601,7 @@ fn every_command_takes_a_name_where_it_takes_a_person_or_a_datum() {
     ada.done(&["fact", "add", "t/one", &format!("dna:name={}", long)]);
     let told = ada.run(&["fact", "add", "t/one", "dna:name=y"]);
     assert!(
-        told.out.contains("(600 characters, --full shows all)") && !told.out.contains(&long),
+        told.out.contains("(600 characters)") && !told.out.contains(&long),
         "R582: {}",
         told.out
     );

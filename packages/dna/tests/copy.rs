@@ -964,7 +964,7 @@ fn a_person_copies_a_store_and_goes_on_from_either() {
     assert_eq!(mode & 0o777, 0o600, "R704");
 
     let point = copied["point"].as_str().unwrap();
-    let last = place.dna("a.dna", &["change", "recent", "--most", "1"]).unwrap()["changes"][0].clone();
+    let last = place.dna("a.dna", &["change", "recent", "--limit", "1"]).unwrap()["changes"][0].clone();
     assert_eq!(
         (&last["recording"]["by"], &last["recording"]["why"]),
         (&json!(me), &why),
@@ -1106,7 +1106,7 @@ fn a_store_is_used_while_it_is_copied_and_the_copy_outlives_who_asked() {
         std::thread::sleep(Duration::from_millis(5));
     }
     let count = |store| {
-        place.dna(store, &["change", "recent", "--most", "9"]).unwrap()["changes"]
+        place.dna(store, &["change", "recent", "--limit", "9"]).unwrap()["changes"]
             .as_array()
             .unwrap()
             .len()
@@ -1130,7 +1130,7 @@ fn a_killed_service_leaves_no_half_copy() {
         std::thread::sleep(Duration::from_millis(at * 7));
         place.kill("a.dna");
         let _ = told(asked);
-        let last = place.dna("a.dna", &["change", "recent", "--most", "1"]).unwrap()["changes"][0].clone();
+        let last = place.dna("a.dna", &["change", "recent", "--limit", "1"]).unwrap()["changes"][0].clone();
         let is_withdrawn = last["datums"][0]["connects"]["withdraws"].is_array();
         let left = files(place.0.path());
         assert!(!left.iter().any(|file| file.contains(".copying")), "R712: {left:?}");
@@ -1165,7 +1165,7 @@ fn a_service_that_must_leave_ends_its_copy_first() {
                 assert_eq!(refused["cause"], "copy-not-finished", "R506, R711");
                 let left = files(place.0.path());
                 assert!(!left.iter().any(|file| file.starts_with(&name)), "R711: {left:?}");
-                let last = place.dna("a.dna", &["change", "recent", "--most", "1"]).unwrap();
+                let last = place.dna("a.dna", &["change", "recent", "--limit", "1"]).unwrap();
                 let last = &last["changes"][0]["datums"][0]["connects"];
                 assert!(last["withdraws"].is_array(), "R711: {last}");
                 ended += 1;

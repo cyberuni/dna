@@ -340,7 +340,7 @@ fn a_long_table_stops_at_thirty_and_tells_the_total() {
         told.out
     );
     assert!(
-        told.help().iter().any(|one| one.contains("--full")),
+        told.help().iter().any(|one| one.contains("--limit all")),
         "R1047: {}",
         told.out
     );
@@ -424,7 +424,7 @@ fn datum_alone_shows_the_newest_things_and_notes() {
     }
     let told = ada.run(&["datum"]);
     assert!(told.out.starts_with("datums[30]"), "R1049: {}", told.out);
-    let next = told.help().into_iter().find(|one| one.contains("--before")).unwrap();
+    let next = told.help().into_iter().find(|one| one.contains("--cursor")).unwrap();
     let rest = ada.follow(&next);
     assert_eq!(table(&rest.out, "datums").len(), 15, "R1049: {}", rest.out);
     ada.follow_all(&told);
@@ -783,15 +783,15 @@ fn an_alias_of_a_new_datum_that_is_the_name_of_another_is_told() {
     assert_eq!(json["also_name_of"], Value::Null, "R1045: {json}");
 }
 
-/// R1049: `--full` shows the same table, with each text whole.
+/// R582, R1049: with `--no-truncate` it is the same table, with each text whole.
 #[test]
-fn the_newest_in_full_are_the_same_table_with_nothing_cut() {
+fn the_newest_with_whole_texts_are_the_same_table_with_nothing_cut() {
     let ada = Ada::new();
     let long = "a long word ".repeat(60);
     ada.done(&["datum", "add", "Ann", &format!("dna:text={long}")]);
     ada.content(long.clone());
     let short = ada.done(&["datum"]);
-    let full = ada.done(&["datum", "--full"]);
+    let full = ada.done(&["datum", "--no-truncate"]);
     let head = |out: &str| out.lines().next().unwrap().to_owned();
     assert_eq!(head(&full), head(&short), "R1049: {full}");
     assert!(
@@ -828,9 +828,9 @@ fn one_fact_tells_its_end_its_scope_and_what_stands_to_it() {
     assert_eq!(out["connected_by"][0]["datum"], *beside, "R1056: {out}");
 }
 
-/// R1049: JSON and `--full` give a hundred.
+/// R1049: JSON gives a hundred, and `--limit all` gives all.
 #[test]
-fn json_and_full_give_a_hundred_of_the_newest() {
+fn json_gives_a_hundred_of_the_newest() {
     let ada = Ada::new();
     let many: Vec<_> = (0..120).map(|at| json!({ "content": format!("note {at}") })).collect();
     let capture = json!({ "by": ada.me, "datums": many });
@@ -838,8 +838,18 @@ fn json_and_full_give_a_hundred_of_the_newest() {
     let json = ada.json(&["datum"]);
     assert_eq!(json["datums"].as_array().unwrap().len(), 100, "R1049");
     assert_eq!(json["more"], true, "R1049");
-    let told = ada.run(&["datum", "--full"]);
-    assert!(told.out.starts_with("datums[100]{"), "R1049: {}", told.out);
+    let told = ada.run(&["datum", "--limit", "all"]);
+    // With the person who is there.
+    assert!(
+        told.out.starts_with("datums[12") && !told.out.contains("more: true"),
+        "R581: {}",
+        told.out
+    );
+    let all = ada.json(&["datum", "--limit", "all"]);
+    assert!(
+        all["datums"].as_array().unwrap().len() > 120 && all["more"] == false,
+        "R581"
+    );
     ada.follow_all(&told);
 }
 
@@ -1094,8 +1104,8 @@ fn a_thing_with_very_many_facts_shows_the_first_and_counts_to_a_thousand() {
         many.contains("name: Ann") && many.contains("facts[30]{"),
         "R1047: {many}"
     );
-    assert!(many.contains("--full"), "R1047: {many}");
-    let full = ada.done(&["datum", "show", &ann, "--full"]);
+    assert!(many.contains("--limit all"), "R1047: {many}");
+    let full = ada.done(&["datum", "show", &ann, "--limit", "all"]);
     assert!(
         full.contains("facts[1101]{") && !full.contains("at least"),
         "R1047: {full}"
@@ -1122,7 +1132,7 @@ fn a_thing_that_very_many_were_merged_into_names_the_first_of_them() {
         line.contains(&others[0]) && shown.contains("merged_from_count: 40"),
         "R1047: {shown}"
     );
-    let full = ada.done(&["datum", "show", &ann, "--full"]);
+    let full = ada.done(&["datum", "show", &ann, "--limit", "all"]);
     let line = full.lines().find(|line| line.starts_with("merged_from: ")).unwrap();
     assert_eq!(line.matches(" / ").count(), 39, "R1047: {full}");
     assert_eq!(

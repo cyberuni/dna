@@ -4,6 +4,7 @@
 
 use super::{
     facts::{command, written, Old},
+    gone_options,
     names::Names,
     old_answer::{self, AnswerDo},
     old_datum,
@@ -27,6 +28,8 @@ struct Tree {
     format: Option<Format>,
     #[arg(long, global = true)]
     full: bool,
+    #[arg(long, global = true)]
+    no_truncate: bool,
     #[command(subcommand)]
     what: Gone,
 }
@@ -149,7 +152,8 @@ pub fn typed(matches: &clap::ArgMatches) -> Result<Typed, clap::Error> {
     Ok(Typed {
         store: tree.store,
         format: tree.format,
-        full: tree.full,
+        no_truncate: tree.no_truncate || tree.full,
+        was_full: tree.full,
         what: Some(What::Gone(tree.what)),
     })
 }
@@ -287,7 +291,7 @@ pub fn keeping(next: Told, typed: &Typed) -> Told {
     if let Some(format) = typed.format.and_then(|format| format.to_possible_value()) {
         kept.extend(["--format".into(), format.get_name().to_owned().into()]);
     }
-    kept.extend(typed.full.then(|| "--full".into()));
+    kept.extend(typed.no_truncate.then(|| "--no-truncate".into()));
     for words in &mut commands {
         if words.iter().any(|word| word == "--help") {
             continue;
@@ -295,6 +299,10 @@ pub fn keeping(next: Told, typed: &Typed) -> Told {
         let at = words.iter().position(|word| word.as_ref() == REST);
         let at = at.unwrap_or(words.len());
         words.splice(at..at, kept.iter().cloned());
+        let plain: Vec<String> = words.iter().map(|word| word.to_string()).collect();
+        if typed.was_full && gone_options::takes(&plain, "limit") && !plain.iter().any(|word| word == "--limit") {
+            words.splice(at..at, command(&["--limit", "all"]));
+        }
     }
     Told::Commands(commands, view)
 }

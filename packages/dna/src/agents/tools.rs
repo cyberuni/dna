@@ -543,7 +543,8 @@ pub fn all() -> Vec<Value> {
             "Give the things and notes that were recorded last, the latest first. What only says something of another datum, such as a fact or a membership, is none. Use it to see what a store is about, or what was added lately.",
             &[],
             json!({
-                "before": text("Go on before this one: the `next` of the part before"),
+                "before": text("Go on before this one: the `next` of the part before. With `oldest_first` it goes on after it"),
+                "oldest_first": { "type": "boolean", "description": "Begin with the one recorded first" },
                 "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" },
                 "fields": texts("Fields to give the state of for each, such as `dna:name` and `dna:text`"),
                 "asked": asked_now()

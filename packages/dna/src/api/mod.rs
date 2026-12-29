@@ -600,6 +600,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         }
         Request::Newest {
             before,
+            oldest_first,
             most,
             fields,
             asked,
@@ -612,10 +613,11 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             if settings.view.is_some() {
                 used = Some(Reader::new(store, &settings)?);
             }
+            let way = if *oldest_first { Toward::End } else { Toward::Start };
             // One more than was asked for shows whether there is more.
             let mut found = match &used {
-                Some(reader) => reader.newest(before, most.saturating_add(1))?,
-                None => newest::newest(store, before, most.saturating_add(1))?,
+                Some(reader) => reader.newest(before, way, most.saturating_add(1))?,
+                None => newest::newest(store, before, way, most.saturating_add(1))?,
             };
             let more = found.len() > most;
             found.truncate(most);

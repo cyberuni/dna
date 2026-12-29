@@ -774,7 +774,7 @@ fn compare(
         asked,
         all,
         reasons,
-        listed: of_anybody.newest(None, 9999).unwrap(),
+        listed: of_anybody.newest(None, Toward::Start, 9999).unwrap(),
         without: &without,
     };
     let mut every = 0;
@@ -1243,7 +1243,7 @@ fn one_of_the_merged_that_is_seen_only_as_it_is_named_is_not_given() {
         let settings = Settings::of(world.view, NOW);
         let newest = Reader::new(store.as_ref(), &settings)
             .unwrap()
-            .newest(None, 99)
+            .newest(None, Toward::Start, 99)
             .unwrap();
         assert!(newest.contains(&ours) && !newest.contains(&theirs), "{newest:?}");
         for named in [ours, theirs] {

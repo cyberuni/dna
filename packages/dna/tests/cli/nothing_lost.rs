@@ -282,7 +282,7 @@ fn nothing_is_lost(place: &Place, view: &str) {
     loop {
         let mut typed = vec!["datum", "--view", view];
         let last = listed.last().cloned();
-        typed.extend(last.iter().flat_map(|last| ["--before", last.as_str()]));
+        typed.extend(last.iter().flat_map(|last| ["--cursor", last.as_str()]));
         let part = place.json(&typed);
         let ids = part["datums"].as_array().unwrap().iter();
         listed.extend(ids.map(|one| one["id"].as_str().unwrap().to_owned()));

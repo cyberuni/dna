@@ -1,21 +1,19 @@
-//! What an answer shows as TOON and as text: the few parts of each item, or all of them with `--full`.
+//! What an answer shows as TOON and as text: the few parts of each item. JSON has them all.
 
 use super::{
     gone::REMOVED,
-    run::SHOWN,
+    paging::Texts,
     steps::{called, written, Steps, ERASURES, IDENTITY, NAME, VIEW},
 };
 use crate::service::{for_a_reader, has_word};
 use serde_json::{json, Map, Value};
 use std::collections::HashSet;
 
-/// The most of a content that is shown without `--full`.
-const LONGEST: usize = 500;
-
 /// How an answer is to be shown.
 pub struct How<'a> {
-    /// Every part of each item, and no text cut.
-    pub full: bool,
+    pub texts: &'a Texts,
+    /// The most rows of a list.
+    pub most: usize,
     /// The request that was answered.
     pub request: &'a Value,
     /// Gives the facts in the field `text` of a datum, for a datum that has no content.
@@ -133,15 +131,6 @@ pub fn show(action: &str, answer: Value, how: &How<'_>, shown: &mut Shown<'_>) {
         }
         _ => whole(answer, &[], shown),
     }
-    // The table of the newest names each author itself.
-    if how.full && action != "newest" {
-        if let Some(names) = answer
-            .get("names")
-            .filter(|names| names.as_object().is_some_and(|names| !names.is_empty()))
-        {
-            shown.put("names", names.clone());
-        }
-    }
 }
 
 /// Everything that was answered, with words for each list that has nothing.
@@ -168,17 +157,6 @@ fn text(value: &Value) -> String {
     value.as_str().map_or_else(|| value.to_string(), Into::into)
 }
 
-pub(super) fn cut(value: Value) -> Value {
-    match value.as_str() {
-        Some(said) if said.chars().count() > LONGEST => {
-            let first: String = said.chars().take(LONGEST).collect();
-            let all = said.chars().count();
-            format!("{first}… ({all} characters, --full shows all)").into()
-        }
-        _ => value,
-    }
-}
-
 /// Several contents as one: one alone keeps its kind, so the number 12 and the text "12" stay apart.
 pub(super) fn together(mut all: Vec<Value>) -> Value {
     all.dedup();
@@ -190,17 +168,16 @@ pub(super) fn together(mut all: Vec<Value>) -> Value {
 }
 
 /// What facts say, as one cell. Where they are not all of the one who is shown with it, `author`, each value says who
-/// said it, so that nobody is shown as saying what another said (reach#R1018). Unless `full`, a long value is cut, and
-/// before the names are put to it, so that a name stays.
-pub(super) fn said_together(facts: &[Value], author: &Value, full: bool) -> Value {
-    let cut = |value: Value| if full { value } else { cut(value) };
+/// said it, so that nobody is shown as saying what another said (reach#R1018). A long value is cut before the names are put
+/// to it, so that a name stays.
+pub(super) fn said_together(facts: &[Value], author: &Value, texts: &Texts) -> Value {
     let by = |fact: &Value| fact["recording"]["by"].clone();
     let others = match author.is_null() {
         true => facts.windows(2).any(|two| by(&two[0]) != by(&two[1])),
         false => facts.iter().any(|fact| !by(fact).is_null() && by(fact) != *author),
     };
     if !others {
-        return cut(together(facts.iter().map(|fact| fact["content"].clone()).collect()));
+        return texts.cut(together(facts.iter().map(|fact| fact["content"].clone()).collect()));
     }
     // One value that several said is shown once, with all of them.
     let mut all: Vec<(Value, Vec<String>)> = vec![];
@@ -214,7 +191,7 @@ pub(super) fn said_together(facts: &[Value], author: &Value, full: bool) -> Valu
     }
     let each = all
         .into_iter()
-        .map(|(value, said)| format!("{} ({})", text(&cut(value)), said.join(", ")));
+        .map(|(value, said)| format!("{} ({})", text(&texts.cut(value)), said.join(", ")));
     each.collect::<Vec<_>>().join(" / ").into()
 }
 
@@ -224,13 +201,13 @@ fn says(datum: &Value, how: &How<'_>) -> (Value, Vec<String>) {
     let mut all = marks(datum);
     let own = datum["content"].clone();
     if !own.is_null() {
-        return (cut(own), all);
+        return (how.texts.cut(own), all);
     }
     let facts = datum["id"].as_str().map(how.said).unwrap_or_default();
     all.extend(facts.iter().flat_map(marks));
     all.sort();
     all.dedup();
-    (said_together(&facts, &datum["recording"]["by"], false), all)
+    (said_together(&facts, &datum["recording"]["by"], how.texts), all)
 }
 
 /// A datum by its name and its identity, because only the identity can be typed back. Several are on one line.
@@ -351,7 +328,7 @@ fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     if leaves_out(answer, how) {
         // The view of erasures is not counted, so it is shown beside the others.
         let last = items.pop_if(|one| is_erasures(one));
-        items.truncate(SHOWN);
+        items.truncate(how.most);
         items.extend(last);
     }
     if how.text {
@@ -376,7 +353,7 @@ fn views(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         shown.put("views_count", count);
         shown.list("views", items, "");
         shown.put("more", true);
-        shown.steps.offer(&["view", "list", "--full"], None);
+        shown.steps.offer(&["view", "list", "--limit", "all"], None);
         return;
     }
     shown.list("views", items, "0 views in this store");
@@ -451,7 +428,7 @@ fn tree(answer: &Value) -> Vec<Value> {
 /// Whether the list of views is shown without some of them.
 pub fn leaves_out(views: &Value, how: &How<'_>) -> bool {
     let rows = |all: &Value| tree(all).iter().filter(|one| one["id"] != ERASURES).count();
-    is_cut(views) || (how.text && !how.full && rows(views) > SHOWN)
+    is_cut(views) || (how.text && rows(views) > how.most)
 }
 
 /// Whether a list of views leaves some out.
@@ -466,15 +443,12 @@ fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     for scope in each(answer, "answers") {
         more |= scope["more"] == true;
         for one in each(scope, "threads") {
-            let mut item = match how.full {
-                true => one.as_object().cloned().unwrap_or_default(),
-                false => row([
-                    ("id", one["id"].clone()),
-                    ("name", name_of(answer, &one["id"])),
-                    ("by", who(answer, &one["recording"]["by"])),
-                    ("recorded_at", one["recording"]["recorded_at"].clone()),
-                ]),
-            };
+            let mut item = row([
+                ("id", one["id"].clone()),
+                ("name", name_of(answer, &one["id"])),
+                ("by", who(answer, &one["recording"]["by"])),
+                ("recorded_at", one["recording"]["recorded_at"].clone()),
+            ]);
             if !scope["scope"].is_null() {
                 item.insert("scope".into(), scope["scope"].clone());
             }
@@ -508,7 +482,7 @@ fn threads(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
 }
 
 /// What the facts of a field of a member hold.
-fn field_of(answer: &Value, member: &Value, field: &str, full: bool) -> Value {
+fn field_of(answer: &Value, member: &Value, field: &str, texts: &Texts) -> Value {
     let states = each(member, "state").filter(|state| state["field"] == field);
     let (mut totals, mut facts) = (vec![], vec![]);
     for state in states {
@@ -528,9 +502,8 @@ fn field_of(answer: &Value, member: &Value, field: &str, full: bool) -> Value {
         }
     }
     match totals.is_empty() {
-        true => said_together(&facts, &member["recording"]["by"], full),
-        false if full => together(totals),
-        false => cut(together(totals)),
+        true => said_together(&facts, &member["recording"]["by"], texts),
+        false => texts.cut(together(totals)),
     }
 }
 
@@ -551,13 +524,14 @@ pub(super) fn member_row(
     answer: &Value,
     fields: &[String],
     typed: &dyn Fn(&str) -> String,
+    texts: &Texts,
 ) -> Map<String, Value> {
     let mut item = row([("by", who(answer, &member["recording"]["by"]))]);
     if !member["content"].is_null() {
-        item.insert("content".into(), cut(member["content"].clone()));
+        item.insert("content".into(), texts.cut(member["content"].clone()));
     }
     for field in fields {
-        item.insert(column(typed(field)), field_of(answer, member, field, false));
+        item.insert(column(typed(field)), field_of(answer, member, field, texts));
     }
     let mut all = marks(member);
     all.extend(each(member, "state").flat_map(marks));
@@ -599,23 +573,15 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         more |= scope["more"] == true;
         nexts.extend(scope["next"].as_str());
         for member in each(scope, "members") {
-            let mut item = match how.full {
-                true => member.as_object().cloned().unwrap_or_default(),
-                false => {
-                    let mut item = row([("id", member["id"].clone())]);
-                    item.extend(member_row(member, answer, &fields, how.typed));
-                    item
-                }
-            };
+            let mut item = row([("id", member["id"].clone())]);
+            item.extend(member_row(member, answer, &fields, how.typed, how.texts));
             if !scope["scope"].is_null() {
                 item.insert("scope".into(), scope["scope"].clone());
             }
             items.push(item);
         }
     }
-    if !how.full {
-        items = alike(items);
-    }
+    items = alike(items);
     // From the member, because a field can be called like a column.
     let first = each(answer, "sets")
         .flat_map(|scope| each(scope, "members"))
@@ -632,7 +598,7 @@ fn members(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     if more {
         shown.put("more", true);
         for next in nexts {
-            shown.steps.go_on("--part", next, view);
+            shown.steps.go_on("--cursor", next, view);
         }
     }
     if let Some(first) = first {
@@ -660,21 +626,16 @@ fn connecting(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         dropped |= scope["history_dropped"] == true;
         nexts.extend(scope["next"].as_str());
         for one in each(scope, "datums") {
-            let mut item = match how.full {
-                true => one.as_object().cloned().unwrap_or_default(),
-                false => {
-                    let (said, marks) = says(one, how);
-                    row([
-                        ("id", one["id"].clone()),
-                        (
-                            "roles",
-                            joined(one["all_roles"][0].as_array().into_iter().flatten()).into(),
-                        ),
-                        ("says", said),
-                        ("marks", marks.join("; ").into()),
-                    ])
-                }
-            };
+            let (said, marks) = says(one, how);
+            let mut item = row([
+                ("id", one["id"].clone()),
+                (
+                    "roles",
+                    joined(one["all_roles"][0].as_array().into_iter().flatten()).into(),
+                ),
+                ("says", said),
+                ("marks", marks.join("; ").into()),
+            ]);
             if !scope["scope"].is_null() {
                 item.insert("scope".into(), scope["scope"].clone());
             }
@@ -689,7 +650,7 @@ fn connecting(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     if more {
         shown.put("more", true);
         for next in nexts {
-            shown.steps.go_on("--part", next, view);
+            shown.steps.go_on("--cursor", next, view);
         }
     }
     if let Some(first) = first {
@@ -699,51 +660,41 @@ fn connecting(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
 
 /// The rows that a match of words gives, each with what the next command shows. A match that leads to datums lists
 /// those that no other match lists, each with its aliases that hold the words (R1005).
-fn said(answer: &Value, one: &Value, full: bool) -> Vec<(Map<String, Value>, Value)> {
+fn said(answer: &Value, one: &Value, texts: &Texts) -> Vec<(Map<String, Value>, Value)> {
     let of = |role: &str| &one["connects"][role][0];
     let is_fact = !of("subject").is_null() && !of("field").is_null();
     let thing = if is_fact { of("subject") } else { &one["id"] };
     let name = |id: &Value| name_of(answer, id);
     let own = |lead: Option<&Value>| {
-        let mut item = match full {
-            true => one.as_object().cloned().unwrap_or_default(),
-            false => row([
-                ("id", one["id"].clone()),
-                (
-                    "thing",
-                    if is_fact {
-                        who(answer, of("subject"))
-                    } else {
-                        Value::Null
-                    },
-                ),
-                ("field", if is_fact { who(answer, of("field")) } else { Value::Null }),
-                ("text", cut(one["content"].clone())),
-                ("by", who(answer, &one["recording"]["by"])),
-                ("recorded_at", one["recording"]["recorded_at"].clone()),
-                ("marks", marks(one).join("; ").into()),
-            ]),
-        };
+        let mut item = row([
+            ("id", one["id"].clone()),
+            (
+                "thing",
+                if is_fact {
+                    who(answer, of("subject"))
+                } else {
+                    Value::Null
+                },
+            ),
+            ("field", if is_fact { who(answer, of("field")) } else { Value::Null }),
+            ("text", texts.cut(one["content"].clone())),
+            ("by", who(answer, &one["recording"]["by"])),
+            ("recorded_at", one["recording"]["recorded_at"].clone()),
+            ("marks", marks(one).join("; ").into()),
+        ]);
         let Some(lead) = lead else {
-            if !full {
-                item.insert("alias".into(), Value::Null);
-            }
+            item.insert("alias".into(), Value::Null);
             return (item, thing.clone());
         };
         let datum = &lead["datum"];
-        if full {
-            // One match can list several datums, so each item says which it is of.
-            item.insert("datum".into(), datum.clone());
-        } else {
-            // The match is of a datum that was merged into the one that is listed.
-            if is_fact && datum != of("subject") {
-                item.insert("thing".into(), who(answer, datum));
-            } else if !is_fact && *datum != one["id"] {
-                item.insert("id".into(), datum.clone());
-                item.insert("thing".into(), name(datum));
-            }
-            item.insert("alias".into(), aliases_of(lead));
+        // The match is of a datum that was merged into the one that is listed.
+        if is_fact && datum != of("subject") {
+            item.insert("thing".into(), who(answer, datum));
+        } else if !is_fact && *datum != one["id"] {
+            item.insert("id".into(), datum.clone());
+            item.insert("thing".into(), name(datum));
         }
+        item.insert("alias".into(), aliases_of(lead));
         (item, datum.clone())
     };
     let Some(leads) = one["leads_to"].as_array() else {
@@ -755,7 +706,7 @@ fn said(answer: &Value, one: &Value, full: bool) -> Vec<(Map<String, Value>, Val
             let datum = &lead["datum"];
             // The match only holds the text of an alias, so the datum that it leads to is listed for it.
             let is_alias_text = !is_fact && *datum != one["id"] && each(lead, "aliases").any(|a| *a == one["content"]);
-            if full || !is_alias_text {
+            if !is_alias_text {
                 return own(Some(lead));
             }
             let item = row([
@@ -795,7 +746,7 @@ fn words(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         dropped |= scope["history_dropped"] == true;
         nexts.extend(scope["next"].as_str());
         for one in each(scope, "datums") {
-            for (mut item, thing) in said(answer, one, how.full) {
+            for (mut item, thing) in said(answer, one, how.texts) {
                 first = first.or_else(|| thing.as_str().map(str::to_owned));
                 if !scope["scope"].is_null() {
                     item.insert("scope".into(), scope["scope"].clone());
@@ -829,7 +780,7 @@ fn words(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     if more {
         shown.put("more", true);
         for next in nexts {
-            shown.steps.go_on("--part", next, view);
+            shown.steps.go_on("--cursor", next, view);
         }
     }
 }
@@ -883,7 +834,9 @@ fn aliases(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     shown.list("aliases", items, "0 aliases");
     if let Some(next) = answer["next"].as_str() {
         shown.put("more", true);
-        shown.steps.go_on("--part", next, how.request["asked"]["view"].as_str());
+        shown
+            .steps
+            .go_on("--cursor", next, how.request["asked"]["view"].as_str());
     }
 }
 
@@ -897,10 +850,6 @@ fn state(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
             }
         };
         let facts: Vec<&Value> = each(state, "facts").collect();
-        if how.full {
-            items.push(state.as_object().cloned().unwrap_or_default());
-            continue;
-        }
         let field = who(answer, &state["field"]);
         let item = |value: Value, by: Value, id: Value, marks: Vec<String>| {
             row([
@@ -915,7 +864,7 @@ fn state(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
             let mut all = marks(state);
             all.extend(marks(fact));
             let mut one = item(
-                cut(fact["content"].clone()),
+                how.texts.cut(fact["content"].clone()),
                 who(answer, &fact["recording"]["by"]),
                 fact["id"].clone(),
                 all,
@@ -965,22 +914,14 @@ fn get(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let view = how.request["view"].as_str();
     if let [one] = all[..] {
         let (said, marks) = says(one, how);
-        if how.full {
-            for (name, value) in one.as_object().into_iter().flatten() {
-                shown.put(name, value.clone());
-            }
-        } else {
-            shown.put("id", one["id"].clone());
-            shown.put("content", cut(one["content"].clone()));
-        }
+        shown.put("id", one["id"].clone());
+        shown.put("content", how.texts.cut(one["content"].clone()));
         if one["content"].is_null() && !said.is_null() {
             shown.put("text", said);
         }
-        if !how.full {
-            match one["connects"].as_object().filter(|all| !all.is_empty()) {
-                Some(connects) => shown.put("connects", connects.clone()),
-                None => shown.put("connects", "0 connections"),
-            }
+        match one["connects"].as_object().filter(|all| !all.is_empty()) {
+            Some(connects) => shown.put("connects", connects.clone()),
+            None => shown.put("connects", "0 connections"),
         }
         if !marks.is_empty() {
             shown.put("marks", marks.join("; "));
@@ -993,17 +934,14 @@ fn get(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
         }
         return;
     }
-    let items = all.iter().map(|one| match how.full {
-        true => one.as_object().cloned().unwrap_or_default(),
-        false => {
-            let (said, marks) = says(one, how);
-            row([
-                ("id", one["id"].clone()),
-                ("says", said),
-                ("connects", connections(one).into()),
-                ("marks", marks.join("; ").into()),
-            ])
-        }
+    let items = all.iter().map(|one| {
+        let (said, marks) = says(one, how);
+        row([
+            ("id", one["id"].clone()),
+            ("says", said),
+            ("connects", connections(one).into()),
+            ("marks", marks.join("; ").into()),
+        ])
     });
     let items: Vec<_> = items.collect();
     shown.list("datums", filled(items, &["marks"]), "0 datums were asked for");
@@ -1014,8 +952,8 @@ fn newest(answer: &Value, shown: &mut Shown<'_>, how: &How<'_>) {
     let items: Vec<_> = each(answer, "datums")
         .map(|one| {
             let content = one["content"].clone();
-            let name = field_of(answer, one, "dna:name", how.full);
-            let content = if how.full { content } else { cut(content) };
+            let name = field_of(answer, one, "dna:name", how.texts);
+            let content = how.texts.cut(content);
             // A person is made with the name as the content too.
             let content = if content == name { Value::Null } else { content };
             let mut all = marks(one);
@@ -1028,7 +966,7 @@ fn newest(answer: &Value, shown: &mut Shown<'_>, how: &How<'_>) {
                 (
                     "says",
                     if content.is_null() {
-                        field_of(answer, one, "dna:text", how.full)
+                        field_of(answer, one, "dna:text", how.texts)
                     } else {
                         content
                     },
@@ -1052,9 +990,6 @@ fn newest(answer: &Value, shown: &mut Shown<'_>, how: &How<'_>) {
 fn derived(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let items: Vec<_> = each(answer, "answers")
         .map(|one| {
-            if how.full {
-                return one.as_object().cloned().unwrap_or_default();
-            }
             let because: Vec<_> = each(one, "because")
                 .map(|reason| {
                     let why = reason["why"].as_str().map_or(String::new(), |why| format!(" ({why})"));
@@ -1097,9 +1032,6 @@ fn derived(answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
 fn changes(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
     let items: Vec<_> = each(answer, "changes")
         .map(|one| {
-            if how.full {
-                return one.as_object().cloned().unwrap_or_default();
-            }
             let held = each(one, "datums").map(|datum| datum["content"].clone());
             let said = held.filter(|content| !content.is_null()).collect();
             let gone = joined(each(one, "gone"));
@@ -1108,7 +1040,7 @@ fn changes(action: &str, answer: &Value, how: &How<'_>, shown: &mut Shown<'_>) {
                 ("point", one["point"].clone()),
                 ("by", who(answer, &one["recording"]["by"])),
                 ("count", one["count"].clone()),
-                ("says", cut(together(said))),
+                ("says", how.texts.cut(together(said))),
                 ("gone", gone.into()),
                 (
                     "marks",

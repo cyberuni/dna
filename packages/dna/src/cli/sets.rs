@@ -2,18 +2,19 @@
 
 use super::{
     alias::tell_also_name_of,
+    datum_show::COUNTED,
     facts::{self, command, pair, with_by},
     included::Placed,
     links::{all_lead, meant, Meant, Reads},
     names::Names,
     new_datum::{differing_by_case, hinted, name_is_alias_of, New},
-    run::{hides_members, tell_outside, Cli, Stop, Told, SHOWN},
+    paging::{self, Paged},
+    run::{hides_members, tell_outside, Cli, Stop, Told},
     shown::{self, Shown},
     steps::{written, Word},
     was_member::Before,
-    word_beside, Asked, Part,
+    word_beside, Asked,
 };
-use crate::service::for_a_reader;
 use clap::{Args, Subcommand};
 use serde_json::{json, Map, Value};
 use std::{collections::HashSet, num::NonZeroUsize};
@@ -42,16 +43,16 @@ pub struct Show {
     #[arg(long = "without-field", hide = true)]
     without_fields: Vec<String>,
     /// Show also what was on it before: since when, until when, and by whom
-    #[arg(long, conflicts_with_all = ["at", "recorded_by", "after", "from", "most", "depth"])]
+    #[arg(long, conflicts_with_all = ["at", "recorded_by", "after", "cursor", "reverse", "depth"])]
     history: bool,
     /// List the members of members too, down to this many levels, as an outline
-    #[arg(long, conflicts_with_all = ["after", "from", "most"])]
+    #[arg(long, conflicts_with_all = ["after", "cursor", "reverse"])]
     depth: Option<NonZeroUsize>,
     /// Begin after this datum, such as the last message you read
     #[arg(long, value_name = "DATUM")]
     after: Option<String>,
     #[command(flatten)]
-    part: Part,
+    paged: Paged,
     #[command(flatten)]
     pub asked: Asked,
 }
@@ -126,7 +127,7 @@ impl Show {
             words.extend(command(&["--after", after]));
         }
         words.extend(self.history.then(|| "--history".into()));
-        words.extend(self.part.words());
+        words.extend(self.paged.words());
         words.extend(self.asked.words());
         words
     }
@@ -383,8 +384,12 @@ impl Show {
         let set = names.datum(&self.set)?;
         let instead = |stop| word_beside::again(stop, cli.out.words(), &["--field", "--without"], &names);
         let fields = names.fields(&self.fields).map_err(instead)?;
+        let page = self.paged.page();
+        if !self.paged.agrees(&page) {
+            return Err(paging::not_its_cursor(cli.out, names.view_if_any()));
+        }
         let mut request = json!({
-            "do": "members", "set": set, "fields": fields, "part": self.part.json(), "asked": asked,
+            "do": "members", "set": set, "fields": fields, "asked": asked,
             "after": names.optional(self.after.as_ref())?,
         });
         // A field that is not there is told before what a value of it leads to.
@@ -421,13 +426,32 @@ impl Show {
         request["without"] = without.collect::<Result<Vec<_>, Stop>>()?.into();
         if self.history {
             let before = Before::of(cli, &names, &set, &asked)?;
-            return cli.answer_with(request, &names, Some(before));
+            request["part"] = self.paged.part(cli.out, &page);
+            return cli.answer_with(request, &names, None, Some(before));
         }
         match self.depth {
             Some(depth) => outline(cli, &names, &request, depth.get()),
-            None => cli.answer(request, &names),
+            None => {
+                request["part"] = self.paged.part(cli.out, &page);
+                let done = cli.answer_with(request, &names, Some(&page), None);
+                done.map_err(|stop| self.paged.told(cli.out, names.view_if_any(), stop))
+            }
         }
     }
+}
+
+/// How many are on a list, counted as `datum show` counts them (reach#R899).
+pub fn count(names: &Names<'_>, set: &str, asked: &Value) -> Result<Value, Stop> {
+    let answer = names.ask(&json!({
+        "do": "connecting", "connects": [{ "role": "set", "to": set }], "kind": "membership", "asked": asked,
+        "part": { "from": "last", "most": 1 }, "count_to": COUNTED, "merged_too": true,
+    }))?;
+    let scopes: Vec<&Value> = answer["answers"].as_array().into_iter().flatten().collect();
+    let count: u64 = scopes.iter().filter_map(|scope| scope["count"].as_u64()).sum();
+    Ok(match scopes.iter().all(|scope| scope["counted_all"] == true) {
+        true => count.into(),
+        false => format!("at least {count}").into(),
+    })
 }
 
 /// A member with where it is in an outline.
@@ -521,14 +545,19 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
         Value::Object(item)
     };
     let placed = Placed::of(names, &root)?;
+    let shown = order.len().min(cli.out.rows());
     if cli.out.is_json() {
-        let members: Vec<_> = order
+        let members: Vec<_> = order[..shown]
             .iter()
             .map(|at| place(&rows[*at], rows[*at].member.as_object().cloned().unwrap_or_default()))
             .collect();
         let mut answer = json!({ "members": members, "names": said, "members_outside": hiding });
         if !removed.is_empty() {
             answer["removed"] = removed.into();
+        }
+        if shown < order.len() {
+            answer["members_count"] = order.len().into();
+            answer["more"] = true.into();
         }
         placed.put_json(&mut answer);
         cli.out.json(&answer);
@@ -544,27 +573,16 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
     if fields.is_empty() {
         fields = vec!["dna:name".into(), "dna:text".into()];
     }
-    let shown = if cli.out.full {
-        order.len()
-    } else {
-        order.len().min(SHOWN)
-    };
     let items: Vec<Map<String, Value>> = order[..shown]
         .iter()
         .map(|at| {
             let row = &rows[*at];
-            if cli.out.full {
-                let member = for_a_reader(row.member.clone());
-                let item = place(row, member.as_object().cloned().unwrap_or_default());
-                return item.as_object().cloned().unwrap_or_default();
-            }
             let mut item = Map::new();
             item.insert("id".into(), row.member["id"].clone());
             item.insert("depth".into(), row.depth.into());
             item.insert("set".into(), row.set.clone().into());
-            item.extend(shown::member_row(&row.member, &answer, &fields, &|field| {
-                names.typed(field)
-            }));
+            let typed = |field: &str| names.typed(field);
+            item.extend(shown::member_row(&row.member, &answer, &fields, &typed, &cli.out.texts));
             if !row.scope.is_null() {
                 item.insert("scope".into(), row.scope.clone());
             }
@@ -576,6 +594,9 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
     may_go.extend(labels.iter().map(String::as_str));
     let mut listing = Shown::new(cli.out.steps());
     placed.put(&mut listing, asked["view"].as_str());
+    if order.len() > shown {
+        listing.put("members_count", order.len());
+    }
     listing.list(
         "members",
         shown::filled(shown::alike(items), &may_go),
@@ -584,7 +605,7 @@ fn outline(cli: &Cli<'_>, names: &Names<'_>, request: &Value, depth: usize) -> R
     let view = asked["view"].as_str();
     if order.len() > shown {
         listing.put("more", true);
-        listing.steps.again_full(view);
+        listing.steps.again_whole(view);
     }
     for set in &hiding {
         tell_outside(names, cli.out.words(), set, asked, &mut listing)?;

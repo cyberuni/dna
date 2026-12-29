@@ -242,6 +242,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
+The cursor holds the moment of the first page, found while it was built, 2026-12-28 (decisions#D297): a thing that somebody moved, corrected, or merged between two pages was missing or came twice. Updated: text.
+
 ## R1050
 
 The owner approved that the old forms go, and that each is refused with the new one, 2026-12-25 (decisions#D148). Added.

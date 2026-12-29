@@ -86,7 +86,7 @@ fn a_value_is_never_taken_for_a_command_that_is_gone() {
         &["datum", "--view", "open"][..],
         &["datum", "--view=open", "show", "get"],
         &["datum", "show", "--view", "open", "get"],
-        &["datum", "--before", "get"],
+        &["datum", "--cursor", "get"],
         &["datum", "search", "find"],
         &["datum", "add", "inbox", "status=open"],
         &["datum", "add", "do"],

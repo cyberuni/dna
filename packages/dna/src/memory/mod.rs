@@ -331,22 +331,15 @@ impl Network for Memory {
         Ok(fits.map(|(id, _)| *id).take(most).collect())
     }
 
-    fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
-        let mut found = vec![];
-        for (id, datum) in self.datums.range(Id::FIRST_MINTED..).rev() {
-            if before.is_some_and(|before| *id >= before) || !is_for_itself(datum) {
-                continue;
-            }
-            if found.len() < most {
-                found.push(*id);
-            }
-        }
-        Ok(found)
+    fn newest_for_themselves(&self, from: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
+        let minted = self.datums.range(Id::FIRST_MINTED..);
+        let all = minted.filter(|(_, datum)| is_for_itself(datum)).map(|(id, _)| *id);
+        way.part(all.collect(), from, most, Id::cmp)
     }
 
-    fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+    fn newest_apart(&self, from: Id, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
         let all: BTreeSet<Id> = self.datums.values().flat_map(listed_apart).collect();
-        Ok(all.range(..before).rev().take(most).copied().collect())
+        way.part(all.into_iter().collect(), Some(from), most, Id::cmp)
     }
 
     fn sources(
@@ -364,8 +357,15 @@ impl Network for Memory {
         self.held(|held| held.brought_into(thing, most))
     }
 
-    fn newest_in(&self, of: EntriesOf, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.held(|held| held.newest_in(of, for_history, before, most))
+    fn newest_in(
+        &self,
+        of: EntriesOf,
+        for_history: bool,
+        from: Id,
+        way: Toward,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        self.held(|held| held.newest_in(of, for_history, from, way, most))?
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

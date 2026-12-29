@@ -6,7 +6,7 @@ use super::{
     included::add_note,
     links::{self, Kept, Reads},
     names::{can_be_given, is_identity, Names},
-    run::{content, Cli, Stop, Told, SHOWN},
+    run::{content, Cli, Stop, Told},
     steps::{self, Word, NAME},
     word_beside::{self, WordBeside},
 };
@@ -446,11 +446,7 @@ impl Add {
         answer["facts"] = rows.into();
         if !also.is_empty() {
             let also: Vec<Value> = also.into_iter().map(Value::from).collect();
-            let most = if cli.out.full {
-                also.len()
-            } else {
-                also.len().min(SHOWN)
-            };
+            let most = also.len().min(cli.out.rows());
             // Only a hint, told after the write, so what cannot be named is left out (reach#R1246).
             if let Ok(shown) = cli.named(names, &also[..most]) {
                 if most < also.len() {

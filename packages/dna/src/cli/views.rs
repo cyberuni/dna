@@ -6,6 +6,7 @@ use super::{
     included::put_included_in,
     links::MOST_OFFERED,
     names::{is_identity, search_all, Names},
+    paging::Limited,
     run::{Cli, Stop, Told},
     shown::{filled, who, Shown},
     steps::{called, written, Word, DATUM, ERASURES, IDENTITY, NAME},
@@ -67,6 +68,8 @@ pub struct Show {
     /// Show also what it included or took out before, by whom and when
     #[arg(long)]
     history: bool,
+    #[command(flatten)]
+    limited: Limited,
 }
 
 /// What `view add` was called before.
@@ -512,22 +515,55 @@ impl Change {
     }
 }
 
+/// Leaves so many rows in each table of a view, and gives how many there were in each that is cut.
+fn cut_tables(answer: &mut Value, most: usize) -> Vec<(&'static str, usize)> {
+    let mut cut = vec![];
+    for part in ["includes", "excludes", "before", "reads", "edits", "may_drop"] {
+        let count = match &mut answer[part] {
+            Value::Array(all) => {
+                let count = all.len();
+                all.truncate(most);
+                count
+            }
+            Value::Object(all) => {
+                let count = all.len();
+                *all = std::mem::take(all).into_iter().take(most).collect();
+                count
+            }
+            _ => 0,
+        };
+        if count > most {
+            cut.push((part, count));
+        }
+    }
+    cut
+}
+
 impl Show {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = cli.names(None).of_all();
         let ask = |view: &str| names.ask(&json!({ "do": "view", "view": view }));
         // The name of a removed view stays taken, so it still tells which one is meant.
-        let answer = match ask(&self.view) {
+        let mut answer = match ask(&self.view) {
             Err(Stop::Refused(refused)) if refused["cause"] == "removed-view" => match refused["found"][0].as_str() {
                 Some(id) if id != self.view => ask(id)?,
                 _ => return Err(refused.into()),
             },
             told => told?,
         };
+        // Each table is cut before anything is shown, and says how many it has.
+        let counts = cut_tables(&mut answer, cli.out.rows());
         if cli.out.is_json() {
+            for (part, count) in &counts {
+                answer[format!("{part}_count")] = (*count).into();
+            }
+            if !counts.is_empty() {
+                answer["more"] = true.into();
+            }
             cli.out.json(&answer);
             return Ok(());
         }
+        let count_of = |part: &str| counts.iter().find(|(name, _)| *name == part).map(|(_, count)| *count);
         let removals = strings(&answer["removed_by"]);
         let its_own = called(&answer).filter(|_| removals.is_empty());
         cli.out
@@ -588,6 +624,9 @@ impl Show {
         };
         for part in ["includes", "excludes"] {
             let all = rows(part);
+            if let Some(count) = count_of(part) {
+                told.put(&format!("{part}_count"), count);
+            }
             if !all.is_empty() {
                 told.put(part, all);
             }
@@ -595,20 +634,34 @@ impl Show {
         let before = rows("before");
         let has_history = !before.is_empty();
         if self.history {
+            if let Some(count) = count_of("before") {
+                told.put("before_count", count);
+            }
             told.list("before", before, "it never included or took out anything else");
         }
         for (part, says) in [("reads", "rule"), ("edits", "means")] {
             let all = answer[part].as_object().into_iter().flatten();
             let row = |(field, said): (&String, &Value)| json!({ "field": who(&answer, &field.as_str().into()), says: strings(said).join(" / ") });
             let all: Vec<Value> = all.map(row).collect();
+            if let Some(count) = count_of(part) {
+                told.put(&format!("{part}_count"), count);
+            }
             if !all.is_empty() {
                 told.put(part, all);
             }
         }
         let may_drop = strings(&answer["may_drop"]);
+        if let Some(count) = count_of("may_drop") {
+            told.put("may_drop_count", count);
+        }
         if !may_drop.is_empty() {
             let all = may_drop.into_iter().map(|one| who(&answer, &one.into()));
             told.put("may_drop", all.collect::<Vec<Value>>());
+        }
+        // What only `--history` shows is not missing.
+        if counts.iter().any(|(part, _)| self.history || *part != "before") {
+            told.put("more", true);
+            told.steps.again_whole(None);
         }
         if has_history && !self.history {
             let shown = [command(&["view", "show"]), vec![written(&self.view)]].concat();

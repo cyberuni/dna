@@ -298,6 +298,8 @@ The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D294): J273: 
 
 The commands of 0.2.0, round 3 of the judge, 2026-12-28 (decisions#D294): J280: `--limit all` was offered also where it shows no more. Updated: text.
 
+The cursor holds the moment of the first page, found while it was built, 2026-12-28 (decisions#D297): a thing that somebody moved, corrected, or merged between two pages was missing or came twice. Updated: text.
+
 ## R582
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). Q3 of cyberuni/dna#32.

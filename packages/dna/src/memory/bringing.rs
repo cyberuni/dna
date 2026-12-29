@@ -4,7 +4,7 @@ use super::Memory;
 use crate::{
     ask::{
         inside::{brought_by, replaced_in, rests, EntriesOf, Keys, Said},
-        Refusal,
+        Refusal, Toward,
     },
     datum::Id,
 };
@@ -58,10 +58,17 @@ impl Held {
         views.map(|(view, _)| *view).take(most).collect()
     }
 
-    pub fn newest_in(&self, of: EntriesOf, for_history: bool, before: Id, most: usize) -> Vec<Id> {
-        let all = self.0.get(&of).into_iter().flat_map(|all| all.range(..before).rev());
+    pub fn newest_in(
+        &self,
+        of: EntriesOf,
+        for_history: bool,
+        from: Id,
+        way: Toward,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        let all = self.0.get(&of).into_iter().flatten();
         let all = all.filter(|(_, entries)| for_history || entries.values().any(|only_for_history| !only_for_history));
-        all.map(|(id, _)| *id).take(most).collect()
+        way.part(all.map(|(id, _)| *id).collect(), Some(from), most, Id::cmp)
     }
 }
 

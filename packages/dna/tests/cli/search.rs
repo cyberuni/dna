@@ -83,11 +83,6 @@ fn words_and_facts_find_a_thing_once_and_say_what_fitted() {
     let out = ada.done(&["datum", "search", "guide=@ben"]);
     assert!(out.starts_with("found[1]{datum,name,field,links_to}:"), "R1076: {out}");
     assert!(out.contains(&format!("Ben ({ben})")), "R1076: {out}");
-    let out = ada.done(&["datum", "search", "ben", "--full"]);
-    assert!(
-        out.starts_with("found[1]{datum,name,field,value,by,recorded_at,fact}:") && out.contains(",\"dna:alias\",ben,"),
-        "R1076: {out}"
-    );
 }
 
 #[test]
@@ -116,7 +111,7 @@ fn thirty_are_shown_and_the_number_is_said() {
         "R1077: {}",
         told.out
     );
-    let next = told.help().into_iter().find(|one| one.contains("--full")).unwrap();
+    let next = told.help().into_iter().find(|one| one.contains("--limit all")).unwrap();
     let full = ada.follow(&next).done();
     assert_eq!(found(&full).len(), 34, "R1077");
     assert!(!full.contains("more: true"), "{full}");
@@ -319,11 +314,11 @@ fn the_old_options_tell_the_new_ones() {
             &["nurse", "--corrected-too"][..],
             "datum search nurse --history --view chat",
         ),
-        (&["nurse", "--most", "5"], "datum search nurse --full --view chat"),
-        (&["nurse", "--part", "last"], "datum search nurse --full --view chat"),
+        (&["nurse", "--most", "5"], "datum search nurse --limit 5"),
+        (&["nurse", "--part", "last"], "datum search nurse --limit all"),
         (
-            &["nurse", "--corrected-too", "--most=5", "--", "a=b"],
-            "datum search nurse --history --full --view chat -- a=b",
+            &["nurse", "--history", "--most=5", "--", "a=b"],
+            "datum search nurse --history --limit 5 -- a=b",
         ),
     ] {
         let typed = [&["datum", "search"], typed].concat();
@@ -887,7 +882,7 @@ fn each_table_of_what_is_stale_stops_by_itself() {
         !told.out.contains("found_count") && told.out.contains("more: true"),
         "R1077"
     );
-    let full = ada.done(&["datum", "search", "--stale", "--full"]);
+    let full = ada.done(&["datum", "search", "--stale", "--limit", "all"]);
     assert!(
         full.contains("\nunsure[35]{") && !full.contains("unsure_count"),
         "R1077: {full}"

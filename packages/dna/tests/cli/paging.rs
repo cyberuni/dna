@@ -1,0 +1,436 @@
+//! The pages of one list, also when others record between two of them (commands#R581).
+
+use super::{captured, names::Ada};
+use serde_json::{json, Value};
+use std::{
+    collections::HashSet,
+    sync::atomic::{AtomicBool, Ordering},
+};
+
+const LISTS: [&[&str]; 4] = [
+    &["set", "show", "plans"],
+    &["set", "show", "plans", "--without", "hidden"],
+    &["alias", "list"],
+    &["datum"],
+];
+
+fn rows(answer: &Value) -> Vec<String> {
+    let all = |rows: &Value, columns: &[&str]| {
+        let rows = rows.as_array().unwrap().iter();
+        rows.map(|row| {
+            columns
+                .iter()
+                .map(|one| row[one].to_string())
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect()
+    };
+    if answer["sets"].is_array() {
+        return all(&answer["sets"][0]["members"], &["id"]);
+    }
+    match answer["aliases"].is_array() {
+        true => all(&answer["aliases"], &["alias", "datum"]),
+        false => all(&answer["datums"], &["id"]),
+    }
+}
+
+/// What says whether there is more, and where that goes on.
+fn end(answer: &Value) -> (bool, Option<String>) {
+    let of = match answer["sets"].is_array() {
+        true => &answer["sets"][0],
+        false => answer,
+    };
+    (of["more"] == true, of["next"].as_str().map(Into::into))
+}
+
+fn plans(ada: &Ada, many: usize) -> Vec<String> {
+    ada.captured_alias(&["Hidden"], "field:hidden");
+    let list = ada.add(&["Plans", "--alias", "plans"]);
+    ada.add(&["Later", "--alias", "later"]);
+    let add = |at: usize| {
+        let one = ada.add(&[&format!("Item {at}"), "--alias", &format!("item{at:02}")]);
+        ada.done(&["set", "add", &list, &one]);
+        one
+    };
+    (0..many).map(add).collect()
+}
+
+/// Every page of a list, with something done before each but the first.
+fn read(ada: &Ada, typed: &[&str], mut between: impl FnMut(usize)) -> Vec<Vec<String>> {
+    let mut pages = vec![];
+    let mut cursor: Option<String> = None;
+    loop {
+        let on = cursor.as_deref().map(|cursor| ["--cursor", cursor]);
+        let typed = [typed, on.as_ref().map_or(&[][..], |on| &on[..])].concat();
+        let answer = ada.json(&typed);
+        let shown = ada.run(&typed);
+        let (more, next) = end(&answer);
+        assert_eq!(more, next.is_some(), "R581: {answer}");
+        // A page that is cut says so, and offers what follows it.
+        assert_eq!(shown.out.contains("\nmore: true\n"), more, "R580: {}", shown.out);
+        let offers = shown.help().iter().filter(|one| one.contains("--cursor")).count();
+        assert_eq!(offers, usize::from(more), "R581: {}", shown.out);
+        pages.push(rows(&answer));
+        if next.is_none() {
+            return pages;
+        }
+        assert!(pages.len() < 60, "R581: it never ends");
+        cursor = next;
+        between(pages.len());
+    }
+}
+
+#[test]
+fn nobody_leaves_a_row_out_of_a_later_page_or_gives_one_twice() {
+    for list in LISTS {
+        for reverse in [false, true] {
+            let ada = Ada::new();
+            let items = plans(&ada, 9);
+            let send = |datums: Value| {
+                let capture = json!({ "by": ada.me, "datums": datums });
+                ada.json(&["request", &captured(&capture.to_string())])
+            };
+            let put = |name: &str| {
+                ada.done(&["set", "add", "plans", "--name", name, "--alias", name]);
+            };
+            let typed = [list, if reverse { &["--reverse"][..] } else { &[] }].concat();
+            let whole = rows(&ada.json(&[&typed[..], &["--limit", "all"]].concat()));
+            assert!(whole.len() >= 9, "{whole:?}");
+            let pages = read(&ada, &[&typed[..], &["--limit", "2"]].concat(), |at| match at {
+                1 => {
+                    // Things at both ends of the list go, and others come at both ends.
+                    ada.done(&["set", "move", &items[0], "--from", "plans", "--to", "later"]);
+                    ada.done(&["set", "move", &items[8], "--from", "plans", "--to", "later"]);
+                    put("aaa");
+                    put("zzz");
+                }
+                2 => {
+                    ada.done(&["alias", "change", "item07", "abc"]);
+                    ada.done(&["alias", "change", "item01", "xyz"]);
+                    ada.done(&["alias", "remove", "item05"]);
+                    ada.done(&["fact", "add", &items[4], "hidden=yes"]);
+                }
+                3 => {
+                    let into = send(json!([{ "key": "it", "content": "one" },
+                        { "connects": { "duplicate": items[3], "of": "#it" } },
+                        { "connects": { "duplicate": items[6], "of": "#it" } }]));
+                    assert!(into["keys"]["it"].is_string());
+                }
+                4 => {
+                    ada.done(&["datum", "remove", &items[2]]);
+                    ada.done(&["datum", "remove", &items[7]]);
+                }
+                _ => put(&format!("more{at}")),
+            });
+            assert!(pages[..pages.len() - 1].iter().all(|page| page.len() == 2), "{pages:?}");
+            assert_eq!(pages.concat(), whole, "R581: {typed:?}");
+        }
+    }
+}
+
+#[test]
+fn pages_are_whole_while_others_write() {
+    let ada = Ada::new();
+    let items = plans(&ada, 24);
+    // Only every third of them is touched.
+    let (touched, kept): (Vec<_>, Vec<_>) = items.iter().enumerate().partition(|(at, _)| at % 3 == 1);
+    let is_over = AtomicBool::new(false);
+    std::thread::scope(|scope| {
+        for writer in 0..3 {
+            let (touched, is_over, ada) = (&touched, &is_over, &ada);
+            scope.spawn(move || {
+                let mut round = 0;
+                while !is_over.load(Ordering::Relaxed) {
+                    let (at, one) = touched[(round * 3 + writer) % touched.len()];
+                    // One that another writer moved in the meantime is refused, which is well.
+                    ada.run(&["set", "move", one, "--from", "plans", "--to", "later"]);
+                    ada.run(&["alias", "change", &format!("item{at:02}"), &format!("a{at:02}")]);
+                    ada.run(&["set", "move", one, "--from", "later", "--to", "plans"]);
+                    ada.run(&["alias", "change", &format!("a{at:02}"), &format!("item{at:02}")]);
+                    let name = format!("new-{writer}-{round}");
+                    ada.run(&["set", "add", "plans", "--name", &name, "--alias", &name]);
+                    round += 1;
+                }
+            });
+        }
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            for list in LISTS {
+                for reverse in [&[][..], &["--reverse"]] {
+                    let typed = [list, reverse, &["--limit", "5"]].concat();
+                    let all = read(&ada, &typed, |_| {}).concat();
+                    let once: HashSet<&String> = all.iter().collect();
+                    assert_eq!(once.len(), all.len(), "R581: twice in {typed:?}: {all:?}");
+                    for (_, one) in &kept {
+                        let is_it = |row: &&String| row.contains(&format!("\"{one}\""));
+                        assert_eq!(all.iter().filter(is_it).count(), 1, "R581: {typed:?} without {one}");
+                    }
+                }
+            }
+        }));
+        is_over.store(true, Ordering::Relaxed);
+        if let Err(why) = result {
+            std::panic::resume_unwind(why);
+        }
+    });
+}
+
+#[test]
+fn the_page_after_one_tells_what_held_then() {
+    let ada = Ada::new();
+    let items = plans(&ada, 4);
+    let first = ada.run(&["set", "show", "plans", "--limit", "2"]);
+    let next = first.help().into_iter().find(|one| one.contains("--cursor")).unwrap();
+    assert!(first.out.contains("members_count: 4\n"), "R899: {}", first.out);
+    ada.done(&["set", "add", "plans", "--name", "Fifth"]);
+    let rest = ada.follow(&next).done();
+    assert!(rest.contains(&items[3]) && !rest.contains("Fifth"), "R581: {rest}");
+    // Asked anew, it is there.
+    assert!(ada.done(&["set", "show", "plans"]).contains("Fifth"));
+    // What was asked for as of a point stays so.
+    let point = ada.json(&["change", "recent", "--limit", "1"])["changes"][0]["point"].clone();
+    let then = [
+        "set",
+        "show",
+        "plans",
+        "--limit",
+        "2",
+        "--recorded-by",
+        point.as_str().unwrap(),
+    ];
+    ada.done(&["set", "add", "plans", "--name", "Sixth"]);
+    assert_eq!(read(&ada, &then, |_| {}).concat().len(), 5, "R581");
+}
+
+#[test]
+fn a_cursor_goes_on_only_with_its_own_question() {
+    let ada = Ada::new();
+    let items = plans(&ada, 5);
+    let first = ada.json(&["set", "show", "plans", "--limit", "2"]);
+    let next = end(&first).1.unwrap();
+    for typed in [
+        &["set", "show", "later"][..],
+        &["set", "show", "plans", "--without", "hidden"],
+        &["set", "show", "plans", "--only", "Ada"],
+        &["set", "show", "plans", "--reverse"],
+        &["alias", "list"],
+    ] {
+        let told = ada.refused(&[typed, &["--cursor", &next]].concat(), "another-question");
+        let offered = told["help"][0].as_str().unwrap().to_owned();
+        assert!(!offered.contains("--cursor"), "R583: {offered}");
+        ada.follow(&offered).done();
+    }
+    ada.refused(&["set", "show", "plans", "--cursor", "nonsense"], "another-question");
+    // How many are on a page is no part of the question, and the direction comes with the cursor.
+    assert_eq!(
+        rows(&ada.json(&["set", "show", "plans", "--limit", "all", "--cursor", &next])).len(),
+        3
+    );
+    let last = ada.json(&["set", "show", "plans", "--limit", "2", "--reverse"]);
+    let rest = ada.json(&["set", "show", "plans", "--cursor", &end(&last).1.unwrap()]);
+    assert_eq!(
+        rows(&rest),
+        [2, 1, 0].map(|at: usize| format!("\"{}\"", items[at])),
+        "R581"
+    );
+    // `datum` goes on from any datum of the store, also by an alias that looks like a cursor.
+    ada.done(&["alias", "add", &items[2], "a_1_b"]);
+    assert_eq!(
+        rows(&ada.json(&["datum", "--cursor", "a_1_b"]))[0],
+        format!("\"{}\"", items[1]),
+        "R1049"
+    );
+    let older = ada.json(&["datum", "--cursor", "item02"]);
+    assert_eq!(rows(&older)[0], format!("\"{}\"", items[1]), "R1049");
+    let newer = ada.json(&["datum", "--cursor", "item02", "--reverse"]);
+    assert_eq!(
+        rows(&newer),
+        [3, 4].map(|at: usize| format!("\"{}\"", items[at])),
+        "R1049"
+    );
+}
+
+#[test]
+fn a_limit_is_a_whole_number_or_all() {
+    let ada = Ada::new();
+    let items = plans(&ada, 4);
+    for list in [
+        &["set", "show", "plans"][..],
+        &["alias", "list"],
+        &["datum"],
+        &["datum", "show", "plans"],
+        &["datum", "search", "item"],
+        &["fact", "show", "plans"],
+        &["view", "show", "chat"],
+        &["view", "list"],
+        &["change", "recent"],
+        &["change", "list"],
+    ] {
+        for wrong in ["0", "-1", "x", "1.5", "", "ALL"] {
+            let wrong = format!("--limit={wrong}");
+            let typed = [list, &[&wrong]].concat();
+            ada.not_understood(&typed);
+            let told = ada.run(&typed);
+            assert!(told.out.contains("whole number above 0"), "R581: {}", told.out);
+        }
+        for right in ["1", "all", "99999999999"] {
+            ada.done(&[list, &["--limit", right]].concat());
+        }
+    }
+    // A program is told that there is more, too.
+    ada.done(&["fact", "add", &items[0], "a=1", "b=2", "c=3"]);
+    for (typed, count, table) in [
+        (&["fact", "show", &items[0]][..], "facts_count", "facts"),
+        (&["fact", "show", &items[0], "--history"], "facts_count", "facts"),
+        (&["datum", "show", &items[0]], "facts_count", "facts"),
+        (&["set", "show", "plans", "--depth", "1"], "members_count", "members"),
+    ] {
+        let told = ada.json(&[typed, &["--limit", "2"]].concat());
+        assert_eq!(told[table].as_array().unwrap().len(), 2, "R582: {typed:?}: {told}");
+        assert_eq!(told[count], 4, "R582: {typed:?}: {told}");
+        let shown = ada.run(&[typed, &["--limit", "2"]].concat());
+        assert!(shown.out.contains("more: true"), "R580: {}", shown.out);
+        let next = shown
+            .help()
+            .into_iter()
+            .find(|one| one.contains("--limit all"))
+            .unwrap();
+        assert!(!ada.follow(&next).done().contains("more: true"), "R581: {next}");
+    }
+    ada.done(&[
+        "view",
+        "add",
+        "both",
+        "--include",
+        "chat",
+        "--include",
+        &items[0],
+        "--include",
+        &items[1],
+    ]);
+    let told = ada.json(&["view", "show", "both", "--limit", "1"]);
+    assert_eq!(
+        (&told["includes_count"], &told["more"]),
+        (&json!(3), &json!(true)),
+        "{told}"
+    );
+    let shown = ada.run(&["view", "show", "both", "--limit", "1"]);
+    assert!(
+        shown.out.contains("includes_count: 3\nincludes[1]"),
+        "R580: {}",
+        shown.out
+    );
+    let next = shown
+        .help()
+        .into_iter()
+        .find(|one| one.contains("--limit all"))
+        .unwrap();
+    assert!(ada.follow(&next).done().contains("includes[3]"), "R581");
+}
+
+#[test]
+fn a_command_that_records_is_not_offered_again_to_see_a_whole_text() {
+    let ada = Ada::new();
+    let long = "x".repeat(600);
+    ada.add(&["Ann", "--alias", "ann", &format!("note={long}")]);
+    let told = ada.run(&["fact", "change", "ann", "note=short"]);
+    assert!(told.out.contains("(600 characters)"), "R582: {}", told.out);
+    assert!(!told.out.contains("--no-truncate"), "R582: {}", told.out);
+    ada.done(&["fact", "add", "ann", &format!("more={long}")]);
+    for typed in [
+        &["fact", "show", "ann"][..],
+        &["datum", "show", "ann"],
+        &["datum", "search", "xxxx"],
+        &["change", "recent"],
+    ] {
+        let told = ada.run(typed);
+        let next = told.help().into_iter().find(|one| one.contains("--no-truncate"));
+        let next = next.unwrap_or_else(|| panic!("R582: {typed:?}: {}", told.out));
+        assert!(ada.follow(&next).done().contains(&long), "R582: {next}");
+    }
+}
+
+#[test]
+fn the_options_that_are_gone_tell_what_took_their_place() {
+    let ada = Ada::new();
+    plans(&ada, 3);
+    for (typed, message, offered) in [
+        (
+            &["datum", "show", "plans", "--full"][..],
+            "--format json",
+            "datum show plans --limit all --no-truncate",
+        ),
+        (
+            &["--full", "set", "show", "plans"],
+            "--full",
+            "set show plans --limit all --no-truncate",
+        ),
+        (
+            &["set", "show", "plans", "--full", "--most", "2"],
+            "--limit",
+            "set show plans --limit 2 --no-truncate",
+        ),
+        (&["store", "--full"], "--full", "store --no-truncate"),
+        (
+            &["set", "show", "plans", "--part", "last"],
+            "--reverse",
+            "set show plans --reverse",
+        ),
+        (
+            &["set", "show", "plans", "--part=first"],
+            "begins there",
+            "set show plans",
+        ),
+        (&["alias", "list", "--most=2"], "--limit", "alias list --limit 2"),
+        (&["datum", "--before", "item01"], "--cursor", "datum --cursor item01"),
+        (
+            &["change", "recent", "--most", "2"],
+            "--limit",
+            "change recent --limit 2",
+        ),
+        (&["set", "show", "plans", "--most", "0"], "--limit", "set show plans"),
+    ] {
+        ada.not_understood(typed);
+        let told = ada.run(typed);
+        assert!(told.out.contains(message), "R1369: {}", told.out);
+        // The test names the store before what is typed.
+        let help = told.help()[0].clone();
+        let (_, after) = help.split_once("--store ").unwrap();
+        assert_eq!(after.split_once(' ').unwrap().1, offered, "{typed:?}");
+        ada.follow(&told.help()[0]).done();
+    }
+    // A cursor of another DNA is refused by the list that it is not of.
+    let told = ada.run(&["set", "show", "plans", "--part", "e.x"]);
+    assert!(
+        told.status == 2 && told.out.contains("`--part` is now `--cursor`"),
+        "{}",
+        told.out
+    );
+    // Never a word that is a value.
+    ada.done(&["datum", "search", "--", "--full"]);
+    ada.done(&["datum", "add", "--", "--most"]);
+    let told = ada.run(&["set", "show", "plans", "--field", "--full"]);
+    assert!(told.status != 0, "{}", told.out);
+}
+
+#[test]
+fn no_help_names_an_option_that_is_gone() {
+    let ada = Ada::new();
+    for typed in [
+        &[][..],
+        &["datum"],
+        &["datum", "show"],
+        &["datum", "search"],
+        &["set", "show"],
+        &["alias", "list"],
+        &["view", "list"],
+        &["change", "recent"],
+        &["change", "list"],
+    ] {
+        let told = ada.done(&[typed, &["--help"]].concat());
+        for old in ["--full", "--most", "--part"] {
+            assert!(!told.contains(old), "R1369: {typed:?}: {old}");
+        }
+    }
+    assert!(!ada.done(&["datum", "--help"]).contains("--before"));
+}

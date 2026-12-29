@@ -673,7 +673,7 @@ fn the_list_of_aliases_counts_all_and_leaves_out_those_of_fields() {
         ada.add(&["--alias", &format!("many{at:02}")]);
     }
     let first = ada.run(&["alias", "list"]);
-    let next = first.help().into_iter().find(|one| one.contains("--part")).unwrap();
+    let next = first.help().into_iter().find(|one| one.contains("--cursor")).unwrap();
     let first = first.done();
     assert!(
         first.starts_with("count: 35\n") && first.contains("aliases[30]"),
@@ -686,10 +686,18 @@ fn the_list_of_aliases_counts_all_and_leaves_out_those_of_fields() {
         "{rest}"
     );
     assert_eq!(ada.json(&["alias", "list"])["aliases"].as_array().unwrap().len(), 35);
-    let last = ada.json(&["alias", "list", "--part", "last", "--most", "2"]);
-    assert_eq!(last["aliases"][0]["alias"], "many33", "{last}");
-    let before = ada.json(&["alias", "list", "--part", last["next"].as_str().unwrap(), "--most", "2"]);
-    assert_eq!(before["aliases"][0]["alias"], "many31", "{before}");
+    let last = ada.json(&["alias", "list", "--reverse", "--limit", "2"]);
+    assert_eq!(last["aliases"][0]["alias"], "many34", "{last}");
+    let before = ada.json(&[
+        "alias",
+        "list",
+        "--cursor",
+        last["next"].as_str().unwrap(),
+        "--reverse",
+        "--limit",
+        "2",
+    ]);
+    assert_eq!(before["aliases"][0]["alias"], "many32", "{before}");
 }
 
 /// R997: `alias` alone offers to show one of them.
@@ -811,7 +819,7 @@ fn an_offered_command_is_understood_with_a_text_that_begins_with_a_hyphen() {
 /// R583: a name that is also an option stays a name in each command that is offered.
 #[test]
 fn an_offered_command_is_understood_with_a_name_that_is_an_option() {
-    for name in ["--by", "--view", "--of", "--full"] {
+    for name in ["--by", "--view", "--of", "--no-truncate"] {
         let ada = Ada::new();
         let [_, milk, tea] = ["Bo", "Milk", "Tea"].map(|one| ada.add(&[one]));
         let in_view = format!("--view={name}");
@@ -847,7 +855,7 @@ fn an_offered_command_is_understood_with_a_name_that_is_an_option() {
 /// R583: each command that names a list, a thread or a field by an option leads on.
 #[test]
 fn a_list_and_a_field_are_named_by_an_option_in_an_offered_command() {
-    for name in ["--by", "--view", "--of", "--full"] {
+    for name in ["--by", "--view", "--of", "--no-truncate"] {
         let ada = Ada::new();
         let milk = ada.add(&["Milk"]);
         let list = ada.add(&["Shop"]);

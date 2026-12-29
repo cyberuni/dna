@@ -75,7 +75,7 @@ fn a_set_is_shown_in_order_with_what_is_left_out() {
         "R899, R880"
     );
     assert_eq!(
-        members(&ada, "list:todo", &["--part", "last", "--most", "1"]),
+        members(&ada, "list:todo", &["--reverse", "--limit", "1"]),
         std::slice::from_ref(&other),
         "R899"
     );
@@ -225,8 +225,8 @@ fn an_outline_goes_into_each_set_once_at_its_least_depth() {
     ada.follow_all(&ada.run(&["set", "show", "map/root", "--depth", "2"]));
     for typed in [
         ["--depth", "0"].as_slice(),
-        &["--depth", "2", "--most", "1"],
-        &["--depth", "2", "--part", "last"],
+        &["--depth", "2", "--cursor", "e.x"],
+        &["--depth", "2", "--reverse"],
         &["--depth", "2", "--after", &a],
     ] {
         ada.not_understood(&[&["set", "show", "map/root"][..], typed].concat());
@@ -237,11 +237,15 @@ fn an_outline_goes_into_each_set_once_at_its_least_depth() {
     }
     let first = ada.run(&["set", "show", "map/root", "--depth", "2"]);
     assert!(
-        first.out.starts_with("members[30]") && first.out.contains("\nmore: true\n"),
+        first.out.starts_with("members_count: 36\nmembers[30]") && first.out.contains("\nmore: true\n"),
         "R581: {}",
         first.out
     );
-    let next = first.help().into_iter().find(|one| one.contains("--full")).unwrap();
+    let next = first
+        .help()
+        .into_iter()
+        .find(|one| one.contains("--limit all"))
+        .unwrap();
     assert!(ada.follow(&next).done().starts_with("members[36]"), "R581: {next}");
     assert_eq!(
         ada.json(&["set", "show", "map/root", "--depth", "2"])["members"]

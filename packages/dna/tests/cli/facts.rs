@@ -122,7 +122,7 @@ fn a_field_is_read_by_the_rule_that_has_effect() {
         (&json!("every"), &json!(true), &json!(false)),
         "R1018: {told}"
     );
-    let shown = ada.done(&["fact", "show", &ann, "cost", "--full"]);
+    let shown = ada.done(&["fact", "show", &ann, "cost", "--limit", "all"]);
     assert!(!shown.contains("disagree"), "R1018: {shown}");
     // One value holds at a time, so the one that starts later comes first in the history, though it was recorded first.
     let bob = ada.add(&["Bob"]);
@@ -436,11 +436,15 @@ fn a_long_history_stops_at_30_and_says_what_was_dropped() {
     }
     let first = ada.run(&["fact", "show", &thing, "count", "--history"]);
     assert!(
-        first.out.starts_with("facts[30]") && first.out.contains("\nmore: true\n"),
+        first.out.starts_with("facts_count: 32\nfacts[30]") && first.out.contains("\nmore: true\n"),
         "R581: {}",
         first.out
     );
-    let next = first.help().into_iter().find(|one| one.contains("--full")).unwrap();
+    let next = first
+        .help()
+        .into_iter()
+        .find(|one| one.contains("--limit all"))
+        .unwrap();
     assert!(ada.follow(&next).done().starts_with("facts[32]"), "R581, R583: {next}");
     assert_eq!(history(&ada, &thing, "count").len(), 32, "R576");
 

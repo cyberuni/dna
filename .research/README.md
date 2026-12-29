@@ -16,3 +16,4 @@
 | [mcp-protocol](mcp-protocol/conclusion.md) | Which revisions of MCP should DNA speak, and what does each one ask of a server? |
 | [herdr-role-separation](herdr-role-separation/conclusion.md) | How does herdr divide work between what a person sees and what keeps running, and what does DNA's service learn from it? |
 | [type-systems](type-systems/conclusion.md) | How should a type of a field be represented in DNA, so that it can be combined, limited, corrected, and met by an older program? |
+| [building-blocks](building-blocks/conclusion.md) | Which everyday questions can DNA not answer, and which building blocks for asking, combining and naming would answer them? |

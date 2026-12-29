@@ -66,6 +66,11 @@ static PLACEHOLDERS: [&&str; 15] = [
     &YOU, &IDENTITY, &DATUM, &FIELD, &ALIAS, &TEXT, &NAME, &TOPIC, &WORDS, &VALUE, &FILE, &VIEW, &ITEM, &LIST, &POINT,
 ];
 
+/// Whether a text reads as one of the placeholders. It then stands for nothing that could be looked up.
+pub fn reads_open(text: &str) -> bool {
+    PLACEHOLDERS.iter().any(|one| **one == text)
+}
+
 fn is_placeholder(word: &str) -> bool {
     PLACEHOLDERS.iter().any(|one| is_the_text(one, word))
 }

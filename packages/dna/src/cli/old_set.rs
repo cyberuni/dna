@@ -3,9 +3,9 @@
 use super::{
     facts::{command, with_by, written},
     names::Names,
-    old_thread::{led, settings, Part},
+    old_thread::{led, nowhere, settings, Part},
     run::{Stop, Told},
-    steps::{Word, FIELD, IDENTITY, ITEM, LIST, NAME, VIEW},
+    steps::{reads_open, Word, FIELD, IDENTITY, ITEM, LIST, NAME, VIEW},
     views::cause,
     Asked,
 };
@@ -73,6 +73,8 @@ pub struct Create {
 #[derive(Args)]
 pub struct Move {
     datum: Option<String>,
+    /// It never took more, so of these only is told why one leads to nothing.
+    more: Vec<String>,
     #[arg(long)]
     from: Option<String>,
     #[arg(long)]
@@ -124,7 +126,9 @@ fn held(names: Option<&Names<'_>>, text: Option<&String>, open: &'static str) ->
 
 /// What `--add` takes: a text that leads to nothing stays, because a thing of that name is made of it.
 fn added(names: Option<&Names<'_>>, text: Option<&String>) -> Word {
-    let Some(text) = text else { return ITEM.into() };
+    let Some(text) = text.filter(|text| !reads_open(text)) else {
+        return ITEM.into();
+    };
     let leads = names.map(|names| match names.view_if_any() {
         Some(_) => names.datum(text),
         None => names.of_whole_store().datum(text),
@@ -132,7 +136,12 @@ fn added(names: Option<&Names<'_>>, text: Option<&String>) -> Word {
     match leads {
         None | Some(Ok(_)) => written(&[text]).remove(0),
         Some(Err(stop)) if cause(&stop) == "not-named" => written(&[text]).remove(0),
-        Some(Err(_)) => ITEM.into(),
+        Some(Err(stop)) => {
+            if let Some(names) = names {
+                nowhere(names, text, stop);
+            }
+            ITEM.into()
+        }
     }
 }
 
@@ -176,7 +185,11 @@ impl Show {
         }
         let mut words = [command(&["list", "show"]), vec![held(names, self.set.as_ref(), LIST)]].concat();
         for field in &self.fields {
-            let is_there = names.is_none_or(|names| names.field(field).is_ok());
+            let is_there = !reads_open(field)
+                && names.is_none_or(|names| {
+                    let found = names.field(field).map_err(|stop| nowhere(names, field, stop));
+                    found.is_ok()
+                });
             words.push("--field".into());
             words.push(if is_there {
                 written(&[field]).remove(0)
@@ -253,6 +266,9 @@ impl Move {
     fn told(&self, names: Option<&Names<'_>>, view: Option<&String>) -> Stop {
         if self.datum.is_none() {
             return gone(vec![command(&["list", "move", "--help"])], None);
+        }
+        for text in &self.more {
+            names.and_then(|names| led(names, text));
         }
         let words = [
             command(&["list", "move"]),

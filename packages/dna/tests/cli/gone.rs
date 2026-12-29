@@ -549,6 +549,14 @@ fn an_instance_is_a_view_and_a_voice_is_a_person() {
             &["datum", "show", "Ben", "--view", "chat", "--instance", "chat"],
             "datum show Ben",
         ),
+        (
+            &["datum", "show", "Ben", "--instance", "chat", "--view=nowhere"],
+            "datum show Ben --view <view>",
+        ),
+        (
+            &["datum", "show", "Ben", "--view=chat", "--instance", "chat"],
+            "datum show Ben",
+        ),
         (&["log", "--voice", "nobody"], "log --only <datum>"),
         (
             &["log", "--limit=3", "--voice", "Ben", "--voice", "nobody"],
@@ -621,6 +629,94 @@ fn an_option_that_led_to_nothing_says_why() {
     let told = ada.run(&["datum", "show", "Ben", "--instance"]);
     assert!(!told.out.contains("does not exist"), "R1369: {}", told.out);
     assert_eq!(offers(&told), ["datum show Ben --view <view>"]);
+}
+
+/// commands#R1369: what was typed more than once, and what was typed as a placeholder, which nothing looks up.
+#[test]
+fn a_view_or_a_person_typed_twice_is_one_or_a_placeholder() {
+    let ada = Ada::new();
+    ada.done(&["datum", "add", "Ben"]);
+    ada.done(&["list", "add", "todo"]);
+    ada.done(&["view", "add", "side"]);
+    for _ in 0..2 {
+        ada.done(&["datum", "add", "Dup"]);
+    }
+    let named = |name: &'static str| Some(format!("{name:?} does not exist"));
+    let add = "list change todo --add Eve";
+    for (typed, offered, why) in [
+        (
+            &["set", "--instance", "chat", "--instance", "chat"][..],
+            "list --view chat".to_owned(),
+            None,
+        ),
+        (
+            &["set", "--instance", "chat", "--view=chat"],
+            "list --view chat".into(),
+            None,
+        ),
+        (&["set", "--view", "chat", "-iside"], "list --view <view>".into(), None),
+        (
+            &["set", "--instance", "nowhere", "--instance", "chat"],
+            "list --view <view>".into(),
+            named("nowhere"),
+        ),
+        (&["set", "--view", "<view>"], "list --view <view>".into(), None),
+        (
+            &["datum", "show", "Ben", "--instance", "<view>"],
+            "datum show Ben --view <view>".into(),
+            None,
+        ),
+        (
+            &[
+                "set", "add", "todo", "Eve", "--by", "Ben", "--by", "Ben", "--view", "chat",
+            ],
+            format!("{add} --by Ben --view chat"),
+            None,
+        ),
+        (
+            &[
+                "set", "add", "todo", "Eve", "--by", "Nob", "--by", "Ben", "--view", "chat",
+            ],
+            format!("{add} --by <your-identity> --view chat"),
+            named("Nob"),
+        ),
+        (
+            &["set", "add", "todo", "Dup", "--by", "Ben", "--view", "chat"],
+            "list change todo --add <item> --by Ben --view chat".into(),
+            Some("\"Dup\" leads to 2 datums".into()),
+        ),
+        (
+            &["set", "remove", "todo", "<item>", "--by", "Ben", "--view", "chat"],
+            "list change todo --remove <item> --by Ben --view chat".into(),
+            None,
+        ),
+        (
+            &["set", "move", "todo", "Nob", "--first", "--by", "Ben", "--view", "chat"],
+            "list move todo --from <list> --to <list> --by Ben --view chat".into(),
+            named("Nob"),
+        ),
+        (
+            &["set", "show", "todo", "--field", "none", "--view", "chat"],
+            "list show todo --field <field> --view chat".into(),
+            named("none"),
+        ),
+        (
+            &["inbox", "--voice", "nobody", "--by", "Ben", "--view", "chat"],
+            "datum search dna:awaits=@Ben --view chat".into(),
+            named("nobody"),
+        ),
+    ] {
+        let told = ada.place.run(typed);
+        let first = told.help().remove(0).replace('\'', "");
+        assert!(first.ends_with(&format!(".dna {offered}")), "R1369: {typed:?}: {first}");
+        let said: serde_json::Value =
+            serde_json::from_str(&ada.place.run(&[typed, &["--format", "json"]].concat()).err).unwrap();
+        let said = said["message"].as_str().unwrap();
+        match why {
+            Some(why) => assert!(said.contains(&format!(". Besides, {why}")), "R1369: {typed:?}: {said}"),
+            None => assert!(!said.contains("Besides"), "R1369: {typed:?}: {said}"),
+        }
+    }
 }
 
 /// `--full` is told of also beside a command that is gone, and where nothing takes its place.

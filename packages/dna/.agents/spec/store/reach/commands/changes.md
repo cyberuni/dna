@@ -921,3 +921,5 @@ The judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D291): J2, J4, J5, J10,
 The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D291): J21: `--instance`, `--voice`, and what else is kept led to nothing, and only the help was offered; and `--voice every` for a view had no row. Updated: text and the table.
 
 The third round of the judge of step 6, 2026-12-29 (decisions#D291): J26 and J27: a view was offered twice, and only an option told why there is a placeholder. Updated: text.
+
+The third round of the review of the lists, 2026-12-29 (decisions#D291): S1, S2, and S5: the same view or person typed twice gave a placeholder, a refusal said of a placeholder that it does not exist, and not every reason was told. Updated: text.

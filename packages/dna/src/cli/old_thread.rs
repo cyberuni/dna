@@ -7,7 +7,7 @@ use super::{
     links::typed_as_text,
     names::{is_identity, Names},
     run::{Stop, Told},
-    steps::{Word, DATUM, IDENTITY, ITEM, LIST, NAME, TEXT, VIEW},
+    steps::{reads_open, Word, DATUM, IDENTITY, ITEM, LIST, NAME, TEXT, VIEW},
     Asked,
 };
 use clap::{Args, Subcommand};
@@ -142,18 +142,21 @@ fn asked(of: &Asked, names: Option<&Names<'_>>, is_aside: bool) -> Map<String, V
 
 /// The datum that a text leads to. In a question of the whole store when no view is in use.
 pub fn led(names: &Names<'_>, text: &str) -> Option<String> {
+    if reads_open(text) {
+        return None;
+    }
     let led = match names.view_if_any() {
         Some(_) => names.datum(text),
         None => names.of_whole_store().datum(text),
     };
-    let stop = match led {
-        Ok(id) => return Some(id),
-        Err(stop) => stop,
-    };
+    led.map_err(|stop| nowhere(names, text, stop)).ok()
+}
+
+/// Keeps why a text leads to nothing, for the refusal to say.
+pub fn nowhere(names: &Names<'_>, text: &str, stop: Stop) {
     if let Some(why) = gone_options::why_none(stop) {
         names.led_nowhere.borrow_mut().push((text.to_owned(), why));
     }
-    None
 }
 
 /// A list in a command that is offered: as it was typed, unless it leads to nothing.

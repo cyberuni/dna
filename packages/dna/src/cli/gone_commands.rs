@@ -130,6 +130,9 @@ pub struct Inbox {
     by: Option<String>,
     #[arg(long, env = "DNA_VIEW")]
     view: Option<String>,
+    /// It never took these, so only why one leads to nothing is told.
+    #[arg(long)]
+    only: Vec<String>,
 }
 
 pub fn tree() -> clap::Command {
@@ -173,6 +176,19 @@ pub fn read(path: &[String], words: &[String]) -> Result<clap::ArgMatches, clap:
             return Err(error);
         }
     }
+}
+
+/// Each value of `--by` and `--view` that was typed for a command that is gone, where one was typed with several.
+pub fn differing(words: &[String]) -> Vec<(String, String)> {
+    let Some(path) = path(words) else { return vec![] };
+    let mut tree = tree();
+    tree.build();
+    let Some(gone) = path.iter().try_fold(&tree, |at, word| at.find_subcommand(word)) else {
+        return vec![];
+    };
+    let mut kept = Kept::of(gone, &path, &of_today(gone, words)).differing;
+    kept.retain(|(flag, _)| ["--by", "--view"].contains(&flag.as_str()));
+    kept
 }
 
 /// The words with the options that 0.1.0 had under another name, where the command takes them by the one of today.
@@ -229,6 +245,8 @@ struct Kept {
     /// Each flag, and its value when it takes one.
     options: Vec<(String, Option<String>)>,
     values: Vec<String>,
+    /// Each value of an option that takes one, and was typed with several.
+    differing: Vec<(String, String)>,
 }
 
 impl Kept {
@@ -236,6 +254,7 @@ impl Kept {
         let mut kept = Kept {
             options: vec![],
             values: vec![],
+            differing: vec![],
         };
         let mut path = path.iter().peekable();
         // After an option that nobody knows, a word can be its value, so none that follows is taken for another.
@@ -285,9 +304,18 @@ impl Kept {
     }
 
     /// Who acts and which view is meant are never taken from the environment when something was typed for them, so a
-    /// placeholder stands for what cannot be told.
+    /// placeholder stands for what cannot be told. The same value typed twice is that value.
     fn put(&mut self, flag: &str, value: Option<String>, is_many: bool) {
-        let is_again = !is_many && self.options.iter().any(|(one, _)| one == flag);
+        let before = self.options.iter().find(|(one, _)| !is_many && one == flag);
+        let before = before.map(|(_, value)| value.clone());
+        if before.is_some() && before.as_ref() == Some(&value) {
+            return;
+        }
+        let is_again = before.is_some();
+        if is_again {
+            let both = [before.flatten(), value.clone()].into_iter().flatten();
+            self.differing.extend(both.map(|value| (flag.to_owned(), value)));
+        }
         let open = match flag {
             "--by" => Some(IDENTITY),
             "--view" => Some(VIEW),
@@ -454,6 +482,9 @@ impl Inbox {
         let message =
             "`inbox` is gone: `datum search` finds each message that was to wait for somebody, also those that \
                        were answered already, and the inbox in the GUI has only those that still wait";
+        for voice in &self.only {
+            here.names.and_then(|names| led(names, voice));
+        }
         // Two `@` begin a text, so somebody whose name begins with one is named by identity.
         let person = self.by.as_ref().and_then(|by| match here.names {
             Some(names) => led(names, by).map(|id| if by.starts_with('@') { id } else { by.clone() }),

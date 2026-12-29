@@ -2343,8 +2343,9 @@ fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<Strin
     let named = view.and_then(Option::as_deref).or(set.as_deref());
     let named = named.filter(|_| wrong.is_none());
     let entry = |view: &str| Names::new(client.as_ref()?, Some(view)).view_entry().err();
-    let not_there = named.and_then(entry);
-    let is_lost = not_there.is_some();
+    let is_open = named.is_some_and(steps::reads_open);
+    let not_there = named.filter(|_| !is_open).and_then(entry);
+    let is_lost = is_open || not_there.is_some();
     let lost = not_there.and_then(gone_options::why_none);
     let named = named.filter(|_| !is_lost);
     let stop = match &typed.what {
@@ -2359,7 +2360,13 @@ fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<Strin
             });
             let lost = lost.zip(view.and_then(Option::clone)).map(|(why, view)| (view, why));
             let nowhere = names.iter().flat_map(|names| names.led_nowhere.take());
-            let stop = gone_commands::saying_why(stop, lost.into_iter().chain(nowhere));
+            // A placeholder took the place of these, so nothing looked them up.
+            let differing = gone_commands::differing(out.typed.words).into_iter();
+            let differing = differing.filter_map(|(flag, value)| {
+                let why = gone_options::leads_nowhere(client.as_ref()?, named, &flag, &value)?;
+                Some((value, why))
+            });
+            let stop = gone_commands::saying_why(stop, lost.into_iter().chain(differing).chain(nowhere));
             gone_commands::keeping(stop, typed)
         }
         _ => stop,

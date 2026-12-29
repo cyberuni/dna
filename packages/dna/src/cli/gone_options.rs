@@ -52,8 +52,11 @@ pub fn why_none(stop: Stop) -> Option<String> {
         .then(|| why["message"].as_str().unwrap_or_default().to_owned())
 }
 
-/// The same of the value of an option that names a view or somebody.
-fn leads_nowhere(client: &Client, view: Option<&str>, flag: &str, value: &str) -> Option<String> {
+/// The same of the value of an option that names a view or somebody. Nothing is said of a placeholder.
+pub fn leads_nowhere(client: &Client, view: Option<&str>, flag: &str, value: &str) -> Option<String> {
+    if steps::reads_open(value) {
+        return None;
+    }
     let names = match flag {
         "--view" => return why_none(Names::new(client, Some(value)).view_entry().err()?),
         _ if view.is_some() => Names::new(client, view),
@@ -108,7 +111,7 @@ fn with_one_view(words: Vec<String>) -> Vec<String> {
 /// each of them does.
 fn opened(words: Vec<String>, client: &Client) -> (Vec<String>, Vec<(String, String)>) {
     let end = words.iter().position(|word| word == REST).unwrap_or(words.len());
-    let is_there = |view: &String| leads_nowhere(client, None, "--view", view).is_none();
+    let is_there = |view: &String| !steps::reads_open(view) && leads_nowhere(client, None, "--view", view).is_none();
     let mut front = words[..end].iter();
     let mut named = setting::named();
     while let Some(word) = front.next() {
@@ -132,9 +135,10 @@ fn opened(words: Vec<String>, client: &Client) -> (Vec<String>, Vec<(String, Str
             None => None,
         };
         if let Some((open, value)) = open_for(flag).zip(value) {
-            if let Some(said) = leads_nowhere(client, view.as_deref(), flag, value) {
+            let said = leads_nowhere(client, view.as_deref(), flag, value);
+            if said.is_some() || steps::reads_open(value) {
                 kept.extend([flag.to_owned(), steps::open(open)]);
-                why.push((value.to_owned(), said));
+                why.extend(said.map(|said| (value.to_owned(), said)));
                 continue;
             }
         }

@@ -343,7 +343,7 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
         for &one in all.iter() {
             group.own.entry(self.merged_into(one)?).or_default().push(one);
         }
-        group.aliases = self.aliases_seen(None, Some(datum), false)?;
+        group.aliases = self.aliases_seen(datum)?;
         group.aliases.retain(|one| words.held_by(&one.alias));
         let mut wanted = vec![];
         for one in group.aliases {

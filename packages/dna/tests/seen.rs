@@ -735,6 +735,20 @@ impl Quoted {
         made
     }
 
+    /// A story in `talk` with a timeline of its own, and the first chapter on it.
+    fn story(&mut self) -> [String; 2] {
+        let made = self.here(json!([
+            { "key": "story", "content": "a story" },
+            { "key": "one", "content": "chapter 1" },
+            { "key": "two", "content": "chapter 2" },
+            { "key": "line" },
+            { "connects": { "subject": "#story", "timeline": "#line" } },
+            { "content": 1, "connects": { "member": "#one", "set": "#line" } },
+            { "content": 2, "connects": { "member": "#two", "set": "#line" } },
+        ]));
+        [made[0].clone(), made[1].clone()]
+    }
+
     fn step(&mut self, (what, one, other): (usize, usize, usize)) {
         let at = self.secrets.len();
         let texts = self.texts.clone();
@@ -922,13 +936,18 @@ struct Case {
     names_one: bool,
     old_too: bool,
     asks_story: bool,
+    /// The question is of a time of that story, a chapter.
+    at_chapter: bool,
 }
 
 impl Case {
     fn all() -> Vec<Case> {
         let mut all = vec![];
-        for at in 0..64 {
+        for at in 0..128 {
             let bit = |place: usize| at >> place & 1 == 1;
+            if bit(6) && !bit(5) {
+                continue;
+            }
             for (became, became_there) in [
                 (None, true),
                 (Some("replaces"), true),
@@ -951,6 +970,7 @@ impl Case {
                         names_one: bit(3),
                         old_too: bit(4),
                         asks_story: bit(5),
+                        at_chapter: bit(6),
                     });
                 }
             }
@@ -984,7 +1004,7 @@ impl Case {
 }
 
 /// A store in which `talk` has a text as a case has it, with the text, what became of it, the connection, and the story.
-fn world_of(case: Case) -> (Quoted, String, Option<String>, Option<String>, String) {
+fn world_of(case: Case) -> (Quoted, String, Option<String>, Option<String>, [String; 2]) {
     let mut quoted = Quoted::new();
     let (me, sam) = (quoted.me.clone(), quoted.sam.clone());
     let (own, other) = if case.is_seen {
@@ -992,7 +1012,7 @@ fn world_of(case: Case) -> (Quoted, String, Option<String>, Option<String>, Stri
     } else {
         ("quotes", "talk")
     };
-    let story = quoted.here(json!([{ "content": "a story" }])).remove(0);
+    let [story, chapter] = quoted.story();
     let about = quoted.capture(&sam, own, json!([{ "content": "Ann" }]), None).remove(0);
     let mut connects = json!({});
     if case.is_fact {
@@ -1025,7 +1045,7 @@ fn world_of(case: Case) -> (Quoted, String, Option<String>, Option<String>, Stri
         let alias = json!([{ "connects": { "alias": text, "of": quoted.things[0] } }]);
         quoted.capture(by, "talk", alias, None).remove(0)
     });
-    (quoted, text, became, connection, story)
+    (quoted, text, became, connection, [story, chapter])
 }
 
 /// ask#R1390, over every case that the rule speaks of: `words` and `search` tell a text as itself where it stands, else only
@@ -1036,11 +1056,14 @@ fn a_text_is_told_as_itself_where_it_stands_and_else_only_as_an_alias() {
     let mut seen = [0; 3];
     for case in Case::all() {
         let world = worlds.entry(case.world()).or_insert_with(|| world_of(case));
-        let (quoted, id, became, connection, story) = world;
+        let (quoted, id, became, connection, [story, chapter]) = world;
         let homer = quoted.things[0].clone();
         let mut asked = json!({ "scopes": [if case.asks_story { json!(story) } else { Value::Null }] });
         if case.names_one {
             asked["only"] = json!([quoted.me]);
+        }
+        if case.at_chapter {
+            asked["at"] = chapter.as_str().into();
         }
         let (stands, is_match, is_alias) = (case.stands(), case.is_match(), case.is_told_as_alias());
         let is_told = is_match || is_alias;
@@ -1142,6 +1165,140 @@ fn a_text_is_told_as_itself_where_it_stands_and_else_only_as_an_alias() {
         seen.iter().all(|times| *times > 50),
         "not told, only as an alias, and as itself: {seen:?}"
     );
+}
+
+/// ask#R1390, R236: an alias belongs to every scope, so a time of a story is no reason to refuse, whoever gave it.
+#[test]
+fn a_question_at_a_chapter_is_answered_where_a_text_is_an_alias() {
+    let mut quoted = Quoted::new();
+    let [story, chapter] = quoted.story();
+    let [homer, tom, trade] = <[String; 3]>::try_from(quoted.things.clone()).unwrap();
+    let fact = json!({ "subject": tom, "field": trade, "claimed_in": story });
+    let king = quoted
+        .here(json!([{ "content": "zeta king", "connects": fact }]))
+        .remove(0);
+    let sam = quoted.sam.clone();
+    let asked = json!({ "scopes": [story], "at": chapter });
+    let mut told = |quoted: &mut Quoted, what: &str, words: &str| -> Vec<Value> {
+        let told = quoted.asked(&json!({ "do": what, "words": words, "asked": asked }));
+        told["answers"][0]["datums"].as_array().unwrap().clone()
+    };
+    let ids = |datums: &[Value]| {
+        datums
+            .iter()
+            .map(|one| text(&one["id"]).to_owned())
+            .collect::<BTreeSet<_>>()
+    };
+    let set = |ids: &[&String]| ids.iter().map(|id| (*id).clone()).collect::<BTreeSet<_>>();
+    assert_eq!(ids(&told(&mut quoted, "words", "zeta")), set(&[&king]));
+
+    // A label of no story.
+    let label = quoted.here(json!([
+        { "key": "label", "content": "zeta label" },
+        { "connects": { "alias": "#label", "of": homer } },
+    ]));
+    assert_eq!(ids(&told(&mut quoted, "words", "zeta")), set(&[&king, &label[0]]));
+    assert_eq!(ids(&told(&mut quoted, "search", "zeta")), set(&[&tom, &homer]));
+    // The whole text, which a search looks up by itself.
+    assert_eq!(ids(&told(&mut quoted, "search", "zeta label")), set(&[&homer]));
+
+    // The field has a name that is an alias, which is read for the answer.
+    quoted.here(json!([
+        { "key": "name", "content": "field:zeta-trade" },
+        { "connects": { "alias": "#name", "of": trade } },
+    ]));
+    assert!(ids(&told(&mut quoted, "words", "zeta")).contains(&king));
+    assert!(ids(&told(&mut quoted, "search", "zeta")).contains(&tom));
+
+    // The fact itself is an alias, by another person.
+    quoted.capture(
+        &sam,
+        "talk",
+        json!([{ "connects": { "alias": king, "of": homer } }]),
+        None,
+    );
+    let words = told(&mut quoted, "words", "king");
+    assert_eq!(ids(&words), set(&[&king]));
+    assert_eq!(words[0]["recording"]["by"], quoted.me, "{words:?}");
+    assert_eq!(words[0]["leads_to"].as_array().unwrap().len(), 2, "{words:?}");
+    assert_eq!(ids(&told(&mut quoted, "search", "king")), set(&[&tom, &homer]));
+}
+
+/// ask#R1390, R1141: who gave an alias is told also where the text stands, and a text that is gone along with its thing does
+/// not stand.
+#[test]
+fn a_search_tells_who_gave_an_alias_and_not_what_went_along() {
+    let mut quoted = Quoted::new();
+    let (me, sam) = (quoted.me.clone(), quoted.sam.clone());
+    let (homer, field) = (quoted.things[0].clone(), quoted.things[2].clone());
+    let made = quoted.here(json!([
+        { "key": "ann", "content": "Ann" },
+        { "content": "zeta", "connects": { "subject": "#ann", "field": field } },
+    ]));
+    let alias = json!([{ "connects": { "alias": made[1], "of": homer } }]);
+    let alias = quoted.capture(&sam, "talk", alias, None).remove(0);
+    let fit_of_homer = |quoted: &mut Quoted| {
+        let told = quoted.asked(&json!({ "do": "search", "words": "zeta" }));
+        let things = told["answers"][0]["datums"].as_array().unwrap();
+        things.iter().find(|one| one["id"] == *homer).unwrap()["fits"][0].clone()
+    };
+    let fit = fit_of_homer(&mut quoted);
+    assert_eq!(
+        (&fit["alias"], &fit["recording"]["by"]),
+        (&json!(alias), &json!(me)),
+        "{fit}"
+    );
+    assert_eq!(fit["alias_recording"]["by"], sam, "{fit}");
+
+    quoted.here(json!([{ "connects": { "removes": made[0] } }]));
+    let fit = fit_of_homer(&mut quoted);
+    assert_eq!(fit["only_as_alias"], true, "{fit}");
+    assert_eq!(fit["alias_recording"]["by"], sam, "{fit}");
+    let told = quoted.asked(&json!({ "do": "words", "words": "zeta" }));
+    assert_eq!(told["answers"][0]["datums"][0]["only_as_alias"], true, "{told}");
+}
+
+/// ask#R1005, R261: a question that takes in what was removed names the alias of a removed thing too.
+#[test]
+fn an_alias_of_a_removed_thing_is_named_to_who_asks_for_what_was_removed() {
+    let mut quoted = Quoted::new();
+    let homer = quoted.things[0].clone();
+    let text = quoted.there(json!([{ "content": "zeta" }]), None).remove(0);
+    let alias = quoted
+        .here(json!([{ "connects": { "alias": text, "of": homer } }]))
+        .remove(0);
+    quoted.here(json!([{ "connects": { "removes": homer } }]));
+    let told = quoted.asked(&json!({ "do": "words", "words": "zeta" }));
+    assert_eq!(told["answers"][0]["datums"], json!([]), "{told}");
+    let told = quoted.asked(&json!({ "do": "words", "words": "zeta", "corrected_too": true }));
+    let one = &told["answers"][0]["datums"][0];
+    assert_eq!(
+        (&one["id"], &one["connections"]),
+        (&json!(text), &json!([alias])),
+        "{told}"
+    );
+}
+
+/// ask#R1067, R1069: a label is a thing for a search with the history as long as something was ever said of it.
+#[test]
+fn a_label_of_which_something_was_said_is_a_thing_with_the_history() {
+    let mut quoted = Quoted::new();
+    let (homer, field) = (quoted.things[0].clone(), quoted.things[2].clone());
+    let made = quoted.here(json!([
+        { "key": "label", "content": "zeta" },
+        { "connects": { "alias": "#label", "of": homer } },
+        { "content": "poet", "connects": { "subject": "#label", "field": field } },
+    ]));
+    let found = |quoted: &mut Quoted, history: bool| -> BTreeSet<String> {
+        let told = quoted.asked(&json!({ "do": "search", "words": "zeta", "history_too": history }));
+        let things = told["answers"][0]["datums"].as_array().unwrap();
+        things.iter().map(|one| text(&one["id"]).to_owned()).collect()
+    };
+    let both = BTreeSet::from([made[0].clone(), homer.clone()]);
+    assert_eq!(found(&mut quoted, false), both);
+    quoted.here(json!([{ "connects": { "removes": made[2] } }]));
+    assert_eq!(found(&mut quoted, false), BTreeSet::from([homer]));
+    assert_eq!(found(&mut quoted, true), both);
 }
 
 /// ask#R1390, R239: a thing of Sam is given for what Me said of it, and beside that as the text of an alias.
@@ -1402,4 +1559,11 @@ fn a_person_is_named_by_a_text_of_their_own_and_not_by_a_reason() {
         }
         assert_eq!(called(&mut quoted, reason), json!([]), "R31: {reason}");
     }
+    // A field that is made with its name, before any fact is in it.
+    let field = quoted.here(json!([
+        { "key": "field", "content": "hobby" },
+        { "key": "name", "content": "field:pastime" },
+        { "connects": { "alias": "#name", "of": "#field" } },
+    ]));
+    assert_eq!(called(&mut quoted, "hobby"), json!([field[0]]), "R31");
 }

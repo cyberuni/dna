@@ -2133,3 +2133,35 @@ fn a_name_of_two_does_not_take_the_place_of_an_alias() {
         assert_eq!(listed, [vec![(name, true)], vec![(homer, true)]], "R1005");
     });
 }
+
+/// R1068, R1390: at a chapter of a story too, a thing is found by an alias that is exactly the words, when more datums fit them
+/// than are looked at, and also when somebody else has the same text as a name.
+#[test]
+fn an_exact_alias_is_found_at_a_chapter_among_very_many() {
+    in_two_views(|world, _, store, put| {
+        let (view, story) = (world.view, world.stories[0]);
+        let [line, chapter] = ["chapters", "chapter 1"].map(|text| put(store, view, NewDatum::saying(text)));
+        let timeline = NewDatum::new().link(v::SUBJECT, story).link(v::TIMELINE, line);
+        let place = NewDatum::saying(1).link(v::MEMBER, chapter).link(v::SET, line);
+        let alias = NewDatum::new().link(v::ALIAS, Ref::New(0)).link(v::OF, world.things[0]);
+        together(world, store, view, vec![NewDatum::saying("sigma"), alias]);
+        together(world, store, view, vec![timeline, place]);
+        put(store, view, NewDatum::fact(world.things[1], v::NAME).with("sigma"));
+        put(store, view, NewDatum::saying("sigma of another"));
+        let settings = Settings {
+            scopes: vec![Some(story)],
+            world_time: Some(WorldTime::Point(chapter)),
+            ..Settings::of(view, NOW)
+        };
+        let asked = Asked {
+            words: Some("sigma"),
+            ..Default::default()
+        };
+        let few = Limits {
+            proposed: 1,
+            ..Limits::default()
+        };
+        let (found, ..) = searched(store, &settings, &asked, few);
+        assert!(found[0].found.iter().any(|one| one.datum == world.things[0]), "R1068");
+    });
+}

@@ -562,10 +562,10 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         let Some((text, _)) = &search.words else { return Ok(()) };
         let mut called = match self.by_name_as(text, true) {
             // The time that is asked about can be one of a story.
-            Err(Refusal::NotOnTimeline { .. }) => return Ok(()),
+            Err(Refusal::NotOnTimeline { .. }) => vec![],
             called => called?,
         };
-        called.extend(self.by_alias_as(text, true)?);
+        called.extend(self.by_alias_then(text)?);
         called.truncate(work.limits.things);
         for one in called {
             let Some(thing) = self.given_for(one, work)? else {

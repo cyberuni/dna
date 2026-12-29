@@ -676,7 +676,7 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
                 !self.sources(one.id).is_empty() && derived.iter().all(|derived| derived.contains(&one.id))
             };
             let is_stale = |id| {
-                let is = |state| judge.borrow_mut().report(id).unwrap().state == state;
+                let is = |state| judge.borrow_mut().report_on_found(id).unwrap().state == state;
                 self.asked.state.is_none_or(is)
             };
             parts.push(self.part(scope, &fits, &is_stale));
@@ -1299,6 +1299,56 @@ fn a_story_is_named_in_which_the_text_of_an_alias_is_a_thing() {
             let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
             assert_eq!((things, &found[0].also_in), (given, &also_in), "R1069: {scope:?}");
         }
+    }
+}
+
+/// store#R12: only what a question names counts as in the view for it. A search by `stale` judges the kept answers that it
+/// finds and names none of them, so what one of them was merged with stays out of the view.
+#[test]
+fn an_answer_that_a_search_judges_brings_nothing_into_the_view() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        let world = new_world(store.as_mut());
+        let me = world.people[0];
+        let other = NewView {
+            name: "other".into(),
+            by: Some(Who::Held(me)),
+            ..Default::default()
+        };
+        let other = store.capture(&other.capture(&**store).unwrap(), NOW).unwrap().ids()[0];
+        let mut put = |view: Id, datum: NewDatum| {
+            let capture = Capture {
+                datums: vec![datum],
+                by: Some(me.into()),
+                view: Some(view),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().ids()[0]
+        };
+        let (thing, job) = (world.things[1], world.fields[0]);
+        let source = put(world.view, NewDatum::fact(thing, job).with("cook"));
+        let answer = NewDatum::fact(world.things[0], job).with("cook");
+        let answer = put(world.view, answer.link(v::DERIVED_FROM, source));
+        put(
+            world.view,
+            NewDatum::fact(thing, job).with("nurse").link(v::REPLACES, source),
+        );
+        let theirs = put(other, NewDatum::saying("theirs"));
+        put(other, NewDatum::new().link(v::DUPLICATE, theirs).link(v::OF, answer));
+        let asked = Asked {
+            state: Some(State::Stale),
+            ..Default::default()
+        };
+        let settings = Settings::of(world.view, NOW);
+        let is_shown = |reader: &Reader<'_, dyn Store + '_>| reader.is_shown(theirs).unwrap();
+        assert!(!is_shown(&Reader::new(store.as_ref(), &settings).unwrap()));
+        let (found, reader) = searched(store.as_ref(), &settings, &asked, Limits::default());
+        assert_eq!(found[0].found[0].fits[0].datum, answer);
+        assert!(!is_shown(&reader), "R12");
     }
 }
 

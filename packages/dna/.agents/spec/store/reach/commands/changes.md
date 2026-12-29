@@ -760,6 +760,8 @@ The review of step 6, 2026-12-28 (decisions#D266): F48: each change of a view of
 
 The review of the offers that are tried, 2026-12-28 (decisions#D271): F91: when every mended form of a command was left out for a second fault, that fault was not told, so whoever mended the first was refused again. Added.
 
+The judge on the offers that are tried, 2026-12-28 (decisions#D271): J266: it could be read as a promise to tell every fault. Updated: text.
+
 ## Q201
 
 The commands on views, 2026-12-28 (decisions#D263): Answered by R883 and R1184. Removed.

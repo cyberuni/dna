@@ -11,6 +11,6 @@
 
 ## Review rounds
 
-| Spec | Findings | Left | Judge | Assumption | Showed | Found | Sorted | Council | Graded | Date | Commit |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 0 |  | claude-sonnet-5-6 |  |  |  |  |  | daba5419f62e | 2026-12-28 | fa4ea591 |
+| Spec | Findings | Left | Judge | Assumption | Showed | Found | Limit | Closing | Council | Graded | Date | Commit |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| README.md | 0, 1 | [case] J287 R1116: whether each change breaks a long question off, so that it never ends | claude-sonnet-5-6 |  |  | [case] J287 R1116: whether each change breaks a long question off, so that it never ends | 6 (default) |  |  | 4c9c288472be | 2026-12-28 | 4c4ab07e |

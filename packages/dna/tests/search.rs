@@ -1444,7 +1444,10 @@ fn a_search_in_a_removed_story_gives_what_the_newest_things_have() {
         put(store, other, NewDatum::new().link(v::REMOVES, story));
         let mut settings = Settings::of(world.view, NOW);
         settings.scopes = vec![Some(story)];
-        let newest = Reader::new(store, &settings).unwrap().newest(None, 99).unwrap();
+        let newest = Reader::new(store, &settings)
+            .unwrap()
+            .newest(None, Toward::Start, 99)
+            .unwrap();
         let newest: Vec<Id> = newest.into_iter().filter(|id| [ours, theirs].contains(id)).collect();
         let asked = Asked {
             words: Some("zeta"),

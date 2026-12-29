@@ -2,6 +2,7 @@
 
 mod failure;
 mod fields;
+mod lists;
 mod names;
 mod part;
 mod people;
@@ -215,6 +216,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             Ok(told)
         }
         Request::ChangeView(asked) if !asked.only_tell => people::change_view(store, asked, now),
+        Request::ChangeList(asked) if !asked.only_tell => lists::change(store, asked, now),
         Request::Erase(asked) if !asked.only_tell => {
             let request = to_erasure(&Names::of(store)?, asked)?;
             let erased = store.erase(&request, now)?;
@@ -877,8 +879,9 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     show(found.scope, found.members)?;
                 }
             }
+            let is_list = reader.is_list(set)?;
             used = Some(reader);
-            json!({ "sets": sets })
+            json!({ "sets": sets, "is_list": is_list })
         }
         Request::Timeline { scope, asked } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
@@ -1431,6 +1434,14 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 "only_told": true, "view": names.text(view),
                 "included": names.texts(&changing.included), "excluded": names.texts(&exclude),
             })
+        }
+        Request::ChangeList(asked) if asked.only_tell => lists::only_told(store, &names, asked, now)?,
+        Request::Lists { part, asked } => {
+            let settings = to_settings(&names, asked, now)?;
+            let reader = Reader::new(store, &settings)?;
+            let told = lists::all(store, &names, &reader, &settings, part.as_ref())?;
+            used = Some(reader);
+            told
         }
         Request::Remove(asked) if asked.only_tell => {
             let (removing, _) = to_remove(store, asked, now)?;

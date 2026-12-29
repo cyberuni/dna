@@ -35,7 +35,7 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 14;
+const SPEAKS: u32 = 15;
 
 /// Whether a command needs a view and names none.
 fn needs_a_view(typed: &[&str]) -> bool {

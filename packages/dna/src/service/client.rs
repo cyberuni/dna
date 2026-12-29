@@ -100,7 +100,7 @@ impl Client {
             return Ok(());
         }
         // What the others capture was looked at by who asks.
-        let can_tell = ["erase", "remove", "drop", "new-view", "change-view"];
+        let can_tell = ["erase", "remove", "drop", "new-view", "change-view", "change-list"];
         if can_tell.iter().any(|one| request["do"] == *one) {
             let mut request = request.clone();
             request["only_tell"] = true.into();

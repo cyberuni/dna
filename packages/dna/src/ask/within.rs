@@ -54,6 +54,11 @@ impl<'n, N: Network + ?Sized> AsOf<'n, N> {
         }
     }
 
+    /// Whether a datum says of this one that it is a list.
+    pub(super) fn is_said_to_be_a_list(&self, id: Id) -> Result<bool, Refusal> {
+        self.dates.is_said_to_be_a_list(id)
+    }
+
     fn attached(&self, to: Id, role: Id) -> Result<Vec<Id>, Refusal> {
         let mut found = vec![];
         if self.dates.has_role(to, role)? {

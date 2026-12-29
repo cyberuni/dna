@@ -59,7 +59,7 @@ impl<'n, N: Network + ?Sized> Including<'n, N> {
             }
         }
         for part in &parts {
-            if !self.whole.members(*part)?.is_empty() {
+            if !self.whole.members(*part)?.is_empty() || self.whole.is_said_to_be_a_list(*part)? {
                 return Ok(KindInView::List);
             }
         }

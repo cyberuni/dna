@@ -148,6 +148,65 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         }
     }
 
+    /// Whether a datum is a list in a scope that is asked about (K86): one of those it is merged with is said to be one, or
+    /// has something on it, whoever recorded that.
+    pub fn is_list(&self, id: Id) -> Result<bool, Refusal> {
+        if id.is_vocabulary() {
+            return Ok(false);
+        }
+        let whole = self.of_everybody()?;
+        for one in whole.all_merged(id)?.iter() {
+            if whole.is_said_to_be_a_list(*one)? {
+                return Ok(true);
+            }
+            for membership in whole.attached(*one, v::SET)? {
+                for scope in &whole.scopes {
+                    if whole.is_given_and_holds(membership, *scope)? {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// Whether a datum says of this one that it is a list. What says so is counted and neither corrected nor removed.
+    pub fn is_said_to_be_a_list(&self, id: Id) -> Result<bool, Refusal> {
+        for typing in self.attached(id, v::TYPED)? {
+            if self.held(typing)?.connects(Some(v::TYPE), v::SET) && self.stands(typing)? && !self.is_away(typing)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Every list that is seen, is not removed and is not corrected (R1360), the one recorded last first. Of those that
+    /// are merged, the one that they were merged into stands for all.
+    pub fn lists(&self) -> Result<Vec<Id>, Refusal> {
+        let mut said = BTreeSet::new();
+        for (_, typing) in self.network.attached(v::SET, Some(v::TYPE))? {
+            said.extend(self.datum(typing)?.and_then(|typing| typing.one(v::TYPED)));
+        }
+        let mut after = None;
+        loop {
+            let part = self.network.newest_memberships(after, 256)?;
+            let Some(last) = part.last() else { break };
+            after = Some(*last);
+            said.extend(part.into_iter().map(|(_, set)| set));
+        }
+        let mut lists = BTreeSet::new();
+        for one in said {
+            if one.is_vocabulary() || self.datum(one)?.is_none() {
+                continue;
+            }
+            let one = self.merged_into(one)?;
+            if self.is_shown(one)? && self.stands(one)? && !self.is_away(one)? && self.is_list(one)? {
+                lists.insert(one);
+            }
+        }
+        Ok(lists.into_iter().rev().collect())
+    }
+
     /// Whether the set has members in a scope that an answer leaves out only because they, or their memberships, are not seen
     /// in the view (R1286).
     pub fn hides_members(&self, set: Id, scope: Option<Id>) -> Result<bool, Refusal> {

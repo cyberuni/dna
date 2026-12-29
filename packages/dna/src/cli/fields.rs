@@ -5,13 +5,14 @@ use super::{
     facts::{self, command, with_by, without_unused, written, Built},
     links::{self, Meant, Reads, MOST_OFFERED},
     names::{can_be_given, is_identity, Names},
+    offers::fits_a_field,
     run::{Cli, Stop, Told, SHOWN},
     shown::{self, Shown},
     steps::{Word, IDENTITY, NAME, TEXT},
     views::cause,
     word_beside::WordBeside,
 };
-use crate::service::caseless;
+use crate::service::{caseless, MOST_USED};
 use clap::Subcommand;
 use serde_json::{json, Value};
 
@@ -128,20 +129,20 @@ fn leading(names: &Names<'_>, field: &Value) -> String {
 
 /// How many facts are in it, which is null for who recorded something.
 fn used(field: &Value) -> Value {
-    match field["counted_all"] == false {
-        true => format!("at least {}", field["used"]).into(),
-        false => field["used"].clone(),
+    match (field["counted_all"] == false, field["used"].as_u64()) {
+        (true, Some(more)) if more > MOST_USED as u64 => format!("more than {MOST_USED}").into(),
+        (true, _) => format!("at least {}", field["used"]).into(),
+        _ => field["used"].clone(),
     }
 }
 
 /// Whether the view in use has a field that somebody made, beside some (reach#R1338).
 pub fn has_other(names: &Names<'_>, made: &[String]) -> bool {
-    let most = made.len() + 1;
+    let count_to = made.len() + 1;
     let asked = names.now().unwrap_or_default();
-    let known = names.ask(&json!({ "do": "fields", "most": most, "asked": asked }));
-    let known = known.unwrap_or_default();
-    let mut all = known["fields"].as_array().into_iter().flatten();
-    all.any(|one| !made.iter().any(|made| one["id"] == made.as_str()))
+    let known = names.ask(&json!({ "do": "fields", "count_to": count_to, "asked": asked }));
+    // Those that were made just now are in it.
+    known.is_ok_and(|known| known["count"].as_u64() == Some(count_to as u64))
 }
 
 impl List {
@@ -168,7 +169,7 @@ impl List {
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
         let names = self.names(cli);
-        let most = match cli.out.full || cli.out.is_json() {
+        let most = match cli.out.full {
             true => MOST,
             false => SHOWN,
         };
@@ -255,6 +256,9 @@ impl Show {
         let mut shown = Shown::new(cli.out.steps());
         shown.put("field", field["id"].clone());
         shown.put("name", field["name"].clone());
+        if !field["called"].is_null() {
+            shown.put("called", field["called"].clone());
+        }
         shown.put("description", cli.out.cut(field["description"].clone()));
         let is_built_in = field["built_in"] == true;
         if is_built_in {
@@ -422,13 +426,25 @@ fn already_there(
 /// How often a command looks again, after another command made the same field while it ran.
 const TRIES: usize = 3;
 
+/// Others were faster each time that a command looked. `again` is that command.
+fn outrun(again: Vec<Word>, view: &str) -> Stop {
+    let message = "others recorded something about this field at the same moment, and were faster. \
+                   Nothing was recorded. Send the command again";
+    let refused = json!({ "cause": "already-there", "message": message });
+    Stop::offered(refused, Told::Commands(vec![again], Some(view.into())))
+}
+
 fn is_taken(stop: &Stop) -> bool {
     cause(stop) == "already-there"
 }
 
 impl Add {
     fn typed(&self, description: Option<&str>, another: bool) -> Vec<Word> {
-        let mut words = [command(&["field", "add"]), written(&[&self.name])].concat();
+        self.named(&self.name, description, another)
+    }
+
+    fn named(&self, name: &str, description: Option<&str>, another: bool) -> Vec<Word> {
+        let mut words = [command(&["field", "add"]), written(&[name])].concat();
         if let Some(description) = description {
             words.extend(command(&["--description"]));
             words.extend(written(&[description]));
@@ -458,6 +474,11 @@ impl Add {
                 let description = self.description.as_deref();
                 return Err(already_there(&names, &self.name, &found, description, &self.by, again)?);
             }
+            if found.is_empty() {
+                fits_a_field(&self.name, &view, &|name| {
+                    self.named(name, self.description.as_deref(), self.another)
+                })?;
+            }
             let mut built = Built::default();
             let field = built.new_field(&names, &self.name)?;
             if !self.another {
@@ -476,6 +497,9 @@ impl Add {
             match names.ask(&capture) {
                 Ok(answer) => break (built, answer),
                 Err(stop) if is_taken(&stop) && tries < TRIES => {}
+                Err(stop) if is_taken(&stop) => {
+                    return Err(outrun(self.typed(self.description.as_deref(), self.another), &view));
+                }
                 Err(stop) => return Err(stop),
             }
         };
@@ -600,7 +624,14 @@ impl Change {
             tries += 1;
             match self.record(cli, &names, &id, &by, &view) {
                 Ok(answer) => break answer,
-                Err(stop) if is_taken(&stop) && cause_is_of_capture(&stop) && tries < TRIES => {}
+                Err(stop) if is_taken(&stop) && cause_is_of_capture(&stop) => {
+                    if tries == TRIES {
+                        return Err(outrun(
+                            self.typed(self.name.as_deref(), self.description.as_deref()),
+                            &view,
+                        ));
+                    }
+                }
                 Err(stop) => return Err(stop),
             }
         };
@@ -616,8 +647,8 @@ impl Change {
             // A name in another letter case leads to it as this one does.
             if caseless(old) != caseless(name) && now.field_if_any(old).ok().flatten().as_ref() == Some(&id) {
                 notes.push(format!("{old:?} still leads to it"));
-                if let Some(within) = lending(&now, old, &id, &view)? {
-                    let words = [command(&["alias", "remove"]), written(&[&format!("field:{old}")])];
+                if let Some((alias, within)) = lending(&now, old, &id, &view)? {
+                    let words = [command(&["alias", "remove"]), written(&[&alias])];
                     steps.command(&with_by(words.concat(), &self.by), Some(&within));
                 }
             }
@@ -635,6 +666,7 @@ impl Change {
             let (found, _) = led(names, name)?;
             match found.as_slice() {
                 [] => {
+                    fits_a_field(name, view, &|name| self.typed(Some(name), self.description.as_deref()))?;
                     let alias = format!("field:{name}");
                     changed.unless.push(
                         json!({ "do": "alias", "alias": alias, "any_case": true, "asked": names.of_whole_store().now()? }),
@@ -681,17 +713,20 @@ fn cause_is_of_capture(stop: &Stop) -> bool {
     matches!(stop, Stop::Refused(_))
 }
 
-/// A view in which the alias of a name leads to a field, where a command can remove it: the view in use when it does so
-/// there.
-fn lending(names: &Names<'_>, name: &str, id: &str, view: &str) -> Result<Option<String>, Stop> {
+/// The alias by which a name leads to a field, in the letter case that it has, and a view where a command can remove it: the
+/// view in use when it leads there.
+fn lending(names: &Names<'_>, name: &str, id: &str, view: &str) -> Result<Option<(String, String)>, Stop> {
     let alias = format!("field:{name}");
-    let leads = |names: &Names<'_>| -> Result<bool, Stop> { Ok(names.alias(&alias)?.iter().any(|one| one == id)) };
-    if leads(names)? {
-        return Ok(Some(view.into()));
+    let within = |names: &Names<'_>| -> Result<Option<String>, Stop> {
+        let mut all = names.aliases_like(&alias)?.into_iter();
+        Ok(all.find(|(_, of)| of == id).map(|(alias, _)| alias))
+    };
+    if let Some(found) = within(names)? {
+        return Ok(Some((found, view.into())));
     }
     for other in names.views_having(id)? {
-        if leads(&names.within(&other))? {
-            return Ok(Some(other));
+        if let Some(found) = within(&names.within(&other))? {
+            return Ok(Some((found, other)));
         }
     }
     Ok(None)

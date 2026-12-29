@@ -120,6 +120,13 @@ fn asked() -> Value {
     })
 }
 
+/// The settings of a question that can be about the whole store.
+fn asked_of_all() -> Value {
+    let mut asked = asked();
+    asked["properties"]["all"] = json!({ "type": "boolean", "description": "Also what is in no view that you see, for those that `not_in_view` counts" });
+    asked
+}
+
 /// The settings of a question about kept answers, which takes no world time.
 fn asked_untimed() -> Value {
     let mut asked = asked();
@@ -414,7 +421,7 @@ pub fn all() -> Vec<Value> {
              before you make a field. DNA's own that are used are apart, under `built_in`. With `field`, all about that one, \
              with the newest facts in it.",
             &[],
-            json!({ "field": text("Only this field: its identity, or a word such as dna:name"), "after": text("Go on after this field, the `next` of the part before"), "most": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "At most this many. 100 without it" }, "asked": asked() }),
+            json!({ "field": text("Only this field: its identity, or a word such as dna:name"), "after": text("Go on after this field, the `next` of the part before"), "most": { "type": "integer", "minimum": 1, "maximum": 1000, "description": "At most this many. 100 without it" }, "asked": asked_of_all() }),
             reads(),
         ),
         tool(

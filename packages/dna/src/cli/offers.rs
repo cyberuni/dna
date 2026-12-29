@@ -50,6 +50,17 @@ pub fn misnamed(names: &Names<'_>, pairs: &[String]) -> Result<Option<Value>, St
     Ok((!why.is_empty()).then(|| json!({ "cause": cause, "message": why.join(". ") })))
 }
 
+/// Refuses a name that does not fit a new field. `typed` gives the command with another name, which is offered when one
+/// is near (reach#R1336).
+pub fn fits_a_field(name: &str, view: &str, typed: &dyn Fn(&str) -> Vec<Word>) -> Result<(), Stop> {
+    let Some(why) = why_no_field_name(name) else {
+        return Ok(());
+    };
+    let refused = json!({ "cause": "not-a-name", "message": format!("{why}. {A_FIELD_NAME}") });
+    let offered: Vec<_> = fitted(name).iter().map(|name| typed(name)).collect();
+    Err(Stop::offered(refused, Told::Commands(offered, Some(view.into()))))
+}
+
 /// Refuses such fields. `typed` gives the command with other words, which is then offered with names that fit.
 pub fn all_fit(names: &Names<'_>, pairs: &[String], typed: &dyn Fn(&[String]) -> Vec<Word>) -> Result<(), Stop> {
     let Some(refused) = misnamed(names, pairs)? else {

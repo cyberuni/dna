@@ -112,22 +112,27 @@ impl Sqlite {
     /// end of the store to each recording.
     pub(super) fn find_recorded_by(&self, by: &[Id], before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
         let mut found = vec![];
-        let mut find = self.file.prepare_cached(&format!(
-            "select datum.id from recording cross join datum on datum.id >= recording.first and datum.id < min(recording.id, ?)
-             where recording.by = ? and recording.first < ? and (links = x'' or {})
-             order by recording.id desc, datum.id desc",
-            is_loose()
-        ))?;
-        for one in by {
-            let mut given = 0;
-            let mut ids = find.query([stored(before), stored(*one), stored(before)])?;
-            while let Some(row) = ids.next()? {
-                let id = number(row, 0)?;
-                if self.find(id)?.is_some_and(|datum| is_for_itself(&datum)) {
-                    found.push(id);
-                    given += 1;
-                    if given == most {
-                        break;
+        // Each index has only what is looked for, and not the many facts that the same recordings hold. A thing is always for
+        // itself, and what connects something is looked at.
+        let ways = [("alone", "links = x''".to_owned(), true), ("loose", is_loose(), false)];
+        for (index, which, is_sure) in ways {
+            let mut find = self.file.prepare_cached(&format!(
+                "select datum.id from recording cross join datum indexed by {index}
+                 on datum.id >= recording.first and datum.id < min(recording.id, ?)
+                 where recording.by = ? and recording.first < ? and {which}
+                 order by recording.id desc, datum.id desc"
+            ))?;
+            for one in by {
+                let mut given = 0;
+                let mut ids = find.query([stored(before), stored(*one), stored(before)])?;
+                while let Some(row) = ids.next()? {
+                    let id = number(row, 0)?;
+                    if is_sure || self.find(id)?.is_some_and(|datum| is_for_itself(&datum)) {
+                        found.push(id);
+                        given += 1;
+                        if given == most {
+                            break;
+                        }
                     }
                 }
             }

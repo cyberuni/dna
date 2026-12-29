@@ -531,6 +531,18 @@ fn an_agent_uses_the_store_as_itself() {
         (&json!("plan"), &json!(me))
     );
 
+    // reach#R1331: also those that the view does not have, when the agent asks for all.
+    place.dna(&["view", "add", "apart", "--by", &me]).unwrap();
+    place
+        .dna(&["field", "add", "elsewhere", "--by", &me, "--view", "apart"])
+        .unwrap();
+    let has = |told: Value| told["structuredContent"]["fields"].to_string().contains("elsewhere");
+    assert!(!has(agent.call("dna_fields", &json!({}))), "ask#R1331");
+    assert!(
+        has(agent.call("dna_fields", &json!({ "asked": { "all": true } }))),
+        "ask#R1331"
+    );
+
     let refused = agent.call("dna_edit", &json!({ "fact": fact["id"], "content": "x" }));
     assert_eq!(
         (&refused["isError"], &refused["structuredContent"]["cause"]),

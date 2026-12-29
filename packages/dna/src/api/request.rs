@@ -128,6 +128,8 @@ pub enum Request {
         /// Go on after this field, the `next` of the part before.
         after: Option<String>,
         most: Option<NonZeroUsize>,
+        /// Only count them, and stop at this number.
+        count_to: Option<NonZeroUsize>,
         #[serde(default)]
         asked: Asked,
     },

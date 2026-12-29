@@ -10,6 +10,7 @@ pub mod renamed;
 mod request;
 mod shape;
 
+pub use crate::ask::fields::MOST_USED;
 pub use crate::capture::{field_named_by, why_no_field_name, A_FIELD_NAME};
 pub use failure::{do_not_exist, reserved, why_no_fact, Failure};
 pub use reading::for_a_reader;
@@ -893,9 +894,17 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             field,
             after,
             most,
+            count_to,
             asked,
         } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
+            if let Some(count_to) = count_to {
+                if field.is_some() || after.is_some() || most.is_some() {
+                    let why = "`count_to` goes without `field`, `after`, and `most`";
+                    return Err(Failure::new("not-understood", why));
+                }
+                return fields::counted(&reader, *count_to);
+            }
             let told = match field {
                 Some(_) if after.is_some() || most.is_some() => {
                     return Err(Failure::new(

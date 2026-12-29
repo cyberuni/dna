@@ -265,8 +265,8 @@ impl<N: super::Network + ?Sized> Reader<'_, N> {
     }
 
     /// The aliases of a datum, and of all merged into it, that hold the words, and the one match that lists the datum:
-    /// the datum itself when it is a match that is of itself, else the one recorded last of those texts, of its names, and of the datums
-    /// merged into it that hold the words.
+    /// the datum itself when it is a match that is of itself, else the one recorded last of those texts, of its names, and
+    /// of the datums merged into it that hold the words.
     fn lead(
         &self,
         words: &Words,

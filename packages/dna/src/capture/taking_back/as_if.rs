@@ -157,6 +157,10 @@ impl<N: Network + ?Sized> Network for AsIf<'_, N> {
         Ok(found)
     }
 
+    fn sets(&self) -> Result<Vec<Id>, Refusal> {
+        self.network.sets()
+    }
+
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
         self.network.newest_memberships(after, most)
     }

@@ -213,6 +213,11 @@ impl Network for Memory {
     }
 
     /// A recording comes right after the datums it records.
+    fn sets(&self) -> Result<Vec<Id>, Refusal> {
+        let sets: BTreeSet<Id> = self.datums.values().flat_map(|datum| datum.all(v::SET)).collect();
+        Ok(sets.into_iter().collect())
+    }
+
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
         let mut newest: BTreeMap<Id, Id> = BTreeMap::new();
         for datum in self.datums.values().filter(|datum| datum.one(v::MEMBER).is_some()) {

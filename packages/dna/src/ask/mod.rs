@@ -228,7 +228,10 @@ pub trait Network {
     fn derivations(&self, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal>;
     /// Datums that connect something in the role `removes`, the newest first, before one.
     fn removals(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
-    /// Sets with their newest membership, the newest first, beginning after one that was given before.
+    /// Each set that some datum connects as `set`, once, in no order to rely on. Words are among them.
+    fn sets(&self) -> Result<Vec<Id>, Refusal>;
+    /// Sets on which something says a text, with their newest membership, the newest first, beginning after one that was
+    /// given before.
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal>;
     /// The recording of a datum. A recording is its own. The starting vocabulary has none.
     fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal>;

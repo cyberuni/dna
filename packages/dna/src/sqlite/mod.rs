@@ -1133,6 +1133,19 @@ impl Network for Sqlite {
         self.find_removals(before, most)
     }
 
+    fn sets(&self) -> Result<Vec<Id>, Refusal> {
+        // Goes from one set to the next, and never through the memberships of one, of which there can be a million.
+        let mut find = self.file.prepare_cached(
+            "with recursive one(target) as (
+                 select min(target) from place
+                 union all
+                 select (select min(target) from place where target > one.target) from one where one.target is not null
+             ) select target from one where target is not null",
+        )?;
+        let found = find.query_map([], |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
+    }
+
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
         let mut find = self.file.prepare_cached(
             // The first condition is for the index. The sets of one membership go by identity, and `stored` turns words round.

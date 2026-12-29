@@ -1695,6 +1695,7 @@ What would change it: agents that page through what a search finds. A cursor for
 
 **D295. The help says how to use DNA well, and `skill` goes.** Owner, on 2026-12-25 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8076468524)): an agent "would not likely" run it, and "It will just use the help or query the surface area". How the help is laid out is the agent's, on 2026-12-28, assumed.
 Each thing that only `skill` said is now in the help of the command that it is about, so whoever reads the help of `fact change` learns when it is `fact correct`. What an agent needs before any command is in `dna --help`. The help of one command is at most 4,000 characters, about 1,000 tokens, because an agent reads several. The guide that the tools for agents give stays.
+A test holds the help to this and to commands that are understood, not the build as for the pages: the help is code, which the build cannot read before it is compiled. The help does not print the values of `DNA_BY`, `DNA_VIEW`, and `DNA_STORE`, because its length and its text would then depend on them. The agent, on 2026-12-29, assumed.
 Alternative: a page in `docs` with the old text, which an agent would have to know of, as with `skill`.
 What would change it: a plugin for agents, of which `dna --help` then says how to install it.
 

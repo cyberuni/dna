@@ -670,7 +670,8 @@ fn a_check_names_what_is_wrong_and_changes_nothing() {
         }
         assert_eq!(store.changes(BEGINNING, 99), before);
         // Asking may be refused, and never fails in another way.
-        if let Err(refusal) = store.newest_memberships(None, 99) {
+        let asked = [store.newest_memberships(None, 99).err(), store.sets().err()];
+        for refusal in asked.into_iter().flatten() {
             assert!(matches!(refusal, Refusal::Damaged(_)), "{damage}: {refusal:?}");
         }
     }

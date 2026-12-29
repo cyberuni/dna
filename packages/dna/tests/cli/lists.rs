@@ -423,6 +423,27 @@ fn a_field_that_is_not_there_is_told_before_its_value() {
     }
 }
 
+/// store#K86, ask#R1360: what has something on it is a list, also when nothing says so, and when what is on it has no
+/// text. An older DNA recorded every list so.
+#[test]
+fn a_thing_with_something_on_it_is_listed() {
+    let ada = Ada::new();
+    let add = |name: &str| ada.json(&["datum", "add", name])["datum"].as_str().unwrap().to_owned();
+    let (milk, groceries) = (add("Milk"), add("groceries"));
+    assert!(ada.done(&["list"]).contains("0 lists"));
+    let membership = serde_json::json!({ "do": "capture", "by": ada.me, "view": "chat",
+        "datums": [{ "connects": { "member": milk, "set": groceries } }] });
+    ada.done(&["request", &membership.to_string()]);
+    assert_eq!(ada.json(&["list", "show", "groceries"])["is_list"], true);
+    let lists = ada.json(&["list"]);
+    assert_eq!(lists["lists"].as_array().unwrap().len(), 1, "{lists}");
+    assert_eq!(
+        (&lists["lists"][0]["id"], &lists["lists"][0]["items"]),
+        (&groceries.into(), &1.into()),
+        "{lists}"
+    );
+}
+
 /// teach#R924: what the help says of a message, of a wait, and of the end of it can be done as it stands.
 #[test]
 fn what_the_help_says_of_a_message_can_be_done() {

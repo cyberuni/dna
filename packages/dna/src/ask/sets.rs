@@ -189,13 +189,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 said.extend(typing.all(v::TYPED));
             }
         }
-        let mut after = None;
-        loop {
-            let part = self.network.newest_memberships(after, 256)?;
-            let Some(last) = part.last() else { break };
-            after = Some(*last);
-            said.extend(part.into_iter().map(|(_, set)| set));
-        }
+        said.extend(self.network.sets()?);
         let mut lists = BTreeSet::new();
         for one in said {
             if one.is_vocabulary() || self.datum(one)?.is_none() {

@@ -2220,10 +2220,9 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
             ));
         }
     }
-    // These are answered from the program itself.
-    match &typed.what {
-        Some(What::Docs { topic, find }) => return teach::docs(topic.as_deref(), find, out),
-        _ => {}
+    // Answered from the program itself.
+    if let Some(What::Docs { topic, find }) = &typed.what {
+        return teach::docs(topic.as_deref(), find, out);
     }
     let store = store_of(typed)?;
     match &typed.what {

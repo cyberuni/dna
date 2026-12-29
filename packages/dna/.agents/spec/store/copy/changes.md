@@ -384,6 +384,8 @@ Second review of dna#129, 2026-12-26 (decisions#D158). A refused copy held up ea
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). It counted captures only, named an inner step, and did not say when a copy is refused so. Updated: text.
 
+The review of step 8, 2026-12-28 (F85): the first change of a service waited for every question that was running, 24 s behind a long one. It was so before step 8 too. Updated: text.
+
 ## R1117
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A whole copy was refused. Added.

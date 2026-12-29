@@ -20,7 +20,7 @@ pub use crate::api::{
 pub use crate::ask::moment::parse as date_time;
 pub use crate::ask::words::{caseless, has_word};
 
-pub use client::{Client, Refused};
+pub use client::{Client, Refused, Trial};
 pub use control::Renewal;
 pub use door::Door;
 pub use listed::{above, known_above, running};

@@ -418,6 +418,14 @@ pub fn to_change(store: &dyn Store, asked: &AskedChange, now: i64) -> Result<(Id
             let of = of.unwrap_or_else(|| looking.names.text(view));
             Failure::new("not-in-view", format!("{text:?} does not exist in {of}"))
         }
+        ChangeRefusal::Included(id) => {
+            let at = change.include.iter().position(|one| one == id);
+            let text = at.map_or("", |at| &asked.include[at]);
+            let message = format!("the view includes {text:?} already");
+            let mut failure = Failure::from(refusal);
+            failure.message = message;
+            failure
+        }
         _ => refusal.into(),
     })?;
     Ok((view, in_order(change.exclude), changing))

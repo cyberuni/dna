@@ -25,8 +25,35 @@ pub struct Client {
     pub(super) store: PathBuf,
     /// The program that asks.
     program: Program,
-    /// It only finds out what would be done, and changes nothing. It is true once a request would have changed the store.
-    trial: Option<Arc<AtomicBool>>,
+    /// It only finds out what would be done, and changes nothing.
+    trial: Option<Arc<Trial>>,
+}
+
+/// What is only tried, one after the other, until some moment.
+pub struct Trial {
+    until: Instant,
+    reached: AtomicBool,
+    lost: AtomicBool,
+}
+
+impl Trial {
+    pub fn within(time: Duration) -> Arc<Trial> {
+        Arc::new(Trial {
+            until: Instant::now() + time,
+            reached: AtomicBool::new(false),
+            lost: AtomicBool::new(false),
+        })
+    }
+
+    /// Whether the last one came to a request that would have changed the store, and would be done.
+    pub fn take_reached(&self) -> bool {
+        self.reached.swap(false, Ordering::Relaxed)
+    }
+
+    /// Whether the service did not answer in time. Then what was tried last tells nothing, and nothing more can be tried.
+    pub fn is_lost(&self) -> bool {
+        self.lost.load(Ordering::Relaxed)
+    }
 }
 
 /// A refusal as the service told it: its cause and a message.
@@ -59,15 +86,15 @@ impl Client {
     }
 
     /// The same client, which records nothing. The first request that would change the store ends what is tried: it is told
-    /// in `reached` when it would be done, as far as a look at the store can tell, and it is refused in either case.
-    pub fn on_trial(self, reached: Arc<AtomicBool>) -> Client {
+    /// in `trial` when it would be done, as far as a look at the store can tell, and it is refused in either case.
+    pub fn on_trial(self, trial: Arc<Trial>) -> Client {
         Client {
-            trial: Some(reached),
+            trial: Some(trial),
             ..self
         }
     }
 
-    fn try_out(&self, request: &Value, reached: &AtomicBool) -> Result<(), Refused> {
+    fn try_out(&self, request: &Value, trial: &Trial) -> Result<(), Refused> {
         let read = Request::deserialize(request);
         if !read.is_ok_and(|read| read.changes_the_store()) {
             return Ok(());
@@ -79,14 +106,14 @@ impl Client {
             request["only_tell"] = true.into();
             self.send("/do", &request)?;
         }
-        reached.store(true, Ordering::Relaxed);
+        trial.reached.store(true, Ordering::Relaxed);
         Err(refused("only-tried", "this was only tried, and changed nothing"))
     }
 
     /// Sends one request. With `wait`, a request for changes waits that long for the next one.
     pub fn ask(&self, request: &Value, wait: Duration) -> Result<Value, Refused> {
-        if let Some(reached) = &self.trial {
-            self.try_out(request, reached)?;
+        if let Some(trial) = &self.trial {
+            self.try_out(request, trial)?;
         }
         self.send(&format!("/do?wait={}", wait.as_millis()), request)
     }
@@ -104,11 +131,33 @@ impl Client {
     }
 
     fn send(&self, path: &str, request: &Value) -> Result<Value, Refused> {
+        let until = Instant::now() + PATIENCE;
+        let Some(trial) = &self.trial else {
+            return self.send_until(path, request, until, None);
+        };
+        let told = self.send_until(path, request, until.min(trial.until), Some(trial.until));
+        let is_lost = |refused: &Refused| {
+            let causes = ["not-reached", "result-not-known", "trouble"];
+            causes.iter().any(|cause| refused["cause"] == *cause)
+        };
+        if told.as_ref().is_err_and(is_lost) {
+            trial.lost.store(true, Ordering::Relaxed);
+        }
+        told
+    }
+
+    /// With `answered`, the answer has to come by then too.
+    fn send_until(
+        &self,
+        path: &str,
+        request: &Value,
+        until: Instant,
+        answered: Option<Instant>,
+    ) -> Result<Value, Refused> {
         let body = request.to_string();
         if body.len() > LARGEST {
             return Err(as_refused(&Failure::too_large(LARGEST)));
         }
-        let until = Instant::now() + PATIENCE;
         let mut left = None;
         while Instant::now() < until {
             let (door, line) = self.connect(left.as_ref(), until)?;
@@ -119,7 +168,7 @@ impl Client {
                 left = self.replace(&door, line, until)?.then_some(door);
                 continue;
             }
-            match send(&door, line, path, &body, until, None)? {
+            match send(&door, line, path, &body, until, answered)? {
                 Heard::Answer(200, told) => return Ok(told),
                 // The service of this store is gone or going, or another store got its port. It did nothing.
                 Heard::Answer(401 | 503, _) => left = Some(door),

@@ -516,11 +516,21 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         let datum = self.held_then(id)?;
         if self.seeing.view.is_some() && !id.is_vocabulary() && self.seeing.named.borrow_mut().insert(id) {
             // Who names what was removed asks for what it was (R1142).
-            if self.has_role(id, v::REMOVES)? && !self.removals(id)?.is_empty() {
+            if self.is_named_as_removed(id)? {
                 self.for_history();
             }
         }
         Ok(datum)
+    }
+
+    fn is_named_as_removed(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(self.has_role(id, v::REMOVES)? && !self.removals(id)?.is_empty())
+    }
+
+    /// A place in an order that the question goes on after. It has to be there, and it does not count as named, because the
+    /// view need not have it, and what it was merged with would come in with it (R12).
+    pub(crate) fn goes_on_after(&self, id: Id) -> Result<(), Refusal> {
+        self.held_then(id).map(drop)
     }
 
     /// A datum that the store held at the chosen point.
@@ -609,9 +619,14 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             _ => None,
         };
         let names = self.settings.scopes.iter().flatten().copied().chain(point);
-        let names = names.filter(|id| !id.is_vocabulary()).collect();
+        let names: HashSet<Id> = names.filter(|id| !id.is_vocabulary()).collect();
+        // It asks for history, too, when it names what was removed (R1142).
+        let mut is_for_history = false;
+        for name in &names {
+            is_for_history |= self.is_named_as_removed(*name)?;
+        }
         Ok(self.is_recorded(id)?
-            && match self.sees_as(false)? {
+            && match self.sees_as(is_for_history)? {
                 Some(inside) => inside.is_seen_naming(names, id)?,
                 None => true,
             })

@@ -73,7 +73,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
             }
         }
         if let Some(after) = only.after {
-            self.named(after)?;
+            self.goes_on_after(after)?;
         }
         self.only = only;
         Ok(self)

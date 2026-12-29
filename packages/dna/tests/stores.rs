@@ -811,6 +811,8 @@ fn counted<N: dna::ask::Network + ?Sized>(settings: &Settings, reader: &Reader<'
                 ..Default::default()
             };
             let some = Reader::new(reader.network(), settings).unwrap().only(only).unwrap();
+            let asks = Reader::new(reader.network(), settings).unwrap();
+            asks.named(thing).unwrap();
             let things = match merged_too {
                 true => reader.merged(thing).unwrap(),
                 false => vec![thing],
@@ -825,6 +827,9 @@ fn counted<N: dna::ask::Network + ?Sized>(settings: &Settings, reader: &Reader<'
                 left.sort_unstable();
                 left.dedup();
                 left.retain(|id| which.is_none_or(|which| which.takes(made(&find(*id)))));
+                // Each look above names one of those that were merged. The question names only the thing, so it gives what is
+                // seen by that (R1054, store#R12). To name another one that was removed would ask for the history (R1142).
+                left.retain(|id| asks.is_shown(*id).unwrap());
                 let of = format!("{which:?} {merged_too} {thing:?} {role:?} {scope:?}");
                 let count = some.count(role, thing, *scope, 1000).unwrap();
                 assert_eq!(count, (left.len(), true), "{of}");
@@ -1183,6 +1188,52 @@ proptest! {
     fn both_stores_give_every_answer_alike_4(steps in history()) {
         alike(&steps)?;
     }
+}
+
+/// copy#R725: a random case. An answer to something that also withdraws and has no text is no note, and it is erased. Nothing
+/// is damaged by that, so the check finds nothing.
+#[test]
+fn an_erased_answer_without_a_text_leaves_the_store_whole() {
+    let steps = [
+        Step::Derive {
+            by: 0,
+            from: vec![0],
+            about: None,
+            scope: false,
+            seen: None,
+        },
+        Step::Read {
+            by: 0,
+            thing: 0,
+            part: None,
+            start: None,
+            scope: false,
+            seen: None,
+        },
+        Step::Note {
+            by: 1,
+            links: vec![(12, 2), (25, 1)],
+            text: false,
+        },
+        Step::Read {
+            by: 1,
+            thing: 3,
+            part: Some(8),
+            start: Some(3),
+            scope: true,
+            seen: None,
+        },
+        Step::Read {
+            by: 2,
+            thing: 1,
+            part: Some(8),
+            start: None,
+            scope: true,
+            seen: Some(805),
+        },
+        Step::Erase { by: 1, what: 932 },
+    ];
+    alike(&steps).unwrap();
 }
 
 #[test]

@@ -419,7 +419,10 @@ impl<N: Network + ?Sized> Plain<'_, '_, N> {
             .any(|alias| self.reader.is_shown(alias.id).unwrap());
         let is_used = self.all.iter().any(|one| {
             let connects = one.links.iter().any(|link| link.to == id && link.role != v::ALIAS);
-            connects && self.stands(one.id, scope)
+            let is_name = one.is_fact() && one.all(v::FIELD).all(|field| field == v::NAME);
+            // A name of no scope counts in every scope (R1064).
+            let is_everywhere = is_name && self.reader.scopes_of(one.id).unwrap().is_empty();
+            connects && self.stands(one.id, scope.filter(|_| !is_everywhere))
         }) || self
             .reasons
             .iter()
@@ -1350,6 +1353,220 @@ fn an_answer_that_a_search_judges_brings_nothing_into_the_view() {
         assert_eq!(found[0].found[0].fits[0].datum, answer);
         assert!(!is_shown(&reader), "R12");
     }
+}
+
+/// R1064: a name of no scope counts in every scope, so the text that has it is more than an alias in each story too.
+#[test]
+fn a_name_of_no_scope_makes_the_text_of_an_alias_a_thing_in_a_story() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        let world = new_world(store.as_mut());
+        let mut put = |datum: NewDatum| {
+            let capture = Capture {
+                datums: vec![datum],
+                by: Some(world.people[0].into()),
+                view: Some(world.view),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().ids()[0]
+        };
+        let (ada, zeta) = (world.things[0], put(NewDatum::saying("zeta")));
+        put(NewDatum::new().link(v::ALIAS, zeta).link(v::OF, ada));
+        put(NewDatum::fact(zeta, v::NAME).with("Zoe"));
+        for scope in [None, Some(world.stories[0])] {
+            for (words, given) in [("zeta", vec![zeta, ada]), ("zoe", vec![zeta])] {
+                let mut settings = Settings::of(world.view, NOW);
+                settings.scopes = vec![scope];
+                let asked = Asked {
+                    words: Some(words),
+                    ..Default::default()
+                };
+                let (found, ..) = searched(store.as_ref(), &settings, &asked, Limits::default());
+                let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+                assert_eq!(things, given, "R1064: {words} {scope:?}");
+            }
+        }
+    }
+}
+
+/// A world in each kind of store, a second view beside its own, and what puts a datum into one of them.
+fn in_two_views(check: impl Fn(&World, Id, &mut dyn Store, &dyn Fn(&mut dyn Store, Id, NewDatum) -> Id)) {
+    let folder = tempfile::tempdir().unwrap();
+    let mut stores: [Box<dyn Store>; 2] = [
+        Box::new(Memory::default()),
+        Box::new(Sqlite::open(&folder.path().join("a.dna")).unwrap()),
+    ];
+    for store in &mut stores {
+        let world = new_world(store.as_mut());
+        let me = world.people[0];
+        let other = NewView {
+            name: "other".into(),
+            by: Some(Who::Held(me)),
+            ..Default::default()
+        };
+        let other = store.capture(&other.capture(&**store).unwrap(), NOW).unwrap().ids()[0];
+        let put = |store: &mut dyn Store, view: Id, datum: NewDatum| {
+            let capture = Capture {
+                datums: vec![datum],
+                by: Some(me.into()),
+                view: Some(view),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap().ids()[0]
+        };
+        check(&world, other, store.as_mut(), &put);
+    }
+}
+
+/// R1064: a search gives the one of the merged that the newest things have, also in a story that was removed (R1142).
+#[test]
+fn a_search_in_a_removed_story_gives_what_the_newest_things_have() {
+    in_two_views(|world, other, store, put| {
+        let story = put(store, other, NewDatum::saying("story"));
+        let gone = put(
+            store,
+            world.view,
+            NewDatum::fact(world.things[1], world.fields[0]).with("cook"),
+        );
+        // Only a question for history has this one in the view, since it is of what was removed there.
+        let theirs = put(store, other, NewDatum::saying("zeta").link(v::MEMBER, world.things[1]));
+        let ours = put(store, world.view, NewDatum::saying("zeta"));
+        put(store, world.view, NewDatum::new().link(v::REMOVES, gone));
+        put(
+            store,
+            other,
+            NewDatum::new().link(v::DUPLICATE, ours).link(v::OF, theirs),
+        );
+        put(store, other, NewDatum::new().link(v::REMOVES, story));
+        let mut settings = Settings::of(world.view, NOW);
+        settings.scopes = vec![Some(story)];
+        let newest = Reader::new(store, &settings).unwrap().newest(None, 99).unwrap();
+        let newest: Vec<Id> = newest.into_iter().filter(|id| [ours, theirs].contains(id)).collect();
+        let asked = Asked {
+            words: Some("zeta"),
+            ..Default::default()
+        };
+        let (found, ..) = searched(store, &settings, &asked, Limits::default());
+        let found: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+        assert_eq!((newest.len(), found), (1, newest.clone()), "R1064");
+    });
+}
+
+/// R1069: a story is named also when more than a thousand datums of other stories were recorded after its own.
+#[test]
+fn a_story_is_named_whose_datum_is_older_than_very_many_of_others() {
+    in_two_views(|world, _, store, _| {
+        let mut say = |story: Id, thing: Id, many: usize| {
+            let fact = NewDatum::fact(thing, world.fields[0]).with("zebra");
+            let capture = Capture {
+                datums: vec![fact.link(v::CLAIMED_IN, story); many],
+                by: Some(world.people[0].into()),
+                view: Some(world.view),
+                ..Default::default()
+            };
+            store.capture(&capture, NOW).unwrap();
+        };
+        say(world.stories[0], world.things[0], 1);
+        say(world.stories[1], world.things[1], 1_100);
+        let asked = Asked {
+            words: Some("zebra"),
+            ..Default::default()
+        };
+        let (found, ..) = searched(store, &Settings::of(world.view, NOW), &asked, Limits::default());
+        assert_eq!(
+            (found[0].count, &found[0].also_in),
+            (0, &world.stories[..2].to_vec()),
+            "R1069"
+        );
+    });
+}
+
+/// R1069, R1330: who recorded a thing says so in every scope, so a story is named in which the other parts fit. Whoever
+/// recorded only the fact there did not record the thing.
+#[test]
+fn a_story_is_named_in_a_search_for_what_somebody_recorded() {
+    in_two_views(|world, _, store, _| {
+        let [me, them] = [world.people[0], world.people[1]];
+        let zeta = NewDatum::fact(world.things[0], world.fields[0]).with("zeta");
+        let capture = Capture {
+            datums: vec![zeta.link(v::CLAIMED_IN, world.stories[0])],
+            by: Some(them.into()),
+            view: Some(world.view),
+            ..Default::default()
+        };
+        store.capture(&capture, NOW).unwrap();
+        for (by, also_in) in [(me, vec![world.stories[0]]), (them, vec![])] {
+            let asked = Asked {
+                words: Some("zeta"),
+                facts: vec![(v::BY, Is::Datum(by))],
+                ..Default::default()
+            };
+            let (found, ..) = searched(store, &Settings::of(world.view, NOW), &asked, Limits::default());
+            assert_eq!((found[0].count, &found[0].also_in), (0, &also_in), "{by:?}");
+        }
+    });
+}
+
+/// R1344: a search passes over what was taken back, also where it asks whether a story has more, and whether a text is
+/// more than an alias. What it had ended holds again.
+#[test]
+fn a_search_passes_over_what_was_taken_back() {
+    in_two_views(|world, _, store, put| {
+        let (view, story, field) = (world.view, world.stories[0], world.fields[0]);
+        let me = world.people[0];
+        let take_back = |store: &mut dyn Store, what: Id| {
+            put(
+                store,
+                view,
+                NewDatum::new().link(v::WITHDRAWS, what).link(v::REMOVES, what),
+            );
+        };
+        let found = |store: &dyn Store, words: &'static str, facts: &[(Id, Is)]| {
+            let asked = Asked {
+                words: Some(words),
+                facts: facts.to_vec(),
+                ..Default::default()
+            };
+            let (found, ..) = searched(store, &Settings::of(view, NOW), &asked, Limits::default());
+            let things: Vec<Id> = found[0].found.iter().map(|one| one.datum).collect();
+            (things, found[0].also_in.clone())
+        };
+        let by_me = [(v::BY, Is::Datum(me))];
+        let of_story = |saying: &str| {
+            NewDatum::fact(world.things[0], field)
+                .with(saying)
+                .link(v::CLAIMED_IN, story)
+        };
+        let first = put(store, view, of_story("zebra"));
+        let next = put(store, view, of_story("lion").link(v::FOLLOWS, first));
+        for facts in [&[][..], &by_me] {
+            assert_eq!(found(store, "zebra", facts), (vec![], vec![]));
+            assert_eq!(found(store, "lion", facts), (vec![], vec![story]));
+        }
+        take_back(store, next);
+        for facts in [&[][..], &by_me] {
+            assert_eq!(found(store, "zebra", facts), (vec![], vec![story]), "R1069");
+            assert_eq!(found(store, "lion", facts), (vec![], vec![]), "R1069");
+        }
+
+        // The text of an alias is a thing while it has a name, and the name was taken back.
+        let kim = put(store, view, NewDatum::saying("Kim"));
+        let text = put(store, view, NewDatum::saying("omega"));
+        put(store, view, NewDatum::new().link(v::ALIAS, text).link(v::OF, kim));
+        assert_eq!(found(store, "omega", &by_me).0, [kim], "R1005");
+        let name = put(store, view, NewDatum::fact(text, v::NAME).with("Omega"));
+        assert_eq!(found(store, "omega", &by_me).0, [text, kim], "R1005");
+        take_back(store, name);
+        assert_eq!(found(store, "omega", &by_me).0, [kim], "R1005");
+
+        // A thing that was taken back is in no story.
+        take_back(store, world.things[0]);
+        assert_eq!(found(store, "zebra", &by_me), (vec![], vec![]));
+    });
 }
 
 /// Nothing in a search may need more room for each step of a chain, or a service would stop.

@@ -390,6 +390,8 @@ The judge on the mends of step 8, 2026-12-28 (decisions#D158), and the coordinat
 
 The judge on the mends of step 8, 2026-12-28 (decisions#D158), and the coordinating agent: changes that tried again while another program read could have broken the same question off each time (J289). Updated: text.
 
+The judge on the mends of step 8, 2026-12-28 (decisions#D158), and the coordinating agent: a later change was said to wait for questions with no limit (J290). The statement now says what the service does. Updated: text.
+
 ## R1117
 
 Independent review of dna#129, 2026-12-26 (decisions#D158). A whole copy was refused. Added.

@@ -1531,7 +1531,8 @@ What would change it: an offer that nobody can make so that it works.
 
 **D275. The fields of a view can be listed, and a field can be made before it is used.** The owner asked for it on 2026-12-27 ([dna#168](https://github.com/cyberuni/dna/issues/168)): "the user can ask within the view what kind of fields there are, and it should get the list of datums that are used as fields inside that view." To the group `dna field` with `list`, `show`, `add`, and `change` (Q129) the owner said "yes".
 The rest is the agent's, on 2026-12-28, assumed. A field is told by its alias or by its use, as before (store#K85), and has no type of its own. So one that nobody used yet is a field by its alias, and a store of 0.1.0 needs no change.
-The list is in the order of the names, because who looks for a field looks for a name, and because an order by use would count every field first. A count of a field stops at 1,000 facts, so a field of a million costs no more than one of a thousand.
+The list is in the order of the names, because who looks for a field looks for a name, and because an order by use would count every field first. A count stops once more than 100 facts of the field hold. It is there to choose a field by, and 100 or 1,000 makes no difference to that, while most of the time went into the counting.
+A field is listed by the name that a command finds, and not by one that is only shown. Whoever looked first and typed the name from the list made a second field otherwise.
 DNA's own fields are shown apart, and only those that are used there. Who asks which fields there are should learn that `dna:name` is there before making `title`. Between the others they would take places of the 30 that are shown, and all 58 words would hide the few that a person made.
 A field is found from every view, so the list says how many are not in this one.
 Room for the types of [dna#193](https://github.com/cyberuni/dna/issues/193) (D240): no option, column, or word called `type` or `value_type` is used here.
@@ -1555,7 +1556,7 @@ Alternative: to keep plain `by` from everybody, which would be the one exception
 What would change it: people who record `by=Ben` and then read it as DNA's.
 
 **D278. A field that gets a new name is still found by the older one, and a second of one name is made only on purpose.** Agent, on 2026-12-28, assumed, but for the last part. To a field that normally exists once in the whole store, with a way to keep two apart on purpose (Q114 of dna#161), the owner said "yes".
-A program or an agent that knows the older name goes on typing it. If it led nowhere, the next `fact add` would make a second field, without a word, and part the facts. So it stays an alias, and `alias remove` frees it. The name that is shown is a fact in `dna:name`, as for every thing, so it has a history and is undone as any change.
+A program or an agent that knows the older name goes on typing it. If it led nowhere, the next `fact add` would make a second field, without a word, and part the facts. So it stays an alias, and `alias remove` frees it. What answers call it is a fact in `dna:name`, as for every thing, so it has a history and is undone as any change.
 `--another` says that a second one is meant. It is refused where the first is in the view, because the text would then lead to several in that view, and no command could use it.
 Alternatives: the older name goes, as `alias change` does it, which is right for the alias of a thing, because a command that names it makes nothing; no `--another`, so that who wants two needs a raw capture.
 What would change it: many people who free the older name each time.

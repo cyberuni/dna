@@ -248,6 +248,8 @@ decisions#D86 Updated through the command: text.
 
 The owner approved `alias` for the connection and what a person types, in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
+The review of step 8, 2026-12-28 (decisions#D278): an edit takes such questions now (F89). Updated: text.
+
 ## R132
 
 decisions#D86
@@ -357,6 +359,8 @@ The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in p
 ## R1022
 
 The owner approved that several changes are done all or none, 2026-12-25 (decisions#D147). The request is the agent's choice. Added.
+
+The review of step 8, 2026-12-28 (decisions#D278): `field change` gives a field an alias, a name, and a description, or none of them, so an edit takes what is captured with it (F89). Updated: text.
 
 ## R1034
 

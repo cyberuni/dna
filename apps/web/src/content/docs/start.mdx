@@ -138,16 +138,16 @@ help[1]:
 Put something on the list, and read it:
 
 ```sh
-dna set add Plans --name "Book the train"
-dna set show Plans
+dna list change Plans --add "Book the train"
+dna list show Plans
 ```
 
 ```text
-members[1]{id,by,"dna:name"}:
-  y70zv1f2/26,Ada (y70zv1f2/3),Book the train
+items[1]{item,name,by}:
+  y70zv1f2/26,Book the train,Ada (y70zv1f2/3)
 help[2]:
   dna datum show y70zv1f2/26 --view general
-  dna set add Plans --name <name> --by <your-identity> --view general
+  dna list change Plans --add <item> --by <your-identity> --view general
 ```
 
 Each thing on it comes with its identity, who put it there, and its name.

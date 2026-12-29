@@ -27,21 +27,21 @@ dna datum add helper
 Make the list, with an alias to name it by. Then put each decision on it, and say what was decided, with its reason. The reason is what lets someone judge later whether it still applies.
 
 ```sh
-dna datum add Decisions --alias decisions
-dna set add decisions --name Formatting --alias formatting
-dna fact add formatting dna:text="Format code with Prettier, because every editor supports it."
-dna set add decisions --name Systems --alias systems
-dna fact add systems dna:text="Support Linux only, because nobody has asked for macOS."
-dna set add decisions --name Releases --alias releases
-dna fact add releases dna:text="Release by hand on Fridays, so that a person looks at each one."
-dna set show decisions
+dna list add Decisions --alias decisions
+dna list change decisions --add Formatting
+dna fact add Formatting dna:text="Format code with Prettier, because every editor supports it."
+dna list change decisions --add Systems
+dna fact add Systems dna:text="Support Linux only, because nobody has asked for macOS."
+dna list change decisions --add Releases
+dna fact add Releases dna:text="Release by hand on Fridays, so that a person looks at each one."
+dna list show decisions
 ```
 
 ```text
-members[3]{id,by,"dna:name","dna:text"}:
-  te0e2csf/16,Ada (te0e2csf/3),Formatting,"Format code with Prettier, because every editor supports it."
-  te0e2csf/24,Ada (te0e2csf/3),Systems,"Support Linux only, because nobody has asked for macOS."
-  te0e2csf/32,Ada (te0e2csf/3),Releases,"Release by hand on Fridays, so that a person looks at each one."
+items[3]{item,name,text,by}:
+  te0e2csf/16,Formatting,"Format code with Prettier, because every editor supports it.",Ada (te0e2csf/3)
+  te0e2csf/24,Systems,"Support Linux only, because nobody has asked for macOS.",Ada (te0e2csf/3)
+  te0e2csf/32,Releases,"Release by hand on Fridays, so that a person looks at each one.",Ada (te0e2csf/3)
 ```
 
 Your identities will differ.
@@ -51,15 +51,15 @@ Your identities will differ.
 Half of the team moved to Macs. Do not record a second decision about it. Change the text of the one you have, and say that something happened:
 
 ```sh
-dna fact change systems dna:text="Support Linux and macOS, because half of the team moved to Macs."
-dna set show decisions
+dna fact change Systems dna:text="Support Linux and macOS, because half of the team moved to Macs."
+dna list show decisions
 ```
 
 ```text
-members[3]{id,by,"dna:name","dna:text"}:
-  te0e2csf/16,Ada (te0e2csf/3),Formatting,"Format code with Prettier, because every editor supports it."
-  te0e2csf/24,Ada (te0e2csf/3),Systems,"Support Linux and macOS, because half of the team moved to Macs."
-  te0e2csf/32,Ada (te0e2csf/3),Releases,"Release by hand on Fridays, so that a person looks at each one."
+items[3]{item,name,text,by}:
+  te0e2csf/16,Formatting,"Format code with Prettier, because every editor supports it.",Ada (te0e2csf/3)
+  te0e2csf/24,Systems,"Support Linux and macOS, because half of the team moved to Macs.",Ada (te0e2csf/3)
+  te0e2csf/32,Releases,"Release by hand on Fridays, so that a person looks at each one.",Ada (te0e2csf/3)
 ```
 
 If you only wrote it down wrongly, use `fact correct`. Then DNA knows that the old words were never the decision.
@@ -67,7 +67,7 @@ If you only wrote it down wrongly, use `fact correct`. Then DNA knows that the o
 ## 4. Ask what you had decided before
 
 ```sh
-dna fact show systems dna:text --history
+dna fact show Systems dna:text --history
 ```
 
 ```text

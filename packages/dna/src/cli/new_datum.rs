@@ -1,4 +1,4 @@
-//! A new datum, with its name and the aliases that find it again. `datum add` and `set add` make one.
+//! A new datum, with its name and the aliases that find it again. `datum add` and `list add` make one.
 
 use super::{
     alias::tell_also_name_of,

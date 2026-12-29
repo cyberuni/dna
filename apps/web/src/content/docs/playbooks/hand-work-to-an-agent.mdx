@@ -21,9 +21,9 @@ dna datum add builder
 ## 2. Give the task
 
 ```sh
-dna datum add "Release 2.0" --alias release-2
+dna list add "Release 2.0" --alias release-2
 dna datum add Changelog dna:text="Write the changelog for 2.0." dna:awaits=@builder --alias changelog
-dna set add release-2 changelog
+dna list change release-2 --add changelog
 ```
 
 `dna:text` is what the message says, and `dna:awaits` links to the one who is to answer.
@@ -35,7 +35,7 @@ The agent looks at what waits for it, starts, and gets stuck. Here you type its 
 ```sh
 dna datum search dna:awaits=@builder
 dna datum add "Last version" dna:text="Which version did people install last?" dna:awaits=@Ada --alias last-version --by builder
-dna set add release-2 last-version --by builder
+dna list change release-2 --add last-version --by builder
 ```
 
 ## 4. Answer from your inbox

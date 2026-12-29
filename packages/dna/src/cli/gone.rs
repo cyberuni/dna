@@ -34,7 +34,7 @@ fn shown_as_removed(value: &Value, found: &mut Vec<String>) {
             let is_removed = |value: &Value| value.as_str().is_some_and(|text| text.ends_with(REMOVED));
             // The name and the identity stand apart in some rows, and what an answer is about says what became of it.
             if all.get("became").is_some_and(|became| became == "removed") || all.values().any(is_removed) {
-                let of = ["datum", "view", "set"]
+                let of = ["datum", "view", "item", "list"]
                     .iter()
                     .find_map(|part| all.get(*part)?.as_str());
                 let id = of.and_then(|of| match of.rsplit_once(" (") {
@@ -108,7 +108,7 @@ fn offer_one(names: &Names<'_>, id: &str, view: Option<&str>, (steps, and_shows)
         view,
     );
     if and_shows {
-        steps.offer(&["set", "show", id], view);
+        steps.offer(&["list", "show", id], view);
     }
     true
 }

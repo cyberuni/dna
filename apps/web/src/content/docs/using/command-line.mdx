@@ -14,7 +14,7 @@ Most commands are a group and then what to do, such as `dna datum add`. Find you
 | [`dna field`](/dna/commands/field/) | Which kinds of facts there are, and what each is for | `list`, `show`, `add`, `change` |
 | [`dna alias`](/dna/commands/alias/) | Short texts that find a thing again | `add`, `change`, `remove`, `show`, `list` |
 | [`dna view`](/dna/commands/view/) | What you see, and where you record | `add`, `change`, `remove`, `show`, `list` |
-| [`dna set`](/dna/commands/others/#lists) | Lists and outlines | `show`, `add`, `move` |
+| [`dna list`](/dna/commands/others/#lists) | Lists and outlines | `add`, `change`, `move`, `remove`, `show` |
 | [`dna change`](/dna/commands/others/#what-changed) | What was recorded, and when | `recent`, `list` |
 | [`dna store`](/dna/commands/others/#check-a-store) | The file with your datums | `show`, `check`, `copy` |
 | [`dna service`](/dna/commands/others/#the-service) | The program that has the store open | alone its state, `start`, `stop` |
@@ -185,11 +185,11 @@ In TOON and text:
 
 ### The pages of a list
 
-`dna set show`, `dna alias list` and `dna datum` alone each answer with one list, which you can read page by page. The `help` line of a page that is cut gives the command for the next one, with a `--cursor`. In JSON the cursor is in `next`.
+`dna list`, `dna list show`, `dna alias list` and `dna datum` alone each answer with one list, which you can read page by page. The `help` line of a page that is cut gives the command for the next one, with a `--cursor`. In JSON the cursor is in `next`.
 
 ```sh
-dna set show list:plans --limit 20
-dna set show list:plans --limit 20 --cursor <next>
+dna list show list:plans --limit 20
+dna list show list:plans --limit 20 --cursor <next>
 ```
 
 All pages show the list as it was when you read the first. So none leaves an item out or shows one twice, also when somebody adds, moves or removes items between two pages. Ask without `--cursor` to see what is new.

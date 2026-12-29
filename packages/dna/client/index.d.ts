@@ -209,6 +209,29 @@ export interface Requests {
 		asked?: Asked
 	}
 	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; asked?: Asked }
+	/** The lists, the one recorded last first, 100 at a time without `part`. */
+	lists: { part?: Part; asked?: Asked }
+	/**
+	 * Makes a list with `name`, or changes the one in `list`, all or nothing. `add` puts items on it, `remove` takes them
+	 * off, `move` gives them another `place`, and `from` with `add` brings them from another list.
+	 */
+	'change-list': {
+		list?: Id
+		/** What a new list is called. */
+		name?: string
+		aliases?: string[]
+		/** Identities, or the names of new things. */
+		add?: (Id | { new: string })[]
+		remove?: Id[]
+		move?: Id[]
+		from?: Id
+		/** Without it, `add` puts them at the end. */
+		place?: 'first' | 'last' | { before: Id } | { after: Id }
+		by: Id
+		view: string
+		/** Record nothing. It is refused where the same request without it would be. */
+		only_tell?: boolean
+	}
 	timeline: { scope: Id; asked?: Asked }
 	threads: { most?: number; asked?: Asked }
 	/** With `any_case`, letter case is not regarded. */
@@ -689,7 +712,31 @@ export interface Answers {
 		history_dropped?: boolean
 	} & Named
 	/** `members_outside` says that the set has members that the view does not have, which are left out. */
-	members: { sets: ({ scope: Id | null; members: Member[]; members_outside: boolean } & Further)[] } & Named
+	members: {
+		sets: ({ scope: Id | null; members: Member[]; members_outside: boolean } & Further)[]
+		is_list: boolean
+	} & Named
+	/** `items` counts up to 1000, and `counted_all` says whether there are no more. */
+	lists: {
+		lists: { id: Id; items: number; counted_all: boolean; recording: Recording | null }[]
+		more: boolean
+		next: string | null
+	} & Named
+	/** What was done. With `only_tell`, what would be, and only `only_told`, `list`, `name`, and the items. */
+	'change-list': {
+		list?: Id
+		name?: string
+		from?: Id
+		added?: { item: Id; new: boolean; membership: Id }[]
+		moved?: { item: Id; membership: Id }[]
+		removed?: { item: Id }[]
+		/** Given when everything that was taken off was removed. Remove it to put it back. */
+		removal?: Id
+		ids: Id[]
+		point: Id
+		at: string
+		only_told?: boolean
+	} & Named
 	/** `null` when the scope uses ordinary dates. */
 	timeline: { points: Id[] | null } & Named
 	threads: {
@@ -899,6 +946,7 @@ export type Cause =
 	| 'nothing-to-remove'
 	| 'no-world-time'
 	| 'not-a-fact'
+	| 'not-a-list'
 	| 'not-a-store'
 	| 'not-allowed'
 	| 'not-an-identity'
@@ -934,6 +982,7 @@ export type Cause =
 	| 'store-gone'
 	| 'store-moved'
 	| 'too-large'
+	| 'too-many-to-number'
 	| 'too-early-store'
 	| 'trouble'
 	| 'view-in-use'

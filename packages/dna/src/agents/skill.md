@@ -85,10 +85,10 @@ dna datum show server:web --recorded-by <point>
 ### Keep a list
 
 ```sh
-dna datum add Groceries --alias list:groceries
-dna set add list:groceries --name Milk --alias item:milk
-dna fact add item:milk done=true
-dna set show list:groceries --without done=true
+dna list add groceries --alias list:groceries
+dna list change list:groceries --add Milk
+dna fact add Milk done=true
+dna list show list:groceries --without done=true
 ```
 
 `--without done` leaves out any value. `--history` adds what was on the list before.
@@ -98,10 +98,10 @@ dna set show list:groceries --without done=true
 A thread is a list of messages.
 
 ```sh
-dna datum add Plans --alias list:plans
+dna list add plans --alias list:plans
 dna datum add 'Ship it?' dna:text='Shall we ship?' dna:awaits=@<person> --alias ask:ship
-dna set add list:plans ask:ship
-dna set show list:plans --reverse --limit 20
+dna list change list:plans --add ask:ship
+dna list show list:plans --reverse --limit 20
 dna datum search dna:awaits=@<you>
 ```
 

@@ -9,9 +9,9 @@ const INSTALL = 'curl -fsSL https://cyberuni.github.io/dna/install.sh | sh'
 const PATIENCE = 15_000
 
 /** What this client and a service say to each other. It rises only when that changes, and not with the version. */
-const SPEAKS = 14
+const SPEAKS = 15
 /** The lowest number of a service that this client can work with. One that tells no number is too old. */
-const OLDEST_SERVICE = 14
+const OLDEST_SERVICE = 15
 
 export class DnaError extends Error {
 	constructor(cause, message, found, missing) {

@@ -517,13 +517,14 @@ impl Show {
         }
         let others: Vec<&str> = connected_as.to_vec();
         tables.push(connected_by(&reading, reading.all(&others, most)?));
-        let members = match connected_as.contains(&"set") {
-            true => Some(reading.linking("set", Some(("kind", "membership")), 1)?)
-                .filter(|members| members.count > 0 || !members.counted_all),
+        let of_it = json!({ "do": "members", "set": id, "part": { "most": 1 }, "asked": reading.asked });
+        let of_it = names.ask(&of_it)?;
+        let hides_members = hides_members(&of_it);
+        // A list tells how many are on it, also when that is none (datums#R1046).
+        let members = match of_it["is_list"] == true {
+            true => Some(reading.linking("set", Some(("kind", "membership")), 1)?),
             false => None,
         };
-        let of_it = json!({ "do": "members", "set": id, "part": { "most": 1 }, "asked": reading.asked });
-        let hides_members = hides_members(&names.ask(&of_it)?);
         let derived = match reading.asked["at"].is_null() {
             true => {
                 let all = reading.derived(false)?;
@@ -836,7 +837,7 @@ impl Show {
             next.push(self.asked_alike(words));
         }
         if all.members.is_some() {
-            next.push(self.asked_alike([command(&["set", "show"]), written(&[&typed])].concat()));
+            next.push(self.asked_alike([command(&["list", "show"]), written(&[&typed])].concat()));
         }
         next.append(&mut searches);
         if all.head.contains_key("aliases") {

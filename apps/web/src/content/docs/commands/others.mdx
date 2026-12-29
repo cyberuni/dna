@@ -3,12 +3,12 @@ title: The other commands
 description: Beginning a store, lists, messages, changes, the store and its service, requests as JSON, and updates.
 ---
 
-These groups have no page of their own yet. For every option of a command, run it with `--help`, such as `dna set show --help`.
+These groups have no page of their own yet. For every option of a command, run it with `--help`, such as `dna list show --help`.
 
 | You want to | Command |
 | --- | --- |
 | Begin a new store | [`dna init`](#begin) |
-| Keep a list or an outline | [`dna set`](#lists) |
+| Keep a list or an outline | [`dna list`](#lists) |
 | Write to somebody, and see what waits for you | [`dna datum search`](#ask-somebody) |
 | See what was recorded last | [`dna change`](#what-changed) |
 | Check or copy the store | [`dna store`](#check-a-store) |
@@ -33,42 +33,43 @@ This makes you and the first view, which is called `general`. In a store that ha
 
 ## Lists
 
-`dna set` keeps things in an order. A list is itself a thing, so make it first:
+`dna list` keeps things in an order. A list is itself a thing. Make one, put items on it, and read it:
 
 ```sh
-dna datum add Groceries --alias groceries
-dna set add groceries --name Milk
-dna set add groceries --name Bread
-dna set show groceries --field dna:name
+dna list add groceries
+dna list change groceries --add Milk --add Bread
+dna list show groceries
 ```
 
 ```text
-members[2]{id,by,"dna:name"}:
-  qrke3mjn/15,Ada (qrke3mjn/3),Milk
-  qrke3mjn/19,Ada (qrke3mjn/3),Bread
+items[2]{item,name,by}:
+  qrke3mjn/15,Milk,Ada (qrke3mjn/3)
+  qrke3mjn/19,Bread,Ada (qrke3mjn/3)
 help[2]:
   dna datum show qrke3mjn/15 --view notebook
-  dna set add groceries --name <name> --by <your-identity> --view notebook
+  dna list change groceries --add <item> --by <your-identity> --view notebook
 ```
+
+A name that leads to nothing makes a thing of that name, and `--remove` takes an item off again. The item stays. `--first`, `--last`, `--before`, and `--after` say where an item goes. `dna list` alone shows the lists there are, and `dna list remove` removes one.
 
 `--without done` leaves out each thing that has a fact `done`, whatever its value, and `--without done=true` only those that have this value. Give it again for another field.
 
-`dna set move` takes a thing from one list to another. With `--history`, `dna set show` tells what was on a list before:
+`dna list move` takes a thing from one list to another. With `--history`, `dna list show` tells what was on a list before:
 
 ```sh
-dna datum add Later --alias later
-dna set move Bread --from groceries --to later
-dna set show groceries --history
+dna list add later
+dna list move Bread --from groceries --to later
+dna list show groceries --history
 ```
 
 ```text
-members[1]{id,by,"dna:name"}:
-  qrke3mjn/15,Ada (qrke3mjn/3),Milk
+items[1]{item,name,by}:
+  qrke3mjn/15,Milk,Ada (qrke3mjn/3)
 before[1]{datum,since,by,until,ended_by}:
   Bread (qrke3mjn/19),"2026-12-28T21:16:27.381014Z",Ada (qrke3mjn/3),"2026-12-28T21:16:27.474077Z",Ada (qrke3mjn/3)
 help[2]:
   dna datum show qrke3mjn/15 --view notebook
-  dna set add groceries --name <name> --by <your-identity> --view notebook
+  dna list change groceries --add <item> --by <your-identity> --view notebook
 ```
 
  [Keep a todo list](/dna/playbooks/todo-list/) has a longer example.
@@ -79,9 +80,9 @@ A message is a datum with a text. It can wait for one or more people or agents, 
 
 ```sh
 dna datum add Ben
-dna datum add Builds
+dna list add Builds
 dna datum add 'Old build' dna:text='May I delete the old build?' dna:awaits=@Ben
-dna set add Builds 'Old build'
+dna list change Builds --add 'Old build'
 dna datum search dna:awaits=@Ben
 ```
 

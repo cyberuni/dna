@@ -644,6 +644,10 @@ Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): J18: Such a que
 
 The commands on views, 2026-12-28 (decisions#D261): Which views include a thing is told also when they are not seen. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: it did not say that an alias is told with a text that is not seen. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): ask#R1390 has the rule, and this links to it. Updated: text.
+
 ## R13
 
 The specification, "Instances", and D23.
@@ -1160,6 +1164,10 @@ The switch, 2026-12-27 (decisions#D226): A name was looked for among those whom 
 
 Review of the switch, 2026-12-27: F7: a program that included `crew` made a new person of that name. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T5: a reason was taken as the name of a person. A field that has no name is found by its text, as before. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): U4: the text of an alias can be a thing of its own. Updated: text.
+
 ## R32
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -1352,6 +1360,10 @@ The judge after R1212, 2026-12-27, (J1): a removed person of whom something was 
 
 Round 1 of the judge on the switch, 2026-12-28: J9: the exception is named. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: it did not say that an alias is told with a text that is not seen. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): ask#R1390 has the rule, and this links to it. Updated: text.
+
 ## K67
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
@@ -1419,6 +1431,10 @@ The review of the laws of the views, 2026-12-27 (F345, decisions#D168): a view t
 The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): a view has that itself now. Updated through the command: text.
 
 A new judge, 2026-12-27, round 3 of 6 (Q180) (J4). Updated through the command: text.
+
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: it did not say that an alias is told with a text that is not seen. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): ask#R1390 has the rule, and this links to it. Updated: text.
 
 ## K71
 
@@ -1565,6 +1581,10 @@ The review of the laws of the views, 2026-12-27 (F330, F333, decisions#D168): wh
 The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how they work together is said once, in K24, for every datum and as it is today. The statements on views lean on it. Updated through the command: text.
 
 The switch, 2026-12-27 (decisions#D221): The definition is in force, so the words `In the new views` go. Updated: text.
+
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: it did not say that an alias is told with a text that is not seen. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): ask#R1390 has the rule, and this links to it. Updated: text.
 
 ## R1199
 

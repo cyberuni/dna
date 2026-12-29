@@ -455,7 +455,7 @@ pub fn all() -> Vec<Value> {
         tool(
             "dna_words",
             "Find by words",
-            "Find each datum whose own text holds every one of these words, the one recorded last first. To find things and notes, use dna_search. A word also finds longer words that begin with it.",
+            "Find each datum whose own text holds every one of these words, the one recorded last first. To find things and notes, use dna_search. A word also finds longer words that begin with it. A match with `only_as_alias` does not stand as itself here, and only the alias is told: `connections` has what connects it, and nothing else of it is told.",
             &["words"],
             json!({
                 "words": text("The words, such as: sourdough starter"),

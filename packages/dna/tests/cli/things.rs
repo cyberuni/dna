@@ -1135,7 +1135,8 @@ fn a_thing_that_very_many_were_merged_into_names_the_first_of_them() {
     );
 }
 
-/// ask#R1064: a name is no alias, also when a program connects the fact that gives it in the role `alias`.
+/// ask#R1064: a name is no alias, also when a program connects the fact that gives it in the role `alias`. The value of a fact
+/// is one, as the list of aliases has it, once it is connected as an alias of something.
 #[test]
 fn a_search_by_alias_finds_no_thing_by_its_name() {
     let ada = Ada::new();
@@ -1154,7 +1155,9 @@ fn a_search_by_alias_finds_no_thing_by_its_name() {
         let asked = serde_json::json!({ "do": "search", "facts": facts, "asked": { "view": "chat" } });
         ada.json(&["do", &asked.to_string()])["answers"][0].clone()
     };
-    for text in ["Bert", "Carl"] {
-        assert_eq!(search(text)["count"], 0, "R1064: {text}");
+    let listed = ada.done(&["alias", "list"]);
+    for (text, count) in [("Bert", 0), ("Carl", 1)] {
+        assert_eq!(search(text)["count"], count, "R1064: {text}");
+        assert_eq!(listed.contains(&format!("\n  {text},")), count == 1, "R1001: {listed}");
     }
 }

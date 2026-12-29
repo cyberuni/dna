@@ -474,8 +474,10 @@ impl Search {
                         row.insert("scope".into(), shown::who(&found.answer, &scope["scope"]));
                     }
                     if cli.out.full {
-                        row.insert("by".into(), shown::who(&found.answer, &fit["recording"]["by"]));
-                        row.insert("recorded_at".into(), fit["recording"]["at"].clone());
+                        // Who connected an alias said it.
+                        let said = fit.get("alias_recording").unwrap_or(&fit["recording"]);
+                        row.insert("by".into(), shown::who(&found.answer, &said["by"]));
+                        row.insert("recorded_at".into(), said["at"].clone());
                         row.insert("fact".into(), fit["id"].clone());
                     }
                     if at == 0 {

@@ -103,12 +103,34 @@ pub fn can_list_apart(links: &[Link]) -> bool {
 /// Whether a datum was recorded only as a part of what was recorded together with it. What others say of it later changes
 /// nothing, so a thing stays a thing.
 pub(crate) fn is_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
+    Ok(made_for(network, id)?.is_some())
+}
+
+/// Whether a text is only an alias (R1005): it was recorded for the alias that connects it. It stays that when the alias is
+/// gone, and a text that somebody recorded as something of its own never becomes that.
+pub(crate) fn is_only_an_alias<N: Network + ?Sized>(network: &N, datum: &Datum) -> Result<bool, Refusal> {
+    Ok(is_for_itself(datum) && made_for(network, datum.id)? == Some(v::ALIAS))
+}
+
+/// Whether a datum was recorded as a part in one of these roles. A reason is not, also when it is the text of an alias too.
+pub(crate) fn is_a_part_as<N: Network + ?Sized>(network: &N, id: Id, roles: &[Id]) -> Result<bool, Refusal> {
+    Ok(made_for(network, id)?.is_some_and(|role| roles.contains(&role)))
+}
+
+/// Whether a thing can be named by its own text (store#R31): it is no part, or it is a field.
+pub(crate) fn is_named_by_its_text<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
+    Ok(made_for(network, id)?.is_none_or(|role| [v::FIELD, v::OF].contains(&role)))
+}
+
+/// The role in which a datum was recorded as a part of what was recorded together with it. A field that only an alias names
+/// has the role `of`. `None` when it is no part.
+fn made_for<N: Network + ?Sized>(network: &N, id: Id) -> Result<Option<Id>, Refusal> {
     let Some(recording) = network.recording(id)? else {
-        return Ok(false);
+        return Ok(None);
     };
     // An older datum that a later recording names as its reason is still what it was.
     if recording.why == Some(id) {
-        return Ok(true);
+        return Ok(Some(v::WHY));
     }
     let roles = network.roles(id)?;
     let beside = |role: Id| -> Result<bool, Refusal> {
@@ -141,10 +163,11 @@ pub(crate) fn is_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool
         if is_made_for_others {
             // A chapter that has a name or a place in a list is a thing, also when a fact beside it starts there.
             let names = network.together(&[(Some(v::SUBJECT), id), (Some(v::FIELD), v::NAME)])?;
-            return Ok(!names.iter().any(|name| *name <= recording.id) && !beside(v::MEMBER)?);
+            let is_kept = names.iter().any(|name| *name <= recording.id) || beside(v::MEMBER)?;
+            return Ok((!is_kept).then_some(role.unwrap_or(v::OF)));
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
 /// The things and notes that a store holds, the newest first, whether or not they count or hold.

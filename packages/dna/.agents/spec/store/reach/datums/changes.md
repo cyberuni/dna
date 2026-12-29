@@ -284,6 +284,8 @@ The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/
 
 The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T2: `by` named who recorded the text. Updated: text.
+
 ## R1077
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.

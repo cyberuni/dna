@@ -2,10 +2,11 @@
 
 use super::{number, packed, stored::stored, Sqlite, TEXT};
 use crate::{
-    ask::{words::caseless, Refusal},
+    ask::{words::caseless, Proposed, Refusal},
     datum::{vocabulary as v, Id, Link},
 };
-use rusqlite::Params;
+use rusqlite::{types::Value, Params};
+use std::{collections::HashSet, rc::Rc};
 
 /// `named` holds the texts of the facts of the field `name`, with small ASCII letters. SQLite knows no other letters, so
 /// the texts with others are in `named_beyond` too, and are compared one by one. The same for the aliases. Like
@@ -74,6 +75,18 @@ impl Sqlite {
         let beyond = format!("select datum, text from handle where {}", is_beyond("text"));
         self.like(&beyond, text, &mut found)?;
         Ok(found)
+    }
+
+    /// Those of these datums that are used as an alias.
+    pub(super) fn find_aliases_among(&self, datums: &[Proposed]) -> Result<HashSet<Id>, Refusal> {
+        let asked: Vec<Value> = datums.iter().map(|one| stored(one.datum).into()).collect();
+        let mut find = self.file.prepare_cached(&format!(
+            "select value from rarray(?) where exists (
+                 select 1 from attached where target = value and role = {})",
+            stored(v::ALIAS)
+        ))?;
+        let found = find.query_map([Rc::new(asked)], |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
     }
 
     fn ids(&self, sql: &str, asked: impl Params) -> Result<Vec<Id>, Refusal> {

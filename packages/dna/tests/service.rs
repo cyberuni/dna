@@ -1255,6 +1255,29 @@ fn a_service_outlives_the_command_that_started_it() {
     assert_eq!(place.door()["process"], started, "R502");
 }
 
+/// A script can have more open than the output of the command. On macOS, a program that starts two at once can give one of
+/// them the pipe of the other by mistake.
+#[cfg(unix)]
+#[test]
+fn nobody_who_reads_from_a_pipe_waits_for_the_service() {
+    let place = Place::new();
+    let script = r#"{ "$0" --store "$1" store show 3>&1 > /dev/null; } | cat"#;
+    let mut reads = Command::new("sh");
+    reads
+        .args(["-c", script, env!("CARGO_BIN_EXE_dna")])
+        .arg(place.store())
+        .env("HOME", concat!(env!("CARGO_TARGET_TMPDIR"), "/home"));
+    let (ended, told) = channel();
+    let script = thread::spawn(move || ended.send(reads.status().unwrap()).unwrap());
+    let told = told.recv_timeout(Duration::from_secs(30));
+    let is_running = place.door()["process"].is_u64();
+    // Also ends a script that waits.
+    place.kill();
+    script.join().unwrap();
+    assert!(told.is_ok_and(|status| status.success()), "R502");
+    assert!(is_running, "the service went on meanwhile");
+}
+
 /// Sends the head of a request, and gives the line once the service says that it takes it.
 fn held_request(door: &Value, body: &str) -> BufReader<TcpStream> {
     let port = u16::try_from(door["port"].as_u64().unwrap()).unwrap();
@@ -1273,6 +1296,56 @@ fn held_request(door: &Value, body: &str) -> BufReader<TcpStream> {
     assert!(taken.starts_with("HTTP/1.1 100"), "{taken}");
     back.read_line(&mut taken).unwrap();
     back
+}
+
+/// A program that was suspended in the middle of a request can stand still for as long as it runs.
+#[test]
+fn a_program_that_stands_still_keeps_no_service_from_ending() {
+    let place = Place::new();
+    let me = place.me();
+    let begins = |door: &Value| {
+        let port = u16::try_from(door["port"].as_u64().unwrap()).unwrap();
+        let mut line = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        write!(line, "POST /do HTTP/1.1\r\nHost: x\r\n").unwrap();
+        BufReader::new(line)
+    };
+    let capture = json!({ "do": "capture", "by": me, "view": "chat", "datums": [{ "content": "half" }] }).to_string();
+    let sends_no_body = |door: &Value| held_request(door, &capture);
+    for at in 0..2 {
+        place.dna(&["store", "show"]).unwrap();
+        let door = place.door();
+        let held = if at == 0 { begins(&door) } else { sends_no_body(&door) };
+        thread::sleep(Duration::from_millis(100));
+        let since = Instant::now();
+        assert_eq!(place.dna(&["service", "stop"]).unwrap()["stopped"], true, "R553: {at}");
+        place.note(&format!("note {at}"), &me).unwrap();
+        assert!(since.elapsed() < Duration::from_secs(12), "R553: {:?}", since.elapsed());
+        drop(held);
+    }
+    assert!(
+        !place.texts().contains(&"half".to_owned()),
+        "R553: nothing of it was done"
+    );
+}
+
+/// While another process has the store and answers nobody, the refusal names it.
+#[cfg(unix)]
+#[test]
+fn a_request_that_reaches_no_service_says_what_it_waited_for() {
+    let place = Place::new();
+    place.dna(&["store", "show"]).unwrap();
+    let service = place.door()["process"].to_string();
+    fs::remove_file(place.store().with_extension("dna.door")).unwrap();
+    let signal = |what: &str| assert!(Command::new("kill").args([what, &service]).status().unwrap().success());
+    signal("-STOP");
+    let refused = place.dna(&["store", "show"]).unwrap_err();
+    signal("-CONT");
+    assert_eq!(refused["cause"], "not-reached", "R549: {refused}");
+    let message = refused["message"].as_str().unwrap();
+    assert!(
+        message.contains(&format!("process {service} has the store")),
+        "R549: {message}"
+    );
 }
 
 #[test]

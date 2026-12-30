@@ -124,6 +124,8 @@ R2 of the parent asks that they share one store. This one asks that none fails o
 
 Otherwise closing a terminal would cut off every agent.
 
+A script that reads from a pipe waited until the service ended, 2026-12-29 ([dna#254](https://github.com/cyberuni/dna/pull/254), decisions#D312). Found while a hang of the tests on macOS was looked into. Updated: text.
+
 ## R503
 
 The person has nothing to look after, so nothing may stay behind for good. 60 minutes is an agent choice. Asked in the parent, Q27.
@@ -459,6 +461,10 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
+
+One program that stood still in the middle of a request kept a service from ending, and every other request to the store was refused meanwhile, 2026-12-29 ([dna#254](https://github.com/cyberuni/dna/pull/254), decisions#D313). Updated: text.
+
+The judge, 2026-12-30: the next service can do a request that the ending one did not get whole. Updated: text.
 
 ## R554
 

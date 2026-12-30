@@ -253,15 +253,21 @@ impl Client {
 
     /// The door of a service that answers, started now if there was none. `left` leads to one that is gone.
     pub(super) fn connect(&self, left: Option<&Door>, until: Instant) -> Result<(Door, TcpStream), Refused> {
-        let reach = || {
+        let mut seen = Seen::default();
+        let reach = |seen: &mut Seen| {
             let door = Door::here(&self.store).filter(|door| Some(door) != left)?;
-            let line = door.line(until).ok()?;
-            Some((door, line))
+            match door.line(until) {
+                Ok(line) => Some((door, line)),
+                Err(error) => {
+                    seen.silent = Some((door.process, error.to_string()));
+                    None
+                }
+            }
         };
         let mut service: Option<Child> = None;
         let (mut next, mut pause) = (Instant::now(), Duration::from_millis(100));
         while Instant::now() < until {
-            if let Some(reached) = reach() {
+            if let Some(reached) = reach(&mut seen) {
                 return Ok(reached);
             }
             match service.as_mut().map(Child::try_wait) {
@@ -275,7 +281,10 @@ impl Client {
                 // It leaves without complaint when another process still has the store. That one either puts up a
                 // door, or is stopping, and then it is tried again.
                 None if Instant::now() >= next => {
-                    service = Some(self.start()?);
+                    let started = self.start()?;
+                    seen.started += 1;
+                    seen.last = Some((started.id(), Instant::now()));
+                    service = Some(started);
                     next = Instant::now() + pause;
                     pause = (pause * 2).min(Duration::from_secs(1));
                 }
@@ -283,7 +292,12 @@ impl Client {
             }
             std::thread::sleep(Duration::from_millis(5));
         }
-        Err(refused("not-reached", "the service did not start in time"))
+        let is_starting = service.is_some_and(|mut service| matches!(service.try_wait(), Ok(None)));
+        let message = format!(
+            "the service did not start in time: {}",
+            seen.told(is_starting, elsewhere::owner_of(&self.store))
+        );
+        Err(refused("not-reached", message))
     }
 
     fn start(&self) -> Result<Child, Refused> {
@@ -303,6 +317,43 @@ impl Client {
         #[cfg(windows)]
         std::os::windows::process::CommandExt::creation_flags(&mut service, 0x0000_0008 | 0x0000_0200);
         service.spawn().map_err(trouble)
+    }
+}
+
+/// What a client saw while it waited for a service, so that it can say what held it up.
+#[derive(Default)]
+struct Seen {
+    /// How many it started. Each ends by itself when another process has the store.
+    started: usize,
+    /// The number of the last one, and when it was started.
+    last: Option<(u32, Instant)>,
+    /// The process whose door is there, and why it could not be reached.
+    silent: Option<(u32, String)>,
+}
+
+impl Seen {
+    /// `owner` is the process that has the store now, where the system tells it.
+    fn told(&self, is_starting: bool, owner: Option<u32>) -> String {
+        let mut told = vec![];
+        match self.last {
+            Some((process, since)) if is_starting => told.push(format!(
+                "process {process}, which was started {:.1} seconds ago, is not ready",
+                since.elapsed().as_secs_f32()
+            )),
+            Some(_) => told.push(format!(
+                "each one started found the store taken (tries: {})",
+                self.started
+            )),
+            None => told.push("none was started".into()),
+        }
+        let is_it = |owner: &u32| !is_starting || self.last.is_none_or(|(process, _)| process != *owner);
+        if let Some(owner) = owner.filter(is_it) {
+            told.push(format!("process {owner} has the store, and may be ending"));
+        }
+        if let Some((process, why)) = &self.silent {
+            told.push(format!("process {process} took no request: {why}"));
+        }
+        told.join(". ")
     }
 }
 

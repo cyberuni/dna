@@ -213,6 +213,18 @@ pub fn is_at(_: &File, _: &Path) -> bool {
     true
 }
 
+/// The process that serves a store, or is about to, or is ending.
+pub fn owner_of(store: &Path) -> Option<u32> {
+    let lock = beside(store, ".lock");
+    owner(&File::open(&lock).ok()?, &lock)
+}
+
+/// Windows does not tell.
+#[cfg(not(unix))]
+fn owner(_: &File, _: &Path) -> Option<u32> {
+    None
+}
+
 /// The other process that has the lock on a log.
 #[cfg(unix)]
 fn owner(log: &File, place: &Path) -> Option<u32> {

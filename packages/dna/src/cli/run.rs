@@ -16,7 +16,10 @@ use super::{
 };
 use crate::{
     agents, install,
-    service::{for_a_reader, place, serve, usual_place, Client, Failure, Program, Trial, NO_VIEW_YET},
+    service::{
+        for_a_reader, lets_go_of_what_it_was_given, place, serve, usual_place, Client, Failure, Program, Trial,
+        NO_VIEW_YET,
+    },
 };
 use clap::{
     error::{ContextKind, ContextValue, ErrorKind},
@@ -2168,6 +2171,8 @@ fn act(typed: &Typed, out: &Out<'_>, view: Option<Option<String>>, by: Option<&s
     let store = store_of(typed)?;
     match &typed.what {
         Some(What::Serve { idle_minutes }) => {
+            // This process has opened nothing yet.
+            lets_go_of_what_it_was_given();
             return Ok(serve(&store, Duration::from_secs(idle_minutes * 60))?);
         }
         Some(What::Mcp { by, view }) => {

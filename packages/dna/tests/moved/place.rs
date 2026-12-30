@@ -3,8 +3,9 @@
 use serde_json::Value;
 use std::{
     fs,
+    io::{Read, Seek},
     path::PathBuf,
-    process::{Command, Stdio},
+    process::{Command, Output, Stdio},
     thread,
     time::{Duration, Instant},
 };
@@ -19,6 +20,25 @@ fn needs_a_view(typed: &[&str]) -> bool {
     typed.first().is_some_and(|first| of_view.contains(first))
         && !typed.iter().any(|one| ["--view", "--all"].contains(one))
 }
+
+/// Runs a command to its end. It writes to files, because on macOS a program that another test starts at the same moment can
+/// get a pipe of this one too, and then the end of the pipe comes only when that program ends.
+fn answer(command: &mut Command) -> Output {
+    let [mut out, mut err] = [(); 2].map(|()| tempfile::tempfile().unwrap());
+    let status = command
+        .stdout(out.try_clone().unwrap())
+        .stderr(err.try_clone().unwrap())
+        .status()
+        .unwrap();
+    let [stdout, stderr] = [&mut out, &mut err].map(|file| {
+        let mut said = vec![];
+        file.rewind().unwrap();
+        file.read_to_end(&mut said).unwrap();
+        said
+    });
+    Output { status, stdout, stderr }
+}
+
 /// What was confirmed, in the order it was.
 pub type Said = Vec<String>;
 
@@ -54,11 +74,7 @@ impl Place {
 
     pub fn dna(&self, store: &str, typed: &[&str]) -> Result<Value, Value> {
         let asked = Instant::now();
-        let output = self
-            .command(store, "json", typed)
-            .stdin(Stdio::null())
-            .output()
-            .unwrap();
+        let output = answer(self.command(store, "json", typed).stdin(Stdio::null()));
         // DNA waits for others, and says when that is in vain.
         assert!(
             asked.elapsed() < Duration::from_secs(60),
@@ -74,7 +90,7 @@ impl Place {
 
     /// What a person reads.
     pub fn shown(&self, store: &str, typed: &[&str]) -> String {
-        let output = self.command(store, "toon", typed).output().unwrap();
+        let output = answer(&mut self.command(store, "toon", typed));
         String::from_utf8(output.stdout).unwrap()
     }
 

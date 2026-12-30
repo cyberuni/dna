@@ -29,6 +29,8 @@ unicode-script = "0.5.9"
 # process has a lock on a file.
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1.1", features = ["fs", "process"] }
+# Closes a file by its number, for those that a service was given by whoever started it.
+nix = { version = "0.31.3", default-features = false }
 
 [dev-dependencies]
 proptest = "1.12"

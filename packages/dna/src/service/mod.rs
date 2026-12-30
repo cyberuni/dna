@@ -88,6 +88,24 @@ pub fn usual_place() -> Result<PathBuf, Failure> {
     Ok(folder.join("dna").join("store.dna"))
 }
 
+/// Closes every file that this process was given by the one that started it, other than its input, output, and errors. A
+/// service goes on for an hour, and a script that reads from a pipe waits until everybody who can write to it has ended.
+/// Only for a process that has opened no file by itself yet.
+#[cfg(unix)]
+pub fn lets_go_of_what_it_was_given() {
+    let open = std::fs::read_dir("/dev/fd").into_iter().flatten().flatten();
+    let numbers = open.filter_map(|file| file.file_name().to_str()?.parse::<i32>().ok());
+    // All of them are read first. One is that of the list itself, which is closed by then.
+    let given: Vec<_> = numbers.filter(|number| *number > 2).collect();
+    for number in given {
+        let _ = nix::unistd::close(number);
+    }
+}
+
+/// Not done on Windows, which DNA does not support yet (D116).
+#[cfg(not(unix))]
+pub fn lets_go_of_what_it_was_given() {}
+
 /// Microseconds since 1970.
 fn now() -> i64 {
     let since = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH);

@@ -541,3 +541,5 @@ The judge on merging, 2026-12-29 (M5, M9, M12, M13): what a name means is in com
 ## R1401
 
 Merging, 2026-12-29 (decisions#D309). The owner agreed that this command takes a merge back. Added.
+
+The second round of the judge on merging, 2026-12-29 what `merged` names after a restore. Updated: text.

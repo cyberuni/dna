@@ -508,6 +508,8 @@ the review of dna#147 found that an exclusion could take a view away (F150, F152
 
 The switch, 2026-12-27 (decisions#D221): What is removed is so in every view. Updated: text.
 
+The second round of the judge on merging, 2026-12-29 (N3): the same, where it is refused. Updated: text.
+
 ## R1137
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -778,8 +780,12 @@ Merging, 2026-12-29 (decisions#D309). The owner agreed that `dna datum remove` t
 
 The judge on merging, 2026-12-29 (M10): a merge that is taken back or erased already. Updated: text.
 
+The second round of the judge on merging, 2026-12-29 (N3): a merge that is only named as removed. Updated: text.
+
 ## R1399
 
 Merging, 2026-12-29 (decisions#{D303, D308}). The owner agreed to what is told. The form is the agent's choice. Added.
 
 The judge on merging, 2026-12-29 (M12): counts end at 1,000. Updated: text.
+
+The second round of the judge on merging, 2026-12-29 (N1): from which facts the values are, and only the count after. Updated: text.

@@ -520,6 +520,8 @@ Merging, 2026-12-29 (decisions#{D306, D307}): one rule says which datum of a mer
 
 The judge on merging, 2026-12-29 (M5, decisions#D307): one rule for every command that records, and no exception for `datum merge`. Updated: text.
 
+The second round of the judge on merging, 2026-12-29 (N2): `--to`, as lists#R904 has it. Updated: text.
+
 ## R1282
 
 Review of the switch, 2026-12-27 (decisions#D230): F1, F2: a name fell back to the whole store, so a command that was typed twice erased another Tom. Added.

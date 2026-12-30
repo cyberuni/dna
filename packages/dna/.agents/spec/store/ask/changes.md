@@ -1202,6 +1202,8 @@ Merging, 2026-12-29 (decisions#D306): one rule says which datum of a merged grou
 
 The judge on merging, 2026-12-29 (M8, M12): taken-back merges only for history, and a limit to the count. Updated: text.
 
+The second round of the judge on merging, 2026-12-29 a limit for the merges that were taken back. Updated: text.
+
 ## UC49
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -1549,6 +1551,8 @@ Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions
 Merging, 2026-12-29 (decisions#{D302, D306, D308}). The laws that random tests check against groups worked out apart from DNA. Added.
 
 The judge on merging, 2026-12-29 (M1, M8): `dna:by` is an exception by name. Updated: text.
+
+The second round of the judge on merging, 2026-12-29 inclusions are of the named datum. Updated: text.
 
 ## R1392
 

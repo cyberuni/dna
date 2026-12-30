@@ -236,6 +236,8 @@ Merging, 2026-12-29 (decisions#D310): where an item goes on merged lists. Update
 
 The judge on merging, 2026-12-29 (M2, M3, decisions#D310): an item keeps its list, and nothing is placed across lists. Updated: text.
 
+The second round of the judge on merging, 2026-12-29 what is not offered on merged lists. Updated: text.
+
 ## R1366
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.

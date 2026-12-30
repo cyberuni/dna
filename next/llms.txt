@@ -11,7 +11,7 @@ These pages describe the next version of DNA. For the version that you can insta
 - [DNA in ten slides](https://cyberuni.github.io/dna/next/tour/): A short presentation of Datum Network Architecture, from a story to a store that agents and people share, with one figure on each slide.
 - [Rules](https://cyberuni.github.io/dna/next/principles/): The six rules of Datum Network Architecture, each with what it means in use and an example.
 - [Datums in other stores](https://cyberuni.github.io/dna/next/implementing/): How DNA treats things that live in GitHub, Asana or Linear. The owning store stays their home, and DNA keeps what it saw and what it connects.
-- [Applications](https://cyberuni.github.io/dna/next/implementations/): What is built on DNA. Three small examples run today, cynapse is moving to it, and cyber-truss is a design.
+- [Applications](https://cyberuni.github.io/dna/next/implementations/): What is built on DNA. Three small examples run today, cynapse is planned to move to it, and cyber-truss is a design.
 - [Related work](https://cyberuni.github.io/dna/next/related-work/): How DNA compares to OSLC, Linked Data, dataspaces, Hyper-G and Topic Maps, to immutable and bitemporal stores, and to neural networks and language models.
 - [Open questions](https://cyberuni.github.io/dna/next/open-questions/): The questions that the DNA specification leaves open, and what is known about each.
 - [Specification](https://github.com/cyberuni/dna/blob/main/spec.md)

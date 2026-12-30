@@ -72,31 +72,6 @@ pub struct Show {
     limited: Limited,
 }
 
-/// What `view add` was called before.
-#[derive(Args)]
-pub struct New {
-    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
-    typed: Vec<String>,
-}
-
-impl New {
-    pub fn told(&self) -> Stop {
-        let mut words = command(&["view", "add"]);
-        for word in &self.typed {
-            // An option and its value are two words of an offered command.
-            match word.split_once('=') {
-                Some((flag, value)) if flag.starts_with("--") => words.extend(command(&[flag, value])),
-                _ => words.push(word.clone().into()),
-            }
-        }
-        if self.typed.is_empty() {
-            words.push("--help".into());
-        }
-        let refused = json!({ "cause": "not-understood", "message": "`view new` is now `view add`" });
-        Stop::misread(refused, Told::Commands(vec![words], None))
-    }
-}
-
 /// The cause of a refusal.
 pub fn cause(stop: &Stop) -> &str {
     match stop {

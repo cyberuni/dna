@@ -5,15 +5,14 @@ pub mod show;
 use show::{first, Gathered, Show};
 
 use super::{
-    encode, fields, gone_options,
+    encode, fields,
     included::add_note,
     links::{self, Kept, Meant, Reads},
     names::{can_be_given, is_identity, listed, Names},
     offers::{self, is_left_out, saying, takes_no},
-    old_thread::saying_why,
     run::{Cli, Stop, Told},
     shown::{self, Shown},
-    steps::{self, Word, DATUM, FIELD, IDENTITY, VALUE, VIEW},
+    steps::{self, Word, DATUM, FIELD, VALUE, VIEW},
     word_beside::{self, WordBeside},
 };
 use crate::service::{caseless, why_no_fact};
@@ -89,8 +88,6 @@ pub struct Add {
     /// Since when: a date, or a point on a timeline
     #[arg(long, value_name = "DATE", value_parser = encode::moment)]
     since: Option<String>,
-    #[arg(long, alias = "start", hide = true, conflicts_with = "since", value_parser = encode::moment)]
-    starts: Option<String>,
     /// A datum that is why
     #[arg(long, value_name = "DATUM")]
     because: Vec<String>,
@@ -117,8 +114,6 @@ pub struct Change {
     /// When it happened, or since when the right value holds: a date, or a point on a timeline
     #[arg(long, value_name = "DATE", value_parser = encode::moment)]
     since: Option<String>,
-    #[arg(long, alias = "start", hide = true, conflicts_with = "since", value_parser = encode::moment)]
-    starts: Option<String>,
     /// A source: a datum that the new text was derived from, best the one fact that you used. Without it, a changed
     /// text is derived from what holds now in the place of its sources
     #[arg(long, value_name = "DATUM")]
@@ -129,10 +124,6 @@ pub struct Change {
     /// The view in use, by name or identity
     #[arg(long, env = "DNA_VIEW")]
     pub view: Option<String>,
-    #[arg(long, hide = true)]
-    fact: Option<String>,
-    #[arg(long, hide = true)]
-    meaning: Option<String>,
 }
 
 #[derive(Args)]
@@ -145,25 +136,6 @@ pub struct Remove {
     by: String,
     /// The view in use, by name or identity
     #[arg(long, env = "DNA_VIEW")]
-    pub view: Option<String>,
-    #[arg(long, hide = true)]
-    fact: Option<String>,
-}
-
-/// All that a command of 0.1.0 could be given, so that the command of today is told with it.
-#[derive(Args)]
-pub struct Old {
-    #[arg(allow_negative_numbers = true)]
-    words: Vec<String>,
-    #[arg(long)]
-    fact: Option<String>,
-    #[arg(long)]
-    meaning: Option<String>,
-    #[arg(long, alias = "since", value_parser = encode::moment)]
-    starts: Option<String>,
-    #[arg(long, env = "DNA_BY")]
-    by: Option<String>,
-    #[arg(long, short = 'i', alias = "instance", env = "DNA_VIEW")]
     pub view: Option<String>,
 }
 
@@ -377,15 +349,7 @@ pub fn all_named(names: &Names<'_>, pairs: &[String], typed: &dyn Fn(&[String]) 
     offers::all_fit(names, pairs, typed)
 }
 
-/// `--starts` was the name of `--since` in 0.1.0.
-const NOW_SINCE: &str = "`--starts` is now `--since`";
-
 impl Add {
-    /// The start that was typed, under either name.
-    fn since(&self) -> Option<&str> {
-        self.since.as_deref().or(self.starts.as_deref())
-    }
-
     fn typed(&self, thing: &str, pairs: &[String]) -> Vec<Word> {
         self.typed_from(thing, pairs, &self.derived_from)
     }
@@ -398,7 +362,7 @@ impl Add {
     }
 
     fn with_options(&self, mut words: Vec<Word>, from: &[String]) -> Vec<Word> {
-        if let Some(since) = self.since() {
+        if let Some(since) = &self.since {
             words.extend(command(&["--since", since]));
         }
         // An offered `fact change` takes no cause.
@@ -415,7 +379,7 @@ impl Add {
         let thing = self.thing.as_str();
         // `datum add` takes no start and no cause: without them, it would keep something else.
         let mut offered = vec![];
-        if self.since().is_none() && self.because.is_empty() && !thing.trim().is_empty() {
+        if self.since.is_none() && self.because.is_empty() && !thing.trim().is_empty() {
             let mut alone = command(&["datum", "add"]);
             alone.extend(written(&[thing]));
             offered.push(with_by(with_sources(alone, &self.derived_from), &self.by));
@@ -442,13 +406,7 @@ impl Add {
                  alone"
             }
         };
-        let mut refused = json!({ "cause": "not-understood", "message": message });
-        if self.starts.is_some() {
-            refused["message"] = format!("{message}. {NOW_SINCE}").into();
-            let why = names.held(thing).err().filter(|_| pair(thing).is_none());
-            let why = why.and_then(gone_options::why_none);
-            gone_options::besides(&mut refused, why.map(|why| (thing.to_owned(), why)));
-        }
+        let refused = json!({ "cause": "not-understood", "message": message });
         Ok(Stop::misread(refused, Told::Commands(offered, self.view.clone())))
     }
 
@@ -465,11 +423,6 @@ impl Add {
             .any(|word| pair(word).is_none_or(|(field, _)| field.trim().is_empty()))
         {
             return Err(Stop::refused("not-named", "a field needs a text"));
-        }
-        if self.starts.is_some() && !self.pairs.is_empty() {
-            let refused = json!({ "cause": "not-understood", "message": NOW_SINCE });
-            let offered = self.typed(&self.thing, &self.pairs);
-            return Err(Stop::misread(refused, Told::Commands(vec![offered], self.view.clone())));
         }
         Ok(())
     }
@@ -501,7 +454,7 @@ impl Add {
         // Each link leads somewhere before anything else is told, so that what is offered then can be done.
         let checked = |pairs: &[String]| -> Result<Facts, Stop> {
             let because = names.datums(&self.because)?;
-            let since = self.since().map(|since| start(names, since)).transpose()?;
+            let since = self.since.as_deref().map(|since| start(names, since)).transpose()?;
             let again = |from: &[String]| self.typed_from(&self.thing, &self.pairs, from);
             let from = sources(names, &self.derived_from, &again)?;
             Facts::read(names, &thing, pairs, Reasons { because, from }, since)
@@ -968,163 +921,13 @@ fn only_named(names: &Names<'_>, of: (&str, &str), id: &str, held: &str, offered
     ))
 }
 
-/// What the new command of one of 0.1.0 is, made from what was typed where it can be.
-fn renamed(old: &str, verbs: &[&str], typed: &Typed<'_>) -> Stop {
-    let new: Vec<String> = verbs
-        .iter()
-        .map(|verb| match *verb {
-            "show" => "`fact show ... --history`".to_owned(),
-            verb => format!("`fact {verb}`"),
-        })
-        .collect();
-    let mut lines = vec![];
-    for verb in verbs {
-        let mut words = command(&["fact", verb]);
-        let pairs = matches!(*verb, "change" | "correct");
-        match (typed.fact, typed.words) {
-            (Some(fact), [value]) if pairs => words.extend(written(&[fact, &as_value(value)])),
-            (Some(fact), []) if *verb == "remove" => words.extend(written(&[fact])),
-            (None, [thing, field, value]) if pairs && !field.contains('=') => {
-                words.extend(written(&[thing, &format!("{field}={value}")]));
-            }
-            (None, [thing, field]) if *verb == "remove" => words.extend(written(&[thing, field])),
-            (None, [thing, field]) if *verb == "show" => {
-                words.extend(written(&[thing, field]));
-                words.extend(command(&["--history"]));
-            }
-            _ => continue,
-        }
-        // Only `change` and `correct` take a start.
-        if let Some(starts) = typed.starts.filter(|_| pairs) {
-            words.extend(command(&["--since", starts]));
-        }
-        // What only asks says nothing as anybody. What records needs somebody, also when none was typed.
-        match typed.by {
-            _ if *verb == "show" => {}
-            Some(by) => words = with_by(words, by),
-            None => words.extend([Word::from("--by"), IDENTITY.into()]),
-        }
-        lines.push(words);
-    }
-    let mut message = format!("`{old}` is now {}", new.join(" or "));
-    if verbs.len() > 1 {
-        message += ": `change` when the world changed, and `correct` when it was recorded wrongly";
-    }
-    let refused = json!({ "cause": "not-understood", "message": message });
-    // With nothing to make it from, the help of the command of today is what helps.
-    if lines.is_empty() {
-        lines = verbs
-            .iter()
-            .map(|verb| match *verb {
-                "show" => command(&["fact", "show", "--help"]),
-                verb => command(&["fact", verb, "--help"]),
-            })
-            .collect();
-    }
-    Stop::misread(refused, Told::Commands(lines, typed.view.map(Into::into)))
-}
-
-/// What was typed to a command of 0.1.0.
-struct Typed<'a> {
-    words: &'a [String],
-    fact: Option<&'a str>,
-    starts: Option<&'a str>,
-    by: Option<&'a str>,
-    view: Option<&'a str>,
-}
-
-/// The commands of today for a meaning of 0.1.0.
-fn verbs_of(meaning: Option<&str>) -> &'static [&'static str] {
-    match meaning {
-        Some("happened") => &["change"],
-        Some("recorded-wrongly" | "recorded wrongly") => &["correct"],
-        _ => &["change", "correct"],
-    }
-}
-
-impl Old {
-    /// `drop-replaced` of 0.1.0: no command can set the schema that it needs, so only a program asks for it, and there is no
-    /// command to offer.
-    pub fn dropped() -> Stop {
-        Stop::NotUnderstood(
-            "`fact drop-replaced` is gone: no command can set the schema that allows a drop. A program asks for it with \
-             the request `drop`"
-                .into(),
-        )
-    }
-
-    /// `old` is the command of 0.1.0, by its name.
-    pub fn told(&self, old: &str, names: Option<&Names<'_>>) -> Stop {
-        // One word alone can be the new value.
-        let thing = self.words.first().filter(|_| self.fact.is_none());
-        let thing = thing.filter(|_| old != "fact edit" || self.words.len() > 1);
-        saying_why(names, thing.map_or(&[], std::slice::from_ref));
-        let verbs = match old {
-            "fact edit" => verbs_of(self.meaning.as_deref()),
-            "fact withdraw" => &["remove"],
-            _ => &["show"],
-        };
-        let typed = Typed {
-            words: &self.words,
-            fact: self.fact.as_deref(),
-            starts: self.starts.as_deref(),
-            by: self.by.as_deref(),
-            view: self.view.as_deref(),
-        };
-        renamed(old, verbs, &typed)
-    }
-}
-
 impl Change {
-    /// The start that was typed, under either name.
-    fn since(&self) -> Option<&str> {
-        self.since.as_deref().or(self.starts.as_deref())
-    }
-
     fn understood(&self, verb: &str) -> Result<(), Stop> {
-        // `--fact` and `--meaning` are of 0.1.0.
-        if let Some(meaning) = &self.meaning {
-            let verb = match verbs_of(Some(meaning)) {
-                [one] => one,
-                _ => verb,
-            };
-            let message = format!("`--meaning` is gone: the command says it now, here `fact {verb}`");
-            return Err(self.anew(verb, message));
-        }
-        if self.fact.is_some() {
-            return Err(self.anew(
-                verb,
-                format!("`--fact` is gone: the fact comes first, as in `fact {verb} <fact> <value>`"),
-            ));
-        }
         if self.words.len() < 2 {
             let why = format!("fact {verb} takes <datum> <field=value>..., or <fact> <value>");
             return Err(Stop::NotUnderstood(why));
         }
-        // Words that cannot be read are told first, with the option of today.
-        let rest = &self.words[1..];
-        if self.starts.is_some() && (rest.len() == 1 || rest.iter().all(|word| pair(word).is_some())) {
-            return Err(self.anew(verb, NOW_SINCE.into()));
-        }
         Ok(())
-    }
-
-    /// Refuses an option of 0.1.0, and offers the command without it.
-    fn anew(&self, verb: &str, message: String) -> Stop {
-        let words: Vec<String> = match (&self.fact, self.words.as_slice()) {
-            (Some(fact), [value]) => vec![fact.clone(), as_value(value)],
-            (Some(_), _) => vec![],
-            (None, words) => words.to_vec(),
-        };
-        let words: Vec<&str> = words.iter().map(String::as_str).collect();
-        if words.len() < 2 {
-            return Stop::NotUnderstood(message);
-        }
-        let refused = json!({ "cause": "not-understood", "message": message });
-        Stop::misread(
-            refused,
-            Told::Commands(vec![self.typed(verb, &words)], self.view.clone()),
-        )
     }
 
     fn typed(&self, verb: &str, words: &[&str]) -> Vec<Word> {
@@ -1138,7 +941,7 @@ impl Change {
     }
 
     fn with_options(&self, mut words: Vec<Word>, from: &[String]) -> Vec<Word> {
-        if let Some(since) = self.since() {
+        if let Some(since) = &self.since {
             words.extend(command(&["--since", since]));
         }
         with_by(with_sources(words, from), &self.by)
@@ -1160,7 +963,7 @@ impl Change {
     fn change(&self, cli: &Cli<'_>, verb: &'static str, names: &Names<'_>) -> Result<(), Stop> {
         let by = names.person(&self.by)?;
         // Only the service would say it else, so an offer could not be known to be refused.
-        if let Some(since) = self.since() {
+        if let Some(since) = &self.since {
             start(names, since)?;
         }
         let (target, rest) = (self.words[0].as_str(), &self.words[1..]);
@@ -1262,7 +1065,7 @@ impl Change {
 
     /// A command with the start, the sources, and the author that were typed.
     fn ended(&self, mut words: Vec<Word>) -> Vec<Word> {
-        if let Some(since) = self.since() {
+        if let Some(since) = &self.since {
             words.extend(command(&["--since", since]));
         }
         with_by(with_sources(words, &self.derived_from), &self.by)
@@ -1270,7 +1073,7 @@ impl Change {
 
     /// Whether the start that was typed is one.
     fn can_start(&self, names: &Names<'_>) -> bool {
-        self.since().is_none_or(|since| start(names, since).is_ok())
+        self.since.as_deref().is_none_or(|since| start(names, since).is_ok())
     }
 
     /// The new values of fields of a thing, all or none.
@@ -1444,7 +1247,7 @@ impl Change {
             _ => "happened",
         };
         let mut request = json!({
-            "do": "edit", "fact": edits[0].fact, "by": by, "meaning": meaning, "starts": self.since(), "view": view,
+            "do": "edit", "fact": edits[0].fact, "by": by, "meaning": meaning, "starts": self.since, "view": view,
         });
         edits[0].meant.put_edit(&mut request);
         if !from.is_empty() {
@@ -1459,7 +1262,7 @@ impl Change {
             request["also"] = also.collect::<Vec<_>>().into();
         }
         let mut answer = names.ask(&request).map_err(|stop| {
-            let stop = match self.since() {
+            let stop = match self.since.as_deref() {
                 Some(since) => no_start(stop, since),
                 None => stop,
             };
@@ -1668,17 +1471,10 @@ impl Remove {
             words: vec![fact.into()],
             by: by.into(),
             view,
-            fact: None,
         }
     }
 
     fn understood(&self) -> Result<(), Stop> {
-        if let Some(fact) = &self.fact {
-            let message = "`--fact` is gone: the fact comes first, as in `fact remove <fact>`";
-            let refused = json!({ "cause": "not-understood", "message": message });
-            let offered = Told::Commands(vec![self.typed(&[fact])], self.view.clone());
-            return Err(Stop::misread(refused, offered));
-        }
         if !(1..=2).contains(&self.words.len()) {
             return Err(Stop::NotUnderstood(
                 "fact remove takes <datum> <field>, or <fact>".into(),

@@ -1,44 +1,7 @@
-//! A name that DNA gave up is refused, and the refusal says the new one (D144).
+//! A name that a request, or a word of DNA, had before is refused, and the refusal says the new one (D144).
 
 use super::{captured, Place};
 use serde_json::json;
-use std::process::Command;
-
-#[test]
-fn an_old_command_or_option_is_refused_with_its_new_name() {
-    let place = Place::new();
-    for (typed, old, new) in [
-        (&["instance", "list"][..], "instance", "view"),
-        (&["view", "set-up", "chat"], "set-up", "add"),
-        (&["datum", "add", "--handle", "x"], "--handle", "--alias"),
-        (&["datum", "add", "--handle=x"], "--handle", "--alias"),
-        (&["list", "add", "x", "--handle", "y"], "--handle", "--alias"),
-        (&["view", "add-voice", "Ann"], "add-voice", "change"),
-        (&["datum", "show", "x", "--instance", "chat"], "--instance", "--view"),
-        (&["datum", "show", "x", "-i", "chat"], "-i", "--view"),
-        (&["datum", "show", "x", "--voice", "me"], "--voice", "--only"),
-        (&["datum", "show", "x", "--voice", "every"], "--voice", "--all"),
-        (&["datum", "show", "x", "--voice=every"], "--voice", "--all"),
-        (
-            &["view", "add", "x", "--by", "me", "--voice", "me"],
-            "--voice",
-            "--include",
-        ),
-    ] {
-        let told = place.run(typed);
-        assert_eq!(told.status, 2, "{typed:?}: {}", told.out);
-        assert!(
-            told.out.contains(&format!("`{old}` is now `{new}`")),
-            "{typed:?}: {}",
-            told.out
-        );
-    }
-    // `view change` takes the view as its argument, so no option for it has a new name there.
-    let told = place.run(&["view", "change", "chat", "--instance", "chat", "--include", "Ann"]);
-    assert_eq!(told.status, 2, "{}", told.out);
-    assert!(told.out.contains("name the view first"), "{}", told.out);
-    assert!(!place.store().exists(), "nothing was sent");
-}
 
 #[test]
 fn a_request_with_an_old_name_is_refused_with_its_new_name() {
@@ -71,38 +34,6 @@ fn a_request_with_an_old_name_is_refused_with_its_new_name() {
         assert_ne!(told.status, 0, "{request}: {}", told.out);
         assert!(told.err.contains(said), "{request}: {}", told.err);
     }
-}
-
-#[test]
-fn the_old_variable_is_refused_unless_the_new_one_or_the_option_names_the_view() {
-    let place = Place::new();
-    place.chat();
-    let run = |typed: &[&str], new: bool| {
-        let mut command = Command::new(super::DNA);
-        Place::set(&mut command, place.folder.path());
-        command.env("DNA_INSTANCE", "chat");
-        if new {
-            command.env("DNA_VIEW", "chat");
-        }
-        command.arg("--store").arg(place.store()).args(typed);
-        Place::told(command)
-    };
-    for typed in [
-        &["datum", "search", "a"][..],
-        &["datum"],
-        &["answer"],
-        &["log"],
-        &["view", "add", "other", "--by", "me"],
-    ] {
-        let told = run(typed, false);
-        assert_eq!(told.status, 2, "{typed:?}: {}", told.out);
-        assert!(told.out.contains("DNA_INSTANCE is now DNA_VIEW"), "{}", told.out);
-    }
-    run(&["datum", "search", "a"], true).done();
-    run(&["datum", "search", "a", "--view", "chat"], false).done();
-    // These take no view, so they read neither.
-    run(&["view", "list"], false).done();
-    run(&["store", "show"], false).done();
 }
 
 /// In a store of 0.1.0 a person could name a field `view`. No plain word is a word of DNA, so it is that field (K74, R983).
@@ -154,19 +85,11 @@ fn an_old_word_is_a_field_of_its_own() {
 }
 
 #[test]
-fn an_old_way_to_include_leads_to_a_command_that_works() {
+fn a_view_change_with_the_view_as_an_option_says_how_to_name_it() {
     let place = Place::new();
     place.chat();
-    let told = place.run(&["view", "add-voice", "Kim", "--view", "chat", "--by", "me"]);
-    assert!(
-        told.out.contains("`view change <view> --include <who>`"),
-        "{}",
-        told.out
-    );
     let told = place.run(&["view", "change", "Kim", "--view", "chat", "--by", "me"]);
     assert!(told.out.contains("name the view first"), "{}", told.out);
-    let told = place.run(&["view", "change", "chat", "--voice", "Kim", "--by", "me"]);
-    assert!(told.out.contains("`--voice` is now `--include`"), "{}", told.out);
     place
         .run(&["datum", "add", "Kim", "--view", "chat", "--by", "me"])
         .done();

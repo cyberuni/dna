@@ -6,6 +6,7 @@
 use super::{
     links::MOST_OFFERED,
     run::{Stop, Told},
+    shown::who,
     steps::{called, written, Word, REST},
     word_beside::{self, WordBeside},
 };
@@ -42,6 +43,35 @@ pub struct Names<'a> {
     pub led_nowhere: RefCell<Vec<(String, String)>>,
     /// Each view that is there, with its name, once they were asked for.
     views: RefCell<Option<Vec<(String, String)>>>,
+}
+
+/// Why a text leads to no single thing here, in the words of the refusal. `None` when it was refused for something else.
+pub fn why_none(stop: Stop) -> Option<String> {
+    let (Stop::Refused(why) | Stop::Offered(why, _) | Stop::Misread(why, _)) = stop else {
+        return None;
+    };
+    let is_none = [
+        "not-named",
+        "not-in-view",
+        "several-named",
+        "not-a-view",
+        "removed-view",
+        "not-held",
+        "another-store",
+    ];
+    is_none
+        .contains(&why["cause"].as_str()?)
+        .then(|| why["message"].as_str().unwrap_or_default().to_owned())
+}
+
+/// The alias that keeps another from being given.
+pub struct InTheWay {
+    pub held: String,
+    /// What it leads to.
+    pub found: Vec<String>,
+    /// Whether that is the very datum that the other was for.
+    pub is_own: bool,
+    pub message: String,
 }
 
 /// How a text led to a datum.
@@ -459,15 +489,81 @@ impl<'a> Names<'a> {
 
     /// Refuses an alias that leads to another datum. The capture does so, and a trial does not come that far.
     fn free_on_trial(&self, alias: &str, datum: Option<&str>) -> Result<(), Stop> {
-        if !self.client.is_on_trial() {
+        // Without a view in use it is not known where to look.
+        if !self.client.is_on_trial() || self.view_if_any().is_none() {
             return Ok(());
         }
-        let held = self.aliases_like(alias)?;
-        let other = held.iter().find(|(_, of)| Some(of.as_str()) != datum);
-        other.map_or(Ok(()), |(held, of)| {
-            let message = format!("the alias {held:?} leads to {} already", self.typed(of));
-            Err(Stop::refused("already-there", message))
+        let in_use = self.aliases_like(alias)?;
+        if in_use.iter().all(|(_, of)| Some(of.as_str()) == datum) {
+            return Ok(());
+        }
+        Err(Stop::refused(
+            "already-there",
+            self.in_the_way(alias, datum, in_use, vec![])?.message,
+        ))
+    }
+
+    /// What stands in the way of an alias, among those `in_use` that differ from it at most by case. What is said is of
+    /// this very text, or else of one that differs from it by case. `found` is what the store found, when none is told.
+    pub fn in_the_way(
+        &self,
+        alias: &str,
+        datum: Option<&str>,
+        in_use: Vec<(String, String)>,
+        found: Vec<String>,
+    ) -> Result<InTheWay, Stop> {
+        let is_it = in_use.iter().any(|(held, _)| held == alias);
+        let other = in_use.first().filter(|_| !is_it).map(|(held, _)| held.clone());
+        let held = other.unwrap_or_else(|| alias.to_owned());
+        let of_held = in_use.into_iter().filter(|(text, _)| *text == held);
+        let mut of_held: Vec<String> = of_held.map(|(_, of)| of).collect();
+        of_held.dedup();
+        let found = if of_held.is_empty() { found } else { of_held };
+        let labels = self.labels(&found)?;
+        let is_own = matches!(found.as_slice(), [one] if Some(one.as_str()) == datum);
+        let message = match (held == alias, is_own) {
+            (true, true) => format!("{alias:?} is an alias of {labels} already"),
+            (true, false) => format!("the alias {alias:?} leads to {labels} already"),
+            (false, _) => {
+                format!("{alias:?} differs only by case from the alias {held:?}, which leads to {labels} already")
+            }
+        };
+        Ok(InTheWay {
+            held,
+            found,
+            is_own,
+            message,
         })
+    }
+
+    /// The names of these datums and people, for an answer that names them.
+    pub fn people_of<'v>(&self, people: impl Iterator<Item = &'v Value>) -> Result<Value, Stop> {
+        let each = people.flat_map(|one| match one.as_array() {
+            Some(all) => all.iter().collect(),
+            None => vec![one],
+        });
+        // A word of DNA says itself, as a role without its prefix.
+        let mut ids: Vec<&str> = each.filter_map(Value::as_str).filter(|id| is_identity(id)).collect();
+        ids.sort_unstable();
+        ids.dedup();
+        if ids.is_empty() {
+            return Ok(json!({ "names": {} }));
+        }
+        self.ask(&json!({ "do": "get", "ids": ids, "view": self.view_if_any(), "only_names": true }))
+    }
+
+    /// Datums with their names, as a table has them.
+    pub fn named(&self, ids: &[Value]) -> Result<Vec<Value>, Stop> {
+        let known = self.people_of(ids.iter())?;
+        Ok(ids.iter().map(|id| who(&known, id)).collect())
+    }
+
+    /// Datums with their names, on one line.
+    pub fn labels(&self, ids: &[String]) -> Result<String, Stop> {
+        let ids: Vec<Value> = ids.iter().map(|id| id.as_str().into()).collect();
+        let all = self.named(&ids)?;
+        let all: Vec<&str> = all.iter().filter_map(Value::as_str).collect();
+        Ok(all.join(", "))
     }
 
     /// The datum that a text stands for, also by its name, which can be the name of a view.
@@ -485,6 +581,20 @@ impl<'a> Names<'a> {
             self.is_held(&id)?;
         }
         Ok(id)
+    }
+
+    /// Whether a text leads to a datum that the store holds, for an offer that names it. Without a view in use the whole
+    /// store is asked. Why it does not is kept, for the refusal to say.
+    pub fn leads(&self, text: &str) -> bool {
+        let held = match self.view_if_any() {
+            Some(_) => self.held(text),
+            None => self.of_whole_store().held(text),
+        };
+        let why = held.err().map(why_none);
+        if let Some(Some(why)) = &why {
+            self.led_nowhere.borrow_mut().push((text.to_owned(), why.clone()));
+        }
+        why.is_none()
     }
 
     fn is_held(&self, id: &str) -> Result<(), Stop> {

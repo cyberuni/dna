@@ -260,132 +260,12 @@ fn members_are_left_out_by_the_value_of_a_field() {
         "{refused}"
     );
     ada.not_understood(&["list", "show", "todo", "--without", r#"{"role":"answers"}"#]);
-    let told = ada.run(&["list", "show", "todo", "--without-field", "state", "--limit", "3"]);
-    assert_eq!(told.status, 2);
-    assert!(
-        told.help()[0].contains("list show todo --without state --limit 3"),
-        "{}",
-        told.out
-    );
-
     // A content is that of a fact, so it stands beside a field.
     let without = json!([{ "role": "subject", "content": "done" }]);
     let list = ada.json(&["datum", "show", "todo"])["datum"].clone();
     let ask = json!({ "do": "members", "set": list, "without": without, "asked": { "view": "chat" } });
     let told = ada.run(&["request", &ask.to_string()]);
     assert!(told.status != 0 && told.out.contains("`content`"), "{}", told.out);
-}
-
-/// lists#R894
-#[test]
-fn the_group_thread_is_gone_and_leads_on() {
-    let (ada, _) = todo();
-    for (typed, offered) in [
-        (&["thread"][..], &["request '{\"do\":\"threads\""][..]),
-        (&["thread", "list", "--most", "3"], &["\"most\":3"]),
-        (
-            &["thread", "read", "todo", "--most", "2"],
-            &["list show todo --limit 2"],
-        ),
-        (
-            &["thread", "post", "todo", "Shall we?", "--awaits", "Ben"],
-            &[
-                "datum add <name> 'dna:text=Shall we?' dna:awaits=@Ben",
-                "list change todo --add <datum>",
-            ],
-        ),
-        (
-            &["thread", "post", "todo", "Yes", "--answers", "Milk"],
-            &["request '{\"do\":\"capture\""],
-        ),
-    ] {
-        ada.not_understood(typed);
-        let told = ada.run(typed);
-        assert!(told.out.contains("`thread` is no command any more"), "{}", told.out);
-        let help = told.help();
-        assert_eq!(help.len(), offered.len(), "{help:?}");
-        for (one, says) in help.iter().zip(offered) {
-            assert!(one.contains(says), "{typed:?}: {one}");
-        }
-    }
-    // What answers a message is captured as before.
-    let ben = ada.json(&["datum", "show", "Ben"])["datum"].clone();
-    let todo = ada.json(&["datum", "show", "todo"])["datum"].clone();
-    let asked = ada.post(todo.as_str().unwrap(), "Shall we?", json!({ "awaits": [ben] }));
-    let waits = ada.done(&["datum", "search", "dna:awaits=@Ben"]);
-    assert!(waits.contains("Shall we?"), "{waits}");
-    let told = ada.run(&["thread", "post", "todo", "Yes", "--answers", &asked, "--by", "Ben"]);
-    ada.follow(&told.help()[0]).done();
-    assert!(ada.done(&["list", "show", "todo"]).contains("Yes"));
-}
-
-/// lists#R894: the offer records the message letter by letter, as a text.
-#[test]
-fn a_post_that_is_offered_keeps_the_message_as_a_text() {
-    let (ada, _) = todo();
-    for text in [
-        "x=1", "=x", "@Ada", "@@Ada", "12", "1.0", "true", "\"q\"", " it is ", "-x", "a\nb",
-    ] {
-        let told = ada.run(&["thread", "post", "todo", "--awaits", "Ben", "--", text]);
-        let offered = told.help()[0].replace("<name>", "Said");
-        let new = ada.follow(&format!("{offered} --format json")).done();
-        let new: Value = serde_json::from_str(&new).unwrap();
-        let shown = ada.json(&["fact", "show", new["keys"]["it"].as_str().unwrap(), "dna:text"]);
-        assert_eq!(
-            shown["state"][0]["facts"][0]["content"],
-            json!(text),
-            "R894: {offered}: {shown}"
-        );
-    }
-}
-
-/// lists#R894, commands#R583: what leads to nothing is a placeholder, in a command and in a request.
-#[test]
-fn what_was_typed_for_a_thread_and_is_not_there_is_no_part_of_an_offer() {
-    let (ada, _) = todo();
-    for typed in [
-        &["thread", "post", "Nolist", "hi"][..],
-        &["thread", "post", "Nolist", "hi", "--answers", "X", "--awaits", "Nobody"],
-        &["thread", "post", "todo", "hi", "--claimed-in", "X", "--by", "Zed"],
-        &["thread", "read", "Nolist"],
-        &["thread", "zork"],
-        &["thread", "read", "todo", "--zork"],
-        &["thread", "zork", "--view", "chat"],
-        &["answer", "zork"],
-        &["thread", "post", "todo", "hi", "--by", "Zed", "--awaits", "Zed"],
-        &["thread", "post", "todo", "hi", "--direction", "--by", "Zed"],
-        &[
-            "thread", "read", "todo", "--only", "Nobody", "--after", "Zed", "--scope", "X",
-        ],
-        &["thread", "list", "--only", "Nobody"],
-        &["thread", "list", "--view", "Nolist"],
-        &["thread", "post", "todo", "hi", "--view", "Nolist"],
-        &["thread", "post", "todo", "hi", "--direction", "--view", "Nolist"],
-        &["thread", "read", "todo", "--view", "Nolist"],
-        &["thread", "zork", "--view", "Nolist"],
-    ] {
-        ada.not_understood(typed);
-        let told = ada.run(typed);
-        let offered = told.help().join(" ");
-        for gone in ["Nolist", "\"X\"", "Nobody", "Zed", "zork", "--help"] {
-            assert!(!offered.contains(gone), "{typed:?}: {}", told.out);
-        }
-        assert!(!told.out.contains("unrecognized"), "{typed:?}: {}", told.out);
-        assert!(!told.help().is_empty(), "{typed:?}: {}", told.out);
-        for next in told.help() {
-            // A request takes identities, and nothing is put on a list twice.
-            let somebody = ada.add(&["Somebody"]);
-            let next = next
-                // Only one that was on the list can stand there.
-                .replace(" --after <item>", "")
-                .replace("<list>", "todo")
-                .replace("\"<datum>\"", &json!(somebody).to_string())
-                .replace("<datum>", &somebody)
-                .replace("<view>", "chat")
-                .replace("<name>", "Said");
-            ada.follow(&next).done();
-        }
-    }
 }
 
 /// lists#R900, ask#R294: a value fits as in a search.
@@ -473,39 +353,6 @@ fn what_the_help_says_of_a_message_can_be_done() {
     let state = ada.json(&["fact", "show", "ask:ship", "dna:awaits"])["facts"][0]["fact"].clone();
     let fact = state.as_str().unwrap().to_owned();
     follow(said(&["datum", "search"], "dealt_with").replace("<fact>", &fact));
-}
-
-/// lists#R894, commands#R583: one text for two is no part of an offer, and a removed view neither.
-#[test]
-fn a_post_offers_no_text_of_several_and_no_removed_view() {
-    let (ada, _) = todo();
-    ada.add(&["Dup"]);
-    ada.done(&["datum", "add", "Dup"]);
-    ada.done(&["view", "add", "old"]);
-    ada.done(&["view", "remove", "old"]);
-    for (typed, gone) in [
-        (&["thread", "post", "todo", "hi", "--awaits", "Dup"][..], "Dup"),
-        (&["thread", "post", "todo", "hi", "--view", "old"], "old"),
-    ] {
-        let told = ada.run(typed);
-        assert_eq!(told.help().len(), 2, "{typed:?}: {}", told.out);
-        assert!(!told.help().join(" ").contains(gone), "{typed:?}: {}", told.out);
-        assert!(told.out.contains(". Besides, "), "commands#R1369: {}", told.out);
-    }
-}
-
-/// lists#R894: a message is kept as it was typed, also with a line break at its end.
-#[test]
-fn a_post_that_ends_in_a_line_break_is_offered_whole() {
-    let (ada, _) = todo();
-    for (at, text) in ["hi\n", "a\nb\n\n", "it's\r\n"].into_iter().enumerate() {
-        let told = ada.run(&["thread", "post", "todo", text]);
-        let add = told.help().into_iter().find(|one| one.contains("dna:text=")).unwrap();
-        let name = format!("Said{at}");
-        ada.follow(&add.replace("<name>", &name)).done();
-        let said = ada.json(&["fact", "show", &name, "dna:text"]);
-        assert!(said.to_string().contains(&json!(text).to_string()), "{text:?}: {said}");
-    }
 }
 
 fn membership(ada: &Ada, connects: Value) {

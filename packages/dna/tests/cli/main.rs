@@ -18,8 +18,7 @@ mod erased;
 mod facts;
 mod field_names;
 mod fields;
-mod gone;
-mod gone_names;
+mod forms;
 mod included;
 mod kept_options;
 mod lines;
@@ -27,6 +26,7 @@ mod links;
 mod list_change;
 mod lists;
 mod log;
+mod misread;
 mod names;
 mod nothing_lost;
 mod offered;
@@ -42,13 +42,14 @@ mod search;
 mod seen;
 mod show;
 mod things;
+mod unknown;
 mod view_names;
 mod views;
 mod words;
 
 const DNA: &str = env!("CARGO_BIN_EXE_dna");
 
-/// A capture as the request that `do` sends, in the view `chat` when it names none.
+/// A capture as the request that `request` sends, in the view `chat` when it names none.
 fn captured(capture: &(impl AsRef<str> + ?Sized)) -> String {
     let mut request: Value = serde_json::from_str(capture.as_ref()).unwrap();
     request["do"] = "capture".into();
@@ -56,6 +57,22 @@ fn captured(capture: &(impl AsRef<str> + ?Sized)) -> String {
         request["view"] = "chat".into();
     }
     request.to_string()
+}
+
+/// What a refusal says.
+fn said(told: &Told) -> &str {
+    told.out.lines().next().unwrap()
+}
+
+/// The commands that a refusal offers, each without the store and the view that it names.
+fn offers(told: &Told) -> Vec<String> {
+    let short = |line: String| {
+        let after = line
+            .split_once(".dna")
+            .map_or(line.clone(), |(_, after)| after.to_owned());
+        after.trim_start_matches('\'').trim().replace(" --view chat", "")
+    };
+    told.help().into_iter().map(short).collect()
 }
 
 /// A store of its own, with a view, the one who set it up, and a thread.
@@ -149,10 +166,6 @@ impl Place {
             true => self.json(&["view", "list"])["views"][0]["id"].as_str().map(Into::into),
             false => None,
         };
-        let list = match typed.contains("<list>") {
-            true => self.json(&["list", "--all"])["lists"][0]["id"].as_str().map(Into::into),
-            false => None,
-        };
         // What was put on a list before is refused, so each is another one.
         static NEXT: AtomicUsize = AtomicUsize::new(0);
         let item = format!("Something-{}", NEXT.fetch_add(1, Ordering::Relaxed));
@@ -167,7 +180,6 @@ impl Place {
             .replace("<field>", "colour")
             .replace("<datum>", "Ada")
             .replace("<item>", &item)
-            .replace("<list>", &list.unwrap_or("<list>".to_owned()))
             .replace("<words>", "nurse")
             .replace("<file>", &file.display().to_string());
         let mut command = Command::new("sh");

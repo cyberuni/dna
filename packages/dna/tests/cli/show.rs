@@ -191,36 +191,9 @@ fn a_history_reads_truthfully() {
 }
 
 #[test]
-fn the_old_ways_to_ask_lead_to_fact_show() {
+fn the_history_of_a_field_is_not_asked_for_at_a_moment() {
     let ada = Ada::new();
     ann(&ada);
-    let told = ada.run(&["fact", "history", "who/ann", "job"]);
-    assert_eq!(told.status, 2, "R1030: {}", told.out);
-    assert!(
-        told.help()[0].contains("fact show who/ann job --history"),
-        "R1030: {}",
-        told.out
-    );
-    ada.follow_all(&told);
-    let typed = [
-        "datum",
-        "show",
-        "who/ann",
-        "--field",
-        "job",
-        "--at",
-        "2026-01-01",
-        "--only",
-        "Ada",
-    ];
-    let told = ada.run(&typed);
-    assert_eq!(told.status, 2, "R1030: {}", told.out);
-    assert!(
-        told.help()[0].contains("fact show who/ann job --at 2026-01-01 --only Ada"),
-        "R1030: {}",
-        told.out
-    );
-    ada.follow_all(&told);
     let last = ada.last().as_str().unwrap().to_owned();
     for typed in [
         &["fact", "show", "who/ann", "job", "--history", "--at", "2026-01-01"][..],

@@ -1,7 +1,7 @@
 //! Every command that records, typed with each of its options and something wrong: what is offered keeps each option, or
 //! the message says that it does not (commands#R583). A new command that records, or a new option of one, gets a row here.
 
-use super::{gone::offers, names::Ada, Told};
+use super::{names::Ada, offers, Told};
 use std::collections::BTreeSet;
 
 /// The commands that record.
@@ -310,6 +310,7 @@ fn an_offer_that_cannot_keep_what_was_typed_says_so() {
     ] {
         let told = ada.run(typed);
         assert_eq!(offers(&told), [format!("dna {} add --help", typed[0])], "{}", told.out);
-        assert!(told.out.contains("the alias \\\"cc\\\" leads to"), "{}", told.out);
+        assert!(told.out.contains("alias \\\"cc\\\""), "{}", told.out);
+        assert!(told.out.contains("leads to Cid ("), "{}", told.out);
     }
 }

@@ -235,16 +235,9 @@ fn given(alias: &str, of: &str) -> [Value; 2] {
 }
 
 /// Says what stands in the way, when the question whether the alias leads anywhere found something.
-fn taken(
-    cli: &Cli<'_>,
-    names: &Names<'_>,
-    given: (&str, &str),
-    by: &str,
-    refused: &Value,
-    changed: Option<(&str, &str)>,
-) -> Stop {
+fn taken(names: &Names<'_>, given: (&str, &str), by: &str, refused: &Value, changed: Option<(&str, &str)>) -> Stop {
     let (alias, datum) = given;
-    taken_already(cli, names, alias, Some(datum), by, texts(&refused["found"]), changed)
+    taken_already(names, alias, Some(datum), by, texts(&refused["found"]), changed)
 }
 
 /// Where a text that was taken from a datum still leads, found as a command finds what a text leads to, so that the two
@@ -377,7 +370,7 @@ fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
     let capture = json!({ "do": "capture", "by": by, "datums": given(alias, &datum), "unless": unless, "view": names.view_if_any() });
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(|refused| match refused["cause"].as_str() {
-            Some("already-there") => taken(cli, &names, (alias, &datum), &who.by, &refused, None),
+            Some("already-there") => taken(&names, (alias, &datum), &who.by, &refused, None),
             _ => no_alias(refused),
         })
     })?;
@@ -417,7 +410,7 @@ fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) ->
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(
             |refused| match (refused["cause"] == "already-there", refused["question"].as_u64()) {
-                (true, Some(0)) => taken(cli, &names, (new, &datum), &who.by, &refused, changed),
+                (true, Some(0)) => taken(&names, (new, &datum), &who.by, &refused, changed),
                 (true, _) => gone(alias, &view),
                 _ => no_alias(refused),
             },

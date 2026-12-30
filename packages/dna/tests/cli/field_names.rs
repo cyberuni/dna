@@ -165,20 +165,14 @@ fn what_is_not_understood_is_offered_with_names_that_fit() {
             &["fact", "add", "m1", "x", "due date=friday"][..],
             &["fact add m1 x= due_date=friday"][..],
         ),
+        (&["fact", "add", "m1", "status", "done"], &["fact add m1 status=done"]),
         (
-            &["fact", "edit", "m1", "status", "done"],
-            &[
-                "fact change m1 status=done --format json",
-                "fact correct m1 status=done --format json",
-            ],
+            &["fact", "add", "m1", "due date", "friday"],
+            &["fact add m1 due_date=friday"],
         ),
         (
-            &["fact", "edit", "m1", "due date", "friday"],
-            &["fact add m1 due_date=friday --format json"],
-        ),
-        (
-            &["datum", "add", "--name", "n", "--connect", "made of=m1"],
-            &["datum add n made_of=@m1"],
+            &["datum", "add", "n", "z", "made of=@m1"],
+            &["datum add 'n z' made_of=@m1"],
         ),
     ] {
         let told = ada.run(&[typed, &["--format", "json"]].concat());
@@ -421,8 +415,8 @@ fn a_store_of_0_1_0_keeps_its_fields_and_tells_the_words_of_today() {
     let old = Typed::new();
     old.by(&["fact", "change", "tom", "due date=monday"], 0);
     old.by(&["datum", "add", "Task", "Due Date=friday"], 0);
-    let (_, offers) = old.by(&["fact", "edit", "tom", "due date", "sunday"], 2);
-    assert_eq!(offers[0], "fact change tom 'due date=sunday'", "R890");
+    let (_, offers) = old.by(&["fact", "add", "tom", "due date", "sunday"], 2);
+    assert_eq!(offers[0], "fact add tom 'due date=sunday'", "R890");
     let (shown, _) = old.offers(&["fact", "show", "tom", "dna:read_to"], 0);
     assert!(shown.contains("ben"), "K74: {shown}");
     let tom = old.place.json_in("chat", &["alias", "show", "tom"])["datum"]
@@ -942,7 +936,7 @@ fn what_is_left_out_is_told_as_it_was_typed() {
     assert!(out.contains("\\\"é=@nobody\\\" is left out"), "{out}");
     let out = told(&["fact", "add", "tom", "a b=@nobody", "note=write @@nobody"]);
     assert!(out.contains("\\\"@nobody\\\" does not link"), "{out}");
-    let out = told(&["fact", "edit", "tom", "é", "3"]);
+    let out = told(&["fact", "add", "tom", "é", "3"]);
     assert!(
         out.contains("cannot be the name of a new field") && out.contains("begins with a letter"),
         "{out}"

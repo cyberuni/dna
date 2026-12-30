@@ -8,8 +8,6 @@ mod examples;
 mod facts;
 mod fields;
 mod gone;
-mod gone_commands;
-mod gone_options;
 mod included;
 mod init;
 mod links;
@@ -18,12 +16,6 @@ mod log;
 mod names;
 mod new_datum;
 mod offers;
-mod old_answer;
-mod old_change;
-mod old_datum;
-mod old_instance;
-mod old_set;
-mod old_thread;
 #[cfg(test)]
 mod options;
 mod paging;
@@ -46,7 +38,6 @@ use crate::service::version;
 use clap::{Args, Parser, Subcommand, ValueEnum};
 use facts::FactDo;
 use fields::FieldDo;
-use gone_commands::Gone;
 use lists::ListDo;
 use names::Names;
 use run::Stop;
@@ -87,9 +78,6 @@ struct Typed {
     /// Cut no text. Without it, one that is longer than 500 characters is cut
     #[arg(long, global = true)]
     no_truncate: bool,
-    /// Whether `--full` was typed, which every command had and none has any more.
-    #[arg(skip)]
-    was_full: bool,
     #[command(subcommand)]
     what: Option<What>,
 }
@@ -226,9 +214,6 @@ enum What {
         #[arg(long, default_value_t = 60)]
         idle_minutes: u64,
     },
-    /// What DNA has no more. No word is parsed as it: it is read in a tree of its own
-    #[command(skip)]
-    Gone(Gone),
 }
 
 #[derive(Subcommand)]
@@ -268,9 +253,6 @@ enum ViewDo {
     Remove(views::Remove),
     /// Show what a view includes, since when, and how it reads
     Show(views::Show),
-    /// What `add` was called before it was released
-    #[command(hide = true)]
-    New(views::New),
 }
 
 #[derive(Subcommand)]
@@ -338,19 +320,6 @@ enum Control {
         #[arg(long)]
         now: bool,
     },
-}
-
-/// `datum show --field` is `fact show` now, with the other options kept.
-fn field_is_a_fact_command(thing: &str, field: &str, history: bool, asked: &Asked) -> run::Stop {
-    let word = |text: &str| steps::Word::from(text.to_owned());
-    let mut words: Vec<_> = ["fact", "show", thing, field].into_iter().map(word).collect();
-    words.extend(asked.words());
-    if history {
-        words.push(word("--history"));
-    }
-    let message = "`datum show --field` is now `fact show <datum> <field>`";
-    let refused = serde_json::json!({ "cause": "not-understood", "message": message });
-    run::Stop::misread(refused, run::Told::Commands(vec![words], asked.view.clone()))
 }
 
 #[derive(Args)]

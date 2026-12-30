@@ -87,8 +87,6 @@ pub struct Show {
     /// Also the facts about it that no longer hold, newest first, and what became of each
     #[arg(long)]
     history: bool,
-    #[arg(long, hide = true)]
-    field: Option<String>,
     #[command(flatten)]
     limited: Limited,
     #[command(flatten)]
@@ -377,15 +375,6 @@ fn own_connections(datum: &Value, told: Option<&Map<String, Value>>) -> Vec<Valu
 
 impl Show {
     pub fn understood(&self) -> Result<(), Stop> {
-        // What one field holds is asked of the facts.
-        if let Some(field) = &self.field {
-            return Err(super::field_is_a_fact_command(
-                &self.thing,
-                field,
-                self.history,
-                &self.asked,
-            ));
-        }
         if self.history && self.at_a_moment() {
             let message =
                 "`--at` and `--recorded-by` ask what held at one moment, and what became of a fact is told as \

@@ -870,19 +870,6 @@ fn a_new_datum_is_offered_beside_one_that_is_included_already() {
     ada.follow(&add).done();
 }
 
-/// commands#R1318: a command whose name is gone tells what is wrong with the one in its place.
-#[test]
-fn a_command_that_is_gone_tells_why_the_one_in_its_place_would_be_refused() {
-    let ada = Ada::new();
-    ada.done(&["view", "add", "m"]);
-    ada.done(&["datum", "add", "Pool"]);
-    let told = ada.run(&["fact", "edit", "Pool", "tag", "1", "--view", "m"]);
-    assert_eq!(told.status, 2, "{}", told.out);
-    assert!(message(&told).ends_with("\"Pool\" does not exist in m"), "{}", told.out);
-    assert_eq!(told.help().len(), 1, "{}", told.out);
-    assert!(told.help()[0].ends_with("fact change --help"), "{}", told.out);
-}
-
 /// commands#R1318: a command that is offered in another view, and would be refused there, tells nothing of it.
 #[test]
 fn what_is_wrong_in_another_view_only_is_not_told() {
@@ -898,8 +885,7 @@ fn what_is_wrong_in_another_view_only_is_not_told() {
         &["datum", "erase", "Pool", "--field", "tag", "--yes"],
         &["datum", "erase", "Pool", "--field", "nofield", "--yes"],
         &["datum", "remove", "Pool"],
-        &["fact", "edit", "Pool", "tag", "3"],
-        &["fact", "withdraw", "Pool", "tag"],
+        &["fact", "add", "Pool", "tag", "3"],
     ] {
         let named = ada.run(&[typed, &["--view", "m"]].concat());
         let set = ada.place.run_in("m", &[typed, &["--by", &ada.me]].concat());
@@ -914,11 +900,10 @@ fn what_is_wrong_in_another_view_only_is_not_told() {
     }
     // The same view by its identity is no other one.
     let m = text(&ada.json(&["view", "show", "m"])["view"]);
-    let told = ada
-        .place
-        .run_in(&m, &["fact", "edit", "Pool", "tag", "1", "--by", &ada.me]);
+    let typed = ["fact", "add", "Pool", "tag", "1", "--because", "Nob", "--by", &ada.me];
+    let told = ada.place.run_in(&m, &typed);
     assert!(
-        message(&told).contains("Besides, \"Pool\" does not exist in m"),
+        message(&told).contains("Besides, \"Nob\" does not exist"),
         "{}",
         told.out
     );
@@ -931,10 +916,10 @@ fn nothing_is_left_out_of_offers_that_are_none() {
     ada.done(&["view", "add", "m"]);
     ada.done(&["datum", "add", "Pool", "tag=2"]);
     ada.done(&["fact", "add", "Pool", "tag=3"]);
-    let told = ada.run(&["fact", "edit", "Pool", "tag", "1", "--view", "m"]);
+    let told = ada.run(&["fact", "change", "Pool", "x", "tag=1", "--view", "m"]);
     assert!(!told.out.contains("left out"), "{}", told.out);
     // Here something is offered.
-    let told = ada.run(&["fact", "edit", "Pool", "tag", "1"]);
+    let told = ada.run(&["fact", "change", "Pool", "x", "tag=1"]);
     assert!(
         told.help()[0].contains("fact show") && told.out.contains("left out"),
         "{}",
@@ -953,18 +938,4 @@ fn a_refused_request_sets_a_wrong_view_aside() {
     assert!(told.help()[1].contains(" log --all"), "{}", told.out);
     let told = ada.run(&["request", &ask]);
     assert!(!told.out.contains("unset"), "{}", told.out);
-}
-
-/// commands#R583: a request that is offered and only asks is tried, and its answer is not shown.
-#[test]
-fn a_tried_request_prints_nothing() {
-    let ada = Ada::new();
-    for typed in [&["thread", "zork"][..], &["thread", "list"]] {
-        let told = ada.run(typed);
-        assert!(told.help()[0].contains("\"do\":\"threads\""), "{}", told.out);
-        assert!(told.out.starts_with("error: "), "{typed:?}: {}", told.out);
-        let told = ada.run(&[typed, &["--format", "json"]].concat());
-        assert_eq!(told.out, "", "{typed:?}");
-        serde_json::from_str::<Value>(told.err.trim()).unwrap();
-    }
 }

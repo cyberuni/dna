@@ -41,9 +41,6 @@ pub struct Search {
     /// Also find by what no longer holds, or does not hold yet, and tell what became of it
     #[arg(long)]
     history: bool,
-    /// The options of 0.1.0
-    #[arg(long, hide = true)]
-    corrected_too: bool,
     #[command(flatten)]
     limited: Limited,
     #[command(flatten)]
@@ -209,10 +206,6 @@ impl Search {
 
     pub fn understood(&self) -> Result<(), Stop> {
         let all = self.parts();
-        if self.corrected_too {
-            let offered = self.typed(&all, true, &self.asked.scopes);
-            return Err(self.misread("`--corrected-too` is now `--history`", vec![offered]));
-        }
         if self.history && self.at_a_moment() {
             let message =
                 "`--at` and `--recorded-by` ask what held at one moment, and what became of a fact is told as \

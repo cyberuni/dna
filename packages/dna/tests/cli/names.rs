@@ -133,6 +133,7 @@ impl Ada {
             .replace("<value>", "new")
             .replace("<field>", "colour")
             .replace("<datum>", "Ada")
+            .replace("<name>", "Other")
             .replace("<words>", "nurse");
         let mut command = Command::new("sh");
         Place::set(&mut command, self.place.folder.path());
@@ -494,7 +495,7 @@ fn the_view_to_change_is_the_argument_and_no_variable_stands_in() {
         .to_owned();
     ada.add(&["Cy"]);
     let mut command = ada.command(&["view", "change", &id, "--include", "Cy"]);
-    command.env_remove("DNA_VIEW").env("DNA_INSTANCE", "chat");
+    command.env_remove("DNA_VIEW");
     Place::told(command).done();
     assert_eq!(includes(&ada).len(), 1, "R895");
 }

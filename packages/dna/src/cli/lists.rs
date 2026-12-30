@@ -695,7 +695,7 @@ impl Add {
         let mut answer = names.ask(&request).map_err(|stop| {
             stop.map_refused(|refused| match refused["cause"] == "already-there" {
                 true if refused["question"].is_null() => self.is_a_list(&names, &view, refused),
-                _ => new.taken(cli, &names, &self.by, refused),
+                _ => new.taken(&names, &self.by, refused),
             })
         })?;
         let id = answer["list"].as_str().unwrap_or_default().to_owned();

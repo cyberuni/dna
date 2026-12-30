@@ -245,42 +245,6 @@ fn a_search_lists_the_datum_that_an_alias_leads_to_once() {
     assert!(ada.done(&["datum", "search", "shop"]).starts_with("found: \"0 "));
 }
 
-/// R1006
-#[test]
-fn datum_find_is_gone_and_says_what_to_use() {
-    let ada = Ada::new();
-    for (typed, new) in [
-        (&["datum", "find", "x"][..], "datum search x --view chat"),
-        (
-            &["datum", "find", "a=b", "--view", "chat"],
-            "datum search --view chat -- a=b",
-        ),
-        (&["datum", "find"], "datum search --help"),
-        (&["datum", "find", "x", "--view=chat"], "datum search x --view chat"),
-        (&["datum", "find", "x", "-i", "chat"], "datum search x --view chat"),
-        (
-            &["datum", "find", "x", "--at", "2026-01-01"],
-            "datum search x --at 2026-01-01 --view chat",
-        ),
-        (
-            &["datum", "find", "x", "--voice", "Ada"],
-            "datum search x --only Ada --view chat",
-        ),
-        (&["datum", "find", "x", "--nope", "y"], "datum search x --view chat"),
-        (&["datum", "find", "--", "-x"], "datum search --view chat -- -x"),
-    ] {
-        ada.not_understood(typed);
-        let told = ada.run(typed);
-        assert!(
-            told.out.contains("datum search <text>") && told.out.contains("datum show <alias>"),
-            "{}",
-            told.out
-        );
-        assert!(told.help()[0].ends_with(new), "{}", told.out);
-        ada.follow_all(&told);
-    }
-}
-
 /// R1005: the alias connections that count say whether a text is only an alias.
 #[test]
 fn what_is_said_of_the_text_of_an_alias_leaves_its_datum_found() {

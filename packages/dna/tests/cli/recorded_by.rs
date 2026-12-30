@@ -326,14 +326,6 @@ fn of_many_30_are_shown() {
         assert_eq!(some[part].as_array().unwrap().len(), 2, "R582: {some}");
         assert!(some[format!("{part}_count")].as_u64() > Some(2), "R582: {some}");
     }
-    // `--full` is gone here too, and what takes its place asks and removes nothing.
-    let gone = world.run(&[&typed.split(' ').collect::<Vec<_>>()[1..], &["--full"]].concat());
-    assert_eq!(gone.status, 2, "R1369: {}", gone.out);
-    assert!(
-        gone.help()[0].contains("--limit all --no-truncate"),
-        "R1369: {}",
-        gone.out
-    );
     let done = world.json(&[
         "datum",
         "remove",

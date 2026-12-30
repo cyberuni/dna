@@ -4,7 +4,6 @@
 use super::{
     facts::{as_value, command, with_by, written},
     names::{can_be_given, is_identity, Names},
-    old_thread::led,
     run::{content, Cli, Stop, Told},
     shown,
     steps::{self, Steps, Word, DATUM},
@@ -63,17 +62,6 @@ fn linked(text: &str) -> Option<&str> {
 /// The value with which a text that begins with `@` is kept as that text.
 fn as_text(text: &str) -> String {
     format!("@{text}")
-}
-
-/// How a text is typed as a value, so that it is kept letter by letter and as a text.
-pub fn typed_as_text(text: &str) -> String {
-    match text.starts_with('@') {
-        // The shell drops a line break at the end, unless it is written as in JSON.
-        _ if text.ends_with(['\n', '\r']) => Value::from(text).to_string(),
-        true => as_text(text),
-        false if content(text) == *text => text.to_owned(),
-        false => Value::from(text).to_string(),
-    }
 }
 
 /// What a value means for a field. The field is an identity or a word, or none when it is new.
@@ -167,7 +155,7 @@ pub fn or_open(names: &Names<'_>, word: &str) -> String {
             Some((before, to))
         });
     match link {
-        Some((before, to)) if !steps::reads_open(to) && led(names, to).is_none() => format!("{before}@{DATUM}"),
+        Some((before, to)) if !steps::reads_open(to) && !names.leads(to) => format!("{before}@{DATUM}"),
         _ => word.to_owned(),
     }
 }

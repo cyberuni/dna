@@ -110,16 +110,6 @@ fn a_source_that_is_nobody_is_refused_and_a_step_keeps_the_option() {
         &["fact", "change", "Sum", "zz=1", "--derived-from", "One"],
         &["fact", "change", "Sum", "a=two", "words", "--derived-from", "One"],
         &["fact", "correct", "Sum", "a=@nobody", "--derived-from", "One"],
-        &[
-            "fact",
-            "change",
-            "Sum",
-            "a=1",
-            "--starts",
-            "2026-01-01",
-            "--derived-from",
-            "One",
-        ],
     ] {
         let told = ada.run(typed);
         assert_ne!(told.status, 0, "{typed:?}");
@@ -341,67 +331,6 @@ fn a_datum_whose_name_or_text_was_worked_out_has_a_line() {
     let mut all = [best, note.to_owned()];
     all.sort();
     assert_eq!(stale, all, "R1083: a note of 0.1.0 is found as any other");
-}
-
-#[test]
-fn the_group_answer_is_gone_and_each_command_tells_its_new_form() {
-    let ada = Ada::new();
-    let one = ada.add(&["One"]);
-    ada.add(&["Two", "said=x", "--derived-from", "One"]);
-    let fact = ada.json(&["fact", "show", "Two", "said"])["facts"][0]["fact"].clone();
-    let fact = fact.as_str().unwrap();
-    let view = "--view chat";
-    for (typed, new) in [
-        (&["answer"][..], vec![format!("datum search --stale {view}")]),
-        (&["answer", "list"], vec![format!("datum search --stale {view}")]),
-        (
-            &["answer", "list", "--state", "stale", "--most", "3"],
-            vec![format!("datum search --stale {view}")],
-        ),
-        (
-            &["answer", "list", "One", "Two"],
-            vec![
-                format!("datum search --derived-from One {view}"),
-                format!("datum search --derived-from Two {view}"),
-            ],
-        ),
-        (
-            &["answer", "check", &one, "Two"],
-            vec![format!("datum show {one} {view}"), format!("datum show Two {view}")],
-        ),
-        (
-            &["answer", "keep", "All well", "--from", "One", "--from", "Two"],
-            vec![format!(
-                "datum add 'All well' --derived-from One --derived-from Two --by Ada {view}"
-            )],
-        ),
-        (
-            &["answer", "keep", "a=b", "--from", "One", "--replaces", fact],
-            vec![
-                format!("datum add a=b --derived-from One --by Ada {view}"),
-                format!("fact change {fact} '=a=b' --derived-from One --by Ada {view}"),
-            ],
-        ),
-    ] {
-        ada.not_understood(typed);
-        let told = ada.run(typed);
-        let help = told.help();
-        assert_eq!(help.len(), new.len(), "R1083: {}", told.out);
-        for (offered, new) in help.iter().zip(&new) {
-            assert!(offered.ends_with(new), "R1083: {offered} is not {new}");
-        }
-        ada.follow_all(&told);
-    }
-    assert_eq!(
-        ada.json(&["fact", "show", fact])["facts"][0]["became"],
-        "changed",
-        "R1083"
-    );
-    // The requests stay.
-    let derived = json!({ "do": "derived", "from": [one], "asked": { "view": "chat" } });
-    let out = ada.done(&["request", &derived.to_string()]);
-    assert!(out.starts_with("answers["), "R1083: {out}");
-    ada.follow_all(&ada.run(&["request", &derived.to_string()]));
 }
 
 /// R1081: a field that holds many values does not fill the answer (dna#132).

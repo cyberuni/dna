@@ -4,7 +4,6 @@
 
 use super::{
     facts::{also_about, command, fact, holding, pair, show::first, written},
-    gone_options::besides,
     links::{holds_words, or_open, settled, Reads},
     names::{is_identity, Names},
     run::{Stop, Told},
@@ -458,6 +457,17 @@ pub fn saying(stop: Stop, note: Option<String>) -> Stop {
         Stop::Misread(refused, next) => Stop::Misread(say(refused), next),
         other => other,
     }
+}
+
+/// The refusal, which also says each of these reasons once, but for that of an empty text, which nobody typed as a name.
+pub fn besides(refused: &mut Value, whys: impl IntoIterator<Item = (String, String)>) {
+    let mut said = refused["message"].as_str().unwrap_or_default().to_owned();
+    for (_, why) in whys.into_iter().filter(|(text, _)| !text.is_empty()) {
+        if !said.contains(&why) {
+            said += &format!(". Besides, {why}");
+        }
+    }
+    refused["message"] = said.into();
 }
 
 /// Takes out of a refusal what it says of its offers, and says it when some are left.

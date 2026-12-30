@@ -31,8 +31,6 @@ pub static VALUE: &str = "<value>";
 pub static FILE: &str = "<file>";
 pub static VIEW: &str = "<view>";
 pub static ITEM: &str = "<item>";
-pub static LIST: &str = "<list>";
-pub static POINT: &str = "<point>";
 
 /// Before words that are all taken as they are, also one with a hyphen or a `=`. A command that is offered has it once.
 /// It is known by being this very text, as a placeholder is.
@@ -52,18 +50,12 @@ pub fn unwritten(word: &str) -> Option<&str> {
     word.strip_prefix(WRITTEN)
 }
 
-/// A placeholder among the words of a command that was typed, which are else all quoted. It has the mark that no typed word
-/// can hold.
-pub fn open(placeholder: &str) -> String {
-    format!("{WRITTEN}{placeholder}")
-}
-
 fn is_the_text(one: &str, word: &str) -> bool {
     std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len()
 }
 
-static PLACEHOLDERS: [&&str; 15] = [
-    &YOU, &IDENTITY, &DATUM, &FIELD, &ALIAS, &TEXT, &NAME, &TOPIC, &WORDS, &VALUE, &FILE, &VIEW, &ITEM, &LIST, &POINT,
+static PLACEHOLDERS: [&&str; 13] = [
+    &YOU, &IDENTITY, &DATUM, &FIELD, &ALIAS, &TEXT, &NAME, &TOPIC, &WORDS, &VALUE, &FILE, &VIEW, &ITEM,
 ];
 
 /// Whether a text reads as one of the placeholders. It then stands for nothing that could be looked up.

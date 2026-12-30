@@ -135,11 +135,6 @@ impl Cursor {
     }
 }
 
-/// Whether a text has the form of a cursor, and so is no name of a datum.
-pub fn reads_as_cursor(text: &str) -> bool {
-    !matches!(Cursor::read(text), Cursor::None)
-}
-
 impl Place {
     fn read(text: &str) -> Option<Self> {
         let parts: Vec<&str> = text.split('.').collect();

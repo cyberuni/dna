@@ -431,66 +431,6 @@ fn datum_alone_shows_the_newest_things_and_notes() {
     ada.follow_all(&rest);
 }
 
-/// R1050: each old form tells the new one, records nothing, and what it offers works.
-#[test]
-fn a_form_that_went_is_refused_with_the_one_of_today() {
-    let ada = Ada::new();
-    let ann = ada.add(&["Ann", "--alias", "ann"]);
-    let capture = json!({ "by": ada.me, "view": "chat", "datums": [{ "content": "x" }] }).to_string();
-    for (typed, offered) in [
-        (&["datum", "get", "ann"][..], "datum show ann "),
-        (&["datum", "get", &ann, "ann"], "datum show"),
-        (&["datum", "connections", "ann"], "datum show ann "),
-        (
-            &["datum", "connections", &ann, "--role", "subject"],
-            "\"role\":\"subject\"",
-        ),
-        (
-            &["datum", "connections", &ann, "--without", "answers", "--most", "3"],
-            "\"without\"",
-        ),
-        (&["datum", "capture", &capture], "request '{\"do\":\"capture\""),
-        (&["datum", "add", "--name", "Bo"], "datum add Bo "),
-        (
-            &["datum", "add", "some text", "--name", "Bo"],
-            "datum add Bo 'dna:text=some text'",
-        ),
-        (
-            &["datum", "add", "Bo", "--connect", "derived from=ann"],
-            "datum add Bo dna:derived_from=@ann",
-        ),
-        (
-            &["datum", "add", "a note", "--connect", "subject=ann"],
-            "datum add 'a note' about=@ann",
-        ),
-        (&["datum", "add", "--alias", "bo"], "datum add <name> --alias bo"),
-    ] {
-        let before = ada.last();
-        let told = ada.run(typed);
-        assert_eq!(told.status, 2, "R1050: {typed:?}: {}", told.out);
-        assert_eq!(ada.last(), before, "R1050: {typed:?}");
-        let help = told.help();
-        assert!(
-            help.iter().any(|one| one.contains(offered)),
-            "R1050: {typed:?}: {}",
-            told.out
-        );
-        for one in help {
-            let next = ada.place.follow_in("chat", &one, &ada.me);
-            assert_eq!(next.status, 0, "R1050: {typed:?}: {one}: {}", next.out);
-        }
-    }
-    let help = ada.done(&["datum", "--help"]);
-    for gone in ["capture", "connections", "\n  get"] {
-        assert!(!help.contains(gone), "R1050: {gone}: {help}");
-    }
-    let help = ada.done(&["datum", "add", "--help"]);
-    assert!(
-        !help.contains("--name") && !help.contains("--connect") && help.contains('@'),
-        "R1050: {help}"
-    );
-}
-
 /// R1044: a fact that a program made with a value and a link, or with two links, hides neither.
 #[test]
 fn a_fact_with_a_value_and_links_shows_all_of_them() {

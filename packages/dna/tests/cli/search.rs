@@ -307,29 +307,6 @@ fn before(ada: &Ada) -> String {
 }
 
 #[test]
-fn the_old_options_tell_the_new_ones() {
-    let World { ada, .. } = world();
-    for (typed, new) in [
-        (
-            &["nurse", "--corrected-too"][..],
-            "datum search nurse --history --view chat",
-        ),
-        (&["nurse", "--most", "5"], "datum search nurse --limit 5"),
-        (&["nurse", "--part", "last"], "datum search nurse --limit all"),
-        (
-            &["nurse", "--history", "--most=5", "--", "a=b"],
-            "datum search nurse --history --limit 5 -- a=b",
-        ),
-    ] {
-        let typed = [&["datum", "search"], typed].concat();
-        ada.not_understood(&typed);
-        let told = ada.run(&typed);
-        assert!(told.help()[0].ends_with(new), "R1079: {}", told.out);
-        ada.follow_all(&told);
-    }
-}
-
-#[test]
 fn scopes_and_who_counts_are_kept_and_another_scope_is_offered() {
     let World { ada, ben, trip, .. } = world();
     let tale = ada.add(&["Tale", "--alias", "tale"]);

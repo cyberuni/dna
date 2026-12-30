@@ -131,17 +131,6 @@ fn a_new_view_starts_with_nothing_and_is_a_part_of_the_view_in_use() {
     refused(&told, "not-a-view");
 }
 
-/// R574: the old form is refused, and offers the same command in the new words.
-#[test]
-fn view_new_tells_the_new_command() {
-    let place = Place::new();
-    let told = place.run(&["view", "new", "a b", "--by=Ada", "--include", "Ada"]);
-    assert_eq!(told.status, 2);
-    assert_eq!(help(&told), ["dna view add 'a b' --by Ada --include Ada"]);
-    assert!(!place.store().exists(), "nothing was sent");
-    place.follow(&told.help()[0], "").done();
-}
-
 /// store#R30, store#R1198, ask#R286: what is taken out is out from then on, and not in an earlier moment.
 #[test]
 fn what_is_taken_out_is_out_from_then_on() {

@@ -4,11 +4,10 @@ use super::{
     alias::tell_also_name_of,
     facts::{all_named, command, joined, pair, sources, with_by, with_sources, written, Facts, Reasons},
     included::add_note,
-    links::{self, typed_as_text, Kept, Reads},
-    names::{can_be_given, is_identity, Names},
-    old_thread,
+    links::{self, Kept, Reads},
+    names::{can_be_given, is_identity, InTheWay, Names},
     run::{content, Cli, Stop, Told},
-    steps::{self, Word, DATUM, IDENTITY, NAME},
+    steps::{self, Word, NAME},
     word_beside::{self, WordBeside},
 };
 use crate::service::caseless;
@@ -84,7 +83,7 @@ impl New<'_> {
     }
 
     /// Says which alias is taken, and by what, when a guard of this datum refused.
-    pub fn taken(&self, cli: &Cli<'_>, names: &Names<'_>, by: &str, refused: Value) -> Stop {
+    pub fn taken(&self, names: &Names<'_>, by: &str, refused: Value) -> Stop {
         let at = refused["question"].as_u64().and_then(|at| usize::try_from(at).ok());
         let alias = at.and_then(|at| self.distinct().get(at).copied());
         match alias {
@@ -96,7 +95,7 @@ impl New<'_> {
                     .filter_map(Value::as_str)
                     .map(Into::into)
                     .collect();
-                taken_already(cli, names, alias, None, by, found, None)
+                taken_already(names, alias, None, by, found, None)
             }
             _ => refused.into(),
         }
@@ -106,7 +105,6 @@ impl New<'_> {
 /// Refuses an alias that is in use, or that differs only by case from one that is, and says what that one leads to.
 /// `datum` is the one that the alias was to be given to, when it was in the store.
 pub fn taken_already(
-    cli: &Cli<'_>,
     names: &Names<'_>,
     alias: &str,
     datum: Option<&str>,
@@ -124,31 +122,15 @@ pub fn taken_already(
         Err(stop) => return stop,
     };
     in_use.retain(|(text, of)| changed != Some((text.as_str(), of.as_str())));
-    // The alias that stands in the way: this very text, or else one that differs from it by case. What is said, and
-    // what is offered, is of that one alone.
-    let held = match in_use.iter().any(|(held, _)| held == alias) {
-        true => alias.to_owned(),
-        false => in_use
-            .first()
-            .map_or_else(|| alias.to_owned(), |(held, _)| held.clone()),
-    };
-    let mut of_held: Vec<String> = in_use
-        .into_iter()
-        .filter_map(|(text, of)| (text == held).then_some(of))
-        .collect();
-    of_held.dedup();
-    let found = if of_held.is_empty() { found } else { of_held };
-    let labels = match cli.labels(names, &found) {
-        Ok(labels) => labels,
+    // What is said, and what is offered, is of that one alone.
+    let InTheWay {
+        held,
+        found,
+        is_own,
+        message,
+    } = match names.in_the_way(alias, datum, in_use, found) {
+        Ok(one) => one,
         Err(stop) => return stop,
-    };
-    let is_own = matches!(found.as_slice(), [one] if Some(one.as_str()) == datum);
-    let message = match (held == alias, is_own) {
-        (true, true) => format!("{alias:?} is an alias of {labels} already"),
-        (true, false) => format!("the alias {alias:?} leads to {labels} already"),
-        (false, _) => {
-            format!("{alias:?} differs only by case from the alias {held:?}, which leads to {labels} already")
-        }
     };
     let refused = json!({ "cause": "already-there", "message": message, "found": found });
     let next = match is_own {
@@ -260,12 +242,6 @@ pub struct Add {
     /// after a whole thing, each new fact about it makes the text stale
     #[arg(long, value_name = "DATUM")]
     derived_from: Vec<String>,
-    /// The name, as 0.1.0 took it.
-    #[arg(long = "name", id = "old-name", hide = true)]
-    old_name: Option<String>,
-    /// What it connects, as 0.1.0 took it.
-    #[arg(long = "connect", hide = true)]
-    connects: Vec<String>,
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
@@ -301,65 +277,7 @@ impl Add {
         Stop::misread(refused, Told::Commands(vec![offered], self.view.clone()))
     }
 
-    /// Whether it was typed with `--name` or `--connect` of 0.1.0.
-    pub fn is_old(&self) -> bool {
-        self.old_name.is_some() || !self.connects.is_empty()
-    }
-
-    /// Refuses `--name` and `--connect` of 0.1.0, and offers the command of today. With names, what leads to nothing or to
-    /// several is a placeholder, and never a text (commands#R1369).
-    pub fn is_now(&self, names: Option<&Names<'_>>) -> Stop {
-        let mut pairs = vec![];
-        let name = match (&self.old_name, &self.name) {
-            (Some(name), text) => {
-                pairs.extend(text.iter().map(|text| format!("dna:text={}", typed_as_text(text))));
-                Some(name)
-            }
-            (None, text) => text.as_ref(),
-        };
-        pairs.extend(self.pairs.iter().cloned());
-        let (mut unread, mut of_words) = (String::new(), None);
-        for connect in &self.connects {
-            let Some((role, to)) = connect.split_once('=').filter(|(role, _)| !role.trim().is_empty()) else {
-                unread += &format!(". {connect:?} is no <role>=<datum>, so it is left out of what is offered");
-                continue;
-            };
-            // What a datum was about has no word of its own any more: it is a fact as any other.
-            let field = if role == "subject" { "about" } else { role };
-            let word = match names {
-                Some(names) => WordBeside::of_thing(field, names, || None),
-                None => WordBeside::of(field, None),
-            };
-            let word = word.as_ref().map_or(field, |one| one.word());
-            of_words = of_words.or(links::holds_words(word).then(|| word.to_owned()));
-            pairs.push(format!("{field}=@{}", old_thread::to_link(names, to)));
-        }
-        let message = match self.old_name.is_some() {
-            true => "`--name` is gone: the name comes first, as in `datum add <name> <field>=<value>`",
-            false => "`--connect` is gone: a fact links with `@`, as in `datum add <name> <field>=@<datum>`",
-        };
-        let message = format!("{message}{unread}");
-        // It could only be offered as a text, and a link was meant.
-        if let Some(field) = of_words {
-            let message = format!("{message}. The field `{field}` holds words, so it links to nothing");
-            let refused = json!({ "cause": "not-understood", "message": message });
-            return Stop::misread(
-                refused,
-                Told::Commands(vec![command(&["datum", "add", "--help"])], None),
-            );
-        }
-        let mut offered = self.said(name.map(String::as_str), &pairs);
-        for from in &self.derived_from {
-            offered.extend(["--derived-from".into(), old_thread::or_open(names, from, DATUM)]);
-        }
-        offered.extend(["--by".into(), old_thread::or_open(names, &self.by, IDENTITY)]);
-        self.misread(&message, offered)
-    }
-
     pub fn understood(&self) -> Result<(), Stop> {
-        if self.is_old() {
-            return Err(self.is_now(None));
-        }
         let Some(name) = self.name.as_deref() else {
             let message = "datum add takes the name first, and then field=value";
             return Err(match self.aliases.is_empty() {
@@ -479,7 +397,7 @@ impl Add {
                     if refused["cause"] == "already-there"
                         && refused["question"].as_u64().is_some_and(|at| at >= of_aliases)
                         && tries < 3 => {}
-                Err(stop) => return Err(stop.map_refused(|refused| new.taken(cli, names, &self.by, refused))),
+                Err(stop) => return Err(stop.map_refused(|refused| new.taken(names, &self.by, refused))),
             }
         };
         notes.extend(built.notes(cli, names)?);

@@ -714,8 +714,6 @@ fn what_handle_was_called_is_told() {
     let ada = Ada::new();
     let refused = ada.run(&["request", r#"{"do":"handle","handle":"a"}"#]);
     assert!(refused.out.contains("`handle` is now `alias`"), "{}", refused.out);
-    let refused = ada.run(&["datum", "add", "--handle", "x"]);
-    assert!(refused.out.contains("--alias"), "{}", refused.out);
 }
 
 /// R252, R1001: the requests `alias` and `aliases`, of a text, of a datum, and in parts.
@@ -831,7 +829,7 @@ fn an_offered_command_is_understood_with_a_name_that_is_an_option() {
             &["alias", "show", "--", name],
             &["alias", "change", "--", name, "Milk"],
             &["fact", "remove", "--", name, "dna:text"],
-            &["fact", "history", "--", name, "dna:text"],
+            &["fact", "show", "--history", "--", name, "dna:text"],
             &["fact", "add", "--", name, "dna:text=white"],
             &["view"],
             &["view", "list"],

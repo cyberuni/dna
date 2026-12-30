@@ -2,11 +2,9 @@
 
 use super::{
     browser, encode, examples, facts, gone,
-    gone_commands::{self, Here},
-    gone_options,
     included::Placed,
     init, lists, log,
-    names::{is_identity, Names},
+    names::{is_identity, why_none, Names},
     offers,
     paging::{Limit, Page, Paged, Texts, EVERY},
     setting::{self, Setting, UNSET},
@@ -18,11 +16,10 @@ use super::{
 };
 use crate::{
     agents, install,
-    service::{for_a_reader, place, renamed, serve, usual_place, Client, Failure, Program, Trial, NO_VIEW_YET},
+    service::{for_a_reader, place, serve, usual_place, Client, Failure, Program, Trial, NO_VIEW_YET},
 };
 use clap::{
     error::{ContextKind, ContextValue, ErrorKind},
-    parser::ValueSource,
     ArgMatches, CommandFactory, FromArgMatches, ValueEnum,
 };
 use serde_json::{json, Map, Value};
@@ -82,7 +79,8 @@ pub enum Told {
     InView(Vec<String>, Option<String>),
     /// The words of a command as they should have been typed, and the view.
     Again(Vec<String>, Option<String>),
-    /// Commands as their words, and the view.
+    /// Commands as their words, and the view. Each can be run without the others, so one that would be refused is left
+    /// out, and the others stay. Steps of one job, each of which needs the one before, would need a kind of their own.
     Commands(Vec<Vec<Word>>, Option<String>),
     /// The variable that is wrong.
     Unset(&'static str),
@@ -282,9 +280,8 @@ pub fn valued() -> &'static HashSet<String> {
     }
     static VALUED: OnceLock<HashSet<String>> = OnceLock::new();
     VALUED.get_or_init(|| {
-        let mut found = HashSet::from(["--instance".to_owned(), "--voice".to_owned()]);
+        let mut found = HashSet::new();
         add(&Typed::command(), &mut found);
-        add(&gone_commands::tree(), &mut found);
         found
     })
 }
@@ -388,36 +385,24 @@ pub fn run() -> ExitCode {
     let in_full = encode::as_of_now(&words);
     let is_as_typed = in_full.is_none();
     let words = in_full.unwrap_or(words);
-    let gone = gone_commands::path(&words);
-    let path = gone.clone().unwrap_or_else(|| node(&words));
+    let path = node(&words);
     let programs = is_for_programs(&path, &words);
     if !programs && !is_a_question_of_help(&words) {
         if let Err(stop) = form_set() {
             return refuse(stop, Format::Toon, &path, false, (&words, None), false);
         }
     }
-    let gone_path = gone.clone();
-    let command = match gone {
-        Some(_) => gone_commands::tree(),
-        None => examples::shown(Typed::command()),
-    };
-    let (mut reads_old, mut view, mut by, mut limit) = (false, None, None, None);
-    let parsed = match &gone {
-        Some(path) => gone_commands::read(path, &words),
-        None if is_as_typed => command.clone().try_get_matches(),
-        None => command
-            .clone()
-            .try_get_matches_from(["dna".to_owned()].iter().chain(&words)),
+    let command = examples::shown(Typed::command());
+    let (mut view, mut by, mut limit) = (None, None, None);
+    let parsed = match is_as_typed {
+        true => command.try_get_matches(),
+        false => command.try_get_matches_from(["dna".to_owned()].iter().chain(&words)),
     };
     let parsed = parsed.and_then(|matches| {
-        reads_old = reads_old_variable(&command, &matches);
         view = view_typed(&matches);
         by = by_typed(&matches);
         limit = limit_typed(&matches);
-        match gone {
-            Some(_) => gone_commands::typed(&matches),
-            None => Typed::from_arg_matches(&matches),
-        }
+        Typed::from_arg_matches(&matches)
     });
     let typed = match parsed {
         Ok(typed) => typed,
@@ -426,29 +411,18 @@ pub fn run() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Err(error) => {
-            // What was wrong, without the usage, which `--help` shows.
+            // What was wrong, without the usage, which `--help` shows, and without a word of nearly the same letters, which
+            // can do something else: `--store` for `--starts` (commands#R583).
             let said = error.render().to_string();
+            let said = said.split("\n\n  tip: ").next().unwrap_or_default();
             let said = said.split("Usage:").next().unwrap_or_default();
             let said = said.split("For more information").next().unwrap_or_default();
             let said = said.split_whitespace().collect::<Vec<_>>().join(" ");
             let mut said = said.strip_prefix("error: ").unwrap_or(&said).to_owned();
-            if let Some(now) = old_name(&error, &words) {
-                said = now;
+            if path == ["view", "change"] && is_about(&error, "--view") {
+                said = "`--view` is not known here: name the view first, as in `view change <view>`".into();
             }
             let format = asked_form(&words);
-            let is_unknown = error.kind() == ErrorKind::UnknownArgument;
-            let follows = path == ["log"];
-            let can_be_gone = is_unknown && gone_path.is_none() && (!programs || follows);
-            if let Some(stop) = gone_options::told(&words).filter(|_| can_be_gone) {
-                let store = typed_store(&words);
-                // The store is only asked when it is there.
-                let place = store.clone().map(PathBuf::from).or_else(|| usual_place().ok());
-                let client = place.filter(|place| place.exists());
-                let client = client.and_then(|place| Client::of(&place).ok());
-                let client = client.map(|client| client.on_trial(Trial::within(ASKED_FOR)));
-                let stop = gone_options::settled(stop, client.as_ref());
-                return refuse(stop, format, &path, programs, (&words, store.as_deref()), false);
-            }
             if lacks_who(&error) {
                 let store = typed_store(&words);
                 let message = "say who does this with --by, or set DNA_BY";
@@ -516,9 +490,6 @@ pub fn run() -> ExitCode {
         trial: None,
     };
     let done = match (programs, &typed) {
-        _ if reads_old => Err(Stop::NotUnderstood(
-            "the variable DNA_INSTANCE is now DNA_VIEW: set DNA_VIEW, or unset DNA_INSTANCE".into(),
-        )),
         (true, Typed { no_truncate: true, .. }) => {
             let why = "--no-truncate is not understood by this command";
             Err(Stop::NotUnderstood(why.into()))
@@ -550,58 +521,9 @@ pub fn run() -> ExitCode {
     }
 }
 
-/// The command or the option that was not understood, when it has an old name, with its new one.
-fn old_name(error: &clap::Error, words: &[String]) -> Option<String> {
-    [ContextKind::InvalidSubcommand, ContextKind::InvalidArg]
-        .iter()
-        .find_map(|kind| match error.get(*kind)? {
-            ContextValue::String(old) => {
-                // This command takes the view as its argument, and no option for it.
-                let changes = words.windows(2).any(|two| two == ["view", "change"]);
-                let new = match old.as_str() {
-                    "--view" if changes => "--view",
-                    old => renamed::typed(old, words)?,
-                };
-                // Only what is typed after `view` was a command of that group.
-                let of_group = matches!(old.as_str(), "set-up" | "add-voice");
-                if of_group && !words.iter().any(|word| word == "view") {
-                    return None;
-                }
-                if old == "add-voice" {
-                    return Some("`add-voice` is now `change`: `view change <view> --include <who>`".into());
-                }
-                Some(match changes && new == "--view" {
-                    true => format!("`{old}` is not known here: name the view first, as in `view change <view>`"),
-                    false => format!("`{old}` is now `{new}`"),
-                })
-            }
-            _ => None,
-        })
-}
-
-/// Whether the command would have read `DNA_INSTANCE`, which is now `DNA_VIEW`.
-fn reads_old_variable(command: &clap::Command, matches: &ArgMatches) -> bool {
-    if std::env::var_os("DNA_INSTANCE").is_none() || std::env::var_os("DNA_VIEW").is_some() {
-        return false;
-    }
-    let (mut command, mut matches) = (command, matches);
-    let (mut takes, mut named) = (false, false);
-    let mut path = vec![];
-    loop {
-        if command.get_arguments().any(|arg| arg.get_id() == "view") {
-            takes = true;
-            named |= matches.value_source("view") == Some(ValueSource::CommandLine);
-        }
-        let Some((name, of_it)) = matches.subcommand() else {
-            break;
-        };
-        let Some(next) = command.find_subcommand(name) else {
-            break;
-        };
-        path.push(name);
-        (command, matches) = (next, of_it);
-    }
-    takes && !named
+/// Whether an error is about this option.
+fn is_about(error: &clap::Error, option: &str) -> bool {
+    matches!(error.get(ContextKind::InvalidArg), Some(ContextValue::String(one)) if one == option)
 }
 
 /// The commands that may help after a refusal, each of which is not refused itself.
@@ -897,7 +819,7 @@ fn would_be_done(line: &str, trial: &Arc<Trial>) -> Tried {
     };
     let fill = |word: &str| match word {
         _ if word == IDENTITY => person(),
-        _ if word == NAME || word == steps::TEXT => Some("something new".into()),
+        _ if word == NAME || word == steps::TEXT || word == ALIAS => Some("something new".into()),
         _ => None,
     };
     let Some(words) = steps::read(line, &fill) else {
@@ -1002,15 +924,9 @@ fn refuse(
 ) -> ExitCode {
     let is_install = path.first().is_some_and(|one| one == "install-this");
     let help = |dropped: &[(String, Value)]| {
-        // A command that is gone has no help of its own, but the one in its place has.
         if let Some((line, _)) = dropped.first() {
             return vec![format!("dna {} --help", path_of(line).join(" "))];
         }
-        let path = if gone_commands::path(words).is_some() {
-            &[]
-        } else {
-            path
-        };
         vec![format!("dna {} --help", path.join(" ")).replace("  ", " ")]
     };
     let (mut refused, status, mut steps) = match stop {
@@ -1155,12 +1071,8 @@ fn understood(what: &What) -> Result<Input, Stop> {
             DatumDo::Search(search) => search.understood()?,
             _ => {}
         },
-        What::Gone(gone) => return Err(gone.told()),
         What::Fact { what: Some(what) } => what.understood()?,
         What::Field { what: Some(what), .. } => what.understood()?,
-        What::View {
-            what: Some(ViewDo::New(old)),
-        } => return Err(old.told()),
         What::Init(init) => drop(init.understood()?),
         What::List { what: Some(what), .. } => what.understood()?,
         What::Log(log) => log.understood()?,
@@ -1494,16 +1406,12 @@ impl<'a> Cli<'a> {
 
     /// Datums with their names, as a list shows them.
     pub fn named(&self, names: &Names<'_>, ids: &[Value]) -> Result<Vec<Value>, Stop> {
-        let known = self.people_of(names, ids.iter())?;
-        Ok(ids.iter().map(|id| who(&known, id)).collect())
+        names.named(ids)
     }
 
     /// Datums with their names, on one line.
     pub fn labels(&self, names: &Names<'_>, ids: &[String]) -> Result<String, Stop> {
-        let ids: Vec<Value> = ids.iter().map(|id| id.as_str().into()).collect();
-        let all = self.named(names, &ids)?;
-        let all: Vec<&str> = all.iter().filter_map(Value::as_str).collect();
-        Ok(all.join(", "))
+        names.labels(ids)
     }
 
     /// Says of what a command asked about that it is not in the view, so that it is shown only because it was named
@@ -1585,18 +1493,7 @@ impl<'a> Cli<'a> {
 
     /// The names of some people, as an answer of DNA carries them.
     pub fn people_of<'v>(&self, names: &Names<'_>, people: impl Iterator<Item = &'v Value>) -> Result<Value, Stop> {
-        let each = people.flat_map(|one| match one.as_array() {
-            Some(all) => all.iter().collect(),
-            None => vec![one],
-        });
-        // A word of DNA says itself, as a role without its prefix.
-        let mut ids: Vec<&str> = each.filter_map(Value::as_str).filter(|id| is_identity(id)).collect();
-        ids.sort_unstable();
-        ids.dedup();
-        if ids.is_empty() {
-            return Ok(json!({ "names": {} }));
-        }
-        names.ask(&json!({ "do": "get", "ids": ids, "view": names.view_if_any(), "only_names": true }))
+        names.people_of(people)
     }
 }
 
@@ -1655,8 +1552,6 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
             ViewDo::Change(change) => change.run(cli)?,
             ViewDo::Remove(remove) => remove.run(cli)?,
             ViewDo::Show(show) => show.run(cli)?,
-            // Refused before anything is asked.
-            ViewDo::New(old) => return Err(old.told()),
         },
         What::Datum { what: Some(what), .. } => datum_command(cli, what)?,
         What::Datum {
@@ -1670,8 +1565,6 @@ fn perform(cli: &Cli<'_>, what: &What, input: Input) -> Result<bool, Stop> {
         What::Field { what: None, list } => list.run(cli)?,
         What::List { what: Some(what), .. } => what.run(cli)?,
         What::List { what: None, listed } => listed.run(cli)?,
-        // Refused before anything is asked.
-        What::Gone(gone) => return Err(gone.told()),
         What::Log(log) => log.run(cli)?,
         What::Request { .. } => answer(
             cli.client,
@@ -2346,9 +2239,9 @@ fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<Strin
         return stop;
     }
     let store = typed.store.clone().map_or_else(|| usual_place().ok(), Some);
-    let of_any = store.as_deref().and_then(|store| Client::of(store).ok());
-    let of_any = of_any.map(|client| for_a_refusal(client, out));
-    let client = of_any.clone().filter(|_| store.is_some_and(|store| store.exists()));
+    let client = store.filter(|store| store.exists());
+    let client = client.and_then(|store| Client::of(&store).ok());
+    let client = client.map(|client| for_a_refusal(client, out));
     let wrong = client.as_ref().filter(|_| !out.names_a_view());
     let wrong = wrong.and_then(Setting::if_wrong);
     let set = setting::named();
@@ -2358,42 +2251,14 @@ fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<Strin
     let is_open = named.is_some_and(steps::reads_open);
     let not_there = named.filter(|_| !is_open).and_then(entry);
     let is_lost = is_open || not_there.is_some();
-    let lost = not_there.and_then(gone_options::why_none);
+    let lost = not_there.and_then(why_none);
     let named = named.filter(|_| !is_lost);
-    let names = client.as_ref().map(|client| Names::new(client, named));
     let lost = lost.zip(view.and_then(Option::clone)).map(|(why, view)| (view, why));
-    let nowhere = || names.iter().flat_map(|names| names.led_nowhere.take());
-    let stop = match &typed.what {
-        // What it names is told by identity where a request has it.
-        Some(What::Gone(gone)) => {
-            let stop = gone.told_in(&Here {
-                client: of_any.as_ref(),
-                names: names.as_ref(),
-                is_aside: wrong.is_some(),
-                is_lost,
-            });
-            // A placeholder took the place of these, so nothing looked them up.
-            let differing = gone_commands::differing(out.typed.words).into_iter();
-            let differing = differing.filter_map(|(flag, value)| {
-                let why = gone_options::leads_nowhere(client.as_ref()?, named, &flag, &value)?;
-                Some((value, why))
-            });
-            let stop = gone_commands::saying_why(stop, lost.into_iter().chain(differing).chain(nowhere()));
-            gone_commands::keeping(stop, typed)
-        }
-        what => {
-            let stop = match what {
-                Some(What::Datum {
-                    what: Some(DatumDo::Add(add)),
-                    ..
-                }) if add.is_old() => add.is_now(names.as_ref()),
-                _ => stop,
-            };
-            gone_commands::saying_why(stop, lost.into_iter().chain(nowhere()))
-        }
-    };
     let stop = match stop {
-        Stop::Misread(refused, next) => Stop::Misread(refused, Box::new(within(*next, named))),
+        Stop::Misread(mut refused, next) => {
+            offers::besides(&mut refused, lost);
+            Stop::misread(refused, within(*next, named))
+        }
         other => other,
     };
     if wrong.is_some() {

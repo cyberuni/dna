@@ -3,6 +3,7 @@ metadata:
   ail: "0.1"
   ail.imports.dna-spec: https://github.com/cyberuni/dna/blob/main/spec.md
   ail.imports.store: ../README.md
+  ail.imports.ask: ../ask/README.md
   ail.imports.mcp: https://github.com/cyberuni/dna/blob/main/.research/mcp-protocol/conclusion.md
   ail.imports.forget: ../forget/README.md
   ail.imports.capture: ../capture/README.md

@@ -8,11 +8,17 @@ import { join } from 'node:path'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 import { isForMacos, isStatic } from './build.mjs'
-import { reasons } from './check.mjs'
+import { hasNotes, notes, reasons } from './check.mjs'
 import { checksum, leftToDo, pages, programs } from './offer.mjs'
 
 const asked = { name: 'release', protection_rules: [{ type: 'required_reviewers', reviewers: [{ type: 'User' }] }] }
-const good = { ref: 'refs/heads/main', version: '0.10.0', tags: ['2014', 'v0.9.1', 'v0.2.0'], environments: [asked] }
+const good = {
+	ref: 'refs/heads/main',
+	version: '0.10.0',
+	tags: ['2014', 'v0.9.1', 'v0.2.0'],
+	environments: [asked],
+	isNoted: true,
+}
 
 test('a newer version on main, with a reviewer, may be offered', () => {
 	assert.deepEqual(reasons(good), [])
@@ -39,6 +45,16 @@ test('a version that is not three numbers, or not on main, is refused', () => {
 	assert.match(reasons({ ...good, version: '0.10.0-rc.1' }).join(), /not three numbers/)
 	assert.match(reasons({ ...good, ref: 'refs/heads/feat/x' }).join(), /released from main/)
 	assert.match(reasons({ ...good, ref: 'refs/tags/main' }).join(), /released from main/)
+})
+
+test('a version without notes is refused, and the file to write is named', () => {
+	assert.equal(hasNotes('0.2.0'), true)
+	assert.equal(hasNotes('0.0.9'), false)
+	const [refused, ...others] = reasons({ ...good, isNoted: false })
+	assert.deepEqual(others, [])
+	const named = /packages\/dna\/release\/notes\/0\.10\.0\.md/
+	assert.match(refused, named)
+	assert.match(notes('0.10.0'), named, 'the file that is read')
 })
 
 /** Runs a script of this folder with a `gh` that stands in for GitHub, and gives what the script asked it to change. */
@@ -120,6 +136,8 @@ test('R867, R877: every program that was tested is offered in one step, or none'
 		assert.match(changed[1], /DELETE repos\/a\/b\/releases\/8$/)
 		assert.equal(changed.length, 3)
 		assert.match(changed[2], /^release create v\d+\.\d+\.\d+ .*--target abc .*--latest/)
+		const [, version] = changed[2].split(' create v')[1].match(/^(\S+)/)
+		assert.ok(changed[2].includes(` --notes-file ${notes(version)} --generate-notes `), changed[2])
 		for (const name of [...programs, 'SHA256SUMS']) assert.ok(changed[2].includes(` ${join(folder, name)} `), name)
 		const sums = readFileSync(join(folder, 'SHA256SUMS'), 'utf8')
 		assert.match(sums, /^([0-9a-f]{64} {2}dna-(linux|macos)-(x64|arm64)\n){4}$/)

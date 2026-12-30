@@ -248,7 +248,8 @@ before that version can be released.
 To release a version:
 
 1. In a pull request, raise the version in `packages/dna/Cargo.toml` and `Cargo.lock`, and that of the client in `packages/dna/package.json` when the client is to be
-   published too (D130). Write what is new and what a reader has to change in `packages/dna/release/notes/`, in a file named after the version.
+   published too (D130). Write what is new and what a reader has to change in `packages/dna/release/notes/`, in a file named after the version, such as `0.2.0.md`.
+   The page of the release begins with it. The workflow refuses to start without that file.
 2. Once it is on `main`, start the workflow `release` there, and give the yes when it asks.
 3. The workflow offers the version. Then it makes the branch `released-site` begin at the commit of that version, and publishes the site from it.
 

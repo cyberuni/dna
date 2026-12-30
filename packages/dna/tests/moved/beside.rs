@@ -209,8 +209,8 @@ fn a_move_that_is_undone_at_once_keeps_nobody_away() {
 #[test]
 fn a_program_that_reads_keeps_nobody_from_a_store() {
     for (is_reading, is_moved) in [(false, false), (true, false), (false, true), (true, true)] {
-        // When DNA waits for that program, it does so for 5 seconds each time. A drive that is busy can take as long for
-        // one flush, but not three times in a row.
+        // When DNA waits for that program, it does so for 5 seconds each time. A Mac with much to do can take as long to
+        // tell which programs have the store open, but not three times in a row.
         let mut took = (0..3).map(|_| goes_on_beside_one_that_reads(is_reading, is_moved));
         let is_quick = took.any(|took| took < Duration::from_secs(5));
         assert!(is_quick, "{is_reading}, {is_moved}");

@@ -27,6 +27,7 @@ use axum::{
 use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
+    future::IntoFuture,
     net::Ipv4Addr,
     path::Path,
     sync::{
@@ -44,6 +45,10 @@ const ONCE_DELETED: Duration = Duration::from_secs(5 * 60);
 /// How long a service that stops still tells latecomers so. They then start the next one.
 const GRACE: Duration = Duration::from_millis(300);
 
+/// How long a service that ends waits for a program that does not finish what it sends, or does not take its answer, such as
+/// one that a person suspended. Whoever asks next waits for that service to end, so it is much shorter than they wait.
+const UNFINISHED: Duration = Duration::from_secs(3);
+
 /// How often a service looks whether its file is still at its place.
 const LOOK_FOR_THE_FILE: Duration = Duration::from_secs(1);
 
@@ -55,6 +60,8 @@ struct Service {
     port: u16,
     file: Arc<Kept>,
     visits: Arc<Visits>,
+    /// How many wait to be told that everything is answered, once they asked the service to end.
+    waiting: Arc<AtomicUsize>,
 }
 
 /// Knows when nobody needs the service any more.
@@ -70,6 +77,15 @@ struct Use {
 }
 
 struct Taken(Arc<Life>);
+
+/// Takes one off a count when it is dropped, also when the one that asked is gone before it is answered.
+struct Counted(Arc<AtomicUsize>);
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
 
 impl Life {
     fn now(&self) -> MutexGuard<'_, Use> {
@@ -93,6 +109,14 @@ impl Life {
             count.fetch_add(1, Ordering::SeqCst);
             true
         }
+    }
+
+    /// Returns so long after the service began to stop.
+    async fn has_left_for(&self, long: Duration) {
+        let mut leaving = self.leaving.subscribe();
+        // It fails only when nothing can stop the service any more, because it is gone.
+        let _ = leaving.wait_for(|leaving| *leaving).await;
+        tokio::time::sleep(long).await;
     }
 
     /// Stops taking requests, when `may` says so of the use at this moment.
@@ -257,7 +281,9 @@ fn serve_with(engine: Engine, file: Arc<Kept>, store: &Path, idle: Duration) -> 
             port,
             file: file.clone(),
             visits: Arc::default(),
+            waiting: Arc::default(),
         };
+        let (left, waiting) = (life.clone(), service.waiting.clone());
         let app = Router::new()
             .route("/do", post(answer))
             .route("/leave", post(leave))
@@ -276,6 +302,16 @@ fn serve_with(engine: Engine, file: Arc<Kept>, store: &Path, idle: Duration) -> 
                 || (kept.is_still_there() == Some(true) && !Door::is_mine(store))
         };
         let (place, used) = (store.to_owned(), file.clone());
+        let being_copied = copying.now.clone();
+        // From when on nobody is waited for any more. Everything that was taken is answered then.
+        let is_overdue = async move {
+            left.has_left_for(GRACE).await;
+            let count = |count: &AtomicUsize| count.load(Ordering::SeqCst);
+            while left.now().taken > 0 || count(&waiting) > 0 || count(&being_copied) > 0 {
+                tokio::time::sleep(LOOK_AGAIN).await;
+            }
+            tokio::time::sleep(UNFINISHED).await;
+        };
         let until_unused = async move {
             tokio::select! {
                 () = unused(&life, &erasing, &copying, idle, || used.is_deleted()) => {}
@@ -288,10 +324,11 @@ fn serve_with(engine: Engine, file: Arc<Kept>, store: &Path, idle: Duration) -> 
             }
             tokio::time::sleep(GRACE).await;
         };
-        axum::serve(listener, app)
-            .with_graceful_shutdown(until_unused)
-            .await
-            .map_err(trouble)?;
+        let serves = axum::serve(listener, app).with_graceful_shutdown(until_unused);
+        tokio::select! {
+            ended = serves.into_future() => ended.map_err(trouble)?,
+            () = is_overdue => {}
+        }
         // Everything is answered, so this is the last that is written. When it fails, the door stays, as after a crash.
         // The log of a file that was deleted can be all that is left of the newest captures.
         let is_only_log = file.is_deleted() && file.is_still_there().is_none();
@@ -489,6 +526,8 @@ async fn leave(State(service): State<Service>, Query(asked): Query<Leaving>, hea
         let failure = Failure::new("copying", "this service is making a copy");
         return refuse(StatusCode::CONFLICT, &failure);
     }
+    service.waiting.fetch_add(1, Ordering::SeqCst);
+    let _counted = Counted(service.waiting.clone());
     while service.life.now().taken > 0 || is_copying() {
         tokio::time::sleep(LOOK_AGAIN).await;
     }
@@ -538,7 +577,12 @@ async fn answer(
         }
         None => return refuse(StatusCode::UNPROCESSABLE_ENTITY, &service.file.gone()),
     }
-    let Ok(body) = to_bytes(body, LARGEST).await else {
+    let body = tokio::select! {
+        body = to_bytes(body, LARGEST) => body,
+        // Nothing of it was done.
+        () = service.life.has_left_for(UNFINISHED) => return leaving(),
+    };
+    let Ok(body) = body else {
         return refuse(StatusCode::PAYLOAD_TOO_LARGE, &Failure::too_large(LARGEST));
     };
     let request: Request = match serde_json::from_slice(&body) {
@@ -654,6 +698,7 @@ mod tests {
             port: 1,
             file,
             visits: Arc::default(),
+            waiting: Arc::default(),
         };
         for (asked, waits) in [(600, 60), (61, 60), (59, 59)] {
             let mut headers = HeaderMap::new();

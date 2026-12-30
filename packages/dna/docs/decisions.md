@@ -1882,3 +1882,9 @@ A process gets every open file of the one that starts it, unless that one says o
 The service does it as the first thing, so it does not matter who started it. DNA allows no unsafe code of its own, and the standard library closes no file by its number, so the crate `nix` does it.
 Alternatives: start the service through a shell that closes them, which can name only the numbers up to 9 everywhere; and have the program that starts it mark its files, which needs the same crate and leaves out what another thread opens at that moment.
 What would change it: a way of the standard library to start a process with nothing but what it is told to give.
+
+**D313. A service that ends waits 3 seconds for a program that stands still, and a client says what held it up.** Agent, on 2026-12-29, on [dna#254](https://github.com/cyberuni/dna/pull/254).
+A service that was told to stop waited until each open request was sent whole and each answer was taken. One program that was suspended in the middle of a request kept it from ending for as long as that program lived, since 0.1.0. Nobody else could use the store meanwhile: each request was refused after 15 seconds with "the service did not start in time". What was taken whole is still answered, however long it takes, and only then the 3 seconds for the answers begin. A request that was not sent whole is not done, so nothing is lost.
+That refusal said nothing of the cause, and a test of `main` met it once on Linux without one that could be found. Now it names the process that has the store, how long the last service has been starting, or why the one with the door could not be reached.
+Alternative: wait longer, up to the 15 seconds of a client, which would make the next request fail all the same.
+What would change it: a program that is not suspended and needs more than 3 seconds to send a request or to take an answer while a service ends.

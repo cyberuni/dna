@@ -516,6 +516,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Upda
 
 The commands on fields, 2026-12-28 (decisions#D275): what a field is, is in store#K85. Updated: text.
 
+Merging, 2026-12-29 (decisions#{D306, D307}): one rule says which datum of a merged group is given. Updated: text.
+
 ## R1282
 
 Review of the switch, 2026-12-27 (decisions#D230): F1, F2: a name fell back to the whole store, so a command that was typed twice erased another Tom. Added.

@@ -347,6 +347,8 @@ flowchart TD
   <!-- ail sdd.from: UC20 -->
 - **R1283** (assumed) The tool that erases, the one that drops, and the one that removes, when it names a person (capture#R1339), do so only when the call says so in a part of its own, as `--yes` does for the command (datums#{R1174, R1343}). Without it, the answer tells what would be erased (forget#R1164), dropped (forget#R1284), or removed (capture#R1342), and how to say so, and nothing is. A request of a program needs no such part (E520).
   <!-- ail sdd.from: UC20; sdd.decided-by: decisions#{D222, D280} -->
+- **R1402** (assumed) The endpoint for agents has a tool that merges two datums (capture#R1395), and its tool that removes takes a merge (capture#R1398). The first tells the agent to merge only what it knows to be one, because that holds in every view, and to record a guess as a fact, such as `may be the same as` (store#K26). The client has the request, its answer, and its refusals as types (E520).
+  <!-- ail sdd.from: UC20, capture#UC56; sdd.decided-by: decisions#{D231, D303} -->
 - **R534** (assumed) A call that DNA refuses gives the agent the cause as the result of the call, and later calls are answered (E521).
   <!-- ail sdd.from: UC20 -->
 - **R535** (assumed) A call that names a tool or an argument that DNA does not know, or gives an argument of the wrong kind, is answered with a refusal that names it, and nothing is done (E522).

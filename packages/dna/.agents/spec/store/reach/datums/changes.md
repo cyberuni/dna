@@ -194,6 +194,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Upda
 
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
 
+Merging, 2026-12-29 (decisions#{D306, D307, D309}): the merges of a thing were shown nowhere, so nobody could name the one to take back. Updated: text.
+
 ## R1047
 
 The brief of the work asked that a long list stops at 30 with the total, 2026-12-25 (decisions#D148). The limits of the count and of JSON are the agent's choice. Added.
@@ -211,6 +213,8 @@ Revised on 2026-12-25 after a last cold judge and the test over random stores (d
 `datum show` and `fact show` read every fact of a thing to show 30, 2026-12-26 ([dna#113](https://github.com/cyberuni/dna/issues/113), decisions#D153). Updated: text.
 
 The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
+Merging, 2026-12-29 (decisions#{D306, D307, D309}): the merges of a thing were shown nowhere, so nobody could name the one to take back. Updated: text.
 
 ## R1048
 
@@ -521,3 +525,11 @@ The commands of 0.2.0, 2026-12-28 (decisions#D294): `--limit` takes the place of
 The merge of the command with the commands of 0.2.0, 2026-12-29 (decisions#D294): the two changes joined. Updated: text.
 
 The rethink before round 11 of the judge, 2026-12-29 (decisions#D294): J30. What failed: that each gap can be closed in the statement in which it was found. Four of the five findings, J245, J253, J257, and J278, were about what another statement decides, capture#R1342 or commands#R581, said here again in other words or not at all. What a removal changes is said only in capture#R1342 now, and when more rows are offered only in commands#R581. A statement here names its lines and tables, and cites those. So the offer of `--limit all` goes. Updated: text.
+
+## R1400
+
+Merging, 2026-12-29 (decisions#{D303, D307, D308}). The command is the owner's decision. What it reads and tells is the agent's choice. Added.
+
+## R1401
+
+Merging, 2026-12-29 (decisions#D309). The owner agreed that this command takes a merge back. Added.

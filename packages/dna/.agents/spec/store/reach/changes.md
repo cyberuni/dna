@@ -855,3 +855,7 @@ The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and 
 ## Q125
 
 The commands of 0.2.0, 2026-12-28 (decisions#D290): R571 of reach was about `service restart`, which goes. Updated: text.
+
+## R1402
+
+Merging, 2026-12-29 (decisions#D303). Agents and programs need it as well as the command. Added.

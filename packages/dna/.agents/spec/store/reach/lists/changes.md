@@ -58,6 +58,8 @@ The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D29
 
 The second round of the review of the lists, 2026-12-29 (decisions#D299): M12: `--depth` did not tell of merged lists. Updated: text.
 
+Merging, 2026-12-29 (decisions#{D302, D310}): lists that were merged are one list, and items that were merged are one item. Updated: text.
+
 ## R900
 
 Agent's choice, 2026-12-24 (decisions#D123). What is left on a list is asked for often, and the condition had to be written as JSON.
@@ -95,6 +97,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 The review of the built commands on lists, 2026-12-28 (decisions#D299): merged things were several items, a list that an older DNA had recorded was none after its last item had left, and a missing list led nowhere. Updated: text.
 
 The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D299): J18: they are one item for a change, and not in what `list show` counts. Updated: text.
+
+Merging, 2026-12-29 (decisions#{D302, D310}): lists that were merged are one list, and items that were merged are one item. Updated: text.
 
 ## R903
 
@@ -138,6 +142,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 
 The review of the lists, 2026-12-29 (decisions#D292): M2: what is listed again comes into the view, and nobody said so. Updated: text.
 
+Merging, 2026-12-29 (decisions#D310): where an item goes on merged lists. Updated: text.
+
 ## R905
 
 Agent's choice, 2026-12-24 (decisions#D123). A move of what was moved meanwhile would leave the datum in two lists.
@@ -168,6 +174,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Upda
 
 The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
+Merging, 2026-12-29 (decisions#{D302, D310}): lists that were merged are one list, and items that were merged are one item. Updated: text.
+
 ## Q202
 
 The commands on views, 2026-12-28 (decisions#D267): `thread post` goes. Removed.
@@ -181,6 +189,8 @@ The commands on views, 2026-12-28 (decisions#D266): Answered by R900 and command
 The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
 
 The review of the lists, 2026-12-29 (decisions#D299): M3: items of a merged list were lost from sight. Updated: text.
+
+Merging, 2026-12-29 (decisions#{D302, D310}): lists that were merged are one list, and items that were merged are one item. Updated: text.
 
 ## R1362
 
@@ -219,6 +229,8 @@ The review of the lists, 2026-12-29 (decisions#D292): M1: a place beside an item
 The second round of the review of the lists, 2026-12-29 (decisions#D299): M13: what is listed again came before what was placed first. Updated: text.
 
 The third round of the review of the lists, 2026-12-29 (decisions#D299): S3: what is listed again can have a lower place of its own; S4: `list show` of a removed list shows an item beside which nothing can be placed. Updated: text.
+
+Merging, 2026-12-29 (decisions#D310): where an item goes on merged lists. Updated: text.
 
 ## R1366
 

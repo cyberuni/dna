@@ -317,28 +317,43 @@ impl Add {
             }
             (None, text) => text.as_ref(),
         };
-        pairs.extend(self.pairs.iter().map(|word| match names {
-            Some(names) => links::or_open(names, word),
-            None => word.clone(),
-        }));
+        pairs.extend(self.pairs.iter().cloned());
+        let (mut unread, mut of_words) = (String::new(), None);
         for connect in &self.connects {
-            let Some((role, to)) = connect.split_once('=') else {
+            let Some((role, to)) = connect.split_once('=').filter(|(role, _)| !role.trim().is_empty()) else {
+                unread += &format!(". {connect:?} is no <role>=<datum>, so it is left out of what is offered");
                 continue;
             };
             // What a datum was about has no word of its own any more: it is a fact as any other.
             let field = if role == "subject" { "about" } else { role };
+            let word = match names {
+                Some(names) => WordBeside::of_thing(field, names, || None),
+                None => WordBeside::of(field, None),
+            };
+            let word = word.as_ref().map_or(field, |one| one.word());
+            of_words = of_words.or(links::holds_words(word).then(|| word.to_owned()));
             pairs.push(format!("{field}=@{}", old_thread::to_link(names, to)));
         }
         let message = match self.old_name.is_some() {
             true => "`--name` is gone: the name comes first, as in `datum add <name> <field>=<value>`",
             false => "`--connect` is gone: a fact links with `@`, as in `datum add <name> <field>=@<datum>`",
         };
+        let message = format!("{message}{unread}");
+        // It could only be offered as a text, and a link was meant.
+        if let Some(field) = of_words {
+            let message = format!("{message}. The field `{field}` holds words, so it links to nothing");
+            let refused = json!({ "cause": "not-understood", "message": message });
+            return Stop::misread(
+                refused,
+                Told::Commands(vec![command(&["datum", "add", "--help"])], None),
+            );
+        }
         let mut offered = self.said(name.map(String::as_str), &pairs);
         for from in &self.derived_from {
             offered.extend(["--derived-from".into(), old_thread::or_open(names, from, DATUM)]);
         }
         offered.extend(["--by".into(), old_thread::or_open(names, &self.by, IDENTITY)]);
-        self.misread(message, offered)
+        self.misread(&message, offered)
     }
 
     pub fn understood(&self) -> Result<(), Stop> {

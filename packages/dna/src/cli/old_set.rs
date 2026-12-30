@@ -130,8 +130,8 @@ fn added(names: Option<&Names<'_>>, text: Option<&String>) -> Word {
         return ITEM.into();
     };
     let leads = names.map(|names| match names.view_if_any() {
-        Some(_) => names.datum(text),
-        None => names.of_whole_store().datum(text),
+        Some(_) => names.held(text),
+        None => names.of_whole_store().held(text),
     });
     match leads {
         None | Some(Ok(_)) => written(&[text]).remove(0),
@@ -187,7 +187,10 @@ impl Show {
         for field in &self.fields {
             let is_there = !reads_open(field)
                 && names.is_none_or(|names| {
-                    let found = names.field(field).map_err(|stop| nowhere(names, field, stop));
+                    let found = names
+                        .field(field)
+                        .and_then(|id| names.held(&id))
+                        .map_err(|stop| nowhere(names, field, stop));
                     found.is_ok()
                 });
             words.push("--field".into());

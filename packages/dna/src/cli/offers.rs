@@ -4,7 +4,8 @@
 
 use super::{
     facts::{also_about, command, fact, holding, pair, show::first, written},
-    links::{settled, Reads},
+    gone_options::besides,
+    links::{holds_words, or_open, settled, Reads},
     names::{is_identity, Names},
     run::{Stop, Told},
     steps::{unwritten, Word, FIELD, VIEW},
@@ -89,8 +90,25 @@ fn field_of(names: Option<&Names<'_>>, text: &str) -> Result<Option<String>, Sto
     }
 }
 
-/// How one `field=value` for a thing is offered, or `None` when no name can be offered for its field.
-fn meant(names: Option<&Names<'_>>, thing: Option<&str>, typed: &str) -> Result<Option<Meant>, Stop> {
+/// How one `field=value` for a thing is offered, or `None` when no name can be offered for its field. With `is_open`, a link
+/// that leads to nothing is a placeholder.
+fn meant(names: Option<&Names<'_>>, thing: Option<&str>, typed: &str, is_open: bool) -> Result<Option<Meant>, Stop> {
+    let one = in_its_field(names, thing, typed, is_open)?;
+    Ok(one.map(|one| Meant {
+        word: match names.filter(|_| is_open) {
+            Some(names) => or_open(names, &one.word),
+            None => one.word,
+        },
+        ..one
+    }))
+}
+
+fn in_its_field(
+    names: Option<&Names<'_>>,
+    thing: Option<&str>,
+    typed: &str,
+    is_open: bool,
+) -> Result<Option<Meant>, Stop> {
     let (text, value) = pair(typed).unwrap_or_default();
     let mut field = field_of(names, text)?;
     // Spaces around a field are no part of its name, unless one is there that has them.
@@ -126,8 +144,11 @@ fn meant(names: Option<&Names<'_>>, thing: Option<&str>, typed: &str) -> Result<
         let word = format!("{}={value}", beside.word());
         return Ok(Some(Meant {
             word: match names {
-                Some(names) => settled(names, &[word], Reads::Pairs)?.remove(0),
-                None => word,
+                // What holds words never links, so there it is the text that it is.
+                Some(names) if !is_open || holds_words(beside.word()) => {
+                    settled(names, &[word], Reads::Pairs)?.remove(0)
+                }
+                _ => word,
             },
             field: Some(beside.word().to_owned()),
             is_of_dna: true,
@@ -252,7 +273,7 @@ struct Mended {
 }
 
 /// A command as it is offered: itself, or in several where its fields need different ones.
-fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Mended, Stop> {
+fn mended(names: Option<&Names<'_>>, words: &[Word], is_open: bool) -> Result<Mended, Stop> {
     let of_closed = names.map(|names| of_closed(names, words)).transpose()?.flatten();
     let words = of_closed.as_deref().unwrap_or(words);
     let Some(Offer { head, pairs, rest }) = offer_of(words) else {
@@ -268,7 +289,7 @@ fn mended(names: Option<&Names<'_>>, words: &[Word]) -> Result<Mended, Stop> {
     };
     let (mut all, mut left_out) = (vec![], vec![]);
     for word in &pairs {
-        match meant(names, thing.as_deref(), word)? {
+        match meant(names, thing.as_deref(), word, is_open)? {
             Some(one) => all.push((one, word)),
             None => left_out.push(word.clone()),
         }
@@ -428,6 +449,8 @@ pub fn say_of_offers(refused: &mut Value, any_left: bool) {
 /// and only the names are looked at. `named` is the view of the command, for an offer that names none. What an offer
 /// does not have of the words that were `typed` is said.
 pub fn settled_in(client: Option<&Client>, named: Option<&str>, typed: &[String], stop: Stop) -> Stop {
+    // What was not understood is not refused for its links yet, so why one of them leads to nothing is said here.
+    let is_open = matches!(stop, Stop::Misread(..));
     let mend = |refused: &mut Value, next: Box<Told>| match *next {
         Told::Commands(commands, view) => {
             // A command that names a view of its own is done there.
@@ -445,7 +468,8 @@ pub fn settled_in(client: Option<&Client>, named: Option<&str>, typed: &[String]
             let mut lost_cause = false;
             for words in commands {
                 let names = names_for(&words);
-                let mended = mended(names.as_ref(), &words).or_else(|_| mended(None, &words));
+                let mended = mended(names.as_ref(), &words, is_open).or_else(|_| mended(None, &words, is_open));
+                besides(refused, names.iter().flat_map(|names| names.led_nowhere.take()));
                 let mended = mended.unwrap_or_default();
                 lost_cause |= mended.lost_cause;
                 for one in mended.commands {

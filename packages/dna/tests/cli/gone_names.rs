@@ -1,5 +1,5 @@
-//! Every command and option that is gone and takes a name, with one that leads to nothing, to two, and to one
-//! (commands#R1369). A gone command or option that takes a name gets a row here.
+//! Every command and option that is gone and takes a name, with one that leads to nothing, to two, and to one, and with an
+//! identity that the store does not hold (commands#R1369). A gone command or option that takes a name gets a row here.
 
 use super::{
     gone::{offers, said},
@@ -76,13 +76,13 @@ fact edit X new --meaning happened | fact change --help | FACT | fact change --h
 fact edit X new --meaning recorded-wrongly | fact correct --help | FACT | fact correct --help
 fact edit --fact X new --meaning happened | fact change --help | FACT | fact change X new --by Ada
 fact edit X job new --meaning happened | fact change --help | Cid | fact change X job=new --by Ada
-fact edit Ben job @X --meaning happened | fact change --help | Dee | fact change Ben job=@X --by Ada
+fact edit Ben job @X --meaning happened | fact change Ben 'job=@<datum>' --by Ada | Dee | fact change Ben job=@X --by Ada
 fact withdraw X | fact remove --help | FACT | fact remove --help
 fact withdraw --fact X | fact remove --help | FACT | fact remove X --by Ada
 fact withdraw Ben X | fact remove --help | job | fact remove Ben X --by Ada
 fact add X job new | fact add --help | Dee | fact add X job=new --by Ada
-fact add Ben friend @X | fact add --help | Dee | fact add Ben friend=@X --by Ada
-fact add Ben friend=@X --starts 2026-01-01 | fact add --help | Dee | fact add Ben friend=@X --since 2026-01-01 --by Ada
+fact add Ben friend @X | fact add Ben 'friend=@<datum>' --by Ada | Dee | fact add Ben friend=@X --by Ada
+fact add Ben friend=@X --starts 2026-01-01 | fact add Ben 'friend=@<datum>' --since 2026-01-01 --by Ada | Dee | fact add Ben friend=@X --since 2026-01-01 --by Ada
 fact add X friend=new --starts 2026-01-01 | fact add --help | Dee | fact add X friend=new --since 2026-01-01 --by Ada
 fact add Ben friend=new --starts 2026-01-01 --because X | fact add --help | Dee | fact add Ben friend=new --since 2026-01-01 --because X --by Ada
 fact add Ben friend=new --starts 2026-01-01 --derived-from X | fact add --help | Dee | fact add Ben friend=new --since 2026-01-01 --derived-from X --by Ada
@@ -90,9 +90,9 @@ fact add Ben friend=new --starts 2026-01-01 --by X | fact add --help | Dee | fac
 fact change --fact X new | fact change --help | FACT | fact change X new --by Ada
 fact correct --fact X new | fact correct --help | FACT | fact correct X new --by Ada
 fact remove --fact X | fact remove --help | FACT | fact remove X --by Ada
-fact change Ben job=@X --starts 2026-01-01 | fact change --help | Dee | fact change Ben job=@X --since 2026-01-01 --by Ada
+fact change Ben job=@X --starts 2026-01-01 | fact change Ben 'job=@<datum>' --since 2026-01-01 --by Ada | Dee | fact change Ben job=@X --since 2026-01-01 --by Ada
 fact change X job=new --starts 2026-01-01 | fact change --help | Cid | fact change X job=new --since 2026-01-01 --by Ada
-fact correct Ben job=@X --starts 2026-01-01 | fact correct --help | Dee | fact correct Ben job=@X --since 2026-01-01 --by Ada
+fact correct Ben job=@X --starts 2026-01-01 | fact correct Ben 'job=@<datum>' --since 2026-01-01 --by Ada | Dee | fact correct Ben job=@X --since 2026-01-01 --by Ada
 datum --before X | datum --cursor <datum> | Dee | datum --cursor X
 log --most 3 --only X | log --only <datum> --limit 3 | Dee | log --only X --limit 3
 datum search friend=@X --corrected-too | datum search --help | Dee | datum search friend=@X --history
@@ -138,6 +138,15 @@ fact add Ben job=new --starts X | fact add --help | 2026-01-01 | fact add Ben jo
 fact add X --starts 2026-01-01 | fact add --help | Dee | fact add X '<field>=<value>' --since 2026-01-01 --by Ada
 fact add Ben job=a b --starts 2026-01-01 --by X | fact add --help | Dee | fact add Ben 'job=a b' --since 2026-01-01 --by X
 fact add Ben job new --view X | fact add Ben job=new --by Ada --view <view> | side | fact add Ben job=new --by Ada --view X
+fact add Ben member @X | fact add Ben 'dna:member=@<datum>' --by Ada | Dee | fact add Ben dna:member=@X --by Ada
+fact add Ben member=@X --starts 2026-01-01 | fact add Ben 'dna:member=@<datum>' --since 2026-01-01 --by Ada | Dee | fact add Ben dna:member=@X --since 2026-01-01 --by Ada
+fact change Ben member=@X --starts 2026-01-01 | fact add Ben 'dna:member=@<datum>' --since 2026-01-01 --by Ada | Dee | fact add Ben dna:member=@X --since 2026-01-01 --by Ada
+fact correct Ben member=@X --starts 2026-01-01 | fact add Ben 'dna:member=@<datum>' --since 2026-01-01 --by Ada | Dee | fact add Ben dna:member=@X --since 2026-01-01 --by Ada
+fact edit Ben member @X --meaning happened | fact add Ben 'dna:member=@<datum>' --by Ada | Dee | fact add Ben dna:member=@X --by Ada
+fact change Ben member=@X --meaning happened | fact add Ben 'dna:member=@<datum>' --by Ada | Dee | fact add Ben dna:member=@X --by Ada
+fact change Ben job=@X --meaning happened | fact change Ben 'job=@<datum>' --by Ada | Dee | fact change Ben job=@X --by Ada
+datum add x y member=@X | datum add 'x y' 'dna:member=@<datum>' --by Ada | Dee | datum add 'x y' dna:member=@X --by Ada
+datum add x --connect member=Ben friend=@X | datum add x 'friend=@<datum>' dna:member=@Ben --by Ada | Dee | datum add x friend=@X dna:member=@Ben --by Ada
 "##;
 
 /// Those of which the new command makes something also when the name leads to nothing: a new thing, a new field, a text, or
@@ -177,6 +186,8 @@ struct Asked {
     /// The identities that a request can have, each with what the tables call it.
     ids: Vec<(String, &'static str)>,
     fact: String,
+    /// An identity of this store that nothing has.
+    unheld: String,
 }
 
 impl Asked {
@@ -211,7 +222,9 @@ impl Asked {
             .or(fact["fact"].as_str())
             .unwrap()
             .to_owned();
+        let (store, _) = fact.split_once('/').unwrap();
         Asked {
+            unheld: format!("{store}/999999"),
             ids: ids.into(),
             fact,
             ada,
@@ -235,6 +248,7 @@ impl Asked {
         let mut all = all.collect::<Vec<_>>().join(" ; ");
         for (id, name) in &self.ids {
             all = all.replace(&format!("\"{id}\""), &format!("\"{name}\""));
+            all = all.replace(&format!(" {id} "), &format!(" {name} "));
         }
         all
     }
@@ -288,6 +302,8 @@ fn a_name_that_leads_to_nothing_is_told_and_never_offered_as_a_text() {
         for (name, wanted) in [
             ("nope", open.to_owned()),
             (two_of(typed, one), open.to_owned()),
+            (&asked.unheld, open.to_owned()),
+            ("zzzzzzzz/5", open.to_owned()),
             (one, offered.replace('X', one)),
         ] {
             let told = asked.run(typed, name);
@@ -353,11 +369,21 @@ fn a_name_that_leads_to_nothing_stays_where_the_new_command_makes_something_of_i
         let [typed, nothing, two, one, offered] = row[..] else {
             panic!("{row:?}")
         };
-        for (name, wanted) in [("nope", nothing), (two_of(typed, one), two), (one, offered)] {
+        for (name, wanted) in [
+            ("nope", nothing),
+            (two_of(typed, one), two),
+            // An identity never names a new thing.
+            (&asked.unheld, two),
+            ("zzzzzzzz/5", two),
+            (one, offered),
+        ] {
             let told = asked.run(typed, name);
             let got = asked.offered(&told);
             if told.status != 2 || got != wanted.replace('X', name) {
                 wrong.push(format!("{typed}: {name}: {}: {got}, not {wanted}", told.status));
+            }
+            if got.contains("=@@") && !typed.contains(" @X") {
+                wrong.push(format!("{typed}: {name}: a link is offered as a text: {got}"));
             }
             // What is not offered as it was typed is told.
             if !wanted.contains('X') && !is_why(said(&told), name) {
@@ -390,4 +416,78 @@ fn a_link_to_a_name_that_begins_with_an_at_is_offered_by_identity() {
         "nowhere",
     ]);
     assert!(is_why(said(&told), "nowhere"), "R1369: {}", told.out);
+}
+
+/// What the store holds is taken by its identity as every command takes it, also when it is removed, erased, or only in
+/// another view, and nothing is said of that.
+#[test]
+fn what_is_held_is_offered_by_its_identity() {
+    let ada = Ada::new();
+    ada.done(&["view", "add", "side"]);
+    let [removed, erased] = ["Gone", "Lost"].map(|name| ada.add(&[name]));
+    ada.done(&["datum", "remove", &removed]);
+    ada.done(&["datum", "erase", &erased, "--yes"]);
+    let elsewhere = ada.json(&["datum", "add", "Far", "--view", "side"])["datum"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    for id in [removed, erased, elsewhere] {
+        for (typed, offered) in [
+            ("datum add x --connect member=X", "datum add x dna:member=@X --by Ada"),
+            ("datum add x --connect friend=X", "datum add x friend=@X --by Ada"),
+            (
+                "thread post X hello",
+                "datum add <name> dna:text=hello --by Ada ; list change X --add <datum> --by Ada",
+            ),
+            ("inbox --by X", "datum search dna:awaits=@X ; gui"),
+            ("datum get X", "datum show X"),
+        ] {
+            let typed: Vec<String> = typed.split(' ').map(|word| word.replace('X', &id)).collect();
+            let typed: Vec<&str> = typed.iter().map(String::as_str).collect();
+            let told = ada.place.run_with(&[("DNA_VIEW", "chat"), ("DNA_BY", "Ada")], &typed);
+            assert_eq!(offers(&told).join(" ; "), offered.replace('X', &id), "R1369: {typed:?}");
+            for part in ["Besides", "side", "Gone", "Lost", "Far"] {
+                assert!(!said(&told).contains(part), "R1369: {part}: {}", told.out);
+            }
+        }
+    }
+}
+
+/// What cannot be read, or cannot link, is said and never dropped without a word.
+#[test]
+fn what_is_left_out_of_an_offer_is_said() {
+    let ada = Ada::new();
+    ada.done(&["datum", "add", "Ben"]);
+    ada.done(&["list", "add", "todo"]);
+    for (typed, offered, why) in [
+        (
+            &["datum", "add", "x", "--connect", "Dee", "--connect", "member=Ben"][..],
+            "datum add x dna:member=@Ben --by Ada",
+            "Dee\\\" is no <role>=<datum>",
+        ),
+        (
+            &["datum", "add", "x", "--connect", "=Ben"],
+            "datum add x --by Ada",
+            "=Ben\\\" is no <role>=<datum>",
+        ),
+        // It could only be offered as a text.
+        (
+            &["datum", "add", "x", "--connect", "text=Ben"],
+            "datum add --help",
+            "`dna:text` holds words",
+        ),
+        (
+            &["thread", "post", "todo", "hi", "--unless", "no json"],
+            "request '{",
+            "no json\\\" is no JSON",
+        ),
+    ] {
+        let told = ada.run(typed);
+        let got = offers(&told).join(" ; ");
+        assert!(
+            got.starts_with(offered) && !got.contains("@@"),
+            "R1369: {typed:?}: {got}"
+        );
+        assert!(said(&told).contains(why), "R1369: {typed:?}: {}", told.out);
+    }
 }

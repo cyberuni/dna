@@ -97,12 +97,7 @@ pub fn meant(names: &Names<'_>, field: Option<&str>, text: &str) -> Result<Resul
     if to.trim().is_empty() {
         return no_link("nothing follows the `@`".into());
     }
-    let found = names.datum(to).and_then(|id| {
-        // A text in the form of an identity is taken for one without a look at the store.
-        names.ask(&json!({ "do": "get", "ids": [id] }))?;
-        Ok(id)
-    });
-    match found {
+    match names.held(to) {
         Ok(id) => Ok(Ok(Meant::Links(id))),
         Err(Stop::Offered(refused, _) | Stop::Refused(refused)) => {
             let cause = refused["cause"].as_str().unwrap_or_default().to_owned();

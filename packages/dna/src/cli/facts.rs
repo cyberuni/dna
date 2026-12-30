@@ -444,7 +444,7 @@ impl Add {
         let mut refused = json!({ "cause": "not-understood", "message": message });
         if self.starts.is_some() {
             refused["message"] = format!("{message}. {NOW_SINCE}").into();
-            let why = names.datum(thing).err().filter(|_| pair(thing).is_none());
+            let why = names.held(thing).err().filter(|_| pair(thing).is_none());
             let why = why.and_then(gone_options::why_none);
             gone_options::besides(&mut refused, why.map(|why| (thing.to_owned(), why)));
         }
@@ -486,7 +486,7 @@ impl Add {
         let view = names.view()?.to_owned();
         let by = names.person(&self.by)?;
         if self.pairs.is_empty() {
-            return Err(self.about_nothing(names, names.datum(&self.thing).is_ok())?);
+            return Err(self.about_nothing(names, names.held(&self.thing).is_ok())?);
         }
         let thing = match names.datum(&self.thing) {
             Ok(thing) => thing,

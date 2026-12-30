@@ -94,6 +94,11 @@ impl Client {
         }
     }
 
+    /// Whether it only finds out what would be done.
+    pub fn is_on_trial(&self) -> bool {
+        self.trial.is_some()
+    }
+
     fn try_out(&self, request: &Value, trial: &Trial) -> Result<(), Refused> {
         let read = Request::deserialize(request);
         if !read.is_ok_and(|read| read.changes_the_store()) {

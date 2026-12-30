@@ -47,6 +47,7 @@ pub fn why_none(stop: Stop) -> Option<String> {
         "not-a-view",
         "removed-view",
         "not-held",
+        "another-store",
     ];
     is_none
         .contains(&why["cause"].as_str()?)
@@ -63,7 +64,7 @@ pub fn leads_nowhere(client: &Client, view: Option<&str>, flag: &str, value: &st
         _ if view.is_some() => Names::new(client, view),
         _ => Names::new(client, None).of_whole_store(),
     };
-    why_none(names.datum(value).err()?)
+    why_none(names.held(value).err()?)
 }
 
 /// The refusal, which also says each of these reasons once, but for that of an empty text, which nobody typed as a name.

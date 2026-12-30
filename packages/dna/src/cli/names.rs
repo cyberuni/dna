@@ -353,7 +353,7 @@ impl<'a> Names<'a> {
     /// The datum that a text stands for, when it stands for one.
     fn found(&self, text: &str) -> Result<Option<String>, Stop> {
         if is_identity(text) {
-            return Ok(Some(text.into()));
+            return self.taken(text).map(Some);
         }
         let found = match self.word(text)? {
             Some(word) => Some(word),
@@ -460,9 +460,31 @@ impl<'a> Names<'a> {
     /// The datum that a text stands for, also by its name, which can be the name of a view.
     pub fn datum(&self, text: &str) -> Result<String, Stop> {
         if is_identity(text) {
-            return Ok(text.into());
+            return self.taken(text);
         }
         self.found_or_view(text, true)
+    }
+
+    /// The same, and refused where the store does not hold it.
+    pub fn held(&self, text: &str) -> Result<String, Stop> {
+        let id = self.datum(text)?;
+        if !self.client.is_on_trial() || !is_identity(text) {
+            self.is_held(&id)?;
+        }
+        Ok(id)
+    }
+
+    fn is_held(&self, id: &str) -> Result<(), Stop> {
+        self.ask(&json!({ "do": "get", "ids": [id] })).map(drop)
+    }
+
+    /// A text in the form of an identity, taken for one without a look at the store, which tells when it records or answers.
+    /// A trial does not come that far, so there it is looked up.
+    fn taken(&self, id: &str) -> Result<String, Stop> {
+        if self.client.is_on_trial() {
+            self.is_held(id)?;
+        }
+        Ok(id.into())
     }
 
     fn found_or_view(&self, text: &str, is_wide: bool) -> Result<String, Stop> {
@@ -1029,7 +1051,7 @@ impl<'a> Names<'a> {
     /// The person that a question names, which records nothing.
     pub fn who(&self, text: &str) -> Result<String, Stop> {
         if is_identity(text) {
-            return Ok(text.into());
+            return self.taken(text);
         }
         if self.word(text)?.is_some() {
             return Err(Self::not_a_person(text));

@@ -140,14 +140,14 @@ fn asked(of: &Asked, names: Option<&Names<'_>>, is_aside: bool) -> Map<String, V
     said
 }
 
-/// The datum that a text leads to. In a question of the whole store when no view is in use.
+/// The datum that a text leads to, when the store holds it. In a question of the whole store when no view is in use.
 pub fn led(names: &Names<'_>, text: &str) -> Option<String> {
     if reads_open(text) {
         return None;
     }
     let led = match names.view_if_any() {
-        Some(_) => names.datum(text),
-        None => names.of_whole_store().datum(text),
+        Some(_) => names.held(text),
+        None => names.of_whole_store().held(text),
     };
     led.map_err(|stop| nowhere(names, text, stop)).ok()
 }
@@ -266,7 +266,7 @@ impl Post {
         if !is_plain {
             let lost = VIEW.to_owned();
             let view = if is_lost { Some(&lost) } else { view };
-            return gone(vec![self.captured(names, view)], None);
+            return self.saying_unread(gone(vec![self.captured(names, view)], None));
         }
         let mut words = [command(&["datum", "add"]), vec![NAME.into()]].concat();
         match &self.text {
@@ -280,6 +280,19 @@ impl Post {
         let thread = list(names, self.thread.as_ref());
         let add = [command(&["list", "change"]), thread, vec!["--add".into(), DATUM.into()]].concat();
         gone(vec![by(words), by(add)], view)
+    }
+
+    /// The refusal, which also says what the request does not have, because it could not be read.
+    fn saying_unread(&self, stop: Stop) -> Stop {
+        let Stop::Misread(mut refused, next) = stop else {
+            return stop;
+        };
+        let unread = self.unless.iter();
+        for one in unread.filter(|one| serde_json::from_str::<Value>(one).is_err()) {
+            let said = refused["message"].as_str().unwrap_or_default();
+            refused["message"] = format!("{said}. {one:?} is no JSON, so it is left out of what is offered").into();
+        }
+        Stop::Misread(refused, next)
     }
 
     /// The same as a capture, for what no command says. Who acts and each datum are named there by an identity, and what

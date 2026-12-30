@@ -2,7 +2,7 @@
 
 > DNA is a database with one building block, the datum. A person is a datum, an event is a datum, and so is the connection between them. You can say more about any of them, at any time, by connecting a new datum to it.
 
-These pages describe DNA 0.1.0. An installed `dna` can be another version: `dna --version` tells which, and for exact commands `dna <command> --help` is right.
+These pages describe DNA 0.2.0. An installed `dna` can be another version: `dna --version` tells which, and for exact commands `dna <command> --help` is right.
 
 ## Start here
 
@@ -11,7 +11,7 @@ These pages describe DNA 0.1.0. An installed `dna` can be another version: `dna 
 - [DNA in ten slides](https://cyberuni.github.io/dna/pr-preview/pr-6/tour/): A short presentation of Datum Network Architecture, from a story to a store that agents and people share, with one figure on each slide.
 - [Rules](https://cyberuni.github.io/dna/pr-preview/pr-6/principles/): The six rules of Datum Network Architecture, each with what it means in use and an example.
 - [Datums in other stores](https://cyberuni.github.io/dna/pr-preview/pr-6/implementing/): How DNA treats things that live in GitHub, Asana or Linear. The owning store stays their home, and DNA keeps what it saw and what it connects.
-- [Applications](https://cyberuni.github.io/dna/pr-preview/pr-6/implementations/): What is built on DNA. Three small examples run today, cynapse is moving to it, and cyber-truss is a design.
+- [Applications](https://cyberuni.github.io/dna/pr-preview/pr-6/implementations/): What is built on DNA. Three small examples run today, cynapse is planned to move to it, and cyber-truss is a design.
 - [Related work](https://cyberuni.github.io/dna/pr-preview/pr-6/related-work/): How DNA compares to OSLC, Linked Data, dataspaces, Hyper-G and Topic Maps, to immutable and bitemporal stores, and to neural networks and language models.
 - [Open questions](https://cyberuni.github.io/dna/pr-preview/pr-6/open-questions/): The questions that the DNA specification leaves open, and what is known about each.
 - [Specification](https://github.com/cyberuni/dna/blob/main/spec.md)

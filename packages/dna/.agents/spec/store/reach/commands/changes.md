@@ -386,6 +386,8 @@ The judge and the review of the offers that are tried, 2026-12-28 (decisions#D27
 
 The judge at 7812c145 and the table test over all options, 2026-12-29: F10: `list add` offered itself without `--alias`. Another command that cannot take an option was offered without a word on it, and is now offered with one, because it is still the way on. Updated: text.
 
+The judge at 69425414, 2026-12-29: F13: for `set add <list> <item> --alias <taken>` the first of two steps was left out, and the second alone put another thing on the list. F14: `--alias` after `datum add` is recorded already. Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).

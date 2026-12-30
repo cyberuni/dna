@@ -332,6 +332,8 @@ The commands on fields, 2026-12-28 (decisions#D276): a description is words too.
 
 The judge at 7812c145, 2026-12-29: a command that is not understood for another reason offers a placeholder for such a link, and not a text. Updated: text.
 
+The judge at 69425414, 2026-12-29: a link that leads to several gets a placeholder too, and a field that holds words does not. Updated: text.
+
 ## R1043
 
 The owner approved that the answer says when a word is also an alias or a name, 2026-12-25 (decisions#D148). Where it stays silent is the agent's choice. Added.

@@ -97,6 +97,22 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC51.4** (assumed) It names a person, and nothing that this person recorded there can go: the answer says so, and nothing is recorded (E931).
     <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D280 -->
 
+### **UC56** (assumed) — Say that two things are one (A3.1)
+<!-- ail sdd.from: dna-spec; sdd.decided-by: decisions#D303; sdd.serves: store#A3.1 -->
+
+- **Trigger:** an actor finds that two things, such as two records of one person or two lists for one purpose, are one.
+- **Entry node:** `Y`
+- **Entry points:** the local service (primary); the command line; the endpoint for agents.
+- **Inputs:** the two; which of them stands for both; the author; and the view in use.
+- **Success:** every answer has one thing in place of two, nothing that was said is lost, the actor knows what became one and what reads otherwise, and the merge can be taken back.
+- **Extensions:**
+  - **UC56.1** (assumed) One of the two cannot be merged, such as a fact: refused, saying why (E938).
+    <!-- ail -->
+  - **UC56.2** (assumed) They are one already: refused, and told by which merges (E939).
+    <!-- ail -->
+  - **UC56.3** (assumed) The merge was wrong: the actor removes it, and has two again (UC51, E910).
+    <!-- ail -->
+
 ## Decision graph
 
 ```mermaid
@@ -127,6 +143,10 @@ flowchart TD
   Z -->|E930: it names a person, who recorded something in the view that can go| z5[One removal of all of it]
   Z -->|E931: it names a person, and nothing that this person recorded there can go| z6[Told so, and nothing recorded]
   Z -->|E913: it is the view that is fixed for the way into DNA, and the request names none, or the view that always stays| z4[Refused, saying why]
+  Y([A request to merge two])
+  Y -->|E940: both can be merged, and are not one| y1[A merge, and what reads otherwise by it]
+  Y -->|E938: one of them cannot be merged| y2[Refused, saying why]
+  Y -->|E939: they are one already| y3[Refused, naming the merges]
 ```
 
 ## Criteria
@@ -262,7 +282,7 @@ flowchart TD
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1133** (assumed) Anyone can remove what somebody else recorded, in whichever view, and the removal counts in every view. It can be taken back by anyone (R1132) (E910).
   <!-- ail sdd.from: UC51, ask#R1032; sdd.decided-by: decisions#{D151, D221, D222, D233} -->
-- **R1134** (assumed) A request to remove is refused for a word of the starting vocabulary, a recording, a record of an erasure, a drop, or a copy (K35 of the parent), a merge, a part of a view, and a withdrawal. The refusal names the cause (E911).
+- **R1134** (assumed) A request to remove is refused for a word of the starting vocabulary, a recording, a record of an erasure, a drop, or a copy (K35 of the parent), a part of a view, and a withdrawal. What one for a merge does, R1398 says. The refusal names the cause (E911).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
 - **R1135** (assumed) A request to remove a datum that is in use as a field is refused. It is in use while some view reads it by a rule, or some fact in that field, whoever recorded it and in whatever scope, is now neither corrected nor removed by anybody, and is about something that is not now removed (E911).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D151 -->
@@ -287,6 +307,19 @@ flowchart TD
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#D281 -->
 - **R1342** (assumed) A request that names a person can ask only to be told. Then nothing is recorded, and the answer is what it would be. The answer gives what goes, by kind, with what goes along; how many of the things and notes that go are in another view too, and in which, looking at the 1,000 recorded last; what stays, each with why, but for names, aliases, and what is only a part (ask#R1039) as the text of an alias or as a date; how many facts and kept answers are in doubt or stale then because their cause or source goes; and what else holds again or no longer. Each of these last has a word for its kind, and what is there before and after: `value`, `alias`, `place` on a list, and `thing`, which hold or are there again; `inclusion` and `exclusion`, which the view has no more, with how many things leave it or come back by that; `merge`, whose parts are apart again; and `rule`, by which the view reads a field. Of what goes, what stays, and what is different it names at most 100 each, those recorded last, and gives the number of all. It does not follow what comes of all that, such as a message that waits for an answer again. Every other answer that names what a removal took away or brought back also names at most 100 and gives the number of all (E930, E931).
   <!-- ail sdd.from: UC51; sdd.decided-by: decisions#{D280, D281, D301} -->
+
+### UC56
+
+- **R1395** (assumed) A request `merge` names two datums, `one` and `into`, and captures, as said by the author and in the view that it names, one merge: a datum that connects `one` as `duplicate` and `into` as `of`. It connects these two themselves, and not the ones that stand for their groups, so that each merge can be taken back by itself. From then on `into` stands for all, or, when it was merged into another before, the one that it leads to (store#K89). The merge holds in every view (store#R1203). Nothing is copied, and nothing else is recorded. It is the same datum that programs could always capture, so stores stay as they are. A capture of one is not checked by R1396 and R1397. The checks and the capture are one step (E940).
+  <!-- ail sdd.from: UC56; sdd.decided-by: decisions#{D303, D306, D308} -->
+- **R1396** (assumed) Two things or notes (ask#R1039) can be merged, a list and a person among them, and two views. Each has to be there: neither removed, corrected, erased, nor dropped. Anything else is refused, and the refusal says which of the two it is and why: a field, because facts in two fields are not read as facts in one; a word of DNA; a datum that says something of others (store#K63) or is only a part of another, such as a fact, a place on a list, or an alias; a view with what is no view; and a datum with itself (E938).
+  <!-- ail sdd.from: UC56; sdd.decided-by: decisions#D308 -->
+- **R1397** (assumed) A request to merge two that are one already is refused with the cause `already-there`, whoever recorded that and in whichever view, and also when the two are named the other way round. The refusal names the merges that make them one, those on a shortest way from one to the other, 5 at most, each with who recorded it and when, and says which datum stands for all. Two people who say the same at once so record one merge (E939).
+  <!-- ail sdd.from: UC56; sdd.decided-by: decisions#D308 -->
+- **R1398** (assumed) A request to remove a merge takes it back. It captures one removal (R1130) that names the merge in the role `withdraws` too, as R1339 has it, so the two were never one (store#K24), at no date, and only a question as recorded before it still has one. Each datum then has what was said of it itself, before and during the merge (ask#R257). What was done to the whole meanwhile stays: an item that was taken off both lists is on neither, and what was removed as one stays removed. A request to remove that removal captures one that withdraws it too, and the two are one again. When the two are still one by other merges, the answer names those as R1397 does (E910).
+  <!-- ail sdd.from: UC56, UC51; sdd.decided-by: decisions#D309 -->
+- **R1399** (assumed) The answer to a request to merge gives the merge, the one that stands for all, and, when more than the two became one, all datums of the group, 100 at most, with the number of all. It says what reads otherwise from now on, in the view in use and in no scope, as `differs`. That has a row for each field in which each of the two groups had something that held, and in which not both had what holds for the whole now: what held for `one`, what held for `into`, and what holds now. Values are compared by what they say, and of a field that is read as a sum it is the total. The name is first, then the other fields by name. So two names, two jobs, and a total that grew are told, and a job that only one of them had is not. It gives 100 fields at most, and looks at 1,000 facts of each group at most, and says when there are more. When the whole is a list, the answer says how many things were on each and are on it now. What is different in a story, or in another view, is not told (E940).
+  <!-- ail sdd.from: UC56; sdd.decided-by: decisions#{D303, D308} -->
 
 ## Open questions
 

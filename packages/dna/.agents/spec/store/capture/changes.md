@@ -494,6 +494,8 @@ Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): What a question
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
+Merging, 2026-12-29 (decisions#D309): a merge can be taken back by a request to remove it. Updated: text.
+
 ## R1135
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -747,3 +749,27 @@ Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions
 Round 4 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J259: "So does" pointed to the wrong sentence. The meaning is the same. Updated: text.
 
 What a text is stays as it was recorded, 2026-12-29 (decisions#D301): a text or a date of its own that was used as an alias or as a date since was not told among what goes or stays (agent, assumed). Updated: text.
+
+## UC56
+
+Merging, 2026-12-29 (decisions#D303). The owner decided on a command for it. Added.
+
+## R1395
+
+Merging, 2026-12-29 (decisions#{D303, D306}). Added.
+
+## R1396
+
+Merging, 2026-12-29 (decisions#D308). Added.
+
+## R1397
+
+Merging, 2026-12-29 (decisions#D308). Added.
+
+## R1398
+
+Merging, 2026-12-29 (decisions#D309). The owner agreed that `dna datum remove` takes a merge back. The form is the agent's choice. Added.
+
+## R1399
+
+Merging, 2026-12-29 (decisions#{D303, D308}). The owner agreed to what is told. The form is the agent's choice. Added.

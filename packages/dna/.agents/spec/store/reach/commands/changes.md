@@ -392,6 +392,8 @@ The judge at 69425414, 2026-12-29: F13: for `set add <list> <item> --alias <take
 
 What was before is dropped, 2026-12-29 (decisions#D305): a refusal said of an unknown option that one with nearly the same letters exists, such as `--store` for `--starts`, and that one uses another store. It says so no more. Where nothing was understood, the help of `dna` is offered, as before. Updated: text; added sdd.decided-by decisions#D305.
 
+The old commands go, 2026-12-29 (decisions#D305): only they offered steps that need each other, so the sentence on these goes too. Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).

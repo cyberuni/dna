@@ -138,6 +138,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): New names, and one form with
 
 The commands on fields, 2026-12-28 (decisions#D275): the group `field` is new. Updated: text.
 
+What was before is dropped, 2026-12-29 (decisions#D305): an old command or option is any word that DNA never had, and an old variable is not read. Updated: text; added sdd.decided-by decisions#D305.
+
 ## R575
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122). cyberuni/dna#32 proposes the defaults in a table.
@@ -387,6 +389,8 @@ The judge and the review of the offers that are tried, 2026-12-28 (decisions#D27
 The judge at 7812c145 and the table test over all options, 2026-12-29: F10: `list add` offered itself without `--alias`. Another command that cannot take an option was offered without a word on it, and is now offered with one, because it is still the way on. Updated: text.
 
 The judge at 69425414, 2026-12-29: F13: for `set add <list> <item> --alias <taken>` the first of two steps was left out, and the second alone put another thing on the list. F14: `--alias` after `datum add` is recorded already. Updated: text.
+
+What was before is dropped, 2026-12-29 (decisions#D305): a refusal said of an unknown option that one with nearly the same letters exists, such as `--store` for `--starts`, and that one uses another store. It says so no more. Where nothing was understood, the help of `dna` is offered, as before. Updated: text; added sdd.decided-by decisions#D305.
 
 ## R584
 
@@ -698,6 +702,8 @@ Round 5 of the judge on the names of fields, 2026-12-28 (decisions#D253): J235: 
 
 The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Updated: text.
 
+What was before is dropped, 2026-12-29 (decisions#D305): the new name is told of a request, a part of one, a tool, and a word, and no more of a command, an option, or `DNA_INSTANCE`. Updated: text; added sdd.decided-by decisions#D305.
+
 ## R988
 
 So that two of one name can be told apart without another option (decisions#D145). Added. Offers `alias add` (decisions#D145).
@@ -874,6 +880,8 @@ The judge on the offers that are tried, 2026-12-28 (decisions#D271): J266: it co
 
 The commands of 0.2.0, 2026-12-28 (decisions#D291): Which rule says that a name is gone. Updated: text.
 
+What was before is dropped, 2026-12-29 (decisions#D305): the sentence about a name that is gone. Updated: text.
+
 ## Q201
 
 The commands on views, 2026-12-28 (decisions#D263): Answered by R883 and R1184. Removed.
@@ -911,6 +919,8 @@ The second round of the judge of the built paging, 2026-12-29 (decisions#D290): 
 
 The third round of the judge of the built paging, 2026-12-29 (decisions#D290): F8: a file moved after its service was stopped is told as no store, as reach#R1106 has it. Updated: text.
 
+What was before is dropped, 2026-12-29 (decisions#D305): `service restart` is not named any more. Updated: text.
+
 ## R1369
 
 The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule for all that is gone, in place of one for each. Added.
@@ -935,3 +945,5 @@ The last round of the judge of step 6, 2026-12-29: `datum get nothing` and some 
 The table test over all that is gone, 2026-12-29: a gone option on something that leads to nothing offers the help too, as a gone command does. Updated: text.
 
 The judge at 7812c145, 2026-12-29: a point that leads to nothing gets the help too. Updated: text.
+
+What was before is dropped, 2026-12-29 (decisions#D305): DNA knows nothing of what it had before. Removed, with the table "What is gone". What is left to say is in R574 and R583.

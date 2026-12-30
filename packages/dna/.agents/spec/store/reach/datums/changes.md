@@ -230,6 +230,8 @@ The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/
 
 The switch, 2026-12-27 (decisions#D176): No view is used by default, also when there is only one. Updated: text.
 
+What was before is dropped, 2026-12-29 (decisions#D305): `DNA_INSTANCE` is not read any more. Updated: text.
+
 ## R1049
 
 The owner approved that `dna datum` shows the newest things and notes, 2026-12-25 (decisions#D148). Added.

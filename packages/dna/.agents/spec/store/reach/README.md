@@ -24,7 +24,7 @@ The commands are specified in parts, by what they are about. Each statement keep
 
 | Part | Outcome | What is in it |
 | --- | --- | --- |
-| [commands](commands/README.md) | A person or a script uses a store by typing a command, and sees which one to type next. | UC19 and UC40, what holds for every command, `log`, `gui`, and `service`, and what is gone |
+| [commands](commands/README.md) | A person or a script uses a store by typing a command, and sees which one to type next. | UC19 and UC40, what holds for every command, `log`, `gui`, and `service` |
 | [datums](datums/README.md) | Whoever types commands records a thing or a note, finds it again, and has it leave. | `datum` and `alias` |
 | [facts](facts/README.md) | Whoever types commands says what holds for a thing, and sees what holds and what held. | `fact`, and how a field and a value are typed |
 | [fields](fields/README.md) | Whoever types commands sees which fields there are, and says what one is for. | `field` |

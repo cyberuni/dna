@@ -118,6 +118,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D295): The help takes the place of 
 
 The build of the new help, 2026-12-29 (decisions#D295): Written out from what only the instructions said: who is not in the store yet, how to name a datum, the words of `became`, how to end a wait, how to say a stale text again, and how a message is put on a thread. "Once" is gone, because naming one fact of several is about two commands. Updated: text.
 
+What was before is dropped, 2026-12-29 (decisions#D305): commands#R1369 is removed, so another statement says how a search finds what waits. Updated: text.
+
 ## R925
 
 Agent's choice, 2026-12-24 (decisions#D126). About 2,000 tokens, which an agent can read whole each time.

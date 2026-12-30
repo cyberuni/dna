@@ -208,6 +208,8 @@ The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (dec
 
 The offered request was refused unless a program had set a schema, 2026-12-25 (decisions#D147). Updated: text.
 
+What was before is dropped, 2026-12-29 (decisions#D305): `fact drop-replaced` is not named any more. Updated: text.
+
 ## R1018
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.

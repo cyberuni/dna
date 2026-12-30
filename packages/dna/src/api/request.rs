@@ -595,7 +595,7 @@ pub struct NewPost {
     #[serde(default)]
     pub awaits: Vec<String>,
     pub claimed_in: Option<String>,
-    /// An identity, or the name of a new person.
+    /// An identity, a name or an alias, or the name of a new person when nobody has it.
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,
@@ -608,7 +608,7 @@ pub struct NewPost {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AskedDatum {
-    /// A name for this datum inside the capture. Others refer to it as `#key`.
+    /// A name for this datum inside the capture. Others refer to it as `#key`. It is not `recording`.
     pub key: Option<String>,
     #[serde(default)]
     pub content: Value,

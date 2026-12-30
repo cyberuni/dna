@@ -830,6 +830,10 @@ Round 1 of the judge on the switch, 2026-12-28: J8: what a name that nothing has
 
 The owner answered Q230, 2026-12-28 (decisions#D269): A request too makes nobody new by including them, so the tools for agents have the same rule. Updated: text.
 
+Before release 0.2.0, 2026-12-29 (agent, assumed): `#t` was taken as the name of a new person, although it is how a request names a part of itself. One that has such a name already is still found. Updated: text.
+
+The judge at 31716f08, 2026-12-29: a thing and a view can get a name that begins with `#`, and only an author cannot. Updated: text.
+
 ## K33
 
 Added on 2026-12-22, from the text of R258, because R261 and R264 rest on it too.

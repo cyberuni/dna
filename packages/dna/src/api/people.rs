@@ -172,6 +172,12 @@ impl<'a> Looking<'a> {
             return Ok(Who::Held(id));
         }
         Failure::unless_free(text)?;
+        if text.starts_with('#') {
+            let why = format!(
+                "{text:?} begins with #, which names a part of the same request, so it is no name for somebody new"
+            );
+            return Err(Failure::new("not-a-name", why));
+        }
         Ok(Who::Named(text.into()))
     }
 
@@ -202,6 +208,11 @@ impl<'a> Looking<'a> {
         }
         Ok(all)
     }
+}
+
+/// The author that a text names, or the name of a new one, looked for as the author of a new view is (capture#R1403).
+pub(super) fn author(store: &dyn Store, text: &str, now: i64) -> Result<Who, Failure> {
+    Looking::of(store, None, false, now)?.who(text)
 }
 
 /// Each text once, in the order in which it came.

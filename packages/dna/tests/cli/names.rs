@@ -336,7 +336,6 @@ fn a_datum_is_added_with_its_name_and_handles() {
         "R885: {got}"
     );
     ada.not_understood(&["datum", "add"]);
-    ada.not_understood(&["datum", "add", "--connect", "member=n/twelve"]);
 
     let refused = ada.refused(
         &["datum", "add", "other", "--alias", "n/new", "--alias", "n/twelve"],

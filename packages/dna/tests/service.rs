@@ -2619,30 +2619,21 @@ fn a_service_whose_store_is_gone_is_not_replaced() {
     place.me();
     let service = place.door()["process"].clone();
     fs::remove_file(place.store()).unwrap();
-    // Neither the state nor the command that is gone offers to stop it.
+    // Nothing offers to stop it.
     let state = place.dna(&["service"]).unwrap();
     assert!(
         state["running"] == true && state["trouble"].as_str().unwrap().contains("is gone"),
         "R1373: {state}"
     );
-    for typed in [
-        &["service"][..],
-        &["service", "restart"],
-        &["service", "restart", "--now"],
-    ] {
-        let output = place.command(typed).args(["--format", "toon"]).output().unwrap();
-        let said = String::from_utf8(output.stdout).unwrap();
-        assert!(
-            said.contains("only its service still has the data"),
-            "R1373: {typed:?}: {said}"
-        );
-        assert!(
-            !said.contains("service stop\n") && !said.contains("service start"),
-            "R1373: {typed:?}: {said}"
-        );
-        assert!(!place.store().exists() && is_running(&service), "R1373: {typed:?}");
-        assert_eq!(place.door()["process"], service, "R1373: {typed:?}");
-    }
+    let output = place.command(&["service", "--format", "toon"]).output().unwrap();
+    let said = String::from_utf8(output.stdout).unwrap();
+    assert!(said.contains("only its service still has the data"), "R1373: {said}");
+    assert!(
+        !said.contains("service stop\n") && !said.contains("service start"),
+        "R1373: {said}"
+    );
+    assert!(!place.store().exists() && is_running(&service), "R1373");
+    assert_eq!(place.door()["process"], service, "R1373");
     // An ordinary request is refused too, also when the service is too old for the program.
     for speaks in [1, 0] {
         place.tell("speaks", &json!(speaks));

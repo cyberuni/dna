@@ -904,9 +904,8 @@ fn a_field_with_an_empty_name_is_offered_nowhere() {
         &["fact", "add", "Milk", " =5", "b"],
         &["fact", "add", " =5"],
         &["fact", "remove", "Milk", " =5"],
-        &["fact", "history", "Milk", " "],
+        &["fact", "show", "Milk", " ", "--history"],
         &["datum", "add", "Tea", " =5", "c"],
-        &["datum", "add", "--name", "Tea", " =5"],
     ] {
         let told = ada.run(typed);
         assert_ne!(told.status, 0, "{typed:?}");

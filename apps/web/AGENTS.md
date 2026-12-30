@@ -9,7 +9,7 @@ publishes it (D100), to two addresses (D161):
 
 | Address | Shows | Published from |
 | --- | --- | --- |
-| <https://cyberuni.github.io/dna/> | the released version | the branch `released-site`, or `main` until release 0.2.0 |
+| <https://cyberuni.github.io/dna/> | the released version | the branch `released-site` |
 | <https://cyberuni.github.io/dna/next/> | the next version, with a banner that says so | `main` |
 
 `src/lib/next.ts` makes the banner, so no page mentions it. The build fails for a page named `next`. How a release starts the branch

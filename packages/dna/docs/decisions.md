@@ -1025,7 +1025,7 @@ What would change it: a person whose program reads a store all the time and neve
 **D161. The site shows the released version, and `main` is beside it at `/dna/next/`.** Owner, on 2026-12-26, on [dna#140](https://github.com/cyberuni/dna/issues/140), who answered its question Q89: "yes, set up the release site and /next/".
 The site described `main`, and the install command gives the latest release. So a visitor read about commands that the program did not have.
 Agent: the released site is built from the branch `released-site`. The release makes it begin at the commit of the version, and small fixes of texts go there too. Every page of `/dna/next/` says that it is about the next version, and search engines are told not to list them.
-The released site follows `main` until 0.2.0, because the pages of 0.1.0 are older and worse than those that are there now. The install command, `dna docs` and the addresses in the program lead to the released site. The steps are in [design.md](design.md).
+The released site followed `main` until 0.2.0, because the pages of 0.1.0 were older and worse than those that were there. The install command, `dna docs` and the addresses in the program lead to the released site. The steps are in [design.md](design.md).
 Alternatives: one site from `main` with notes on what is new, which is easy to forget; a copy of the site for each version, too much for 0.x; and to build the released site from the tag, where a wrong word stays until the next release.
 What would change it: people who stay on an older version and need its pages on the web.
 

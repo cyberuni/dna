@@ -247,9 +247,8 @@ before that version can be released.
 
 To release a version:
 
-1. In a pull request, raise the version in `packages/dna/Cargo.toml`. For 0.2.0 only, also make the switch of the site: in `.github/workflows/deploy-docs.yml`,
-   under `root`, change `refs/heads/main` to `refs/heads/released-site`. The workflow `release` refuses to start without it.
-   Also delete `apps/web/src/components/ReleaseNote.astro`, the note about 0.1.0, and in `apps/web/astro.config.mjs` its line and the comment above that line.
+1. In a pull request, raise the version in `packages/dna/Cargo.toml` and `Cargo.lock`, and that of the client in `packages/dna/package.json` when the client is to be
+   published too (D130). Write what is new and what a reader has to change in `packages/dna/release/notes/`, in a file named after the version.
 2. Once it is on `main`, start the workflow `release` there, and give the yes when it asks.
 3. The workflow offers the version. Then it makes the branch `released-site` begin at the commit of that version, and publishes the site from it.
 

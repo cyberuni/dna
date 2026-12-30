@@ -1810,19 +1810,14 @@ This is about what a person or an agent types. The requests of 0.1.0 and what is
 Alternatives: to name the new command and its help, which the owner did not take; or to keep the translation.
 What would change it: many people who come from 0.1.0 and cannot find the new command.
 
-**D306. The merge that was recorded last leads to the one that stands for all.** Agent, on 2026-12-29, assumed. D302 asks for one rule in every answer, and D303 says that what stands after `--into` stands for both.
+**D306. The newest merge says which datum stands for all.** Agent, on 2026-12-29, assumed, and mended after a judge. D302 asks for one rule in every answer, and D303 says that what stands after `--into` stands for both.
 
-The study proposed the first recorded of those that were merged into no other. That breaks D303 where one thing was merged into two. Beth was recorded before Cleo, and Ann was merged into Beth. `merge Ann --into Cleo` would then answer that Beth stands for all three, though Cleo was typed. So the rule begins at the newest merge and follows it to its end (store#K89). While nothing is merged into two, both rules give the same datum.
-The cases that were tried against it:
-
-- Circles: only a program, or two captures at once, can make one, because the request refuses what is one already. The first recorded of the circle is taken, as a lookup by name did.
-- A merge that is taken back: the rule reads only the merges that count, so the one from before stands again, and nothing has to be kept for it.
-- A member that is gone: the next in the order of the group. An erased datum has no name, and a removed one is in no list.
-- A view that does not see all: a group is in a view as a whole or not at all (store#K65, D165), so no view needs a rule of its own.
-
+So what somebody types after `--into` always wins: it is the `of` of the newest merge (store#K89). `merge Bob --into Tommy` makes Tommy stand for all, also when Tommy was merged into T. Miller before, and the answer names T. Miller in `also_one`.
+The study proposed the first recorded of those that were merged into no other. With Beth older than Cleo and Ann merged into Beth, `merge Ann --into Cleo` would answer that Beth stands for all three. The first form of this decision began at the newest merge and followed the merges to their end. That broke the promise too, in the case of Bob, and needed a rule for circles.
+The rule reads only the merges that count. So when one is taken back, the one before it decides again, and nothing has to be kept for it. When the datum is gone, the merge before decides too. A group is in a view as a whole or not at all (store#K65, D165), so no view needs a rule of its own.
 A group is worked out for each question and never stored, and that leaves room for D311.
-In a store in which one thing was merged into two, another datum than before can stand for all after an update.
-Alternatives: the rule of the study, which is easier to say; or that the command connects the ones that stand for the groups, so that nothing is ever merged into two. Then a wrong merge of Ann into Beth that is taken back later would leave Beth and Cleo as one, and Ann alone.
+In a store in which one thing was merged into two, or a merge of one that was merged already came last, another datum than before can stand for all after an update.
+Alternatives: the rule of the study; or that the command connects the ones that stand for the groups. Then a wrong merge of Ann into Beth that is taken back later would leave Beth and Cleo as one, and Ann alone.
 What would change it: people who are surprised that a third merge gives the whole another name.
 
 **D307. The one that stands for all gives the name, and every other name leads to it.** Agent, on 2026-12-29, assumed. D303 left open how the name is kept.
@@ -1830,7 +1825,9 @@ What would change it: people who are surprised that a third merge gives the whol
 The newest name won before, because the names of two datums were read as one line of values, in which a later one ends the earlier. "Tom" then led nowhere after a merge. Now the name of each is read for itself (ask#R1392). Nothing is copied, no alias is made, and each has its own name again once the merge is taken back.
 It holds for merges that programs record as well, and for those in stores of today. Else two merges that look the same would read in two ways, and somebody would have to know who made them. So some merged things have another name after an update, and names that led nowhere lead somewhere again. The release notes have to say so.
 It answers row 2 of [dna#170](https://github.com/cyberuni/dna/issues/170): one name is shown, and the others are in `datum show`.
-In `datum merge` itself a name means the datum that has it, and not the one that stands for the group. Whoever merged Ann into Beth by mistake and then types `merge Ann --into Cleo` means Ann. When the first merge is taken back, Ann is still Cleo.
+In every command that records, a name means the datum that has it, and not the one that stands for the group. `spec.md` says that a new fact keeps the identity its writer named, and this makes it so for names as well. Whoever merged Ann into Beth by mistake and then types `merge Ann --into Cleo` means Ann. When the first merge is taken back, Ann is still Cleo, and what was said of Ann is still hers. Only `list change --add` puts things on the one that stands for all (D302).
+An old name is a name and no alias. So it does not go before the name of a stranger who is called the same, and the command asks which one is meant. Whoever changes the name of one that does not stand for all is told that the whole goes on being called by the other. To refuse it would keep a wrong name in the record until the merge is taken back.
+The name of the whole is shown everywhere, but for the few places that tell the datums of a group apart. There it would say `Tom / Tom / Tom`.
 Only the name is read so. Two texts or two jobs are both what somebody said of the one thing, and the merge tells of them.
 Alternatives: the command records an alias and removes the name, which changes what was said and stays behind when the merge is taken back; or the rule only for the command.
 What would change it: programs that give the newer of two records the better name, and merge it into the older one.
@@ -1840,8 +1837,9 @@ What would change it: programs that give the newer of two records the better nam
 - Two things or notes, and two views. A fact, a place on a list, or an alias says something of others, and to make two of these one means nothing that a person could check. They are removed or corrected instead. A word of DNA would change what every store means by it.
 - Two fields are refused. It was tried: a merge of `occupation` into `job` makes one row of both in the list of fields, and `fact show Tim job` still finds nothing. A command must not promise what is not so. It can be allowed once facts are read through merged fields.
 - A capture by a program is not checked. D231 sets no rule for programs, and stores hold such merges.
+- The first view of a store is merged neither way. It can never be removed (D162), so whatever is one with it could not be removed either.
 - What is one already is refused, as an item that is on a list already is. A second merge would do nothing now, and would later keep the two together when somebody takes back the first. So the request does not turn a merge round either. One takes it back, and merges the other way.
-- When the view lacks one of the two, the refusal says only that. Other commands that change something name the view that has it (D230). A merge holds in every view, and shows in each what was said in the others, so a name should not reach there by accident. The words are the same whether or not another view has it, so they tell nothing. The identity works everywhere.
+- When the view lacks one of the two, the refusal says only that. Other commands that change something name the view that has it (D230). A merge holds in every view, and shows in each what was said in the others, so a name should not reach there by accident. The words are the same whether or not another view has it, so they tell nothing. The identity works everywhere. The merges and the datums of a group are told from every view, because a merge holds in the whole store (D221), and nobody could take back a wrong one that is hidden. Of those only the names are told, and the identity alone where the name is not seen. The values in the answer of a merge are those that the view sees from then on.
 - The answer tells only the fields in which both had something. What only one of them had is the reason for merging, and would fill the answer. It does not ask first, because a merge can be taken back in one step.
 
 Alternatives: `--yes` when more than two become one, which stops a program and helps nobody who reads the answer; or a note for each story too, which costs a question for each.
@@ -1859,13 +1857,14 @@ What would change it: D311, when a merge has a time.
 
 - Two items that are merged have one row. D302 says that an item is there once, and D299 had a row for each membership. The author and the place are those of the first place, and `datum show` has the rest.
 - After the list that stands for all, the others come in the order in which they were recorded. The order of the merges would do as well, but it changes when one of them is taken back.
-- An item with a place goes on the list that has the place. `--add` alone goes on the one that stands for all, so it comes before the items of the others. To put it at the very end, `--last` is typed. The other way is to give every item of the other lists a new membership, which copies, and breaks taking the merge back.
+- An item keeps its list, and is placed among the items of that one. `--add` puts it on the one that stands for all, so it comes before the items of the others. A place that needs another list is refused. The first form put the item on the list that has the place. Then `--add --last` and `--add` ended on two lists, against D302, and an item that was only moved up went to another list, where it stayed once the merge was taken back. To give every item a new membership would copy, and break taking the merge back.
+- What is unread goes by when a message was put on a thread, across merged threads (store#K37). The order of the merged list is thread by thread, so a mark in the second thread would make every new message of the first one read.
 - The limit is 50 ms for a page while no more than 1,000 members are passed over, on 10 lists with a million members. The lists are read one after the other, so a page looks only at its own list, and asks for each member whether an earlier list has it. Two lists that hold the same half a million things are the slow case, at the start of the second one.
 - A continuation from before another merge is refused. Its place is on a list that may now come before the ones that were read.
 
 The numbers are not measured yet. Whoever builds it has to measure them, and record it here when they do not hold.
 Alternatives: one order by the time when each item was put on, which mixes two lists that somebody had put in order; or an index of merged lists that is kept, which has to be made anew with each merge.
-What would change it: people who merge long lists that are nearly the same.
+What would change it: people who merge long lists that are nearly the same, or who want to put merged lists in one order by hand.
 
 **D311. From when a merge is known comes after 0.2.0.** The owner decided on 2026-12-27 that a merge can say from when it is known (Q161 of [dna#170](https://github.com/cyberuni/dna/issues/170)): a question about an earlier point has two, a later one has one, and one with no point has one. That it is built later is the agent's choice, on 2026-12-29, assumed.
 

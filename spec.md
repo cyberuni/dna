@@ -295,7 +295,7 @@ People write coarse datums first and refine them later.
 - **Merging** connects a duplicate to the datum that stands for both. State gathers the facts of both. A new fact keeps
   the identity its writer named, so when a wrong merge is withdrawn, every fact is still on the right datum.
   What is merged is one group: when Ann is merged into Beth and into Cleo, all three are one. One datum stands for the
-  group in every answer, and gives it its name. The other names still lead to it. Lists that are merged are one list,
+  group in every answer, and gives it its name. The other names still lead to it, as names do. Lists that are merged are one list,
   with each item once, and this is put together when it is read (D302, D306).
 
 Give a part its own datum when it changes on its own, or when something depends on it alone.

@@ -43,8 +43,6 @@ export default defineConfig({
 			plugins: process.env.SITE_BASE ? [] : [starlightLinksValidator()],
 			social: [{ icon: 'github', label: 'GitHub', href: 'https://github.com/cyberuni/dna' }],
 			sidebar: readingOrder,
-			// Until the next release: see the file.
-			components: { MarkdownContent: './src/components/ReleaseNote.astro' },
 			editLink: {
 				baseUrl: 'https://github.com/cyberuni/dna/edit/main/apps/web/',
 			},

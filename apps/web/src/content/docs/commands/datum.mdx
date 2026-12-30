@@ -39,8 +39,9 @@ facts[3]{field,value,links_to,fact}:
   friend,null,Ben (42r4rq4b/7),42r4rq4b/26
 point: 42r4rq4b/27
 recorded_at: "2026-12-28T12:59:03.657718Z"
-help[1]:
+help[2]:
   dna datum show ann-lee --view notebook
+  dna field list --view notebook
 ```
 
 - **`42r4rq4b/14` is the [identity](/dna/concepts/identity/) of Ann.** It never changes, also when the name does. An alias, such as `ann-lee`, is easier to type.
@@ -195,7 +196,7 @@ It needs `--by` and takes `--view`, as [other commands](/dna/using/command-line/
 
 ## Take back what one person recorded
 
-An agent, Bot, wrote down things that you do not want. Bot also changed the job of Ann. This tells what would go:
+An agent, Bot, wrote down things that you do not want: Milk, and a list called Shopping. Bot also changed the job of Ann. Ada has put bread on that list. This tells what would go:
 
 ```sh
 dna datum remove --recorded-by Bot
@@ -204,16 +205,18 @@ dna datum remove --recorded-by Bot
 ```text
 recorded_by: Bot (fejcb4jp/7)
 view: notebook (fejcb4jp/1)
-would_remove[2]{what,count}:
+would_remove[3]{what,count}:
   things and notes,1
   facts,2
+  others,1
 also_changes[1]{kind,about,field,now,then,things}:
   value,Ann (fejcb4jp/10),job,cook,nurse,""
-newest[2]{datum,what}:
-  job of Ann (fejcb4jp/10) is cook (fejcb4jp/23),fact
+newest[3]{datum,what}:
+  job of Ann (fejcb4jp/10) is cook (fejcb4jp/24),fact
+  Shopping is a list (fejcb4jp/22),other
   Milk (fejcb4jp/17),thing
 stays[1]{datum,by,why}:
-  Shopping (fejcb4jp/20),Ada (fejcb4jp/3),a fact by Ada links to it
+  Shopping (fejcb4jp/20),Ada (fejcb4jp/3),Ada put something on it
 help[1]:
   dna datum remove --recorded-by Bot --yes --by Ada --view notebook
 ```
@@ -221,18 +224,19 @@ help[1]:
 Nothing is removed yet. The command under `help` has `--yes`, and removes it. It answers with one removal:
 
 ```text
-removed[2]{what,count}:
+removed[3]{what,count}:
   things and notes,1
   facts,2
-removal: fejcb4jp/33
+  others,1
+removal: fejcb4jp/30
 help[1]:
-  dna datum remove fejcb4jp/33 --by Ada --view notebook
+  dna datum remove fejcb4jp/30 --by Ada --view notebook
 ```
 
 To bring all of it back, remove that removal.
 
 - **Only what Bot recorded in this view goes.** What Bot recorded in another view stays there. When a thing that goes was in another view too, `also_gone_from` says in which.
-- **What others built on stays.** Ada's bread is on the list `Shopping`, so the list stays, and `stays` says why.
+- **What others built on stays.** Ada's bread is on `Shopping`, so it stays, and `stays` says why.
 - **What Bot had changed is as it was.** Ann is a nurse again, as if Bot had said nothing. When Ben changed the job after Bot did, what Ben said stays. `also_changes` says what holds again or no longer.
 - **`left_in_doubt`** is how many facts and texts rest on something that goes. Find them with `dna datum search --stale`.
 

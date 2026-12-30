@@ -1,6 +1,6 @@
 {
 	"name": "@cyberuni/dna",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"license": "MIT",
 	"description": "The TypeScript client of DNA, a local database with one building block, the datum. It needs the dna program on the same machine.",
 	"repository": {

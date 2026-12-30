@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 
 fn capture(ada: &Ada, by: &str, datums: &Value) -> Value {
     ada.json(&[
-        "do",
+        "request",
         &json!({ "do": "capture", "view": "chat", "by": by, "datums": datums }).to_string(),
     ])
 }
@@ -183,7 +183,7 @@ fn a_fact_about_two_things_stays_for_the_other_one() {
 fn a_reason_is_named_also_when_its_words_are_in_facts() {
     let ada = Ada::new();
     let why = ada.add(&["She asked for it"]);
-    let made = ada.json(&["do", &json!({
+    let made = ada.json(&["request", &json!({
         "do": "capture", "view": "chat", "by": ada.me, "why": why, "datums": [{ "key": "it" }, { "content": "Eve", "connects": { "subject": "#it", "field": "dna:name" } }],
     }).to_string()]);
     let told = ada.done(&["datum", "erase", &text(&made["ids"][0])]);
@@ -237,7 +237,7 @@ fn it_says_that_not_everything_was_looked_at() {
 fn capture_long(ada: &Ada, request: &Value) {
     let file = ada.place.store().with_extension("json");
     std::fs::write(&file, request.to_string()).unwrap();
-    let mut command = ada.command(&["do", "-"]);
+    let mut command = ada.command(&["request", "-"]);
     command.stdin(std::fs::File::open(file).unwrap());
     Place::told(command).done();
 }
@@ -434,7 +434,7 @@ fn an_alias_that_stays_is_told_by_its_word() {
     // Without its text it says nothing.
     let word = text(&made["ids"][0]);
     let request = json!({ "do": "erase", "datums": [word], "by": ada.me, "view": "chat" });
-    ada.done(&["do", &request.to_string()]);
+    ada.done(&["request", &request.to_string()]);
     let told = ada.done(&["datum", "erase", &its, "--by", "Bot"]);
     assert!(told.contains("left: 0 datums"), "R1165: {told}");
 }

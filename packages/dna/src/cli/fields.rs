@@ -5,8 +5,9 @@ use super::{
     facts::{self, command, with_by, without_unused, written, Built},
     links::{self, Meant, Reads, MOST_OFFERED},
     names::{can_be_given, is_identity, Names},
-    offers::fits_a_field,
-    run::{Cli, Stop, Told, SHOWN},
+    offers::{fits_a_field, saying, takes_no},
+    paging::{Limited, Texts},
+    run::{Cli, Stop, Told},
     shown::{self, Shown},
     steps::{Word, IDENTITY, NAME, TEXT},
     views::cause,
@@ -23,10 +24,12 @@ const MOST: usize = 1000;
 #[derive(Subcommand)]
 pub enum FieldDo {
     /// List the fields of the view, with what each is for and how many facts are in it. DNA's own are apart
-    List(List),
+    List(Listed),
     /// Show one field: what it is for, who made it, how it is read, and the newest facts in it
     Show(Show),
     /// Make a field, and say what it is for, before anything is said in it
+    ///
+    /// Look at `dna field list` first. Two fields for the same thing split what is known of it.
     Add(Add),
     /// Give a field another name, or say what it is for. It stays the same field, so no fact is lost
     Change(Change),
@@ -40,6 +43,15 @@ pub struct List {
     /// Show what is in the whole store, and not only what is in the view. It needs no view
     #[arg(long)]
     all: bool,
+}
+
+/// The whole list, which can be cut at another number.
+#[derive(clap::Args)]
+pub struct Listed {
+    #[command(flatten)]
+    of: List,
+    #[command(flatten)]
+    limited: Limited,
 }
 
 #[derive(clap::Args)]
@@ -166,15 +178,22 @@ impl List {
     fn of(&self, words: Vec<Word>) -> Vec<Word> {
         [words, self.all.then(|| "--all".into()).into_iter().collect()].concat()
     }
+}
 
+impl Listed {
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
-        let names = self.names(cli);
-        let most = match cli.out.full {
-            true => MOST,
-            false => SHOWN,
-        };
-        let answer = names.ask(&json!({ "do": "fields", "most": most, "asked": self.asked(&names)? }))?;
+        let of = &self.of;
+        let names = of.names(cli);
+        // As many as `--limit` says, or as the form shows without it, but never more than DNA gives at once.
+        let most = cli.out.rows().min(MOST);
+        let mut answer = names.ask(&json!({ "do": "fields", "most": most, "asked": of.asked(&names)? }))?;
+        let given = answer["fields"].as_array().map_or(0, Vec::len);
+        let count = answer["count"].as_u64().filter(|count| *count > given as u64);
         if cli.out.is_json() {
+            if let Some(count) = count {
+                answer["fields_count"] = count.into();
+                answer["more"] = true.into();
+            }
             cli.out.json(&answer);
             return Ok(());
         }
@@ -191,10 +210,13 @@ impl List {
         let fields = rows("fields");
         let is_none = fields.is_empty();
         let mut shown = Shown::new(cli.out.steps());
-        if answer["count"].as_u64().is_some_and(|all| all > fields.len() as u64) {
-            shown.put("fields_count", answer["count"].clone());
+        if let Some(count) = count {
+            shown.put("fields_count", count);
         }
         shown.list("fields", fields, "0 fields that somebody made");
+        if count.is_some() {
+            shown.put("more", true);
+        }
         shown.put("built_in", rows("built_in"));
         let outside = answer["not_in_view"].as_u64().unwrap_or_default();
         match outside {
@@ -212,10 +234,11 @@ impl List {
         } else {
             let first = leading(&names, &answer["fields"][0]);
             let words = [command(&["field", "show"]), written(&[&first])].concat();
-            shown.steps.command(&self.of(words), view);
+            shown.steps.command(&of.of(words), view);
         }
-        if !answer["next"].is_null() && !cli.out.full {
-            shown.steps.again_full(view);
+        // One answer of DNA has no more than `MOST`.
+        if count.is_some() && most < MOST {
+            shown.steps.again_whole(view);
         }
         if outside > 0 {
             shown.steps.offer(&["field", "list", "--all"], None);
@@ -396,7 +419,7 @@ fn already_there(
             told += &format!(" in {within}");
         }
         if let Some(what) = field["description"].as_str() {
-            told += &format!(", {}", shown::cut(what.into()).as_str().unwrap_or_default());
+            told += &format!(", {}", Texts::default().cut(what.into()).as_str().unwrap_or_default());
         }
         each.push(told);
         let named = if found.len() == 1 { text } else { id };
@@ -601,7 +624,13 @@ impl Change {
                     let words = [command(&["fact", "change", fact]), written(&[&facts::as_value(text)])];
                     with_by(words.concat(), &self.by)
                 };
-                return Err(facts::several(cli, names, (&self.field, field), held, &typed)?);
+                // A fact takes the one new value, so the other option is not in what is offered.
+                let other = match field == DESCRIPTION {
+                    true => self.name.as_ref().map(|_| "--name"),
+                    false => self.description.as_ref().map(|_| "--description"),
+                };
+                let stop = facts::several(cli, names, (&self.field, field), held, &typed)?;
+                return Err(saying(stop, other.map(|other| takes_no("fact change", other))));
             }
         }
         Ok(())

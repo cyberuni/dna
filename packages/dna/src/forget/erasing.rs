@@ -1,6 +1,6 @@
 use super::record;
 use crate::{
-    ask::{person, Made, Network, Refusal, Toward},
+    ask::{newest::is_only_an_alias, person, Made, Network, Refusal, Toward},
     capture::{lasting_among, Written},
     datum::{vocabulary as v, Content, Datum, Id, Link, Recording},
 };
@@ -420,10 +420,14 @@ fn texts_of<N: Network + ?Sized>(network: &N, datums: &[Id]) -> Result<Vec<Datum
     Ok(found)
 }
 
-/// Whether a text was only said for aliases that are all erased or go now. A correction or a removal does not need it.
+/// Whether a text was only said for aliases that are all erased or go now. A correction or a removal does not need it. Unlike
+/// a removal, an erasure cannot be undone. So beside what the text is, it also regards what else needs it.
 fn is_needed_by_none<N: Network + ?Sized>(network: &N, text: &Datum, going: &[Id]) -> Result<bool, Refusal> {
     let needs = |role: &Id| ![v::ALIAS, v::VALUE, v::REPLACES, v::WITHDRAWS, v::REMOVES].contains(role);
     if !text.links.is_empty() || network.roles(text.id)?.iter().any(needs) {
+        return Ok(false);
+    }
+    if !is_only_an_alias(network, text)? {
         return Ok(false);
     }
     for (_, alias) in network.attached(text.id, Some(v::ALIAS))? {

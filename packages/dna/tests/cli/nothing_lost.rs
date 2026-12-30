@@ -181,7 +181,7 @@ impl Plain<'_> {
         let request = json!({
             "do": "connecting", "connects": [{ "role": role, "to": id }], "asked": { "view": self.view },
         });
-        let answer = self.place.json(&["do", &request.to_string()]);
+        let answer = self.place.json(&["request", &request.to_string()]);
         let datums = answer["answers"][0]["datums"].as_array().unwrap().iter();
         let told: Vec<String> = datums.map(|one| one["id"].as_str().unwrap().to_owned()).collect();
         self.told.borrow_mut().insert(key, told.clone());
@@ -212,7 +212,7 @@ impl Plain<'_> {
 
 /// Holds one store against the statement, as one view sees it.
 fn nothing_is_lost(place: &Place, view: &str) {
-    let ask = |request: Value| place.json(&["do", &request.to_string()]);
+    let ask = |request: Value| place.json(&["request", &request.to_string()]);
     let changes = ask(json!({ "do": "changes", "most": 1000, "within": 1000 }));
     let views = place.json(&["view", "list"]);
     let mut views = views["views"].as_array().unwrap().iter();
@@ -282,7 +282,7 @@ fn nothing_is_lost(place: &Place, view: &str) {
     loop {
         let mut typed = vec!["datum", "--view", view];
         let last = listed.last().cloned();
-        typed.extend(last.iter().flat_map(|last| ["--before", last.as_str()]));
+        typed.extend(last.iter().flat_map(|last| ["--cursor", last.as_str()]));
         let part = place.json(&typed);
         let ids = part["datums"].as_array().unwrap().iter();
         listed.extend(ids.map(|one| one["id"].as_str().unwrap().to_owned()));
@@ -320,7 +320,7 @@ fn nothing_is_lost(place: &Place, view: &str) {
                     continue;
                 };
                 *counts.entry(table).or_default() += 1;
-                // `set show` lists the members, and here they are only counted.
+                // `list show` lists the members, and here they are only counted.
                 assert!(
                     found.contains(&other) || table == "members",
                     "R1056: {role} of {other} {:?}\nis missing: {}",
@@ -409,14 +409,14 @@ fn nothing_that_was_recorded_is_missing_from_every_answer() {
             ada.add(&["Ann"]),
         ];
         let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": there[4], "of": there[3] } }] });
-        ada.done(&["do", &captured(&merge.to_string())]);
+        ada.done(&["request", &captured(&merge.to_string())]);
         let mut dice = Dice(seed);
         let mut kept = 0;
         for _ in 0..60 {
             let by = [&ada.me, &bo, &zoe][dice.below(3)].clone();
             let capture = any_capture(&mut dice, &by, &there);
             // Some are refused, such as a start that is no moment.
-            let answer = ada.run(&["do", &captured(&capture.to_string()), "--format", "json"]);
+            let answer = ada.run(&["request", &captured(&capture.to_string()), "--format", "json"]);
             if answer.status == 0 {
                 let answer: Value = serde_json::from_str(&answer.out).unwrap();
                 there.push(answer["ids"][0].as_str().unwrap().to_owned());

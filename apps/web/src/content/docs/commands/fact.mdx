@@ -112,6 +112,7 @@ Without `--history` you see only what holds now. Without a field you see all fac
 | Option | What it does |
 | --- | --- |
 | `--history` | Also what no longer holds, newest first, and what became of each |
+| `--limit <n>` | Show at most this many rows of each list, or `all`. Without it, 30 are shown |
 
 It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do. It also takes the [settings of a question](/dna/using/command-line/#choose-what-is-shown).
 
@@ -133,8 +134,9 @@ holds[2]{field,value,by,fact}:
   language,Danish,Ada (cxm8xnkj/3),cxm8xnkj/23
 point: cxm8xnkj/24
 recorded_at: "2026-12-28T12:59:04.887015Z"
-help[1]:
+help[2]:
   dna fact show Mara language --history --view notebook
+  dna field list --view notebook
 ```
 
 A field that is new, such as `language`, is made. [Write a fact](/dna/using/command-line/#write-a-fact) says how to write numbers, links, and texts with spaces.

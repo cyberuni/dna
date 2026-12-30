@@ -1,6 +1,6 @@
 //! What is removed as a whole, and what goes along with it, because it only tells of it (K60, R1140 to R1151).
 
-use super::{Made, Network, Reader, Refusal};
+use super::{newest::is_only_an_alias, Made, Network, Reader, Refusal};
 use crate::datum::{vocabulary as v, Datum, Id};
 use std::collections::HashSet;
 
@@ -85,7 +85,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         if Made::of_datum(&datum) == Made::Membership && !self.is_there_for_all(datum.all(v::SET), named)? {
             return Ok(true);
         }
-        if datum.links.is_empty() && self.is_text_of_removed(id, named)? {
+        if self.is_text_of_removed(id, named)? {
             return Ok(true);
         }
         self.tells_only_of_removed(&datum, named)
@@ -156,7 +156,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         Ok(found)
     }
 
-    /// Whether a text is only an alias, and only of what is removed.
+    /// Whether a text is only an alias, and only of what is removed, and nothing is said of it.
     fn is_text_of_removed(&self, id: Id, named: &[Id]) -> Result<bool, Refusal> {
         if !self.has_role(id, v::ALIAS)? || named.contains(&id) {
             return Ok(false);
@@ -174,7 +174,20 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                 is_of_removed = true;
             }
         }
-        Ok(is_of_removed && !self.is_used_otherwise(id, None)?)
+        if !is_of_removed || !is_only_an_alias(self.network, &*self.held(id)?)? {
+            return Ok(false);
+        }
+        for scope in &self.scopes {
+            match self.is_spoken_of(id, *scope, false) {
+                Err(Refusal::NotOnTimeline { .. }) => {}
+                is_spoken_of => {
+                    if is_spoken_of? {
+                        return Ok(false);
+                    }
+                }
+            }
+        }
+        Ok(true)
     }
 
     /// Whether nothing of what a removal took away is there: for a thing as a whole, and for anything else where it holds.

@@ -184,6 +184,8 @@ The commands on views, 2026-12-28 (decisions#D261): The kind of each, what inclu
 
 The commands on views, round 1 of the judge, 2026-12-28 (decisions#D266): J231: commands#R1314 says what is offered for a removed view, and commands#R583 which view an offer names. Updated: text.
 
+The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J304: a list with nothing on it is a list too. Updated: text.
+
 ## R1181
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -300,6 +302,8 @@ Round 1 of the judge on the switch, 2026-12-28: J207: a command that was stopped
 
 The owner answered Q230, 2026-12-28 (decisions#D269): `--include` with a name that nobody has is refused. Only the author can be new. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R1258
 
 Step 2 of the plan of the new views, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner chose to build the new views. The words, and what the plan does not say, are the agent's. Added.
@@ -318,6 +322,8 @@ The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in p
 
 The commands on views, 2026-12-28 (decisions#D261): One statement for what four commands show. Added.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R1311
 
 The commands on views, 2026-12-28 (decisions#D261): The list as a tree, and the view of erasures in it. Added.
@@ -325,6 +331,8 @@ The commands on views, 2026-12-28 (decisions#D261): The list as a tree, and the 
 ## R1312
 
 The commands on views, 2026-12-28 (decisions#D262): One statement for each command that shows or records something. Added.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R1316
 

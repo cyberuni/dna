@@ -1,6 +1,6 @@
 [package]
 name = "dna"
-version = "0.1.0"
+version = "0.2.0"
 rust-version = "1.89"
 edition = "2021"
 license = "MIT"
@@ -15,6 +15,8 @@ path = "src/main.rs"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "json", "tokio", "query"] }
 clap = { version = "4.6.10", features = ["derive", "env"] }
 getrandom = "0.4.4"
+# The time zone of the machine, for the times that text shows (commands#R577). The standard library does not know it.
+jiff = { version = "1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
 rusqlite = { version = "0.44", features = ["array", "backup", "bundled", "hooks"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = { version = "1.0.157", features = ["preserve_order"] }

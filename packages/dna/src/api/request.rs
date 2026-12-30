@@ -81,9 +81,22 @@ pub enum Request {
         /// Begin after this member.
         after: Option<String>,
         part: Option<AskedPart>,
+        /// Also say how many there are in all, whatever the part and `after`.
+        #[serde(default)]
+        count: bool,
         #[serde(default)]
         asked: Asked,
     },
+    /// The lists, the one recorded last first.
+    Lists {
+        part: Option<AskedPart>,
+        #[serde(default)]
+        asked: Asked,
+    },
+    /// What was done, step by step, the one recorded last first.
+    Log(AskedLog),
+    /// Makes a list, or changes what is on one, in one capture or not at all.
+    ChangeList(AskedListChange),
     /// The points of the timeline that a scope has of its own, in order.
     Timeline {
         scope: String,
@@ -238,8 +251,11 @@ pub enum Request {
     /// The things and notes that were recorded last, the newest first. What only says something of another datum, such
     /// as a fact, a membership or an alias, is none.
     Newest {
-        /// Go on before this one, the `next` of the part before.
+        /// Go on before this one, the `next` of the part before. With `oldest_first` it goes on after it.
         before: Option<String>,
+        /// Begin with the one recorded first.
+        #[serde(default)]
+        oldest_first: bool,
         most: Option<NonZeroUsize>,
         /// Fields to give the state of, for each.
         #[serde(default)]
@@ -278,8 +294,9 @@ pub enum Request {
 
 impl Request {
     pub fn changes_the_store(&self) -> bool {
-        use Request::{Capture, ChangeView, Copy, Drop, Edit, Erase, NewView, Post, Remove};
+        use Request::{Capture, ChangeList, ChangeView, Copy, Drop, Edit, Erase, NewView, Post, Remove};
         match self {
+            ChangeList(asked) => !asked.only_tell,
             Erase(asked) => !asked.only_tell,
             Drop(asked) => !asked.only_tell,
             Remove(asked) => !asked.only_tell,
@@ -350,6 +367,22 @@ impl<'de> Deserialize<'de> for OneOrMany {
             value => OneOrMany::One(one(value)?),
         })
     }
+}
+
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedLog {
+    /// A datum, for what was done to it, or a point, for all that was done in that change.
+    pub about: Option<String>,
+    /// Only what was recorded from this date on, or after this point.
+    pub since: Option<String>,
+    /// The other way round, also from a point.
+    #[serde(default)]
+    pub oldest_first: bool,
+    /// 100 steps without it. `from` can be a point too, for what comes beyond that change.
+    pub part: Option<AskedPart>,
+    #[serde(default)]
+    pub asked: Asked,
 }
 
 /// Which part of a long list to give. Without it, the whole list is given.
@@ -493,6 +526,60 @@ pub enum AskedUnless {
     },
 }
 
+/// A new list, or a change of what is on one. Lists and items are named by identity.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedListChange {
+    /// The list that is changed, or that gains what `add` names. Without it, `name` makes a new one.
+    pub list: Option<String>,
+    /// What a new list is called.
+    pub name: Option<String>,
+    /// The aliases of a new list.
+    #[serde(default)]
+    pub aliases: Vec<String>,
+    /// What is put on the list, in this order.
+    #[serde(default)]
+    pub add: Vec<AskedItem>,
+    /// What is taken off.
+    #[serde(default)]
+    pub remove: Vec<String>,
+    /// The list that what `add` names leaves.
+    pub from: Option<String>,
+    /// What is on the list and gets another place on it.
+    #[serde(default, rename = "move")]
+    pub moved: Vec<String>,
+    /// Where what `add` or `move` names goes. Without it, `add` puts it at the end.
+    pub place: Option<AskedPlace>,
+    pub by: Option<String>,
+    pub view: Option<String>,
+    /// Records nothing, and is refused where the same request without it would be.
+    #[serde(default)]
+    pub only_tell: bool,
+}
+
+/// One that a list gains: an identity, or the name of a new thing.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(untagged)]
+pub enum AskedItem {
+    Held(String),
+    New(AskedNew),
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct AskedNew {
+    pub new: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "kebab-case", deny_unknown_fields)]
+pub enum AskedPlace {
+    First,
+    Last,
+    Before(String),
+    After(String),
+}
+
 /// A message at the end of a thread.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -508,7 +595,7 @@ pub struct NewPost {
     #[serde(default)]
     pub awaits: Vec<String>,
     pub claimed_in: Option<String>,
-    /// An identity, or the name of a new person.
+    /// An identity, a name or an alias, or the name of a new person when nobody has it.
     pub by: Option<String>,
     pub from: Option<String>,
     pub why: Option<String>,
@@ -521,7 +608,7 @@ pub struct NewPost {
 #[derive(Clone, Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct AskedDatum {
-    /// A name for this datum inside the capture. Others refer to it as `#key`.
+    /// A name for this datum inside the capture. Others refer to it as `#key`. It is not `recording`.
     pub key: Option<String>,
     #[serde(default)]
     pub content: Value,

@@ -9,6 +9,7 @@ pub const NOW: i64 = 1_800_000_000_000_000;
 pub struct Both {
     _folder: tempfile::TempDir,
     pub stores: Vec<Box<dyn Store>>,
+    pub now: i64,
 }
 
 impl Both {
@@ -18,6 +19,7 @@ impl Both {
         Both {
             _folder: folder,
             stores: vec![Box::new(Memory::default()), Box::new(file)],
+            now: NOW,
         }
     }
 
@@ -28,7 +30,7 @@ impl Both {
             let mark = store.marks().unwrap()[0].1.clone();
             let own = request.to_string().replace("~/", &format!("{mark}/"));
             let request: api::Request = serde_json::from_str(&own).unwrap();
-            let answer = api::run(&mut **store, &request, NOW);
+            let answer = api::run(&mut **store, &request, self.now);
             let plain = |text: String| text.replace(&format!("{mark}/"), "~/");
             told.push(match answer {
                 Ok(answer) => Ok(serde_json::from_str::<Value>(&plain(answer.to_string())).unwrap()),
@@ -36,7 +38,9 @@ impl Both {
             });
             assert_eq!(store.check().unwrap().problems, vec![], "copy#R725: after {request:?}");
         }
-        assert_eq!(told[0], told[1], "{request}");
+        for other in &told[1..] {
+            assert_eq!(told[0], *other, "{request}");
+        }
         told.remove(0)
     }
 

@@ -23,7 +23,7 @@ export function read(hash = location.hash) {
 	const settings = {}
 	for (const [name, value] of new URLSearchParams(query)) {
 		if (Object.hasOwn(RENAMED, name)) wrong[name] = `The setting “${name}” is now “${RENAMED[name]}”.`
-		else if (!KNOWN.includes(name)) wrong[name] = `The dashboard knows no setting “${name}”.`
+		else if (!KNOWN.includes(name)) wrong[name] = `The GUI knows no setting “${name}”.`
 		else if (name in settings) wrong[name] = `The address names “${name}” twice.`
 		else if (!value.trim() || (['scopes', 'only'].includes(name) && !list(value).length))
 			wrong[name] = `“${name}” has no value.`

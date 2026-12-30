@@ -536,10 +536,7 @@ async fn answer(
         }
     };
     if from_dashboard && matches!(request, Request::Copy(_)) {
-        let failure = Failure::new(
-            "not-allowed",
-            "a copy is made from the command line, not from the dashboard",
-        );
+        let failure = Failure::new("not-allowed", "a copy is made from the command line, not from the GUI");
         return refuse(StatusCode::FORBIDDEN, &failure);
     }
     if matches!(request, Request::Copy(_)) && !service.life.stay_for(&service.engine.copying.now) {

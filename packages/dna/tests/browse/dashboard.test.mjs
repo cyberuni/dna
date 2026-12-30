@@ -768,7 +768,7 @@ test('a post whose answer is lost keeps its text and is not sent again (R654, R6
 	await page.until(has('it is not known whether this was kept'))
 	assert.equal(await page.run('document.getElementById("say").value'), 'is it there')
 	assert.ok(await page.run(has('Then run the checks.')), 'what was shown stays')
-	assert.ok((await page.run('document.getElementById("connection").textContent')).includes('dna open'))
+	assert.ok((await page.run('document.getElementById("connection").textContent')).includes('dna gui'))
 })
 
 test('a long thread opens at its newest hundred, and an edited message says so (R643 to R646)', async () => {
@@ -1158,6 +1158,122 @@ test('a person who is new, or whom the view does not count, has an inbox too (R6
 	await press(page, 'Hello Zoe?', 'Answer')
 	await page.until(`!${has('Hello Zoe?')}`)
 	assert.ok(await page.run(has('1 not read')), 'an answer does not say that the thread was read')
+})
+
+test('who types a name that somebody has posts as that one, and a new name makes one person (R648, capture#R1403)', async () => {
+	const { dna, told, page } = await opened(({ thread }) => `/thread/${thread}`)
+	await page.until('document.getElementById("other")')
+	const { ann, thread } = told
+	const said = () => {
+		const { sets } = dna.ask({ do: 'members', set: thread, asked: { ...chat, only: 'every' } })
+		return dna.ask({ do: 'get', ids: [sets[0].members.at(-1).id] }).datums[0].recording.by
+	}
+	const post = async (name, text) => {
+		await page.type('#other', name)
+		await page.click('This is me')
+		await page.sees(`You are ${name}`)
+		await page.type('#say', text)
+		await page.click('Post')
+		await page.until(has(text))
+		await page.until('!document.querySelector("#say").value')
+		await page.click('Change')
+		await page.until('document.getElementById("other")')
+		return said()
+	}
+	assert.equal(await post('ann', 'I am here already.'), ann)
+	const zoe = await post('zoe', 'I am new.')
+	assert.notEqual(zoe, ann)
+	assert.equal(await post('zoe', 'I am new no longer.'), zoe)
+})
+
+/** How many people there are with a name that a new person got. */
+const called = (dna, name) => dna.ask({ do: 'named', name, or_content: true, asked: { all: true } }).datums
+const isTyped = async (page, name) => {
+	await page.until('document.getElementById("other")')
+	await page.type('#other', name)
+	await page.click('This is me')
+}
+
+test('a thread is marked as read by the one who has the typed name, or by one new person (R648)', async () => {
+	const { dna, told, page } = await opened(({ thread }) => `/thread/${thread}`)
+	const marked = () => {
+		const connects = [
+			{ role: 'subject', to: told.thread },
+			{ role: 'field', to: 'dna:read_to' },
+		]
+		const { answers } = dna.ask({ do: 'connecting', connects, asked: { ...chat, only: 'every' } })
+		return answers[0].datums.map((one) => one.recording.by)
+	}
+	const mark = async (name) => {
+		await isTyped(page, name)
+		await page.sees(`You are ${name}`)
+		await page.click('Mark this thread as read')
+		await page.until(has('Marked as read. What comes'))
+	}
+	await mark('ann')
+	assert.deepEqual(marked(), [told.ann])
+	await page.click('Change')
+	await mark('zoe')
+	const [zoe, ...others] = called(dna, 'zoe')
+	assert.deepEqual(others, [])
+	assert.deepEqual(marked().sort(), [told.ann, zoe].sort())
+
+	// Somebody else makes this person after the name was chosen here.
+	await page.click('Change')
+	await isTyped(page, 'kim')
+	await page.sees('You are kim')
+	const [kim] = dna.ask({ do: 'capture', by: told.bot, datums: [{ content: 'kim' }] }).ids
+	await page.click('Mark this thread as read')
+	await page.until(has('Marked as read. What comes'))
+	assert.deepEqual(called(dna, 'kim'), [kim])
+	assert.ok(marked().includes(kim))
+
+	// With two of the name, and with a name that nobody can get, the person is told so at once.
+	dna.ask({ do: 'capture', by: told.bot, datums: [{ content: 'kim' }] })
+	await page.click('Change')
+	await isTyped(page, 'kim')
+	await page.until(has('stands for 2 datums'))
+	await page.run('document.getElementById("other").value = ""')
+	await isTyped(page, '#t')
+	await page.until(has('begins with #'))
+	assert.deepEqual(called(dna, '#t'), [])
+})
+
+test('a message in no thread is answered by the one who has the typed name (R648, R671)', async () => {
+	const { dna, told, page } = await opened(() => '/inbox')
+	const asks = (text, whom) => {
+		const datums = [
+			{ key: 'it' },
+			{ content: text, connects: { subject: '#it', field: 'dna:text' } },
+			{ connects: { subject: '#it', field: 'dna:awaits', value: whom } },
+		]
+		return dna.ask({ do: 'capture', by: told.bot, datums }).keys.it
+	}
+	const answers = async (message, words) => {
+		await page.until(has(words))
+		await page.until(has('in no thread'))
+		await page.type(`[id="answer-${message}"]`, 'yes')
+		await press(page, words, 'Answer')
+		await page.until(`!${has(words)}`)
+		const connects = [{ role: 'answers', to: message }]
+		const told = dna.ask({ do: 'connecting', connects, asked: { ...chat, only: 'every' } })
+		return told.answers[0].datums.map((one) => one.recording.by)
+	}
+	const first = asks('Are you there?', told.ann)
+	await isTyped(page, 'ann')
+	assert.deepEqual(await answers(first, 'Are you there?'), [told.ann])
+	assert.deepEqual(called(dna, 'ann'), [told.ann])
+
+	// Nothing waits for somebody new until they did something, such as to mark a thread.
+	await page.click('Change')
+	await isTyped(page, 'zoe')
+	await page.until(has('not read'))
+	await press(page, 'Release plan', 'Mark as read')
+	await page.until(has('Nothing waits for you'))
+	const [zoe] = called(dna, 'zoe')
+	const second = asks('And you?', zoe)
+	assert.deepEqual(await answers(second, 'And you?'), [zoe])
+	assert.deepEqual(called(dna, 'zoe'), [zoe])
 })
 
 test('a word of DNA is refused as the name of a person, before anything is kept (R648)', async () => {

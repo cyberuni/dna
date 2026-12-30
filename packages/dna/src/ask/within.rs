@@ -9,11 +9,12 @@ use super::{
     before::judge_of_views,
     inside::{any, as_it_is_now, brings_in, changes_by, is_seen_by, key, reached_from, EntriesOf, Keys, Looked, Whole},
     schema::is_view,
-    Network, Reader, Refusal,
+    Network, Reader, Refusal, Toward,
 };
 use crate::datum::{vocabulary as v, Datum, Id, Kind};
 use std::{
     cell::{OnceCell, RefCell},
+    cmp::Reverse,
     collections::{BTreeSet, BinaryHeap, HashMap, HashSet, VecDeque},
     hash::Hash,
     rc::Rc,
@@ -51,6 +52,11 @@ impl<'n, N: Network + ?Sized> AsOf<'n, N> {
             scopes,
             of_views: RefCell::default(),
         }
+    }
+
+    /// Whether a datum says of this one that it is a list.
+    pub(super) fn is_said_to_be_a_list(&self, id: Id) -> Result<bool, Refusal> {
+        self.dates.is_said_to_be_a_list(id)
     }
 
     fn attached(&self, to: Id, role: Id) -> Result<Vec<Id>, Refusal> {
@@ -906,7 +912,7 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
     pub fn newest(&self, before: Option<Id>, most: usize, looking_at: usize) -> Result<Newest, Refusal> {
         let end = self.whole.dates.end();
         let end = before.map_or(end, |before| before.min(end));
-        let mut walk = Walk::new(self, end, most)?;
+        let mut walk = Walk::new(self, (end, end), Toward::Start, most, false)?;
         let mut newest = Newest::default();
         let (mut looked_at, mut last) = (0, None);
         while newest.found.len() < most {
@@ -924,17 +930,21 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
         Ok(newest)
     }
 
-    /// The first of the things that this fits, the newest first, before one. It is asked of each thing that the view leads to
+    /// The first of the things that this fits, the newest first, or toward the end, beginning after one. It is asked of each thing that the view leads to
     /// itself, and of each one that can be seen in it though the view does not lead to it. Each is asked once.
     pub(super) fn newest_that(
         &self,
-        before: Option<Id>,
+        from: Option<Id>,
+        way: Toward,
         most: usize,
         fits: impl Fn(Id) -> Result<bool, Refusal>,
     ) -> Result<Vec<Id>, Refusal> {
         let end = self.whole.dates.end();
-        let end = before.map_or(end, |before| before.min(end));
-        let mut walk = Walk::with(self, end, most, true)?;
+        let from = match way {
+            Toward::Start => from.map_or(end, |from| from.min(end)),
+            Toward::End => from.unwrap_or(Id::BEFORE_MINTED),
+        };
+        let mut walk = Walk::new(self, (from, end), way, most, true)?;
         let mut found = vec![];
         while found.len() < most {
             let Some(id) = walk.next()? else { break };
@@ -964,14 +974,24 @@ impl<'n, N: Network + ?Sized> Inside<'n, N> {
     }
 }
 
-/// Goes through all that can be in a view, the newest first, each once: what each view has by its entries, and what the views
+/// Goes through all that can be in a view, in one direction, each once: what each view has by its entries, and what the views
 /// include, also over lists.
 struct Walk<'i, 'n, N: Network + ?Sized> {
     inside: &'i Inside<'n, N>,
+    way: Toward,
+    /// Comes right after all that is given.
+    end: Id,
     streams: Vec<Stream>,
     /// The next one of each stream.
-    next: BinaryHeap<(Id, usize)>,
+    next: BinaryHeap<Next>,
     last: Option<Id>,
+}
+
+/// The one of these that is given first is the greatest.
+#[derive(PartialEq, Eq, PartialOrd, Ord)]
+enum Next {
+    Newest(Id, usize),
+    Oldest(Reverse<Id>, usize),
 }
 
 /// Where the things of a stream are read.
@@ -986,41 +1006,50 @@ enum Origin {
 struct Stream {
     /// `None` for what is all read.
     from: Option<Origin>,
-    /// The newest last.
+    /// The one that comes first last.
     read: Vec<Id>,
-    before: Id,
+    after: Id,
     at_once: usize,
 }
 
 impl<'i, 'n, N: Network + ?Sized> Walk<'i, 'n, N> {
-    fn new(inside: &'i Inside<'n, N>, end: Id, most: usize) -> Result<Self, Refusal> {
-        Walk::with(inside, end, most, false)
-    }
-
-    /// The same, also with what no entry brings in by itself.
-    fn with(inside: &'i Inside<'n, N>, end: Id, most: usize, with_apart: bool) -> Result<Self, Refusal> {
+    /// Begins after `from`, and gives nothing from `end` on. `with_apart` takes in what no entry brings in by itself.
+    fn new(
+        inside: &'i Inside<'n, N>,
+        (from, end): (Id, Id),
+        way: Toward,
+        most: usize,
+        with_apart: bool,
+    ) -> Result<Self, Refusal> {
         let on_lists = inside.on_lists()?;
         let told = inside.leads[0].parts.iter().chain(inside.given.keys());
         let told = told.chain(on_lists.ever.keys()).chain(on_lists.by_others.keys());
-        let mut told: Vec<Id> = told.filter(|id| !id.is_vocabulary() && **id < end).copied().collect();
+        let is_ahead =
+            |id: &&Id| **id < end && (way == Toward::Start || **id > from) && (way == Toward::End || **id < from);
+        let mut told: Vec<Id> = told.filter(|id| !id.is_vocabulary() && is_ahead(id)).copied().collect();
         told.sort_unstable();
+        if way == Toward::End {
+            told.reverse();
+        }
         // Few of the first ones of many views are among the newest of all.
         let at_once = (most / inside.views.len()).clamp(1, 32);
         let mut streams = vec![Stream {
             from: None,
             read: told,
-            before: end,
+            after: from,
             at_once,
         }];
-        let from = inside.views.keys().map(|view| Origin::Entries(*view));
-        streams.extend(from.chain(with_apart.then_some(Origin::Apart)).map(|from| Stream {
-            from: Some(from),
+        let origins = inside.views.keys().map(|view| Origin::Entries(*view));
+        streams.extend(origins.chain(with_apart.then_some(Origin::Apart)).map(|origin| Stream {
+            from: Some(origin),
             read: vec![],
-            before: end,
+            after: from,
             at_once,
         }));
         let mut walk = Walk {
             inside,
+            way,
+            end,
             streams,
             next: BinaryHeap::new(),
             last: None,
@@ -1038,25 +1067,31 @@ impl<'i, 'n, N: Network + ?Sized> Walk<'i, 'n, N> {
             let network = self.inside.whole.dates.network();
             stream.read = match from {
                 Origin::Entries(of) => {
-                    network.newest_in(of, self.inside.at.for_history, stream.before, stream.at_once)?
+                    network.newest_in(of, self.inside.at.for_history, stream.after, self.way, stream.at_once)?
                 }
-                Origin::Apart => network.newest_apart(stream.before, stream.at_once)?,
+                Origin::Apart => network.newest_apart(stream.after, self.way, stream.at_once)?,
             };
             stream.read.reverse();
             match stream.read.first() {
-                Some(last) if stream.read.len() == stream.at_once => stream.before = *last,
+                Some(last) if stream.read.len() == stream.at_once => stream.after = *last,
                 _ => stream.from = None,
             }
             stream.at_once = (stream.at_once * 4).min(AT_ONCE);
         }
         if let Some(next) = stream.read.pop() {
-            self.next.push((next, at));
+            self.next.push(match self.way {
+                Toward::Start => Next::Newest(next, at),
+                Toward::End => Next::Oldest(Reverse(next), at),
+            });
         }
         Ok(())
     }
 
     fn next(&mut self) -> Result<Option<Id>, Refusal> {
-        while let Some((id, at)) = self.next.pop() {
+        while let Some(Next::Newest(id, at) | Next::Oldest(Reverse(id), at)) = self.next.pop() {
+            if id >= self.end {
+                return Ok(None);
+            }
             self.go_on(at)?;
             // What a view speaks of can be a saying, and that is in no view.
             if self.last != Some(id) && (at > 0 || self.inside.whole.is_thing(id)?) {

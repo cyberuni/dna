@@ -1,12 +1,12 @@
-//! A new datum, with its name and the aliases that find it again. `datum add` and `set add` make one.
+//! A new datum, with its name and the aliases that find it again. `datum add` and `list add` make one.
 
 use super::{
     alias::tell_also_name_of,
     facts::{all_named, command, joined, pair, sources, with_by, with_sources, written, Facts, Reasons},
     included::add_note,
     links::{self, Kept, Reads},
-    names::{can_be_given, is_identity, Names},
-    run::{content, Cli, Stop, Told, SHOWN},
+    names::{can_be_given, is_identity, InTheWay, Names},
+    run::{content, Cli, Stop, Told},
     steps::{self, Word, NAME},
     word_beside::{self, WordBeside},
 };
@@ -83,7 +83,7 @@ impl New<'_> {
     }
 
     /// Says which alias is taken, and by what, when a guard of this datum refused.
-    pub fn taken(&self, cli: &Cli<'_>, names: &Names<'_>, by: &str, refused: Value) -> Stop {
+    pub fn taken(&self, names: &Names<'_>, by: &str, refused: Value) -> Stop {
         let at = refused["question"].as_u64().and_then(|at| usize::try_from(at).ok());
         let alias = at.and_then(|at| self.distinct().get(at).copied());
         match alias {
@@ -95,7 +95,7 @@ impl New<'_> {
                     .filter_map(Value::as_str)
                     .map(Into::into)
                     .collect();
-                taken_already(cli, names, alias, None, by, found, None)
+                taken_already(names, alias, None, by, found, None)
             }
             _ => refused.into(),
         }
@@ -105,7 +105,6 @@ impl New<'_> {
 /// Refuses an alias that is in use, or that differs only by case from one that is, and says what that one leads to.
 /// `datum` is the one that the alias was to be given to, when it was in the store.
 pub fn taken_already(
-    cli: &Cli<'_>,
     names: &Names<'_>,
     alias: &str,
     datum: Option<&str>,
@@ -123,31 +122,15 @@ pub fn taken_already(
         Err(stop) => return stop,
     };
     in_use.retain(|(text, of)| changed != Some((text.as_str(), of.as_str())));
-    // The alias that stands in the way: this very text, or else one that differs from it by case. What is said, and
-    // what is offered, is of that one alone.
-    let held = match in_use.iter().any(|(held, _)| held == alias) {
-        true => alias.to_owned(),
-        false => in_use
-            .first()
-            .map_or_else(|| alias.to_owned(), |(held, _)| held.clone()),
-    };
-    let mut of_held: Vec<String> = in_use
-        .into_iter()
-        .filter_map(|(text, of)| (text == held).then_some(of))
-        .collect();
-    of_held.dedup();
-    let found = if of_held.is_empty() { found } else { of_held };
-    let labels = match cli.labels(names, &found) {
-        Ok(labels) => labels,
+    // What is said, and what is offered, is of that one alone.
+    let InTheWay {
+        held,
+        found,
+        is_own,
+        message,
+    } = match names.in_the_way(alias, datum, in_use, found) {
+        Ok(one) => one,
         Err(stop) => return stop,
-    };
-    let is_own = matches!(found.as_slice(), [one] if Some(one.as_str()) == datum);
-    let message = match (held == alias, is_own) {
-        (true, true) => format!("{alias:?} is an alias of {labels} already"),
-        (true, false) => format!("the alias {alias:?} leads to {labels} already"),
-        (false, _) => {
-            format!("{alias:?} differs only by case from the alias {held:?}, which leads to {labels} already")
-        }
     };
     let refused = json!({ "cause": "already-there", "message": message, "found": found });
     let next = match is_own {
@@ -202,9 +185,48 @@ pub fn hinted<'a>(
     }
 }
 
+/// Tells which others have the name of a new datum (datums#R1045).
+pub fn tell_name_is_also_of(
+    cli: &Cli<'_>,
+    names: &Names<'_>,
+    also: Vec<String>,
+    lead: &mut Vec<(&str, Value)>,
+    answer: &mut Value,
+) {
+    if also.is_empty() {
+        return;
+    }
+    let also: Vec<Value> = also.into_iter().map(Value::from).collect();
+    let most = also.len().min(cli.out.rows());
+    // Only a hint, told after the write, so what cannot be named is left out (reach#R1246).
+    if let Ok(shown) = cli.named(names, &also[..most]) {
+        if most < also.len() {
+            lead.push(("name_is_also_of_count", also.len().into()));
+        }
+        lead.push(("name_is_also_of", shown.into()));
+        answer["name_is_also_of"] = also.into();
+    }
+}
+
+/// What follows from a name that is read as something else before it is read as a name.
+pub fn notes_of_name(names: &Names<'_>, name: &str) -> Result<Vec<String>, Stop> {
+    let mut notes = vec![];
+    if is_identity(name) {
+        notes.push(format!(
+            "{name:?} has the form of an identity, and is read as one. Name this datum by its identity"
+        ));
+    } else if names.word(name)?.is_some() {
+        notes.push(format!(
+            "{name:?} is a word of DNA, and is read as that word. Name this datum by its identity"
+        ));
+    }
+    Ok(notes)
+}
+
 #[derive(clap::Args)]
 pub struct Add {
-    /// What the datum is called, kept as a text exactly as typed. One with spaces needs quotes
+    /// What the datum is called, kept as a text exactly as typed. One with spaces needs quotes, and one that starts with a
+    /// dash goes after `--`, behind all options
     #[arg(allow_negative_numbers = true)]
     name: Option<String>,
     /// Facts about it. The first `=` parts the two. The name of a new field has letters from A to Z, digits, `_`, and
@@ -220,12 +242,6 @@ pub struct Add {
     /// after a whole thing, each new fact about it makes the text stale
     #[arg(long, value_name = "DATUM")]
     derived_from: Vec<String>,
-    /// The name, as 0.1.0 took it.
-    #[arg(long = "name", id = "old-name", hide = true)]
-    old_name: Option<String>,
-    /// What it connects, as 0.1.0 took it.
-    #[arg(long = "connect", hide = true)]
-    connects: Vec<String>,
     /// Who says it
     #[arg(long, env = "DNA_BY")]
     by: String,
@@ -241,6 +257,11 @@ impl Add {
     }
 
     fn typed_from(&self, name: Option<&str>, pairs: &[String], from: &[String]) -> Vec<Word> {
+        with_by(with_sources(self.said(name, pairs), from), &self.by)
+    }
+
+    /// The same up to its sources and who says it.
+    fn said(&self, name: Option<&str>, pairs: &[String]) -> Vec<Word> {
         let mut words = command(&["datum", "add"]);
         words.push(name.map_or(NAME.into(), steps::written));
         words.extend(pairs.iter().map(|word| steps::written(word)));
@@ -248,7 +269,7 @@ impl Add {
             words.extend(command(&["--alias"]));
             words.push(steps::written(alias));
         }
-        with_by(with_sources(words, from), &self.by)
+        words
     }
 
     fn misread(&self, message: &str, offered: Vec<Word>) -> Stop {
@@ -256,36 +277,7 @@ impl Add {
         Stop::misread(refused, Told::Commands(vec![offered], self.view.clone()))
     }
 
-    /// Refuses `--name` and `--connect` of 0.1.0, and offers the command of today.
-    fn is_now(&self) -> Stop {
-        let mut pairs = vec![];
-        let name = match (&self.old_name, &self.name) {
-            (Some(name), text) => {
-                pairs.extend(text.iter().map(|text| format!("dna:text={text}")));
-                Some(name)
-            }
-            (None, text) => text.as_ref(),
-        };
-        pairs.extend(self.pairs.iter().cloned());
-        for connect in &self.connects {
-            let Some((role, to)) = connect.split_once('=') else {
-                continue;
-            };
-            // What a datum was about has no word of its own any more: it is a fact as any other.
-            let field = if role == "subject" { "about" } else { role };
-            pairs.push(format!("{field}=@{to}"));
-        }
-        let message = match self.old_name.is_some() {
-            true => "`--name` is gone: the name comes first, as in `datum add <name> <field>=<value>`",
-            false => "`--connect` is gone: a fact links with `@`, as in `datum add <name> <field>=@<datum>`",
-        };
-        self.misread(message, self.typed(name.map(String::as_str), &pairs))
-    }
-
     pub fn understood(&self) -> Result<(), Stop> {
-        if self.old_name.is_some() || !self.connects.is_empty() {
-            return Err(self.is_now());
-        }
         let Some(name) = self.name.as_deref() else {
             let message = "datum add takes the name first, and then field=value";
             return Err(match self.aliases.is_empty() {
@@ -314,26 +306,6 @@ impl Add {
             return Err(Stop::refused("not-named", "a field needs a text"));
         }
         Ok(())
-    }
-
-    /// What follows from a name that is read as something else before it is read as a name.
-    fn notes(&self, names: &Names<'_>, name: &str) -> Result<Vec<String>, Stop> {
-        let mut notes = vec![];
-        if is_identity(name) {
-            notes.push(format!(
-                "{name:?} has the form of an identity, and is read as one. Name this datum by its identity"
-            ));
-        } else if names.word(name)?.is_some() {
-            notes.push(format!(
-                "{name:?} is a word of DNA, and is read as that word. Name this datum by its identity"
-            ));
-        }
-        if name.contains('=') {
-            notes.push(format!(
-                "{name:?} is the name. The name comes first, and field=value after it"
-            ));
-        }
-        Ok(notes)
     }
 
     pub fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
@@ -399,7 +371,12 @@ impl Add {
         )?;
         let facts = checked(&self.pairs)?;
         new.can_be_made(names)?;
-        let mut notes = self.notes(names, name)?;
+        let mut notes = notes_of_name(names, name)?;
+        if name.contains('=') {
+            notes.push(format!(
+                "{name:?} is the name. The name comes first, and field=value after it"
+            ));
+        }
         let also = names.having_with_views(name, false)?;
         let taken = name_is_alias_of(names, Some(name));
         let like = differing_by_case(names, Some(name));
@@ -420,7 +397,7 @@ impl Add {
                     if refused["cause"] == "already-there"
                         && refused["question"].as_u64().is_some_and(|at| at >= of_aliases)
                         && tries < 3 => {}
-                Err(stop) => return Err(stop.map_refused(|refused| new.taken(cli, names, &self.by, refused))),
+                Err(stop) => return Err(stop.map_refused(|refused| new.taken(names, &self.by, refused))),
             }
         };
         notes.extend(built.notes(cli, names)?);
@@ -444,22 +421,7 @@ impl Add {
             lead.push(("facts", links::shown(cli, names, &rows)?.into()));
         }
         answer["facts"] = rows.into();
-        if !also.is_empty() {
-            let also: Vec<Value> = also.into_iter().map(Value::from).collect();
-            let most = if cli.out.full {
-                also.len()
-            } else {
-                also.len().min(SHOWN)
-            };
-            // Only a hint, told after the write, so what cannot be named is left out (reach#R1246).
-            if let Ok(shown) = cli.named(names, &also[..most]) {
-                if most < also.len() {
-                    lead.push(("name_is_also_of_count", also.len().into()));
-                }
-                lead.push(("name_is_also_of", shown.into()));
-                answer["name_is_also_of"] = also.into();
-            }
-        }
+        tell_name_is_also_of(cli, names, also, &mut lead, &mut answer);
         hinted(cli, names, "name_is_alias_of", taken, &mut lead, &mut answer);
         hinted(cli, names, "name_differs_by_case_from", like, &mut lead, &mut answer);
         notes.extend(tell_also_name_of(
@@ -470,10 +432,10 @@ impl Add {
             &mut lead,
             &mut answer,
         ));
-        if !kept.is_empty() {
-            links::tell_could(cli, names, &kept, &self.by, &mut lead, &mut answer, &mut steps)?;
-        }
         let ends = |words| with_by(with_sources(words, &self.derived_from), &self.by);
+        if !kept.is_empty() {
+            links::tell_could(cli, names, &kept, &ends, &mut lead, &mut answer, &mut steps)?;
+        }
         let (said, offered) = word_beside::told(beside, names, &id, &ends)?;
         notes.extend(said);
         for words in offered {

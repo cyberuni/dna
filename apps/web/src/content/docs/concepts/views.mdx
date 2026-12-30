@@ -75,7 +75,7 @@ The **schema** of a view answers the questions that a reader should not have to 
 A schema is made of datums too. To set it at the start, send the request itself:
 
 ```sh
-dna do '{ "do": "new-view", "name": "home", "by": "Ada", "include": ["Ada"],
+dna request '{ "do": "new-view", "name": "home", "by": "Ada", "include": ["Ada"],
   "reads": { "dna:name": "every" }, "edits": { "dna:text": "recorded_wrongly" }, "may_drop": ["dna:text"] }'
 ```
 

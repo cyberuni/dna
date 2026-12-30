@@ -3,20 +3,20 @@ title: The other commands
 description: Beginning a store, lists, messages, changes, the store and its service, requests as JSON, and updates.
 ---
 
-These groups have no page of their own yet. For every option of a command, run it with `--help`, such as `dna set show --help`.
+These groups have no page of their own yet. For every option of a command, run it with `--help`, such as `dna list show --help`.
 
 | You want to | Command |
 | --- | --- |
 | Begin a new store | [`dna init`](#begin) |
-| Keep a list or an outline | [`dna set`](#lists) |
-| Write to somebody, and see what waits for you | [`dna inbox`](#ask-somebody) |
-| See what was recorded last | [`dna change`](#what-changed) |
+| Keep a list or an outline | [`dna list`](#lists) |
+| Write to somebody, and see what waits for you | [`dna datum search`](#ask-somebody) |
+| See what was done, and by whom | [`dna log`](#what-was-done) |
 | Check or copy the store | [`dna store`](#check-a-store) |
 | See or stop the service | [`dna service`](#the-service) |
 | Get the newest DNA | [`dna update`](#update-dna) |
-| Send any request from a program | [`dna do`](#requests-as-json) |
-| See your store in the browser | `dna open`, described under [Dashboard](/dna/using/dashboard/) |
-| Give an agent the store | `dna mcp` and `dna skill`, described under [Agents](/dna/using/agents/) |
+| Send any request from a program | [`dna request`](#requests-as-json) |
+| See your store in the browser | `dna gui`, described under [GUI](/dna/using/gui/) |
+| Give an agent the store | `dna mcp`, described under [Agents](/dna/using/agents/) |
 | Read these pages in the terminal | `dna docs`. They fit the version that is installed |
 
 The examples assume that `DNA_VIEW` and `DNA_BY` [are set](/dna/using/command-line/#say-who-speaks-and-in-which-view).
@@ -33,45 +33,46 @@ This makes you and the first view, which is called `general`. In a store that ha
 
 ## Lists
 
-`dna set` keeps things in an order. A list is itself a thing, so make it first:
+`dna list` keeps things in an order. A list is itself a thing. Make one, put items on it, and read it:
 
 ```sh
-dna datum add Groceries --alias groceries
-dna set add groceries --name Milk
-dna set add groceries --name Bread
-dna set show groceries --field dna:name
+dna list add groceries
+dna list change groceries --add Milk --add Bread
+dna list show groceries
 ```
 
 ```text
-members[2]{id,by,"dna:name"}:
-  qrke3mjn/15,Ada (qrke3mjn/3),Milk
-  qrke3mjn/19,Ada (qrke3mjn/3),Bread
+items[2]{item,name,by}:
+  qrke3mjn/15,Milk,Ada (qrke3mjn/3)
+  qrke3mjn/19,Bread,Ada (qrke3mjn/3)
 help[2]:
   dna datum show qrke3mjn/15 --view notebook
-  dna set add groceries --name <name> --by <your-identity> --view notebook
+  dna list change groceries --add <item> --by <your-identity> --view notebook
 ```
+
+A name that leads to nothing makes a thing of that name, and `--remove` takes an item off again. The item stays. `--first`, `--last`, `--before`, and `--after` say where an item goes. `dna list` alone shows the lists there are, and `dna list remove` removes one.
 
 `--without done` leaves out each thing that has a fact `done`, whatever its value, and `--without done=true` only those that have this value. Give it again for another field.
 
-`dna set move` takes a thing from one list to another. With `--history`, `dna set show` tells what was on a list before:
+`dna list move` takes a thing from one list to another. With `--history`, `dna list show` tells what was on a list before:
 
 ```sh
-dna datum add Later --alias later
-dna set move Bread --from groceries --to later
-dna set show groceries --history
+dna list add later
+dna list move Bread --from groceries --to later
+dna list show groceries --history
 ```
 
 ```text
-members[1]{id,by,"dna:name"}:
-  qrke3mjn/15,Ada (qrke3mjn/3),Milk
+items[1]{item,name,by}:
+  qrke3mjn/15,Milk,Ada (qrke3mjn/3)
 before[1]{datum,since,by,until,ended_by}:
   Bread (qrke3mjn/19),"2026-12-28T21:16:27.381014Z",Ada (qrke3mjn/3),"2026-12-28T21:16:27.474077Z",Ada (qrke3mjn/3)
 help[2]:
   dna datum show qrke3mjn/15 --view notebook
-  dna set add groceries --name <name> --by <your-identity> --view notebook
+  dna list change groceries --add <item> --by <your-identity> --view notebook
 ```
 
- [Keep a todo list](/dna/playbooks/todo-list/) has a longer example.
+[Keep a todo list](/dna/playbooks/todo-list/) has a longer example.
 
 ## Ask somebody
 
@@ -79,27 +80,50 @@ A message is a datum with a text. It can wait for one or more people or agents, 
 
 ```sh
 dna datum add Ben
-dna datum add Builds
+dna list add Builds
 dna datum add 'Old build' dna:text='May I delete the old build?' dna:awaits=@Ben
-dna set add Builds 'Old build'
-dna inbox --by Ben
+dna list change Builds --add 'Old build'
+dna datum search dna:awaits=@Ben
 ```
 
 ```text
-messages[1]{id,threads,by,text,recorded_at}:
-  qrke3mjn/37,qrke3mjn/34,Ada (qrke3mjn/3),May I delete the old build?,"2026-12-28T21:16:27.598801Z"
-help[2]:
-  dna set show qrke3mjn/34 --view notebook
-  dna do '{"do":"post","by":"qrke3mjn/31","thread":"qrke3mjn/34","answers":"qrke3mjn/37","text":"<text>","view":"notebook"}'
+found[1]{datum,name,field,links_to}:
+  1s023ryh/19,Old build,"dna:awaits",Ben (1s023ryh/13)
+help[1]:
+  dna datum show 1s023ryh/19 --view notebook
 ```
 
-It stays in the inbox of each of them, which the [dashboard](/dna/using/dashboard/#see-what-waits-for-you) shows too, until that person answers it, or says it is dealt with. The last `help` line is the request that answers it, once you put your text in place of `<text>`. An answer by anybody else leaves it there. DNA wakes nobody: an agent sees it when it asks. [Hand work to an agent](/dna/playbooks/hand-work-to-an-agent/) shows a whole talk.
+The search finds every message that was to wait for Ben, also one that Ben answered. The inbox in the [GUI](/dna/using/gui/#see-what-waits-for-you) has only those that still wait: a message stays there until that person answers it, or says it is dealt with. An answer by anybody else leaves it there. To answer from the terminal, send the request `post`, with the identities that `dna datum show` gives:
+
+```sh
+dna request '{"do":"post","by":"<you>","view":"<view>","thread":"<list>","answers":"<message>","text":"<text>"}'
+```
+
+DNA wakes nobody: an agent sees it when it asks. [Hand work to an agent](/dna/playbooks/hand-work-to-an-agent/) shows a whole talk.
 
 To say only that a message refers to somebody, add a fact: `dna fact add <message> dna:mentions=@Ben`. It waits for nothing, and tells nobody.
 
-## What changed
+## What was done
 
-`dna change recent` lists what was recorded, the newest first. `dna change list --follow` goes on as things happen, and prints one line for each change. With `--after now` it first prints the `point` it starts from. Keep the `point` of the last line you read, and you can go on from there later.
+`dna log` shows what was done in the view, the newest first. Each row is one step: who did what to what, what it is now, and what it was.
+
+```text
+steps[4]{recorded_at,by,did,about,field,value,was,point}:
+  "2026-12-29T09:24:39.836983Z",Ada (4r4k5wrd/3),added,groceries (4r4k5wrd/19),null,Milk (4r4k5wrd/23),null,4r4k5wrd/26
+  "2026-12-29T09:24:39.836983Z",Ada (4r4k5wrd/3),added,Milk (4r4k5wrd/23),null,null,null,4r4k5wrd/26
+  "2026-12-29T09:24:39.781701Z",Ada (4r4k5wrd/3),added,groceries (4r4k5wrd/19),null,null,null,4r4k5wrd/22
+  "2026-12-29T09:24:39.724568Z",Ada (4r4k5wrd/3),changed,Ann (4r4k5wrd/10),city (4r4k5wrd/12),Oslo,Rome,4r4k5wrd/18
+```
+
+What one command recorded has the same `point` in each of its rows.
+
+- **`dna log Ann`** shows what was done to Ann: her facts, her aliases, the lists she was put on.
+- **`dna log <point>`** shows all that one command did.
+- **`--only Ben`** shows what Ben did, and **`--since 2026-12-01`** what was done from that day on.
+- **`--all`** shows the whole store. Without it, `not_in_view` says how many steps the view left out.
+- **`--reverse`** begins with the oldest.
+
+`dna log --follow` goes on as things happen, and prints one line of JSON for each step, or a line for a person with `--format text`. The first line holds only the `point` it starts from. One change can have several steps, and the last of them has `ends_change` true. Keep the `point` of the last such line, and `dna log --follow --since <point>` goes on from there later without leaving anything out.
 
 ## Check a store
 
@@ -109,7 +133,7 @@ To say only that a message refers to somebody, add a fact: `dna fact add <messag
 
 One small service has the store open, and the commands ask it. The first command starts it, and it stops by itself after an hour without a request, or after five minutes when the file of the store was deleted. You do not need to manage it. While it runs, a file beside the store, ending in `.door`, tells the commands how to reach it.
 
-`dna service status` tells whether it runs, and its version. `dna service restart` starts one from the DNA that is on the machine now, such as after you built a newer one. A stop and a restart wait for a [copy](/dna/using/copies/) that is being made, unless you add `--now`: that copy then ends unfinished. When the file of the store was deleted or moved, a restart is refused, because it would begin an empty store.
+`dna service` tells whether it runs, its version, whether a newer DNA is on the machine, and what is wrong. When you built a newer one, run `dna service stop`: the next command starts the service from the DNA that is on the machine now. A stop waits for a [copy](/dna/using/copies/) that is being made, unless you add `--now`: that copy then ends unfinished. When the file of the store was deleted or moved while the service runs, only the service still has the data, and `dna service` says so. Do not stop it then.
 
 ## Update DNA
 
@@ -124,7 +148,7 @@ It updates a DNA that was installed from a release. One that you built with carg
 
 ## Requests as JSON
 
-`dna do` sends any request, as an argument or piped in. A capture records several datums, all or none:
+`dna request` sends any request, as an argument or piped in. A capture records several datums, all or none:
 
 ```json
 {
@@ -138,7 +162,9 @@ It updates a DNA that was installed from a release. One that you built with carg
 }
 ```
 
-`by` is the identity of who says it, and `view` is where it is recorded. A word of DNA itself begins with `dna:`. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
+`by` is the identity of who says it, and `view` is where it is recorded. A word of DNA itself begins with `dna:`. A `key` names a datum inside this capture, and `#ann` refers to it. `#recording` refers to the recording of the capture itself, so no `key` can be `recording`. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
+
+Where a request wants an identity, a text that is none is refused today, and a later DNA may read it as a name. The `by` of the request `post` can be a name or an alias already. A name that nobody in the store has makes a new person.
 
 ### Capture something only if it is not there yet
 

@@ -1110,6 +1110,10 @@ impl Network for Sqlite {
         self.find_stating(field, is, before, most)
     }
 
+    fn aliases_among(&self, datums: &[Proposed]) -> Result<HashSet<Id>, Refusal> {
+        self.find_aliases_among(datums)
+    }
+
     fn telling(&self, datums: &[Proposed]) -> Result<Vec<Telling>, Refusal> {
         self.tell_of(datums)
     }
@@ -1131,6 +1135,19 @@ impl Network for Sqlite {
 
     fn removals(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
         self.find_removals(before, most)
+    }
+
+    fn sets(&self) -> Result<Vec<Id>, Refusal> {
+        // Goes from one set to the next, and never through the memberships of one, of which there can be a million.
+        let mut find = self.file.prepare_cached(
+            "with recursive one(target) as (
+                 select min(target) from place
+                 union all
+                 select (select min(target) from place where target > one.target) from one where one.target is not null
+             ) select target from one where target is not null",
+        )?;
+        let found = find.query_map([], |row| number(row, 0))?;
+        Ok(found.collect::<Result<_, _>>()?)
     }
 
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
@@ -1324,8 +1341,8 @@ impl Network for Sqlite {
         self.find_linking(to, role, most, which)
     }
 
-    fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.find_newest(before, most)
+    fn newest_for_themselves(&self, from: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_newest(from, way, most)
     }
 
     fn recorded_by(&self, by: &[Id], before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
@@ -1336,8 +1353,8 @@ impl Network for Sqlite {
         self.find_fields()
     }
 
-    fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.find_newest_apart(before, most)
+    fn newest_apart(&self, from: Id, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.find_newest_apart(from, way, most)
     }
 
     fn last_before_views(&self) -> Result<Option<Id>, Refusal> {
@@ -1380,8 +1397,15 @@ impl Network for Sqlite {
         self.find_brought_into(thing, most)
     }
 
-    fn newest_in(&self, of: EntriesOf, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.find_newest_in(of, for_history, before, most)
+    fn newest_in(
+        &self,
+        of: EntriesOf,
+        for_history: bool,
+        from: Id,
+        way: Toward,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        self.find_newest_in(of, for_history, from, way, most)
     }
 
     fn ever_on(&self, list: Id) -> Result<Vec<(Id, Id)>, Refusal> {
@@ -1423,17 +1447,25 @@ impl Store for Sqlite {
 
     fn changes(&self, after: Id, most: usize) -> Result<Vec<Change>, Refusal> {
         self.is_point(after)?;
-        let most = i64::try_from(most).unwrap_or(i64::MAX);
-        let after = [stored(after), most];
-        self.whole_changes(self.recordings("select * from recording where id > ? order by id limit ?", after)?)
+        self.changes_between(after, Id::AFTER_ALL, Toward::End, most)
     }
 
     fn changes_before(&self, before: Option<Id>, most: usize) -> Result<Vec<Change>, Refusal> {
         before.map(|before| self.is_point(before)).transpose()?;
+        self.changes_between(BEGINNING, before.unwrap_or(Id::AFTER_ALL), Toward::Start, most)
+    }
+
+    fn changes_between(&self, after: Id, before: Id, way: Toward, most: usize) -> Result<Vec<Change>, Refusal> {
+        // Going up, damage that gave a recording the largest number is met, and told.
+        let sql = match way {
+            Toward::End if before == Id::AFTER_ALL => {
+                "select * from recording where id > ? and id <= ? order by id limit ?"
+            }
+            Toward::End => "select * from recording where id > ? and id < ? order by id limit ?",
+            Toward::Start => "select * from recording where id > ? and id < ? order by id desc limit ?",
+        };
         let most = i64::try_from(most).unwrap_or(i64::MAX);
-        let before = [before.map_or(i64::MAX, stored), most];
-        let found = self.recordings("select * from recording where id < ? order by id desc limit ?", before)?;
-        self.whole_changes(found)
+        self.whole_changes(self.recordings(sql, [stored(after), stored(before), most])?)
     }
 
     fn erase(&mut self, request: &Request, now: i64) -> Result<Erased, EraseRefusal> {

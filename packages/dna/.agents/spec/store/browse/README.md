@@ -22,20 +22,20 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 
 ## Use cases
 
-### **UC23** (induced) — Open the dashboard (A6.1, A8.1)
+### **UC23** (induced) — Open the GUI (A6.1, A8.1)
 <!-- ail sdd.from: issue; sdd.decided-by: decisions#D32; sdd.serves: store#{A6.1, A8.1} -->
 
 - **Trigger:** a person wants to look into a store.
 - **Entry node:** `D`
-- **Entry points:** the command line, which opens the dashboard in a browser on the same machine.
+- **Entry points:** the command line, which opens the GUI in a browser on the same machine.
 - **Inputs:** the location of the store, when it is not the own store of the person; the address of a page (K29), when the person has one; and, when wanted, that no browser is started.
-- **Success:** the dashboard of that store is in front of the person, with nothing to sign in to.
+- **Success:** the GUI of that store is in front of the person, with nothing to sign in to.
 - **Extensions:**
-  - **UC23.1** (assumed) No browser can be started, such as in a remote session: the person is told so, and given an address that opens the dashboard once (E601).
+  - **UC23.1** (assumed) No browser can be started, such as in a remote session: the person is told so, and given an address that opens the GUI once (E601).
     <!-- ail -->
-  - **UC23.2** (assumed) The dashboard is opened without the key (K28), such as from a shared address: it shows nothing of the store, and says how to open it (E602).
+  - **UC23.2** (assumed) The GUI is opened without the key (K28), such as from a shared address: it shows nothing of the store, and says how to open it (E602).
     <!-- ail -->
-  - **UC23.3** (assumed) DNA stops while the dashboard is open: the person is told (E603).
+  - **UC23.3** (assumed) DNA stops while the GUI is open: the person is told (E603).
     <!-- ail -->
   - **UC23.4** (assumed) The person asks for no browser: the command gives the address, and starts none (E893).
     <!-- ail -->
@@ -47,7 +47,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 
 - **Trigger:** a person wants to know what a datum is, or what is known about it.
 - **Entry node:** `B` for the datum, `A` for each datum attached to it, and `F` for each field.
-- **Entry points:** the dashboard.
+- **Entry points:** the GUI.
 - **Inputs:** an identity, an alias, or any datum shown on the page.
 - **Success:** the datum as it was captured, its state, and every datum attached to it that the settings let through, each of which can be browsed in turn.
 - **Extensions:**
@@ -63,7 +63,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 
 - **Trigger:** a person wants to know what held, or what was believed, at another moment, or counting others or in another scope.
 - **Entry node:** `S`
-- **Entry points:** the dashboard.
+- **Entry points:** the GUI.
 - **Inputs:** the view in use, and any of the four settings: recorded by, world time, scope, and who counts.
 - **Success:** the same datum or list with the new settings, and each field shown whose state differs is marked.
 - **Extensions:**
@@ -77,7 +77,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 
 - **Trigger:** a person wants to see what is happening in the store.
 - **Entry node:** `N`
-- **Entry points:** the dashboard.
+- **Entry points:** the GUI.
 - **Inputs:** none, or a place farther back.
 - **Success:** the newest changes first, each new one as it comes, and the earlier ones on request.
 - **Extensions:**
@@ -91,7 +91,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 
 - **Trigger:** a person wants to follow what agents say to each other, and to answer or direct them.
 - **Entry node:** `T` for a thread (K30), and `M` for a message to post.
-- **Entry points:** the dashboard.
+- **Entry points:** the GUI.
 - **Inputs:** the thread; for a post, the text, who the person is, and whether it is a direction (K31).
 - **Success:** the thread in order and kept current, with the message of the person in it, recorded as said by that person.
 - **Extensions:**
@@ -108,12 +108,12 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
   - **UC27.6** (assumed) The store has no view, or none is chosen: the person is told that one is needed (E633).
     <!-- ail sdd.decided-by: decisions#{D221, D176} -->
 
-### **UC28** (assumed) — Use the dashboard without a mouse, in a narrow window, or in the dark (A6.1, A8.1)
+### **UC28** (assumed) — Use the GUI without a mouse, in a narrow window, or in the dark (A6.1, A8.1)
 <!-- ail sdd.serves: store#{A6.1, A8.1} -->
 
 - **Trigger:** a person cannot or does not want to use a mouse, colour, a wide window, or a bright page.
 - **Entry node:** `U`
-- **Entry points:** the dashboard.
+- **Entry points:** the GUI.
 - **Inputs:** the keys of the person, the width of the window, and light or dark.
 - **Success:** everything UC23 to UC27 and UC33 offer can be read and done.
 - **Extensions:** none, UC23 to UC27 and UC33 hold every path that misses the goal.
@@ -123,7 +123,7 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 
 - **Trigger:** a person comes back to the store and wants to know what needs them.
 - **Entry node:** `W`
-- **Entry points:** the dashboard.
+- **Entry points:** the GUI.
 - **Inputs:** who the person is; for an answer, its text.
 - **Success:** the messages that wait for the person (K36) come first, then the threads with messages they have not read, and what they answer, deal with, or mark as read leaves the list.
 - **Extensions:**
@@ -140,8 +140,8 @@ The terms, actors, and non-goals of the parent design spec, [DNA store](../READM
 
 ```mermaid
 flowchart TD
-  D([A person opens the dashboard])
-  D -->|E600: a browser can be started, and the person did not ask for none| d1[The dashboard, with nothing to sign in to]
+  D([A person opens the GUI])
+  D -->|E600: a browser can be started, and the person did not ask for none| d1[The GUI, with nothing to sign in to]
   D -->|E601: no browser can be started| d2[Told so, with an address that opens it once]
   D -->|E602: opened without the key| d3[Nothing of the store, and what to do instead]
   D -->|E603: DNA stops while it is open| d4[Told so, and what is shown is marked as not current]
@@ -188,7 +188,7 @@ flowchart TD
   W -->|E638: the person marks a thread as read| w5[Kept, and gone from the inbox until a new message comes]
   W -->|E639: DNA refuses it, or its answer is lost| w6[The text stays, with what happened]
   W -->|E640: the store has no view, or none is chosen| w7[Told that one is needed]
-  U([A person uses the dashboard])
+  U([A person uses the GUI])
   U -->|E627: by keyboard, or with a screen reader| u1[Everything can be reached, and is named]
   U -->|E628: in a narrow window| u2[Everything can be read and done]
   U -->|E629: in light or in dark| u3[Everything can be read]
@@ -198,34 +198,34 @@ flowchart TD
 
 ### UC23
 
-- **R600** (induced) One command opens the dashboard of a store in the browser of the person, also when no service was running, and the person enters no key or password (E600).
+- **R600** (induced) One command opens the GUI of a store in the browser of the person, also when no service was running, and the person enters no key or password (E600).
   <!-- ail sdd.from: UC23, issue; sdd.decided-by: decisions#D32 -->
-- **R601** (assumed) When no browser can be started, the command says so and gives an address that opens the dashboard once, within 5 minutes. A second use of that address shows nothing of the store (E601).
+- **R601** (assumed) When no browser can be started, the command says so and gives an address that opens the GUI once, within 5 minutes. A second use of that address shows nothing of the store (E601).
   <!-- ail sdd.from: UC23 -->
 - **R974** (assumed) Asked for no browser, the command starts none, and gives the address that R601 describes, which leads to the page when one was given (E893).
   <!-- ail sdd.from: UC23 -->
-- **R975** (assumed) The command can be given the address of a page, and then opens the dashboard at that page. Only what follows its `#` counts, and an address with no `#` is refused as not understood (E600, E894).
+- **R975** (assumed) The command can be given the address of a page, and then opens the GUI at that page. Only what follows its `#` counts, and an address with no `#` is refused as not understood (E600, E894).
   <!-- ail sdd.from: UC23 -->
 - **R602** (assumed) The key (K28) is in no address that the browser asks for, shows, or keeps in its history, in no log, and in no arguments of a process that another user of the machine can list (E600, E602).
   <!-- ail sdd.from: UC23 -->
-- **R603** (assumed) The dashboard opened without the key shows nothing that the store holds, and says how to open it (E602).
+- **R603** (assumed) The GUI opened without the key shows nothing that the store holds, and says how to open it (E602).
   <!-- ail sdd.from: UC23 -->
-- **R604** (induced) The dashboard sends no request to any machine other than its own, and works with no network (E600).
+- **R604** (induced) The GUI sends no request to any machine other than its own, and works with no network (E600).
   <!-- ail sdd.from: UC23, store#N11 -->
-- **R605** (assumed) A web page that DNA did not serve cannot show the dashboard inside itself (E602).
+- **R605** (assumed) A web page that DNA did not serve cannot show the GUI inside itself (E602).
   <!-- ail sdd.from: UC23 -->
-- **R606** (assumed) When DNA stops, the dashboard says within 10 seconds that it is not connected and that what it shows may be out of date, keeps showing it, and says how to open the dashboard again (E603).
+- **R606** (assumed) When DNA stops, the GUI says within 10 seconds that it is not connected and that what it shows may be out of date, keeps showing it, and says how to open the GUI again (E603).
   <!-- ail sdd.from: UC23 -->
 
 ### UC24
 
-- **R608** (induced) A person reaches a datum by typing its identity or an alias, and by picking it wherever the dashboard shows it. An alias that leads to several datums shows all of them (E604). What a person looked for or opened last decides what is shown, also when nothing or several were found, and when the answer to something earlier comes later. The keyboard is not taken from a person who types in the search while a page is still being read.
+- **R608** (induced) A person reaches a datum by typing its identity or an alias, and by picking it wherever the GUI shows it. An alias that leads to several datums shows all of them (E604). What a person looked for or opened last decides what is shown, also when nothing or several were found, and when the answer to something earlier comes later. The keyboard is not taken from a person who types in the search while a page is still being read.
   <!-- ail sdd.from: UC24, ask#UC10, issue -->
 - **R609** (induced) A datum is shown with its identity, its content, each datum it connects with the role, and its recording: the author, the time, and, when given, the source and the reason (E604).
   <!-- ail sdd.from: UC24, issue, dna-spec -->
 - **R1315** (assumed) The page of a datum, of a list, and of a view names the views that include it, as views#R1310 has it, each as a way to its page. When the view in use takes the datum out, the page says who did so and when (views#R1312) (E604).
   <!-- ail sdd.from: UC24; sdd.decided-by: decisions#{D261, D262} -->
-- **R610** (induced) Each role, field, author, source, recording, correction, and membership that the dashboard shows can be browsed as a datum itself (E604).
+- **R610** (induced) Each role, field, author, source, recording, correction, and membership that the GUI shows can be browsed as a datum itself (E604).
   <!-- ail sdd.from: UC24, dna-spec; sdd.decided-by: decisions#D1 -->
 - **R611** (induced) A datum is shown with every datum that connects it and that the settings of the page let through, grouped by role (E608).
   <!-- ail sdd.from: UC24, issue, ask#R259 -->
@@ -251,7 +251,7 @@ flowchart TD
   <!-- ail sdd.from: UC24, UC25, UC26, UC27, UC33, store#{K12, K13, K21}, ask#R275, follow#R320; sdd.decided-by: decisions#D57 -->
 - **R622** (assumed) A person who names a datum that the store does not hold, or an alias that nothing has, is told so, and the two are told apart (E605).
   <!-- ail sdd.from: UC24 -->
-- **R664** (induced) Wherever the dashboard names a datum, it shows what holds for its field `name`, all of them when several do; without a name, its own content; and without either, its identity. With no view, it shows its own content, else its identity (E604, E631).
+- **R664** (induced) Wherever the GUI names a datum, it shows what holds for its field `name`, all of them when several do; without a name, its own content; and without either, its identity. With no view, it shows its own content, else its identity (E604, E631).
   <!-- ail sdd.from: UC24, dna-spec; sdd.decided-by: decisions#D56 -->
 
 ### UC25
@@ -268,13 +268,13 @@ flowchart TD
   <!-- ail sdd.from: UC25, issue -->
 - **R628** (assumed) A page with recorded by set to a past moment is marked as a page of the past, and one action leads back to now (E614).
   <!-- ail sdd.from: UC25 -->
-- **R629** (assumed) The address names all that decides the page (K29). Reloading the page, or opening its address with the same open dashboard, shows the same page with the same settings, and going back in the browser shows the page before it (E614).
+- **R629** (assumed) The address names all that decides the page (K29). Reloading the page, or opening its address with the same open GUI, shows the same page with the same settings, and going back in the browser shows the page before it (E614).
   <!-- ail sdd.from: UC25 -->
-- **R630** (assumed) The command that opens the dashboard takes the address of a page and shows that page, also when the service that gave the address has stopped (E600, E614).
+- **R630** (assumed) The command that opens the GUI takes the address of a page and shows that page, also when the service that gave the address has stopped (E600, E614).
   <!-- ail sdd.from: UC25, UC23 -->
 - **R631** (induced) When DNA refuses a setting, the page shows the cause beside that setting, and shows no answer as if it were for the refused settings (E615).
   <!-- ail sdd.from: UC25, ask#{R235, R236} -->
-- **R632** (assumed) An address that names a setting the dashboard does not know, or a value that cannot be read, is shown as such, and is not answered as if the setting were left out. An address of a page that the dashboard does not have says that there is no such page (E615).
+- **R632** (assumed) An address that names a setting the GUI does not know, or a value that cannot be read, is shown as such, and is not answered as if the setting were left out. An address of a page that the GUI does not have says that there is no such page (E615).
   <!-- ail sdd.from: UC25 -->
 - **R633** (assumed) When an address names no view, the person chooses one, also when the store has only one (E616).
   <!-- ail sdd.from: UC25, store#R16; sdd.decided-by: decisions#{D221, D176} -->
@@ -310,7 +310,7 @@ flowchart TD
   <!-- ail sdd.from: UC27, issue, ask#R246 -->
 - **R644** (assumed) A thread of more than 100 messages opens with the newest 100, and the person can go back to the first, part by part (E621).
   <!-- ail sdd.from: UC27, store#K21, ask#{R269, R271, R275}; sdd.decided-by: decisions#D57 -->
-- **R1287** (assumed) Wherever the dashboard lists the members of a set, such as the messages of a thread, and some are left out because they are not seen in the view (ask#R1286), the page says so, also when it shows none (E621).
+- **R1287** (assumed) Wherever the GUI lists the members of a set, such as the messages of a thread, and some are left out because they are not seen in the view (ask#R1286), the page says so, also when it shows none (E621).
   <!-- ail sdd.from: UC27, ask#R1286; sdd.decided-by: decisions#D221 -->
 - **R645** (assumed) The text of a message is shown from its field `text`, or, when it has no such fact, from its own content. When several facts hold for that field, all of them are shown, each with its author, and as a disagreement only as R614 says (E621).
   <!-- ail sdd.from: UC27, store#Q6, dna-spec; sdd.decided-by: decisions#{D21, D56, D147} -->
@@ -318,7 +318,7 @@ flowchart TD
   <!-- ail sdd.from: UC27, ask#R249; sdd.decided-by: decisions#D21 -->
 - **R647** (induced) A message that a person posts is recorded as said by the person they chose to be, and by nobody else (E622).
   <!-- ail sdd.from: UC27, store#A8.1 -->
-- **R648** (assumed) Before the first post a person chooses who they are: an author the store holds, or a new one by name. Until then nothing is posted. The choice is kept in that browser, is always shown beside the place to type, and can be changed. A text that is empty or that holds a `/` is never taken as a new name, and neither is a word of the starting vocabulary (store#R27). A person who chooses such a word is told so at once, and nothing is posted, marked or captured under it (E623).
+- **R648** (assumed) Before the first post a person chooses who they are: an author the store holds, or a name. A name or an alias stands for the one that a post by it would have as its author (capture#R1403), so it makes somebody new only when nobody has it. That holds for all that the person then does in the GUI: to post, to answer, and to mark a thread as read. Until then nothing is posted. The choice is kept in that browser, is always shown beside the place to type, and can be changed. A text that is empty or that holds a `/` is never taken as a new name, and neither is a word of the starting vocabulary (store#R27). A person who chooses such a word, or a name that DNA refuses for a post, such as one that several have, is told so at once, and nothing is posted, marked or captured under it (E623).
   <!-- ail sdd.from: UC27 -->
 - **R649** (induced) A posted message comes after every message the thread held when it was posted (E622).
   <!-- ail sdd.from: UC27, ask#{R246, R247} -->
@@ -328,7 +328,7 @@ flowchart TD
   <!-- ail sdd.from: UC27, store#{A5.5, A8.1} -->
 - **R653** (assumed) Posting once makes one message, however often the person presses the control before the answer comes (E622).
   <!-- ail sdd.from: UC27, capture#R102 -->
-- **R654** (induced) When a post is refused, or its result is not known, the text stays where it was typed with what happened, and the dashboard does not send it again by itself (E624, E625).
+- **R654** (induced) When a post is refused, or its result is not known, the text stays where it was typed with what happened, and the GUI does not send it again by itself (E624, E625).
   <!-- ail sdd.from: UC27, store#R5 -->
 - **R655** (assumed) In a page of the past, or one that asks about more than one scope, the person is told why nothing can be posted there, and one action leads to a page where it can. The facts in no scope count as one scope when a page asks for them beside another (E626).
   <!-- ail sdd.from: UC27 -->
@@ -345,20 +345,20 @@ flowchart TD
 
 ### UC28
 
-- **R659** (assumed) Every action of the dashboard can be done with the keyboard alone, in the order the page is read, and the place of the keyboard can always be seen (E627).
+- **R659** (assumed) Every action of the GUI can be done with the keyboard alone, in the order the page is read, and the place of the keyboard can always be seen (E627).
   <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27, UC33 -->
 - **R660** (assumed) Every control, and every mark such as erased, corrected, or in doubt, has a name in text, so none is told by colour or shape alone, and a new change or message is announced to a screen reader (E627).
   <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27, UC33 -->
 - **R661** (assumed) In a window 320 pixels wide everything can be read and done, with no scrolling sideways other than inside a long text or a table (E628).
   <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27, UC33 -->
-- **R662** (assumed) The dashboard follows the light or dark setting of the machine, and the person can choose the other one (E629).
+- **R662** (assumed) The GUI follows the light or dark setting of the machine, and the person can choose the other one (E629).
   <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27, UC33 -->
 - **R663** (assumed) In light and in dark, text stands out from what is behind it by a contrast of at least 4.5 to 1 (E629).
   <!-- ail sdd.from: UC28, UC24, UC25, UC26, UC27, UC33 -->
 
 ### UC33
 
-- **R668** (assumed) When a message is posted, through any entry point, its author can name the people it waits for (K36), each an author that the store holds. The message and its waits are kept together or not at all, and the thread shows for whom a message still waits. In a page of the dashboard that names a scope nobody can be named, because the inbox does not show the waits of a scope (R675), and the page says so (E622, E635).
+- **R668** (assumed) When a message is posted, through any entry point, its author can name the people it waits for (K36), each an author that the store holds. The message and its waits are kept together or not at all, and the thread shows for whom a message still waits. In a page of the GUI that names a scope nobody can be named, because the inbox does not show the waits of a scope (R675), and the page says so (E622, E635).
   <!-- ail sdd.from: UC33, store#A5.5; sdd.decided-by: decisions#D89 -->
 - **R669** (assumed) A person sees every message that waits for them in no scope (K36), the one whose wait was recorded first coming first, each with its text, its author, its time, and the threads it is in. A message is shown once, however many of its waits name the person. Of more than 50, the first 50 are shown, and that there are more (E635).
   <!-- ail sdd.from: UC33; sdd.decided-by: decisions#D89 -->

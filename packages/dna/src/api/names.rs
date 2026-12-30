@@ -8,7 +8,7 @@ use crate::{
     store::Store,
 };
 use serde_json::{Map, Value};
-use std::rc::Rc;
+use std::{collections::HashSet, rc::Rc};
 
 /// The most of a text that is shown as the name of a datum.
 const LONGEST_NAME: usize = 80;
@@ -252,6 +252,16 @@ impl<'s> Names<'s> {
         mentioned.sort_unstable();
         mentioned.dedup();
         let (mut names, mut removed) = (Map::new(), Map::new());
+        // A text that is told only as an alias is called by nothing else, unless it is told as itself too.
+        let (mut aliases, mut whole) = (vec![], HashSet::new());
+        self.told_as_alias(&answer, &mut aliases, &mut whole);
+        aliases.retain(|id| !whole.contains(id));
+        for id in &aliases {
+            if let Some(name) = self.store.find(*id)?.and_then(|text| as_text(text.content()?)) {
+                names.insert(self.text(*id), name.into());
+            }
+        }
+        mentioned.retain(|id| !aliases.contains(id));
         // What something is called is told whoever said it, and wherever (reach#R1102).
         let whole = reader.map(Reader::of_everybody).transpose()?;
         let reader = whole.as_ref();
@@ -281,6 +291,24 @@ impl<'s> Names<'s> {
             answer["removed"] = removed.into();
         }
         Ok(answer)
+    }
+
+    /// The texts that `shape::only_as_alias` gave, and the datums that are given as themselves.
+    fn told_as_alias(&self, value: &Value, found: &mut Vec<Id>, whole: &mut HashSet<Id>) {
+        match value {
+            Value::Array(all) => all.iter().for_each(|one| self.told_as_alias(one, found, whole)),
+            Value::Object(all) => {
+                if let Some(id) = all.get("id").and_then(Value::as_str).and_then(|id| self.given(id)) {
+                    if all.get("only_as_alias") == Some(&Value::Bool(true)) {
+                        found.push(id);
+                    } else if all.contains_key("connects") {
+                        whole.insert(id);
+                    }
+                }
+                all.values().for_each(|one| self.told_as_alias(one, found, whole));
+            }
+            _ => {}
+        }
     }
 
     /// What an answer mentions, and apart from that, what it mentions as the datum that another follows,

@@ -2,7 +2,7 @@
 // and again before it publishes, because days can pass until the owner says yes.
 
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const numbers = (version) => version.split('.').map(Number)
@@ -13,8 +13,17 @@ export function isNewer(one, other) {
 	return at >= 0 && a[at] > b[at]
 }
 
-/** Every reason why this version may not be offered. `tags` and `environments` are those of the repository. */
-export function reasons({ ref, version, tags, environments }) {
+/** What is new in this version and what a reader has to change. The page of the release begins with it. */
+export const notes = (version) => fileURLToPath(new URL(`notes/${version}.md`, import.meta.url))
+
+/** Whether somebody wrote these notes. */
+export const hasNotes = (version) => existsSync(notes(version)) && readFileSync(notes(version), 'utf8').trim() !== ''
+
+/**
+ * Every reason why this version may not be offered. `tags` and `environments` are those of the repository, and `isNoted`
+ * says whether the version has notes.
+ */
+export function reasons({ ref, version, tags, environments, isNoted }) {
 	const found = []
 	if (ref !== 'refs/heads/main') found.push(`A version is released from main, and not from ${ref}.`)
 	if (/^\d+\.\d+\.\d+$/.test(version)) {
@@ -24,6 +33,10 @@ export function reasons({ ref, version, tags, environments }) {
 		for (const other of released.filter((other) => !isNewer(version, other)))
 			found.push(
 				`Version ${version} is not newer than ${other}, which has a tag. Raise the version in packages/dna/Cargo.toml. If ${other} was never offered, delete its tag instead.`,
+			)
+		if (!isNoted)
+			found.push(
+				`Version ${version} has no notes. Write what is new in it, and what a reader has to change, in packages/dna/release/notes/${version}.md.`,
 			)
 	} else found.push(`Version ${version} is not three numbers, such as 1.2.3.`)
 	found.push(...unasked(environments))
@@ -54,7 +67,7 @@ export function allowed() {
 		tag.replace('refs/tags/', ''),
 	)
 	const { environments } = JSON.parse(ask(`repos/${repository}/environments?per_page=100`).join(''))
-	const found = reasons({ ref, version, tags, environments })
+	const found = reasons({ ref, version, tags, environments, isNoted: hasNotes(version) })
 	if (found.length > 0) {
 		process.stderr.write(`${found.join('\n')}\n`)
 		process.exit(1)

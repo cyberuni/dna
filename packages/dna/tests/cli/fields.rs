@@ -200,18 +200,22 @@ fn a_list_of_fields_stops_at_30_and_full_shows_all() {
     let listed = world.done("mission", &["field", "list"]);
     assert!(listed.starts_with("fields_count: 31\nfields[30]"), "R581: {listed}");
     let more = offers(&world, &listed);
-    let more = more.iter().find(|one| one.contains("--full")).expect("R581");
+    let more = more.iter().find(|one| one.contains("--limit all")).expect("R581");
     let full = world.place.follow(
         &format!("dna --store {} {}", world.place.store().display(), &more[4..]),
         "",
     );
     assert!(full.done().contains("fields[31]"), "R1334");
-    // A program gets as many, and is told that there are more.
+    // A program gets all of them, and with `--limit` is told that there are more.
     let json = world.json("mission", &["field", "list"]);
+    assert_eq!(json["fields"].as_array().unwrap().len(), 31, "R576");
+    let json = world.json("mission", &["field", "list", "--limit", "30"]);
     assert_eq!(json["fields"].as_array().unwrap().len(), 30, "R1334");
-    assert_eq!((&json["count"], json["next"].is_null()), (&31.into(), false), "R1334");
-    let json = world.json("mission", &["field", "list", "--full"]);
-    assert_eq!(json["fields"].as_array().unwrap().len(), 31, "R1334");
+    assert_eq!(
+        (&json["fields_count"], &json["more"]),
+        (&31.into(), &true.into()),
+        "R1334"
+    );
 }
 
 /// reach#R1334, ask#R1332
@@ -232,7 +236,7 @@ fn a_field_with_very_many_facts_says_more_than_100_or_at_least() {
         }
         datums.extend((0..many).map(|at| serde_json::json!({ "content": at, "connects": connects })));
         let capture = serde_json::json!({ "do": "capture", "by": ada, "view": view, "datums": datums });
-        world.place.run(&["do", &capture.to_string()]).done();
+        world.place.run(&["request", &capture.to_string()]).done();
     };
     put(110, None);
     let shown = world.done(view, &["field", "show", "job"]);
@@ -581,7 +585,7 @@ fn a_field_that_gets_another_name_stays_the_same() {
     world.done("mission", &["field", "add", "profession"]);
 
     // All or nothing.
-    let last = world.place.json(&["change", "recent"])["point"].clone();
+    let last = world.place.json(&["store", "show"])["last"]["id"].clone();
     for (typed, cause) in [
         (
             &["field", "change", "job", "--name", "profession", "--description", "no"][..],
@@ -599,7 +603,7 @@ fn a_field_that_gets_another_name_stays_the_same() {
         assert_eq!(told, cause, "R1337: {typed:?}");
         assert!(!help.concat().contains("--another"), "R1337: {help:?}");
     }
-    assert_eq!(world.place.json(&["change", "recent"])["point"], last, "R1337");
+    assert_eq!(world.place.json(&["store", "show"])["last"]["id"], last, "R1337");
 }
 
 /// ask#R1330, reach#R1281, store#R1294

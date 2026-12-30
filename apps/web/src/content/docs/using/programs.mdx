@@ -3,10 +3,10 @@ title: Programs
 description: Use DNA from TypeScript or JavaScript. The client starts DNA when needed, follows changes, and has a type for every request.
 ---
 
-The client needs Node 22 or newer and the `dna` program on the same machine. It installs nothing else. It is not published yet, so install it from the repository:
+The client needs Node 22 or newer and the `dna` program on the same machine, version 0.2.0 or newer. [Install the program](/dna/start/#1-install-the-program) first, since npm does not. Then add the client to your application. It installs nothing else:
 
 ```sh
-npm install /path/to/dna/packages/dna
+npm install @cyberuni/dna
 ```
 
 ## Ask
@@ -81,6 +81,8 @@ for (const match of answers[0].datums) console.log(match.content, match.connects
 
 `words` gives the datums whose own text holds every word, the one recorded last first, at most 100 for each scope. While an answer has a `next`, ask again with `part: { from: next }`, also when a part has no match.
 
+A match with `only_as_alias` is told only as an alias. Its text does not stand as itself in your view: it is of another view, for example, or somebody corrected or removed it. DNA does not say which. Its `connects` is empty and its `recording` is `null`. `connections` has the datums that connect it as an alias, and `leads_to` what it is an alias of. A match in the `fits` of a `search` can have `only_as_alias` too, and `alias_recording` says who gave the alias.
+
 ## Follow
 
 ```ts
@@ -112,4 +114,4 @@ A refusal is thrown as a `DnaError`, with a `cause` to act on and a `message` to
 
 ## Other languages
 
-Run `dna do <json>` for one request, or `dna mcp` to keep a conversation open over standard input and output.
+Run `dna request <json>` for one request, or `dna mcp` to keep a conversation open over standard input and output.

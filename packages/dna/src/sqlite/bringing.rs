@@ -9,7 +9,7 @@ use crate::{
         inside::{brought_by, replaced_in, rests, EntriesOf, Keys, KeysOf, Said},
         name_of_view,
         newest::can_list_apart,
-        view_made_by, Network, Refusal,
+        view_made_by, Network, Refusal, Toward,
     },
     capture::Written,
     datum::{vocabulary as v, Datum, Id, Link},
@@ -230,30 +230,28 @@ impl Sqlite {
         &self,
         of: EntriesOf,
         for_history: bool,
-        before: Id,
+        from: Id,
+        way: Toward,
         most: usize,
     ) -> Result<Vec<Id>, Refusal> {
-        let mut find = self.file.prepare_cached(match of {
-            EntriesOf::View(_) => {
-                "with recursive thing (id) as (
-                     select (select max(datum) from brought where view = ?1 and datum < ?2)
-                     union all
-                     select (select max(datum) from brought where view = ?1 and datum < thing.id) from thing where thing.id is not null
-                 )
-                 select id from thing where id is not null
-                     and exists (select 1 from brought where view = ?1 and datum = thing.id and history <= ?3) limit ?4"
-            }
-            EntriesOf::Author(_) => {
-                "with recursive thing (id) as (
-                     select (select max(datum) from brought_before where author = ?1 and datum < ?2)
-                     union all
-                     select (select max(datum) from brought_before where author = ?1 and datum < thing.id) from thing where thing.id is not null
-                 )
-                 select id from thing where id is not null
-                     and exists (select 1 from brought_before where author = ?1 and datum = thing.id and history <= ?3) limit ?4"
-            }
-        })?;
-        let asked = params![under(of), stored(before), for_history, limit(most)];
+        let (table, by) = match of {
+            EntriesOf::View(_) => ("brought", "view"),
+            EntriesOf::Author(_) => ("brought_before", "author"),
+        };
+        let (next, is) = match way {
+            Toward::Start => ("max", "<"),
+            Toward::End => ("min", ">"),
+        };
+        let mut find = self.file.prepare_cached(&format!(
+            "with recursive thing (id) as (
+                 select (select {next}(datum) from {table} where {by} = ?1 and datum {is} ?2)
+                 union all
+                 select (select {next}(datum) from {table} where {by} = ?1 and datum {is} thing.id) from thing where thing.id is not null
+             )
+             select id from thing where id is not null
+                 and exists (select 1 from {table} where {by} = ?1 and datum = thing.id and history <= ?3) limit ?4"
+        ))?;
+        let asked = params![under(of), stored(from), for_history, limit(most)];
         let found = find.query_map(asked, |row| number(row, 0))?;
         Ok(found.collect::<Result<_, _>>()?)
     }

@@ -13,4 +13,4 @@
 
 | Spec | Findings | Left | Judge | Assumption | Showed | Found | Limit | Closing | Council | Graded | Date | Commit |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| README.md | 0, 1, 0 |  | claude-sonnet-5-6 |  |  | [case] J286 R1332: whether the alias is matched with dna:name in any letter case | 6 (default) |  | Q232, https://github.com/cyberuni/dna/issues/161#issuecomment-8167707346 | 4847bd778b17 | 2026-12-28 | 9b21014b |
+| README.md | 0, 0, 1, 0, 0, 0, 0 |  | claude-sonnet-5-6 |  |  | [case] J286 R1332: whether the alias is matched with dna:name in any letter case; [wording] R1390: the sentence on a withdrawn or ended alias names only a text that is not seen, a seen text that does not stand or is no match for itself, and an alias that was removed, replaced, or starts later, are counted the same way | 6 (default) |  | Q232, https://github.com/cyberuni/dna/issues/161#issuecomment-8167707346 | 94286109c9aa | 2026-12-29 | 84277cc4 |

@@ -6,7 +6,8 @@ use super::{
     links::{self, Meant, Reads, MOST_OFFERED},
     names::Names,
     offers::after_a_space,
-    run::{content, Cli, Stop, Told, LISTED, SHOWN},
+    paging::{limit_words, Limited},
+    run::{content, Cli, Stop, Told, LISTED},
     shown::{self, Shown},
     stale::{self, Report},
     steps::{self, Word, DATUM, FIELD, REST, VALUE, WORDS},
@@ -16,6 +17,9 @@ use super::{
 use crate::service::has_word;
 use clap::Args;
 use serde_json::{json, Map, Value};
+
+/// The most things and notes that DNA gives of one search (ask#R1065).
+const MOST_FOUND: usize = 1000;
 
 #[derive(Args)]
 pub struct Search {
@@ -37,13 +41,8 @@ pub struct Search {
     /// Also find by what no longer holds, or does not hold yet, and tell what became of it
     #[arg(long)]
     history: bool,
-    /// The options of 0.1.0
-    #[arg(long, hide = true)]
-    corrected_too: bool,
-    #[arg(long, hide = true, allow_hyphen_values = true)]
-    part: Option<String>,
-    #[arg(long, hide = true, allow_hyphen_values = true)]
-    most: Option<String>,
+    #[command(flatten)]
+    limited: Limited,
     #[command(flatten)]
     asked: Asked,
 }
@@ -158,6 +157,7 @@ impl Search {
                 all.extend(command(&[flag, value]));
             }
         }
+        all.extend(limit_words(self.limited.limit));
         facts::asked_in(all, &self.asked, scopes)
     }
 
@@ -206,19 +206,6 @@ impl Search {
 
     pub fn understood(&self) -> Result<(), Stop> {
         let all = self.parts();
-        if let Some(old) = [("--part", &self.part), ("--most", &self.most)]
-            .into_iter()
-            .find_map(|(old, given)| given.as_ref().map(|_| old))
-        {
-            let mut offered = self.typed(&all, self.history || self.corrected_too, &self.asked.scopes);
-            offered.extend(command(&["--full"]));
-            let message = format!("`{old}` is gone: a search shows the first {SHOWN}, and `--full` shows more");
-            return Err(self.misread(&message, vec![offered]));
-        }
-        if self.corrected_too {
-            let offered = self.typed(&all, true, &self.asked.scopes);
-            return Err(self.misread("`--corrected-too` is now `--history`", vec![offered]));
-        }
         if self.history && self.at_a_moment() {
             let message =
                 "`--at` and `--recorded-by` ask what held at one moment, and what became of a fact is told as \
@@ -359,6 +346,10 @@ impl Search {
                 all.join(" or ")
             )
         });
+        let most = match cli.out.limit {
+            None if cli.out.is_json() => LISTED,
+            _ => cli.out.rows().min(MOST_FOUND),
+        };
         let answer = match note.is_some() {
             false => {
                 let words = self.words();
@@ -366,7 +357,7 @@ impl Search {
                     "do": "search",
                     "words": (!words.is_empty()).then(|| words.join(" ")),
                     "facts": facts, "derived_from": from, "stale": self.stale, "history_too": self.history,
-                    "most": if cli.out.is_json() || cli.out.full { LISTED } else { SHOWN },
+                    "most": most,
                     "asked": asked,
                 }))?
             }
@@ -382,6 +373,16 @@ impl Search {
             let is_open = found.count.most == 0 && !found.count.is_all;
             is_open.then(|| "DNA did not look at everything. One more word or fact helps".to_owned())
         });
+        let found_more = found.is_cut().then(|| match most {
+            MOST_FOUND => {
+                format!("DNA shows {MOST_FOUND} of a search at most. One more word or fact makes it narrower")
+            }
+            _ => "One more word or fact makes the search narrower".to_owned(),
+        });
+        let note = match (note, found_more) {
+            (Some(note), Some(more)) => Some(format!("{note}. {more}")),
+            (note, more) => note.or(more),
+        };
         match cli.out.is_json() {
             true => found.json(cli, note),
             false => self.shown(cli, &names, &asked, found, (note, is_unknown))?,
@@ -473,11 +474,6 @@ impl Search {
                     if tells_scope {
                         row.insert("scope".into(), shown::who(&found.answer, &scope["scope"]));
                     }
-                    if cli.out.full {
-                        row.insert("by".into(), shown::who(&found.answer, &fit["recording"]["by"]));
-                        row.insert("recorded_at".into(), fit["recording"]["at"].clone());
-                        row.insert("fact".into(), fit["id"].clone());
-                    }
                     if at == 0 {
                         let more = thing["more_fits"].as_u64().filter(|more| *more > 0);
                         row.insert("more_fits".into(), more.map_or_else(|| "".into(), Value::from));
@@ -514,9 +510,6 @@ impl Search {
                 "unsure",
                 "why",
                 "scope",
-                "by",
-                "recorded_at",
-                "fact",
                 "more_fits",
                 "marks",
             ];
@@ -549,9 +542,12 @@ impl Search {
         if !found.also_in.is_empty() {
             told.put("also_in", cli.named(names, &found.also_in)?);
         }
-        if is_cut && !cli.out.full {
+        if is_cut {
             told.put("more", true);
-            told.steps.again_full(view);
+            // It would show no more where DNA gives no more.
+            if cli.out.rows() < MOST_FOUND {
+                told.steps.again_whole(view);
+            }
         }
         if let Some(first) = first.as_ref().and_then(Value::as_str) {
             let show = command(&["datum", "show", first]);
@@ -784,6 +780,14 @@ impl Answer {
             also_in,
             told,
             answer,
+        })
+    }
+
+    /// Whether DNA found more than it gave.
+    fn is_cut(&self) -> bool {
+        self.lists().any(|(_, list, _)| {
+            let given = each(&list["datums"]).count();
+            list["count"].as_u64().is_some_and(|count| count > given as u64)
         })
     }
 

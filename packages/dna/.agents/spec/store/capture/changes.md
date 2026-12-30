@@ -745,3 +745,15 @@ Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions
 Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J257 and J258: how many are in doubt or stale afterwards is told, and that the answer follows no further what comes of the removal. Updated: text.
 
 Round 4 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J259: "So does" pointed to the wrong sentence. The meaning is the same. Updated: text.
+
+What a text is stays as it was recorded, 2026-12-29 (decisions#D301): a text or a date of its own that was used as an alias or as a date since was not told among what goes or stays (agent, assumed). Updated: text.
+
+## R1403
+
+Before release 0.2.0, 2026-12-29 (agent, assumed). The request `post` made a new person each time its author was a name, also when that person was there, and nothing said how the author is read. Two posts by "Ada" left two of that name, and `datum show Ada` was then refused. It is the rule of a new view (store#R25), so that one name means one person in both. A name that nobody has still makes the person, because the GUI lets somebody new post (browse#R648). Added.
+
+The judge at 31716f08, 2026-12-29: a post takes the view by its name too. Updated: text.
+
+## R1404
+
+Before release 0.2.0, 2026-12-29 (agent, assumed). The key `recording` was taken, but what named it as `#recording` went to the recording of the capture, without a word. Added.

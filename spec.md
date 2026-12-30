@@ -205,6 +205,7 @@ the membership is a third datum.
 - **By rule:** a question picks the members. A rule may not use its own answer, or anything derived from
   it, through a "not" or a count. Otherwise "does this set contain itself?" never settles.
 - **A member of a member is not a member.**
+- **One with no member yet** is known as a set when a datum types it as `set`.
 - **Order is captured on the membership.** Its content is the member's position. A thread, a narrative and a timeline are
   sets in order.
 
@@ -248,8 +249,8 @@ dropped, or its world time was "the present".
 - **Dropping.** A view may drop facts that were replaced, if they are seen in it, they are corrected in the whole store and also by their author, nothing is attached to them but their recording and their
   correction, and nothing was derived from them. Earlier questions that would have used them then say that history was dropped.
 - **Erasing.** Erasing removes a datum's content for good, such as a pasted secret. The identity and a
-  record of the erasure stay. So does what it connects, but for the value that a fact links to and the text of an alias,
-  which are what those say. Nothing attached is erased with it, unless the request asks for the whole: then
+  record of the erasure stay. So does what it connects, but for the value that a fact links to and a text that was
+  recorded only as an alias, which are what those say. Nothing attached is erased with it, unless the request asks for the whole: then
   its facts and aliases go too, and it is removed for good. Everything derived from it goes stale. Erasure is
   finished only when no copy that DNA controls still holds the content, fingerprints and kept answers included. A copy of the store that a person asked for is a store of its own, and the erasure names it. The records
   of erasures are in a view that DNA has for them.

@@ -30,13 +30,14 @@ pub static WORDS: &str = "<words>";
 pub static VALUE: &str = "<value>";
 pub static FILE: &str = "<file>";
 pub static VIEW: &str = "<view>";
+pub static ITEM: &str = "<item>";
 
 /// Before words that are all taken as they are, also one with a hyphen or a `=`. A command that is offered has it once.
 /// It is known by being this very text, as a placeholder is.
 pub static REST: &str = "--";
 
 /// A mark before a word that somebody wrote, which no typed word can hold. Such a word is never a flag, also when it says
-/// `--full`.
+/// `--all`.
 const WRITTEN: char = '\0';
 
 /// A word that somebody wrote, such as a name or a value.
@@ -53,19 +54,29 @@ fn is_the_text(one: &str, word: &str) -> bool {
     std::ptr::eq(one.as_ptr(), word.as_ptr()) && one.len() == word.len()
 }
 
-static PLACEHOLDERS: [&&str; 12] = [
-    &YOU, &IDENTITY, &DATUM, &FIELD, &ALIAS, &TEXT, &NAME, &TOPIC, &WORDS, &VALUE, &FILE, &VIEW,
+static PLACEHOLDERS: [&&str; 13] = [
+    &YOU, &IDENTITY, &DATUM, &FIELD, &ALIAS, &TEXT, &NAME, &TOPIC, &WORDS, &VALUE, &FILE, &VIEW, &ITEM,
 ];
+
+/// Whether a text reads as one of the placeholders. It then stands for nothing that could be looked up.
+pub fn reads_open(text: &str) -> bool {
+    PLACEHOLDERS.iter().any(|one| **one == text)
+}
 
 fn is_placeholder(word: &str) -> bool {
     PLACEHOLDERS.iter().any(|one| is_the_text(one, word))
 }
 
 /// The flags of offered commands that take no value, and those that take one.
-const SWITCHES: [&str; 9] = [
+const SWITCHES: [&str; 14] = [
+    "--first",
+    "--last",
     "--another",
     "--help",
-    "--full",
+    "--no-truncate",
+    "--reverse",
+    "--no-browser",
+    "--now",
     "--follow",
     "--corrected-too",
     "--all",
@@ -73,7 +84,8 @@ const SWITCHES: [&str; 9] = [
     "--stale",
     "--yes",
 ];
-const VALUED: [&str; 31] = [
+const VALUED: [&str; 36] = [
+    "--add",
     "--after",
     "--alias",
     "--at",
@@ -82,6 +94,7 @@ const VALUED: [&str; 31] = [
     "--before",
     "--by",
     "--connect",
+    "--cursor",
     "--depth",
     "--description",
     "--derived-from",
@@ -91,17 +104,20 @@ const VALUED: [&str; 31] = [
     "--find",
     "--format",
     "--from",
+    "--in",
     "--include",
     "--meaning",
+    "--limit",
     "--most",
     "--name",
     "--of",
     "--only",
-    "--part",
     "--recorded-by",
+    "--remove",
     "--replaces",
     "--scope",
     "--since",
+    "--to",
     "--view",
     "--without",
     "--without-field",
@@ -115,7 +131,7 @@ pub struct Typed<'a> {
     /// The words after the name of the program.
     pub words: &'a [String],
     pub store: Option<&'a str>,
-    /// The request that `do` sent, which takes no flags of its own, so the next one is written into it.
+    /// The request that `request` sent, which takes no flags of its own, so the next one is written into it.
     pub sent: Option<&'a Value>,
 }
 
@@ -241,7 +257,7 @@ impl<'a> Steps<'a> {
         if let Some(sent) = self.typed.sent {
             let mut next = sent.clone();
             match flag {
-                "--part" => next["part"]["from"] = from.into(),
+                "--cursor" => next["part"]["from"] = from.into(),
                 _ => next[flag.trim_start_matches('-')] = from.into(),
             }
             return self.send(&next);
@@ -250,7 +266,17 @@ impl<'a> Steps<'a> {
         self.again(words, view);
     }
 
-    /// The command that was typed, showing more, for a list that cannot go on from a place.
+    /// The command that was typed, in the whole store.
+    pub fn widened(&mut self, view: Option<&str>) {
+        if let Some(sent) = self.typed.sent {
+            let mut next = sent.clone();
+            next["asked"]["all"] = true.into();
+            return self.send(&next);
+        }
+        self.again(with(self.typed.words, "--all", &["--all"]), view);
+    }
+
+    /// The threads that a request asked for, with more of them.
     pub fn larger(&mut self, shown: usize, view: Option<&str>) {
         let most = (shown * 2).max(100);
         if let Some(sent) = self.typed.sent {
@@ -258,7 +284,7 @@ impl<'a> Steps<'a> {
             next["most"] = most.into();
             return self.send(&next);
         }
-        let words = with(self.typed.words, "--most", &["--most", &most.to_string()]);
+        let words = with(self.typed.words, "--limit", &["--limit", &most.to_string()]);
         self.again(words, view);
     }
 
@@ -290,19 +316,26 @@ impl<'a> Steps<'a> {
         self.again(with(words, "--all", &["--all"]), None);
     }
 
-    /// The command that was typed, with everything of it shown.
-    pub fn again_full(&mut self, view: Option<&str>) {
-        // It takes no value, so only the flag itself goes.
+    /// The command that was typed, with every row of each list.
+    pub fn again_whole(&mut self, view: Option<&str>) {
+        self.again(with(self.typed.words, "--limit", &["--limit", "all"]), view);
+    }
+
+    /// The command that was typed, with no text cut.
+    pub fn again_uncut(&mut self, view: Option<&str>) {
+        if let Some(sent) = self.typed.sent {
+            return self.offer(&["request", &sent.to_string(), "--no-truncate"], None);
+        }
         let mut words = self.typed.words.to_vec();
         let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
-        if !words[..end].iter().any(|word| word == "--full") {
-            words.insert(end, "--full".to_owned());
+        if !words[..end].iter().any(|word| word == "--no-truncate") {
+            words.insert(end, "--no-truncate".to_owned());
         }
         self.again(words, view);
     }
 
     fn send(&mut self, request: &Value) {
-        self.offer(&["do", &request.to_string()], None);
+        self.offer(&["request", &request.to_string()], None);
     }
 
     /// The command that was typed, with the view that it read in, which the environment may have named.
@@ -320,10 +353,14 @@ impl<'a> Steps<'a> {
         if !words.iter().all(|word| can_be_written(word)) {
             return;
         }
-        let words = words.iter().enumerate().map(|(at, word)| match is_open == Some(at) {
-            true => word.clone(),
-            false => quoted(word),
-        });
+        let words = words
+            .iter()
+            .enumerate()
+            .map(|(at, word)| match word.strip_prefix(WRITTEN) {
+                Some(open) => open.to_owned(),
+                None if is_open == Some(at) => word.clone(),
+                None => quoted(word),
+            });
         let words: Vec<_> = words.collect();
         let line = format!("dna {}", words.join(" "));
         self.add(line);
@@ -354,7 +391,7 @@ fn with(words: &[String], flag: &str, set: &[&str]) -> Vec<String> {
 }
 
 /// The words without a flag and its value, but for what follows `--`.
-fn without_in_front(words: &[String], flag: &str) -> Vec<String> {
+pub fn without_in_front(words: &[String], flag: &str) -> Vec<String> {
     let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
     [without(&words[..end], flag), words[end..].to_vec()].concat()
 }

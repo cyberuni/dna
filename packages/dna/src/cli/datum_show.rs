@@ -9,7 +9,8 @@ use super::{
     included::Placed,
     links::{self, MOST_OFFERED},
     names::{is_identity, no_view, Names},
-    run::{hides_members, identities, tell_outside, Cli, Stop, Told, LISTED, SHOWN},
+    paging::{Limited, EVERY},
+    run::{hides_members, identities, tell_outside, Cli, Stop, Told, LISTED},
     shown::{self, Shown},
     stale,
     steps::{self, Word, FIELD, IDENTITY, VALUE},
@@ -20,7 +21,7 @@ use clap::Args;
 use serde_json::{json, Map, Value};
 
 /// The most datums that DNA looks at to count those that connect one, in one role.
-const COUNTED: usize = 100_000;
+pub const COUNTED: usize = 100_000;
 
 /// The roles in which DNA connects what it holds itself: an alias, a merge, a view, a removal, the start of one, and who
 /// recorded it. That it recorded something because of a datum is no such role, and is shown. What it holds so is told in another way, or belongs to no answer about a datum.
@@ -62,6 +63,9 @@ fn beside_the_tables(role: &str) -> Option<(&'static str, &'static str)> {
     }
 }
 
+/// Said when a number above it was typed, or `all`, and there are more.
+const MOST_ROWS: &str = "DNA shows 100 rows at most of a table other than facts. A request gives the rest";
+
 /// The lines that hold an identity, which is shown with its name.
 const LABELLED: [&str; 9] = [
     "about",
@@ -83,8 +87,8 @@ pub struct Show {
     /// Also the facts about it that no longer hold, newest first, and what became of each
     #[arg(long)]
     history: bool,
-    #[arg(long, hide = true)]
-    field: Option<String>,
+    #[command(flatten)]
+    limited: Limited,
     #[command(flatten)]
     asked: Asked,
 }
@@ -371,15 +375,6 @@ fn own_connections(datum: &Value, told: Option<&Map<String, Value>>) -> Vec<Valu
 
 impl Show {
     pub fn understood(&self) -> Result<(), Stop> {
-        // What one field holds is asked of the facts.
-        if let Some(field) = &self.field {
-            return Err(super::field_is_a_fact_command(
-                &self.thing,
-                field,
-                self.history,
-                &self.asked,
-            ));
-        }
         if self.history && self.at_a_moment() {
             let message =
                 "`--at` and `--recorded-by` ask what held at one moment, and what became of a fact is told as \
@@ -482,11 +477,7 @@ impl Show {
         // What replaced a kept answer is one too, also when it does not say again what it was made from.
         let is_kept = !self.at_a_moment() && became.is_none() && stale::is_kept(&replaced_by(&names, datum)?);
         let head = self.head(&reading, datum, &table, became.as_ref(), (is_fact, is_kept))?;
-        let most = if cli.out.is_json() || cli.out.full {
-            LISTED
-        } else {
-            SHOWN
-        };
+        let most = cli.out.rows().min(LISTED);
         let mut tables = vec![];
         let own = own_connections(datum, Some(&head));
         tables.push(Table {
@@ -515,13 +506,14 @@ impl Show {
         }
         let others: Vec<&str> = connected_as.to_vec();
         tables.push(connected_by(&reading, reading.all(&others, most)?));
-        let members = match connected_as.contains(&"set") {
-            true => Some(reading.linking("set", Some(("kind", "membership")), 1)?)
-                .filter(|members| members.count > 0 || !members.counted_all),
+        let of_it = json!({ "do": "members", "set": id, "part": { "most": 1 }, "asked": reading.asked });
+        let of_it = names.ask(&of_it)?;
+        let hides_members = hides_members(&of_it);
+        // A list tells how many are on it, also when that is none (datums#R1046).
+        let members = match of_it["is_list"] == true {
+            true => Some(reading.linking("set", Some(("kind", "membership")), 1)?),
             false => None,
         };
-        let of_it = json!({ "do": "members", "set": id, "part": { "most": 1 }, "asked": reading.asked });
-        let hides_members = hides_members(&names.ask(&of_it)?);
         let derived = match reading.asked["at"].is_null() {
             true => {
                 let all = reading.derived(false)?;
@@ -689,9 +681,9 @@ impl Show {
         let (cli, names) = (reading.cli, reading.names);
         let mut merged_count = None;
         if let Some(Value::Array(merged)) = all.head.get_mut("merged_from") {
-            if merged.len() > SHOWN && !cli.out.full {
+            if merged.len() > cli.out.rows() {
                 merged_count = Some(merged.len());
-                merged.truncate(SHOWN);
+                merged.truncate(cli.out.rows());
             }
         }
         let known = cli.people_of(names, all.named())?;
@@ -799,9 +791,15 @@ impl Show {
                 search.extend(command(&["--stale"]));
             }
         }
-        if is_cut && !cli.out.full {
+        if is_cut {
             told.put("more", true);
-            told.steps.again_full(view);
+            // It would show no more than `--limit all`, which was typed.
+            if cli.out.rows() < EVERY {
+                told.steps.again_whole(view);
+            }
+            if cli.out.rows() > LISTED {
+                told.put("note", MOST_ROWS);
+            }
         }
         let mut next: Vec<Vec<Word>> = also_in
             .iter()
@@ -828,7 +826,7 @@ impl Show {
             next.push(self.asked_alike(words));
         }
         if all.members.is_some() {
-            next.push(self.asked_alike([command(&["set", "show"]), written(&[&typed])].concat()));
+            next.push(self.asked_alike([command(&["list", "show"]), written(&[&typed])].concat()));
         }
         next.append(&mut searches);
         if all.head.contains_key("aliases") {
@@ -895,10 +893,7 @@ impl Show {
         }
         let mut connects = own_connections(datum, None);
         let count = connects.len();
-        connects.truncate(match cli.out.is_json() || cli.out.full {
-            true => LISTED,
-            false => SHOWN,
-        });
+        connects.truncate(cli.out.rows().min(LISTED));
         let views = names.ask(&json!({ "do": "views", "most": MOST_OFFERED }))?;
         let views: Vec<&str> = views["views"]
             .as_array()
@@ -939,9 +934,11 @@ impl Show {
                 told.put("connects_count", count);
             }
             told.put("connects", rows.collect::<Vec<_>>());
-            if connects.len() < count && !cli.out.full {
+            if connects.len() < count {
                 told.put("more", true);
-                told.steps.again_full(None);
+                if cli.out.rows() < LISTED {
+                    told.steps.again_whole(None);
+                }
             }
         }
         told.put("note", note);
@@ -949,7 +946,7 @@ impl Show {
             told.steps.offer(&["datum", "show", &self.thing], Some(view));
         }
         if told.steps.is_empty() {
-            told.steps.offer(&["change", "recent"], None);
+            told.steps.offer(&["log", "--all"], None);
         }
         cli.out.shown(told);
         Ok(())
@@ -990,17 +987,26 @@ impl All {
     }
 
     fn json(self, reading: &Reading<'_, '_>) -> Result<(), Stop> {
+        let rows = reading.cli.out.rows();
         let facts = &self.facts.detail;
+        let facts = &facts[..facts.len().min(rows)];
         let mut answer = self.head.clone();
+        if let Some(Value::Array(merged)) = answer.get_mut("merged_from") {
+            let count = merged.len();
+            merged.truncate(rows);
+            if count > rows {
+                answer.insert("merged_from_count".into(), count.into());
+            }
+        }
         for name in ["name", "content"] {
             answer.entry(name).or_insert(Value::Null);
         }
         for name in ["aliases", "marks"] {
             answer.entry(name).or_insert(json!([]));
         }
-        answer.insert("facts_count".into(), facts.len().into());
+        answer.insert("facts_count".into(), self.facts.detail.len().into());
         answer.insert("history_dropped".into(), self.facts.dropped.into());
-        answer.insert("facts".into(), facts.clone().into());
+        answer.insert("facts".into(), facts.to_vec().into());
         answer.insert("also_holds_in".into(), self.facts.also_in.clone().into());
         let mut put = |name: &str, linking: &Linking| {
             answer.insert(format!("{name}_count"), linking.count.into());

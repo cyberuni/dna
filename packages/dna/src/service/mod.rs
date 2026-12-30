@@ -17,7 +17,7 @@ pub use crate::api::{
     do_not_exist, field_named_by, for_a_reader, renamed, reserved, why_no_fact, why_no_field_name, A_FIELD_NAME,
     MOST_USED, NO_VIEW_YET,
 };
-pub use crate::ask::moment::parse as date_time;
+pub use crate::ask::moment::{format as date_time_text, parse as date_time};
 pub use crate::ask::words::{caseless, has_word};
 
 pub use client::{Client, Refused, Trial};

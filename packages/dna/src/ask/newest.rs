@@ -103,12 +103,34 @@ pub fn can_list_apart(links: &[Link]) -> bool {
 /// Whether a datum was recorded only as a part of what was recorded together with it. What others say of it later changes
 /// nothing, so a thing stays a thing.
 pub(crate) fn is_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
+    Ok(made_for(network, id)?.is_some())
+}
+
+/// Whether a text is only an alias (R1005): it was recorded for the alias that connects it. It stays that when the alias is
+/// gone, and a text that somebody recorded as something of its own never becomes that.
+pub(crate) fn is_only_an_alias<N: Network + ?Sized>(network: &N, datum: &Datum) -> Result<bool, Refusal> {
+    Ok(is_for_itself(datum) && made_for(network, datum.id)? == Some(v::ALIAS))
+}
+
+/// Whether a datum was recorded as a part in one of these roles. A reason is not, also when it is the text of an alias too.
+pub(crate) fn is_a_part_as<N: Network + ?Sized>(network: &N, id: Id, roles: &[Id]) -> Result<bool, Refusal> {
+    Ok(made_for(network, id)?.is_some_and(|role| roles.contains(&role)))
+}
+
+/// Whether a thing can be named by its own text (store#R31): it is no part, or it is a field.
+pub(crate) fn is_named_by_its_text<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool, Refusal> {
+    Ok(made_for(network, id)?.is_none_or(|role| [v::FIELD, v::OF].contains(&role)))
+}
+
+/// The role in which a datum was recorded as a part of what was recorded together with it. A field that only an alias names
+/// has the role `of`. `None` when it is no part.
+fn made_for<N: Network + ?Sized>(network: &N, id: Id) -> Result<Option<Id>, Refusal> {
     let Some(recording) = network.recording(id)? else {
-        return Ok(false);
+        return Ok(None);
     };
     // An older datum that a later recording names as its reason is still what it was.
     if recording.why == Some(id) {
-        return Ok(true);
+        return Ok(Some(v::WHY));
     }
     let roles = network.roles(id)?;
     let beside = |role: Id| -> Result<bool, Refusal> {
@@ -141,30 +163,49 @@ pub(crate) fn is_a_part<N: Network + ?Sized>(network: &N, id: Id) -> Result<bool
         if is_made_for_others {
             // A chapter that has a name or a place in a list is a thing, also when a fact beside it starts there.
             let names = network.together(&[(Some(v::SUBJECT), id), (Some(v::FIELD), v::NAME)])?;
-            return Ok(!names.iter().any(|name| *name <= recording.id) && !beside(v::MEMBER)?);
+            let is_kept = names.iter().any(|name| *name <= recording.id) || beside(v::MEMBER)?;
+            return Ok((!is_kept).then_some(role.unwrap_or(v::OF)));
         }
     }
-    Ok(false)
+    Ok(None)
 }
 
-/// The things and notes that a store holds, the newest first, whether or not they count or hold.
-pub fn newest<N: Network + ?Sized>(network: &N, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
-    newest_that(network, before, most, |datum| {
-        Ok(network.find(datum)?.is_some_and(|datum| !datum.is_gone()))
-    })
+/// The things and notes that a store holds, whether or not they count or hold: the newest first, or toward the end, beginning
+/// after one. Only what was recorded by `until` is given.
+pub fn newest<N: Network + ?Sized>(
+    network: &N,
+    from: Option<Id>,
+    way: Toward,
+    most: usize,
+    until: Id,
+) -> Result<Vec<Id>, Refusal> {
+    // Toward the start it begins at that point, and toward the end it stops there.
+    let from = match (from, way) {
+        (from, Toward::End) => from,
+        (Some(from), Toward::Start) if from <= until => Some(from),
+        _ if until == Id::AFTER_ALL => from,
+        _ => Some(until),
+    };
+    let mut found = newest_that(network, from, way, most, |datum| {
+        // Later ones fill the part, so that the search ends there.
+        Ok(datum > until || network.find(datum)?.is_some_and(|datum| !datum.is_gone()))
+    })?;
+    found.retain(|datum| *datum <= until);
+    Ok(found)
 }
 
 fn newest_that<N: Network + ?Sized>(
     network: &N,
-    before: Option<Id>,
+    mut from: Option<Id>,
+    way: Toward,
     most: usize,
     fits: impl Fn(Id) -> Result<bool, Refusal>,
 ) -> Result<Vec<Id>, Refusal> {
-    let (mut found, mut before) = (vec![], before);
+    let mut found = vec![];
     while found.len() < most {
-        let part = network.newest_for_themselves(before, (most - found.len()).max(16))?;
+        let part = network.newest_for_themselves(from, way, (most - found.len()).max(16))?;
         let Some(last) = part.last() else { break };
-        before = Some(*last);
+        from = Some(*last);
         for id in part {
             if found.len() < most && fits(id)? && !is_a_part(network, id)? {
                 found.push(id);
@@ -175,11 +216,11 @@ fn newest_that<N: Network + ?Sized>(
 }
 
 impl<N: Network + ?Sized> Reader<'_, N> {
-    /// The things and notes that count and were not corrected, removed, erased or dropped, the newest first. They are given
-    /// whatever scope they belong to. Those that were merged are one. A view with the erasures gives their records too.
-    pub fn newest(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
+    /// The things and notes that count and were not corrected, removed, erased or dropped, the newest first, or toward the
+    /// end, beginning after one. They are given whatever scope they belong to. Those that were merged are one. A view with the erasures gives their records too.
+    pub fn newest(&self, from: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
         if let Some(inside) = self.sees()? {
-            return inside.newest_that(before, most, |id| {
+            return inside.newest_that(from, way, most, |id| {
                 let datum = self.held(id)?;
                 Ok(self.is_wanted(id)?
                     && (datum.one(v::ERASED).is_some() || is_for_itself(&datum) && !is_a_part(self.network, id)?)
@@ -187,7 +228,7 @@ impl<N: Network + ?Sized> Reader<'_, N> {
                     && self.stands_for_all(id)?)
             });
         }
-        newest_that(self.network, before, most, |id| {
+        newest_that(self.network, from, way, most, |id| {
             Ok(self.is_wanted(id)? && self.is_there(id)? && self.stands_for_all(id)?)
         })
     }

@@ -14,10 +14,9 @@ export DNA_VIEW=todo
 dna view add todo --by Ada --include Ada
 export DNA_BY=Ada
 dna datum add helper
-dna datum add Groceries --alias groceries
-dna set add groceries --name "Buy milk" --alias milk
-dna set add groceries --name "Buy bread" --alias bread
-dna fact add milk due=2026-12-26
+dna list add Groceries --alias groceries
+dna list change groceries --add "Buy milk" --add "Buy bread"
+dna fact add "Buy milk" due=2026-12-26
 ```
 
 ## 2. Finish one, and see what is open
@@ -25,13 +24,13 @@ dna fact add milk due=2026-12-26
 A todo is open as long as it has no fact `done`:
 
 ```sh
-dna fact add bread done=true
-dna set show groceries --field dna:name --field due --without done
+dna fact add "Buy bread" done=true
+dna list show groceries --field due --without done
 ```
 
 ```text
-members[1]{id,by,"dna:name",due}:
-  m5m73bac/16,Ada (m5m73bac/3),Buy milk,2026-12-26
+items[1]{item,name,due,by}:
+  m5m73bac/16,Buy milk,2026-12-26,Ada (m5m73bac/3)
 ```
 
 ## 3. It was not done after all
@@ -39,14 +38,14 @@ members[1]{id,by,"dna:name",due}:
 Remove the fact. Do not write `done false`, because the todo would then still have a fact `done`, and stay hidden:
 
 ```sh
-dna fact remove bread done
-dna set show groceries --field dna:name --field due --without done
+dna fact remove "Buy bread" done
+dna list show groceries --field due --without done
 ```
 
 ```text
-members[2]{id,by,"dna:name",due}:
-  m5m73bac/16,Ada (m5m73bac/3),Buy milk,2026-12-26
-  m5m73bac/22,Ada (m5m73bac/3),Buy bread,null
+items[2]{item,name,due,by}:
+  m5m73bac/16,Buy milk,2026-12-26,Ada (m5m73bac/3)
+  m5m73bac/22,Buy bread,null,Ada (m5m73bac/3)
 ```
 
 ## 4. Let an agent use it

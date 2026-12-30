@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { allowed, ask } from './check.mjs'
+import { allowed, ask, notes } from './check.mjs'
 
 /** The program for each supported system. */
 export const programs = ['dna-linux-x64', 'dna-linux-arm64', 'dna-macos-x64', 'dna-macos-arm64']
@@ -44,7 +44,9 @@ function main() {
 
 	// This makes a draft, uploads every file to it, and then makes it public with its tag, in one request.
 	const files = [...programs, 'SHA256SUMS'].map((name) => join(folder, name))
-	const about = ['--target', commit, '--title', `DNA ${version}`, '--generate-notes', '--latest']
+	// GitHub puts the list of pull requests that it makes under the notes.
+	const text = ['--notes-file', notes(version), '--generate-notes']
+	const about = ['--target', commit, '--title', `DNA ${version}`, ...text, '--latest']
 	execFileSync('gh', ['release', 'create', `v${version}`, ...files, ...about, '--repo', repository], {
 		stdio: 'inherit',
 	})

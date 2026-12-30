@@ -87,8 +87,8 @@ fn what_only_tells_the_website_how_to_build_the_page_is_left_out() {
 fn a_note_keeps_its_title_and_text() {
     assert_eq!(shown(":::note\nPlain.\n:::"), "> **Note**\n>\n> Plain.", "R915");
     assert_eq!(
-        shown(":::caution[Mind this]\nOne.\n\n```sh\ndna open\n```\n:::"),
-        "> **Caution: Mind this**\n>\n> One.\n>\n> ```sh\n> dna open\n> ```",
+        shown(":::caution[Mind this]\nOne.\n\n```sh\ndna gui\n```\n:::"),
+        "> **Caution: Mind this**\n>\n> One.\n>\n> ```sh\n> dna gui\n> ```",
         "R915"
     );
 }
@@ -96,11 +96,11 @@ fn a_note_keeps_its_title_and_text() {
 #[test]
 fn a_part_that_arranges_text_keeps_the_text_and_each_label_and_title() {
     let body = "<Deck label=\"A deck\">\n<Slide title=\"Step 1\">\n\nOne.\n\n</Slide>\n<Slide title='Step 2'>\n\n\
-                Two.\n\n</Slide>\n</Deck>\n\n<Tabs>\n\t<TabItem label=\"Here\">\n\t\tThree.\n\n\t\t```sh\n\t\t  dna open\n\
+                Two.\n\n</Slide>\n</Deck>\n\n<Tabs>\n\t<TabItem label=\"Here\">\n\t\tThree.\n\n\t\t```sh\n\t\t  dna gui\n\
                 \t\t```\n\t</TabItem>\n</Tabs>\n\n<SideBySide>\n\tFour.\n</SideBySide>";
     assert_eq!(
         shown(body),
-        "**A deck**\n\n**Step 1**\n\nOne.\n\n**Step 2**\n\nTwo.\n\n**Here**\n\nThree.\n\n```sh\n  dna open\n```\n\nFour.",
+        "**A deck**\n\n**Step 1**\n\nOne.\n\n**Step 2**\n\nTwo.\n\n**Here**\n\nThree.\n\n```sh\n  dna gui\n```\n\nFour.",
         "R915"
     );
 }
@@ -208,14 +208,14 @@ fn a_page_that_cannot_be_shown_ends_the_build() {
 
 #[test]
 fn a_command_is_what_starts_with_dna_up_to_where_a_shell_ends_it() {
-    let text = "Run `dna open`, not `cargo run`, or `dna datum get <datum>...`.\n\n| `dna docs a \\| b` |\n\n\
+    let text = "Run `dna gui`, not `cargo run`, or `dna datum get <datum>...`.\n\n| `dna docs a \\| b` |\n\n\
                 ```sh\n  dna thread post <thread> \"a | b\" --by $ME # why\nclaude mcp add dna -- dna mcp\n\
-                dna datum capture <<END\n{ }\nEND\ndna store show > out; dna open\ndna fact add a b \\\n  c\n\
-                ADA=$(dna x)\ndna do '{ \"a\": 1,\n  \"b\": 2 }'\n```\n\n> ```sh\n> dna service status && echo\n> ```";
+                dna datum capture <<END\n{ }\nEND\ndna store show > out; dna gui\ndna fact add a b \\\n  c\n\
+                ADA=$(dna x)\ndna request '{ \"a\": 1,\n  \"b\": 2 }'\n```\n\n> ```sh\n> dna service && echo\n> ```";
     assert_eq!(
         pages::commands(text),
         [
-            "dna open",
+            "dna gui",
             "dna datum get <datum>...",
             "dna docs a",
             "dna thread post <thread> \"a | b\" --by $ME",
@@ -223,48 +223,33 @@ fn a_command_is_what_starts_with_dna_up_to_where_a_shell_ends_it() {
             "dna datum capture",
             "dna store show",
             "dna fact add a b  c",
-            "dna do '{ \"a\": 1, \"b\": 2 }'",
-            "dna service status",
+            "dna request '{ \"a\": 1, \"b\": 2 }'",
+            "dna service",
         ],
         "R929"
     );
 }
 
 #[test]
-fn a_topic_that_no_page_has_or_instructions_over_the_limit_end_the_build() {
+fn a_topic_that_no_page_has_ends_the_build() {
     let topics = ["start"];
     let fine = "`dna docs start`, `dna docs`, `dna docs <topic>`, `dna docs --find x`";
     assert!(pages::unknown_topics("a page", fine, &topics).is_empty(), "R930");
     let why = pages::unknown_topics("a page", "`dna docs gone`", &topics).join("\n");
     assert!(why.contains("a page") && why.contains("gone"), "R930: {why}");
-    assert!(pages::too_long(&"é".repeat(8000)).is_none(), "R925");
-    let why = pages::too_long(&"a".repeat(8001)).unwrap();
-    assert!(why.contains("8001") && why.contains("8000"), "R930: {why}");
 }
 
 #[test]
 fn the_build_gives_the_program_what_it_holds_or_tells_cargo_errors() {
-    let told = |body: &str, instructions: &str| {
+    let told = |body: &str| {
         let body = page(body);
         let site = site(&[("start.mdx", &body)]);
-        let parts = [site.path().join("rules.md"), site.path().join("skill.md")];
-        fs::write(&parts[0], "Rules.\n").unwrap();
-        fs::write(&parts[1], instructions).unwrap();
-        let content = site.path().join("src/content/docs");
-        pages::build(&content, &site.path().join("public"), &parts)
+        pages::build(&site.path().join("src/content/docs"), &site.path().join("public"))
     };
-    let built = told("Read `dna docs start`.", "\nSkill.\n").ok().unwrap();
-    assert_eq!(built.instructions, "Rules.\n\nSkill.", "R924");
-    assert_eq!(built.pages.len(), 1, "R928");
+    assert_eq!(told("Read `dna docs start`.").ok().unwrap().len(), 1, "R928");
 
-    let long = "a".repeat(8000);
-    for (body, instructions, why) in [
-        ("<Gone />", "Fine.", "Gone"),
-        ("Fine.", long.as_str(), "8000"),
-        ("`dna docs gone`", "Fine.", "gone"),
-        ("Fine.", "`dna docs lost`", "lost"),
-    ] {
-        let lines = told(body, instructions).err().expect(why);
+    for (body, why) in [("<Gone />", "Gone"), ("`dna docs gone`", "gone")] {
+        let lines = told(body).err().expect(why);
         assert!(
             lines.iter().all(|line| line.starts_with("cargo::error=")),
             "R930: {lines:?}"

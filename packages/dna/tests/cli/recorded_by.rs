@@ -65,7 +65,7 @@ impl World {
             .unwrap()
             .to_owned();
         let request = json!({ "do": "capture", "by": by, "view": "mission", "datums": datums }).to_string();
-        let ids = self.json(&["do", &request])["ids"].clone();
+        let ids = self.json(&["request", &request])["ids"].clone();
         ids.as_array()
             .unwrap()
             .iter()
@@ -273,7 +273,7 @@ fn what_it_does_not_understand() {
     assert_eq!(no_view.status, 1, "{}", no_view.out);
 }
 
-/// 30 rows are shown, with the number of all, and all of them with `--full`.
+/// 30 rows are shown, with the number of all, and all of them with `--limit all`.
 #[test]
 fn of_many_30_are_shown() {
     let world = World::new();
@@ -307,14 +307,25 @@ fn of_many_30_are_shown() {
         assert!(told.contains(part), "{part}: {told}");
     }
     assert!(
-        told.contains("  dna datum remove --recorded-by Bot --view mission --by Ada --full"),
+        told.contains("  dna datum remove --recorded-by Bot --view mission --by Ada --limit all"),
         "{told}"
     );
-    let full = world.told(&format!("{typed} --full"));
+    let full = world.told(&format!("{typed} --limit all"));
     assert!(
         full.contains("also_changes[40]") && full.contains("stays[40]") && !full.contains("_count"),
         "{full}"
     );
+    let few = world.told(&format!("{typed} --limit 2"));
+    assert!(
+        few.contains("also_changes[2]") && few.contains("stays[2]") && few.contains("stays_count: 40"),
+        "R1343: {few}"
+    );
+    let some = world.told(&format!("{typed} --limit 2 --format json"));
+    let some: Value = serde_json::from_str(&some).unwrap();
+    for part in ["changes", "stays", "goes"] {
+        assert_eq!(some[part].as_array().unwrap().len(), 2, "R582: {some}");
+        assert!(some[format!("{part}_count")].as_u64() > Some(2), "R582: {some}");
+    }
     let done = world.json(&[
         "datum",
         "remove",
@@ -335,4 +346,13 @@ fn of_many_30_are_shown() {
     assert!(undone.contains("brought_back_count: 40"), "R1171: {undone}");
     let offered = undone.lines().last().unwrap().split(' ').nth(5).unwrap().to_owned();
     assert!(back.contains(&offered), "it offers one that it shows: {undone}");
+}
+
+/// store#K86: a command calls a set a list.
+#[test]
+fn a_list_is_called_a_list() {
+    let world = World::new();
+    world.done(&["list", "add", "gg", "--view", "mission", "--by", "Bot"]);
+    let told = world.told("dna datum remove --recorded-by Bot --view mission --by Ada");
+    assert!(told.contains("gg is a list ("), "{told}");
 }

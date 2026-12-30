@@ -19,7 +19,7 @@ fn a_text_that_names_nothing_offers_a_search_for_it() {
     let ada = Ada::new();
     // What a note says does not stand for it, as its name would.
     let note = json!({ "by": ada.me, "datums": [{ "content": "Bread starters", "connects": { "answers": ada.me } }] });
-    let thing = ada.json(&["do", &captured(&note.to_string())])["ids"][0]
+    let thing = ada.json(&["request", &captured(&note.to_string())])["ids"][0]
         .as_str()
         .unwrap()
         .to_owned();
@@ -68,7 +68,7 @@ fn a_store_from_before_words_were_kept_is_searched_at_once_and_prepared_by_its_s
     let fixture = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/fixtures/before-words.dna");
     std::fs::copy(fixture, &store).unwrap();
     let request = r#"{"do":"words","words":"DNA","asked":{"view":"nb","only":"every"}}"#;
-    let found = ada.json(&["do", request]);
+    let found = ada.json(&["request", request]);
     assert_eq!(found["answers"][0]["datums"][0]["content"], "東京DNA会議", "R941, E880");
     let left = || {
         let file = rusqlite::Connection::open(&store).unwrap();
@@ -82,7 +82,7 @@ fn a_store_from_before_words_were_kept_is_searched_at_once_and_prepared_by_its_s
         std::thread::sleep(std::time::Duration::from_millis(10));
     }
     assert_eq!(left(), 0, "R941: it is prepared while the store is used");
-    assert_eq!(ada.json(&["do", request]), found, "R941");
+    assert_eq!(ada.json(&["request", request]), found, "R941");
     assert_eq!(ada.json(&["store", "check"])["whole"], true);
 }
 
@@ -98,8 +98,12 @@ fn a_text_that_begins_like_a_flag_or_has_an_equals_sign_is_searched_as_words() {
     let first = ada.run(&["datum", "search", "--", "-foo"]);
     let rows = |out: &str| out.lines().take(32).collect::<Vec<_>>().join("\n");
     assert_eq!(rows(&ada.follow(&offered(&out)[0]).done()), rows(&first.out), "R944");
-    let next = first.help().into_iter().find(|line| line.contains("--full")).unwrap();
-    assert!(next.ends_with(" --full --view chat -- -foo"), "R583: {next}");
+    let next = first
+        .help()
+        .into_iter()
+        .find(|line| line.contains("--limit all"))
+        .unwrap();
+    assert!(next.ends_with(" --limit all --view chat -- -foo"), "R583: {next}");
     assert!(ada.follow(&next).done().starts_with("found[31]"), "R583");
     let out = ada.run(&["datum", "show", "milk=oa"]).out;
     assert_eq!(
@@ -130,7 +134,10 @@ fn an_offered_line_takes_no_word_for_a_placeholder_and_stays_one_line() {
         ada.content(format!("sour {at}"));
     }
     let out = ada.done(&["datum", "search", "sour\nsour"]);
-    let next = offered(&out).into_iter().find(|line| line.contains("--full")).unwrap();
+    let next = offered(&out)
+        .into_iter()
+        .find(|line| line.contains("--limit all"))
+        .unwrap();
     assert!(next.contains("$(printf %b 'sour\\nsour')"), "R583: {next}");
     assert!(ada.follow(&next).done().starts_with("found[31]"), "R583");
 }
@@ -152,14 +159,14 @@ fn the_time_of_a_recording_is_called_recorded_at() {
     let ada = Ada::new();
     let ann = ada.add(&["Ann", "--alias", "ann", "job=nurse", "dna:text=hello"]);
     let set = ada.add(&["Things"]);
-    ada.done(&["set", "add", "Things", &ann]);
+    ada.done(&["list", "change", "Things", "--add", &ann]);
     let thread = ada.json(&["datum", "add", "Talk", "type=thread"])["datum"].clone();
     let thread = thread.as_str().unwrap();
     ada.post(thread, "May I?", json!({ "awaits": [ada.me] }));
     let request = json!({ "do": "recent", "most": 5 }).to_string();
     let copy = ada.place.folder.path().join("copy.dna");
     ada.done(&["store", "copy", copy.to_str().unwrap()]);
-    let typed: [&[&str]; 22] = [
+    let typed: [&[&str]; 21] = [
         &[],
         &["store"],
         &["store", "show"],
@@ -172,20 +179,19 @@ fn the_time_of_a_recording_is_called_recorded_at() {
         &["alias"],
         &["alias", "show", "ann"],
         &["alias", "list"],
-        &["set"],
-        &["set", "show", "Things"],
-        &["set", "show", "Things", "--depth", "2"],
-        &["set", "show", thread, "--history"],
-        &["change", "recent"],
-        &["change", "list"],
-        &["inbox"],
+        &["list"],
+        &["list", "show", "Things"],
+        &["list", "show", "Things", "--depth", "2"],
+        &["list", "show", thread, "--history"],
+        &["log"],
+        &["log", "ann", "--reverse"],
         &["fact", "add", "ann", "note=x"],
         &["datum", "erase", "ann"],
         &["view", "list"],
     ];
     let mut told_in = 0;
     for typed in typed {
-        for full in [&[][..], &["--full"]] {
+        for full in [&[][..], &["--no-truncate"]] {
             let typed = [typed, full].concat();
             let out = ada.done(&typed);
             let is_old = |line: &str| {
@@ -198,7 +204,7 @@ fn the_time_of_a_recording_is_called_recorded_at() {
             assert!(!has_part(&ada.json(&typed), "at"), "R1178: {typed:?}");
         }
     }
-    assert!(told_in > 20, "R1178: {told_in}");
+    assert!(told_in > 15, "R1178: {told_in}");
     // A removal, and a datum that is shown without a view.
     let extra = ada.add(&["Extra", "note=x"]);
     for typed in [&["fact", "remove", &extra, "note"][..], &["datum", "remove", &extra]] {
@@ -223,14 +229,13 @@ fn the_time_of_a_recording_is_called_recorded_at() {
         "R1178, R1048: {out}"
     );
     // What a program sends for itself is answered as the service answers it.
-    let sent = ada.json(&["do", &request]);
+    let sent = ada.json(&["request", &request]);
     assert!(
         has_part(&sent, "at") && !has_part(&sent, "recorded_at"),
         "R1178: {sent}"
     );
-    assert!(ada.done(&["do", &request, "--full"]).contains("recorded_at: "), "R1178");
     // A field of a user keeps its name.
     ada.done(&["fact", "add", "ann", "at=noon"]);
-    let shown = ada.done(&["set", "show", &set, "--field", "at"]);
-    assert!(shown.contains(",at}:") && shown.contains("noon"), "R1178: {shown}");
+    let shown = ada.done(&["list", "show", &set, "--field", "at"]);
+    assert!(shown.contains(",at,by}:") && shown.contains("noon"), "R1178: {shown}");
 }

@@ -164,7 +164,7 @@ fn a_history_reads_truthfully() {
     ada.done(&["fact", "add", &other, "tag=bo", "--by", "Bo"]);
     ada.done(&["fact", "add", &thing, "tag=ada"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": other, "of": thing } }] });
-    ada.done(&["do", &captured(&merge.to_string())]);
+    ada.done(&["request", &captured(&merge.to_string())]);
     let tags = ada.done(&["fact", "show", &thing, "tag", "--history"]);
     assert!(
         tags.contains("bo,holds,Bo (") && tags.contains("ada,holds,Ada ("),
@@ -191,36 +191,9 @@ fn a_history_reads_truthfully() {
 }
 
 #[test]
-fn the_old_ways_to_ask_lead_to_fact_show() {
+fn the_history_of_a_field_is_not_asked_for_at_a_moment() {
     let ada = Ada::new();
     ann(&ada);
-    let told = ada.run(&["fact", "history", "who/ann", "job"]);
-    assert_eq!(told.status, 2, "R1030: {}", told.out);
-    assert!(
-        told.help()[0].contains("fact show who/ann job --history"),
-        "R1030: {}",
-        told.out
-    );
-    ada.follow_all(&told);
-    let typed = [
-        "datum",
-        "show",
-        "who/ann",
-        "--field",
-        "job",
-        "--at",
-        "2026-01-01",
-        "--only",
-        "Ada",
-    ];
-    let told = ada.run(&typed);
-    assert_eq!(told.status, 2, "R1030: {}", told.out);
-    assert!(
-        told.help()[0].contains("fact show who/ann job --at 2026-01-01 --only Ada"),
-        "R1030: {}",
-        told.out
-    );
-    ada.follow_all(&told);
     let last = ada.last().as_str().unwrap().to_owned();
     for typed in [
         &["fact", "show", "who/ann", "job", "--history", "--at", "2026-01-01"][..],
@@ -268,13 +241,8 @@ fn a_value_beside_others_is_shown_with_who_said_it() {
     let bo = ada.json(&["datum", "show", "Bo"])["datum"].clone();
     let message = ada.post(&thread, "Hello?", json!({ "by": bo, "awaits": [ada.me] }));
     ada.done(&["fact", "add", &message, "dna:text=Other text"]);
-    for typed in [&["set", "show", "t/launch"][..], &["inbox", "--by", "Ada"]] {
-        let out = ada.done(typed);
-        assert!(
-            out.contains("Hello? (Bo) / Other text (Ada)"),
-            "R1018: {typed:?}: {out}"
-        );
-    }
+    let out = ada.done(&["list", "show", "t/launch"]);
+    assert!(out.contains("Hello? (Bo) / Other text (Ada)"), "R1018: {out}");
 }
 
 #[test]
@@ -405,7 +373,7 @@ fn a_history_in_a_story_goes_by_its_timeline_and_not_by_the_names_of_its_points(
         { "content": "ship",
           "connects": { "subject": ann, "field": home, "claimed_in": "#story", "starts_at": "#nine", "follows": "#inn" } },
     ] });
-    let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
+    let keys = ada.json(&["request", &captured(&story.to_string())])["keys"].clone();
     let scope = keys["story"].as_str().unwrap();
     let past = |field: &str| ada.json(&["fact", "show", &ann, field, "--history", "--scope", scope]);
 
@@ -454,7 +422,7 @@ fn a_history_of_points_with_no_known_order_does_not_say_that_a_fact_never_held()
         { "content": "ship",
           "connects": { "subject": ann, "field": home, "claimed_in": "#story", "starts_at": "#loose", "follows": "#inn" } },
     ] });
-    let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
+    let keys = ada.json(&["request", &captured(&story.to_string())])["keys"].clone();
     let scope = keys["story"].as_str().unwrap();
 
     // Each row: the value, since when, until when, and what became of it.
@@ -520,7 +488,7 @@ fn a_history_takes_the_timeline_that_the_question_takes() {
         { "content": "captain",
           "connects": { "subject": ann, "field": job, "claimed_in": "#story", "starts_at": "#two", "follows": "#smith" } },
     ] });
-    let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
+    let keys = ada.json(&["request", &captured(&story.to_string())])["keys"].clone();
     let key = |name: &str| keys[name].as_str().unwrap().to_owned();
     let (scope, smith, one) = (key("story"), key("smith"), key("one"));
 
@@ -573,7 +541,7 @@ fn what_a_fact_with_no_start_follows_never_held() {
         { "content": "pilot",
           "connects": { "subject": ann, "field": job, "claimed_in": "#story", "starts_at": "#eleven", "follows": "#cook" } },
     ] });
-    let keys = ada.json(&["do", &captured(&story.to_string())])["keys"].clone();
+    let keys = ada.json(&["request", &captured(&story.to_string())])["keys"].clone();
     let scope = keys["story"].as_str().unwrap();
 
     for (field, value, point) in [
@@ -613,7 +581,7 @@ fn a_fact_with_no_start_that_another_with_none_follows_changed() {
             connects["follows"] = follows.into();
         }
         let capture = json!({ "by": ada.me, "datums": [{ "key": "said", "content": value, "connects": connects }] });
-        let answer = ada.json(&["do", &captured(&capture.to_string())]);
+        let answer = ada.json(&["request", &captured(&capture.to_string())]);
         answer["keys"]["said"].as_str().unwrap().to_owned()
     };
     let inn = said("inn", None);

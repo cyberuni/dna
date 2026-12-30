@@ -110,16 +110,6 @@ fn a_source_that_is_nobody_is_refused_and_a_step_keeps_the_option() {
         &["fact", "change", "Sum", "zz=1", "--derived-from", "One"],
         &["fact", "change", "Sum", "a=two", "words", "--derived-from", "One"],
         &["fact", "correct", "Sum", "a=@nobody", "--derived-from", "One"],
-        &[
-            "fact",
-            "change",
-            "Sum",
-            "a=1",
-            "--starts",
-            "2026-01-01",
-            "--derived-from",
-            "One",
-        ],
     ] {
         let told = ada.run(typed);
         assert_ne!(told.status, 0, "{typed:?}");
@@ -237,8 +227,8 @@ fn the_reasons_name_what_changed() {
         ada.done(&["fact", "add", "trip", &format!("extra{at}={at}")]);
     }
     let out = ada.done(&["fact", "show", "trip", "summary"]);
-    assert!(out.contains("; and 3 more, --full shows all"), "R1081: {out}");
-    let out = ada.done(&["fact", "show", "trip", "summary", "--full"]);
+    assert!(out.contains("; and 3 more, --limit all shows all"), "R1081: {out}");
+    let out = ada.done(&["fact", "show", "trip", "summary", "--limit", "all"]);
     for part in ["extra0 was nothing, now 0", "extra3 was nothing, now 3", "guide was"] {
         assert!(out.contains(part), "R1081: {out}");
     }
@@ -278,15 +268,15 @@ fn the_reasons_name_what_changed() {
 fn members_corrections_and_erasure_are_told_apart() {
     let ada = Ada::new();
     let team = ada.add(&["Team"]);
-    ada.done(&["set", "add", "Team", "--name", "Ann"]);
+    ada.done(&["list", "change", "Team", "--add", "Ann"]);
     ada.done(&["datum", "add", "About the team", "size=1", "--derived-from", "Team"]);
-    ada.done(&["set", "add", "Team", "--name", "Bob"]);
+    ada.done(&["list", "change", "Team", "--add", "Bob"]);
     assert_eq!(stale(&ada, "About the team", "size"), "Bob is new in Team", "R1081");
 
     let note = ada.content("a note");
     ada.done(&["datum", "add", "Of the note", "says=x", "--derived-from", &note]);
     let other = json!({ "by": ada.me, "datums": [{ "content": "new", "connects": { "replaces": note } }] });
-    ada.done(&["do", &captured(&other.to_string())]);
+    ada.done(&["request", &captured(&other.to_string())]);
     assert_eq!(stale(&ada, "Of the note", "says"), "a note was corrected", "R1081");
 
     ada.add(&["Secret", "code=1234"]);
@@ -310,7 +300,7 @@ fn a_datum_whose_name_or_text_was_worked_out_has_a_line() {
     let sales = ada.add(&["Sales", "spring=9"]);
     let best = ada.add(&["Spring was best", "--derived-from", "Sales"]);
     let note = json!({ "by": ada.me, "datums": [{ "content": "of 0.1.0", "connects": { "derived_from": sales } }] });
-    let note = ada.json(&["do", &captured(&note.to_string())])["ids"][0].clone();
+    let note = ada.json(&["request", &captured(&note.to_string())])["ids"][0].clone();
     let note = note.as_str().unwrap();
     for id in [best.as_str(), note] {
         let json = ada.json(&["datum", "show", id]);
@@ -343,67 +333,6 @@ fn a_datum_whose_name_or_text_was_worked_out_has_a_line() {
     assert_eq!(stale, all, "R1083: a note of 0.1.0 is found as any other");
 }
 
-#[test]
-fn the_group_answer_is_gone_and_each_command_tells_its_new_form() {
-    let ada = Ada::new();
-    let one = ada.add(&["One"]);
-    ada.add(&["Two", "said=x", "--derived-from", "One"]);
-    let fact = ada.json(&["fact", "show", "Two", "said"])["facts"][0]["fact"].clone();
-    let fact = fact.as_str().unwrap();
-    let view = "--view chat";
-    for (typed, new) in [
-        (&["answer"][..], vec![format!("datum search --stale {view}")]),
-        (&["answer", "list"], vec![format!("datum search --stale {view}")]),
-        (
-            &["answer", "list", "--state", "stale", "--most", "3"],
-            vec![format!("datum search --stale {view}")],
-        ),
-        (
-            &["answer", "list", "One", "Two"],
-            vec![
-                format!("datum search --derived-from One {view}"),
-                format!("datum search --derived-from Two {view}"),
-            ],
-        ),
-        (
-            &["answer", "check", &one, "Two"],
-            vec![format!("datum show {one} {view}"), format!("datum show Two {view}")],
-        ),
-        (
-            &["answer", "keep", "All well", "--from", "One", "--from", "Two"],
-            vec![format!(
-                "datum add 'All well' --derived-from One --derived-from Two --by Ada {view}"
-            )],
-        ),
-        (
-            &["answer", "keep", "a=b", "--from", "One", "--replaces", fact],
-            vec![
-                format!("datum add a=b --derived-from One --by Ada {view}"),
-                format!("fact change {fact} '=a=b' --derived-from One --by Ada {view}"),
-            ],
-        ),
-    ] {
-        ada.not_understood(typed);
-        let told = ada.run(typed);
-        let help = told.help();
-        assert_eq!(help.len(), new.len(), "R1083: {}", told.out);
-        for (offered, new) in help.iter().zip(&new) {
-            assert!(offered.ends_with(new), "R1083: {offered} is not {new}");
-        }
-        ada.follow_all(&told);
-    }
-    assert_eq!(
-        ada.json(&["fact", "show", fact])["facts"][0]["became"],
-        "changed",
-        "R1083"
-    );
-    // The requests stay.
-    let derived = json!({ "do": "derived", "from": [one], "asked": { "view": "chat" } });
-    let out = ada.done(&["do", &derived.to_string()]);
-    assert!(out.starts_with("answers["), "R1083: {out}");
-    ada.follow_all(&ada.run(&["do", &derived.to_string()]));
-}
-
 /// R1081: a field that holds many values does not fill the answer (dna#132).
 #[test]
 fn a_reason_with_many_values_counts_them() {
@@ -431,11 +360,11 @@ fn a_reason_with_many_values_counts_them() {
         told.contains("Ann: note: 40 new, such as n0 / n1 / n2"),
         "R1081: {told}"
     );
-    assert!(!told.contains("/ n3") && told.contains("--full"), "R1081: {told}");
+    assert!(!told.contains("/ n3") && told.contains("--limit all"), "R1081: {told}");
     assert!(
-        shown(&["--full"]).contains("n3 / n4 / n5"),
+        shown(&["--limit", "all"]).contains("n3 / n4 / n5"),
         "R1081: {}",
-        shown(&["--full"])
+        shown(&["--limit", "all"])
     );
     let found = ada.done(&["datum", "search", "--stale"]);
     assert!(
@@ -463,7 +392,7 @@ fn a_reason_with_many_values_counts_them() {
         ada.done(&["fact", "remove", &fact(&format!("n{at}"))]);
     }
     assert!(shown(&[]).contains("5 gone, such as "), "R1081: {}", shown(&[]));
-    let whole = shown(&["--full"]);
+    let whole = shown(&["--limit", "all"]);
     assert!(
         whole.contains("5 gone, n") && !whole.contains("such as"),
         "R1081: {whole}"
@@ -490,10 +419,10 @@ fn a_value_that_was_said_again_is_told_as_that() {
     let shown = |full: &[&str]| ada.done(&[&["datum", "show", &many][..], full].concat());
     let short = shown(&[]);
     assert!(
-        short.contains("note is n0 / n1 / n2 and 2 more still, and was said again; --full"),
+        short.contains("note is n0 / n1 / n2 and 2 more still, and was said again; --limit all"),
         "R1081: {short}"
     );
-    let whole = shown(&["--full"]);
+    let whole = shown(&["--limit", "all"]);
     assert!(
         whole.contains("note is n0 / n1 / n2 / n3 / n4 still, and was said again"),
         "R1081: {whole}"
@@ -537,7 +466,7 @@ fn a_changed_fact_counts_only_what_came_in_its_place() {
             "Few: note was v2 / v1, now v2 / w1",
             "R1081: {change}"
         );
-        // Nothing was left out, so `--full` shows no more (F119).
+        // Nothing was left out, so `--limit all` shows no more (F119).
         let shown = ada.done(&["datum", "show", &of_many]);
         assert!(!shown.contains("shows all"), "R1081: {shown}");
     }
@@ -667,7 +596,7 @@ fn what_came_after_the_sources_were_read_is_new() {
                 _ => datums.push(json!({ "key": "t", "content": last["at"] })),
             }
             let request = json!({ "by": ada.me, "datums": datums }).to_string();
-            ada.json(&["do", &captured(&request)])["ids"][0]
+            ada.json(&["request", &captured(&request)])["ids"][0]
                 .as_str()
                 .unwrap()
                 .to_owned()
@@ -748,7 +677,7 @@ fn a_plan_that_was_changed_is_not_told_as_if_it_had_held() {
     let mut connects = ada.got(&plan)["connects"].clone();
     connects["replaces"] = json!([plan]);
     let again = json!({ "by": ada.me, "datums": [{ "content": "Astoria", "connects": connects }] });
-    ada.done(&["do", &captured(&again.to_string())]);
+    ada.done(&["request", &captured(&again.to_string())]);
     let told = stale(&ada, &text, "dna:name");
     assert_eq!(told, "Trip: hotel was to be Astoria, and was said again", "R1081");
     // It came true before its day.
@@ -886,7 +815,7 @@ proptest! {
                     continue;
                 }
             }
-            let shown = ada.json(&["fact", "show", "Eel", "note", "--full"]);
+            let shown = ada.json(&["fact", "show", "Eel", "note", "--limit", "all"]);
             let word = |one: &Value, part: &str| one[part].as_str().unwrap().to_owned();
             let facts = shown["facts"].as_array().unwrap().iter();
             holds = facts.map(|one| (word(one, "fact"), word(one, "value"))).collect();
@@ -970,16 +899,16 @@ fn what_is_there_in_place_of_a_plan_is_told() {
     let all = "Trip: note was to be later, now n1 / n2 / n3 / n4 / n5";
     assert_eq!(stale(&ada, &text, "dna:name"), all, "R1081");
     let shown = ada.done(&["datum", "show", &text]);
-    let first = "Trip: note was to be later, now n1 / n2 / n3 and 2 more; --full shows all";
+    let first = "Trip: note was to be later, now n1 / n2 / n3 and 2 more; --limit all shows all";
     assert!(shown.contains(first), "R1081: {shown}");
-    let shown = ada.done(&["datum", "show", &text, "--full"]);
+    let shown = ada.done(&["datum", "show", &text, "--limit", "all"]);
     assert!(shown.contains(all), "R1081: {shown}");
 }
 
 fn add_word(ada: &Ada, thing: &str, field: &str) -> String {
     let connects = json!({ "subject": [thing], "field": [field] });
     let fact = json!({ "by": ada.me, "datums": [{ "content": "large", "connects": connects }] });
-    let made = ada.json(&["do", &captured(&fact.to_string())]);
+    let made = ada.json(&["request", &captured(&fact.to_string())]);
     made["ids"][0].as_str().unwrap().to_owned()
 }
 
@@ -989,16 +918,16 @@ fn a_fact_of_a_sum_that_is_gone_is_told_by_the_total() {
     let ada = Ada::new();
     let size = ada.content("size");
     let view = json!({ "do": "views" });
-    let view = ada.json(&["do", &view.to_string()])["views"][0]["id"].clone();
+    let view = ada.json(&["request", &view.to_string()])["views"][0]["id"].clone();
     let sum =
         json!({ "by": ada.me, "datums": [{ "connects": { "view": view, "reads": size, "by_rule": "dna:sum" } }] });
-    ada.done(&["do", &captured(&sum.to_string())]);
+    ada.done(&["request", &captured(&sum.to_string())]);
     let eel = ada.add(&["Eel"]);
     let add = |value: i64| {
         let fact = json!({ "by": ada.me, "datums": [
             { "content": value, "connects": { "subject": [eel], "field": [size] } }
         ] });
-        let made = ada.json(&["do", &captured(&fact.to_string())]);
+        let made = ada.json(&["request", &captured(&fact.to_string())]);
         made["ids"][0].as_str().unwrap().to_owned()
     };
     let (five, seven) = (add(5), add(7));
@@ -1032,11 +961,11 @@ fn a_fact_that_had_ended_is_not_told_as_a_plan() {
     let old = shown["facts"][0]["fact"].as_str().unwrap();
     ada.done(&["fact", "change", old, "Ritz"]);
     let text = json!({ "by": ada.me, "datums": [{ "content": "a text", "connects": { "derived_from": [old] } }] });
-    let made = ada.json(&["do", &captured(&text.to_string())]);
+    let made = ada.json(&["request", &captured(&text.to_string())]);
     let mut connects = ada.got(old)["connects"].clone();
     connects["replaces"] = json!([old]);
     let request = json!({ "by": ada.me, "datums": [{ "content": "Hotel", "connects": connects }] });
-    ada.done(&["do", &captured(&request.to_string())]);
+    ada.done(&["request", &captured(&request.to_string())]);
     let shown = ada.json(&["datum", "show", made["ids"][0].as_str().unwrap()]);
     assert_eq!(shown["stale"], "Trip: hotel Hilton was corrected", "R1081: {shown}");
 }
@@ -1048,7 +977,7 @@ fn a_fact_of_a_merged_thing_is_beside_the_source() {
     let one = ada.add(&["Eel", "note=a"]);
     let two = ada.add(&["Aal", "note=b"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": [two], "of": [one] } }] });
-    ada.done(&["do", &captured(&merge.to_string())]);
+    ada.done(&["request", &captured(&merge.to_string())]);
     let source = note_of(&ada, &one, "a");
     let text = ada.add(&["A text", "--derived-from", &source]);
     ada.done(&["fact", "correct", &source, "c"]);
@@ -1065,7 +994,7 @@ fn a_removed_list_is_named_as_the_reason() {
     let ben = ada.add(&["Ben"]);
     let trip = ada.add(&["Trip to Rome"]);
     let member = json!({ "by": ada.me, "datums": [{ "connects": { "member": ben, "set": trip } }] });
-    let made = ada.json(&["do", &captured(&member.to_string())]);
+    let made = ada.json(&["request", &captured(&member.to_string())]);
     let member = made["ids"][0].as_str().unwrap();
     let text = ada.add(&["Ben comes along", "--derived-from", member]);
     assert_eq!(stale(&ada, &text, "dna:name"), Value::Null);
@@ -1079,7 +1008,7 @@ fn a_removed_list_is_named_as_the_reason() {
     let list = ada.add(&["Trip to Oslo"]);
     let cleo = ada.add(&["Cleo"]);
     let member = json!({ "by": ada.me, "datums": [{ "connects": { "member": cleo, "set": list } }] });
-    let made = ada.json(&["do", &captured(&member.to_string())]);
+    let made = ada.json(&["request", &captured(&member.to_string())]);
     let member = made["ids"][0].as_str().unwrap();
     let text = ada.add(&["Cleo comes along", "--derived-from", member]);
     ada.done(&["datum", "remove", member]);
@@ -1117,7 +1046,7 @@ fn two_of_one_name_are_told_apart() {
     let text = ada.add(&["Still friends", "--derived-from", &cleo]);
     let twin = ada.add(&["Ben"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": [twin], "of": [ben] } }] });
-    ada.done(&["do", &captured(&merge.to_string())]);
+    ada.done(&["request", &captured(&merge.to_string())]);
     ada.done(&["fact", "add", &cleo, &format!("friend=@{twin}")]);
     let told = stale(&ada, &text, "dna:name");
     let told = told.as_str().unwrap();
@@ -1137,7 +1066,7 @@ fn a_number_and_the_same_as_a_text_are_told_apart() {
             .unwrap()
             .extend(more.as_object().unwrap().clone());
         let fact = json!({ "by": ada.me, "datums": [{ "content": content, "connects": connects }] });
-        let made = ada.json(&["do", &captured(&fact.to_string())]);
+        let made = ada.json(&["request", &captured(&fact.to_string())]);
         made["ids"][0].as_str().unwrap().to_owned()
     };
     let number = put(json!(5), json!({}));
@@ -1158,7 +1087,10 @@ fn a_place_in_a_list_is_named_by_its_member_and_its_list() {
             { "content": "driver", "connects": { "subject": "#place", "field": [role] } },
             { "connects": { "of": "#place" } },
         ]);
-        let made = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
+        let made = ada.json(&[
+            "request",
+            &captured(&json!({ "by": ada.me, "datums": datums }).to_string()),
+        ]);
         let ids: Vec<String> = made["ids"]
             .as_array()
             .unwrap()
@@ -1194,7 +1126,10 @@ fn a_place_in_a_list_is_named_by_its_member_and_its_list() {
     let (_, _, ids, _) = trip("Trip to Linz");
     ada.done(&["fact", "change", &ids[1], "cook"]);
     let text = json!({ "content": "a text", "connects": { "derived_from": [ids[1]] } });
-    let made = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": [text] }).to_string())]);
+    let made = ada.json(&[
+        "request",
+        &captured(&json!({ "by": ada.me, "datums": [text] }).to_string()),
+    ]);
     let shown = ada.json(&["datum", "show", made["ids"][0].as_str().unwrap()]);
     assert_eq!(
         shown["unsure"], "role driver of Ben in Trip to Linz had ended before this was said",
@@ -1223,7 +1158,7 @@ fn erased_and_without_a_name_are_two_things() {
     // Only what it holds goes, and its name stays.
     let content = |id: &str| {
         ada.json(&[
-            "do",
+            "request",
             &json!({ "do": "erase", "datums": [id], "by": ada.me }).to_string(),
         ]);
     };
@@ -1241,7 +1176,10 @@ fn erased_and_without_a_name_are_two_things() {
             { "key": "place", "connects": { "member": "#ben", "set": "#trip" } },
             { "key": "role", "content": "driver", "connects": { "subject": "#place", "field": [role] } },
         ]);
-        let made = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
+        let made = ada.json(&[
+            "request",
+            &captured(&json!({ "by": ada.me, "datums": datums }).to_string()),
+        ]);
         let id = |key: &str| made["keys"][key].as_str().unwrap().to_owned();
         let [ben, job, trip, hotel, role] = ["ben", "job", "trip", "hotel", "role"].map(id);
         let from = |sources: &[&String]| {

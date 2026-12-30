@@ -1,6 +1,6 @@
 ---
 title: Applications
-description: What is built on DNA. Three small examples run today, cynapse is moving to it, and cyber-truss is a design.
+description: What is built on DNA. Three small examples run today, cynapse is planned to move to it, and cyber-truss is a design.
 ---
 
 | Application | What it does with DNA | State |

@@ -644,6 +644,10 @@ Round 3 of the judge on the switch, 2026-12-28 (decisions#D233): J18: Such a que
 
 The commands on views, 2026-12-28 (decisions#D261): Which views include a thing is told also when they are not seen. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: it did not say that an alias is told with a text that is not seen. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): ask#R1390 has the rule, and this links to it. Updated: text.
+
 ## R13
 
 The specification, "Instances", and D23.
@@ -752,6 +756,8 @@ decisions#D89: the inbox adds two marks. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## K27
 
 D32.
@@ -767,6 +773,8 @@ Agent wording. The four settings are those of the specification, "Asking".
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
 
 Independent spec judge, 2026-12-25, after the rename (decisions#D144). The wording was circular.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## K30
 
@@ -822,6 +830,10 @@ Round 1 of the judge on the switch, 2026-12-28: J8: what a name that nothing has
 
 The owner answered Q230, 2026-12-28 (decisions#D269): A request too makes nobody new by including them, so the tools for agents have the same rule. Updated: text.
 
+Before release 0.2.0, 2026-12-29 (agent, assumed): `#t` was taken as the name of a new person, although it is how a request names a part of itself. One that has such a name already is still found. Updated: text.
+
+The judge at 31716f08, 2026-12-29: a thing and a view can get a name that begins with `#`, and only an author cannot. Updated: text.
+
 ## K33
 
 Added on 2026-12-22, from the text of R258, because R261 and R264 rest on it too.
@@ -857,6 +869,8 @@ Second judge round, 2026-12-22. Updated through the command: text.
 ## N23
 
 Written for the capability of copying a store, D70 to D72.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## N24
 
@@ -957,6 +971,8 @@ Agent choice, 2026-12-23. No decision names it, and a reader of the install spec
 ## N32
 
 Agent choice, 2026-12-23, as for copies (N23). D105 to D109 name only commands.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## K42
 
@@ -1092,6 +1108,8 @@ Agent's choice, 2026-12-24 (decisions#D126).
 
 Agent's choice, 2026-12-24 (decisions#D126).
 
+The commands of 0.2.0, 2026-12-28 (decisions#D295): The help takes the place of the instructions. Updated: text.
+
 ## A11.3
 
 Agent's wording of the need in the issue (decisions#D126).
@@ -1159,6 +1177,10 @@ the judge of the specs, in the round after the second review of dna#147 (J20) Up
 The switch, 2026-12-27 (decisions#D226): A name was looked for among those whom each view includes. That is no longer what a view is. Updated: text.
 
 Review of the switch, 2026-12-27: F7: a program that included `crew` made a new person of that name. Updated: text.
+
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T5: a reason was taken as the name of a person. A field that has no name is found by its text, as before. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): U4: the text of an alias can be a thing of its own. Updated: text.
 
 ## R32
 
@@ -1352,6 +1374,10 @@ The judge after R1212, 2026-12-27, (J1): a removed person of whom something was 
 
 Round 1 of the judge on the switch, 2026-12-28: J9: the exception is named. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: it did not say that an alias is told with a text that is not seen. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): ask#R1390 has the rule, and this links to it. Updated: text.
+
 ## K67
 
 The rethink after two failed rounds of the judge, 2026-12-27 (decisions#D169): what a view includes or takes out is meant as it is now. K65 is split into short statements.
@@ -1419,6 +1445,10 @@ The review of the laws of the views, 2026-12-27 (F345, decisions#D168): a view t
 The adviser on the views, 2026-12-27 (decisions#D168, decisions#D173): a view has that itself now. Updated through the command: text.
 
 A new judge, 2026-12-27, round 3 of 6 (Q180) (J4). Updated through the command: text.
+
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: it did not say that an alias is told with a text that is not seen. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): ask#R1390 has the rule, and this links to it. Updated: text.
 
 ## K71
 
@@ -1566,6 +1596,10 @@ The rethink of 2026-12-27 on corrections and withdrawals (decisions#D169): how t
 
 The switch, 2026-12-27 (decisions#D221): The definition is in force, so the words `In the new views` go. Updated: text.
 
+Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: it did not say that an alias is told with a text that is not seen. Updated: text.
+
+Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): ask#R1390 has the rule, and this links to it. Updated: text.
+
 ## R1199
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). G7 of the plan.
@@ -1615,6 +1649,8 @@ The switch, 2026-12-27 (decisions#D228): The owner answered Q197 of dna#161 with
 After the first reading of the switch, 2026-12-27 (decisions#D229): To remove a view and to bring it back is a change of that view too. Updated: text.
 
 After the review of the switch, 2026-12-27 (decisions#D176): which of them records in a store without a view. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R1201
 
@@ -2023,6 +2059,30 @@ The names of fields, 2026-12-28 (decisions#D254): The first of the [three refusa
 The commands on views, 2026-12-28 (decisions#D268): `may_erase` has no effect any more (F28 of the review of the switch). The same rule as for `dna:type`, so no new statement. Updated: text.
 
 The commands on fields, 2026-12-28 (decisions#D277): the owner decided that nobody changes who recorded something (Q149 of [dna#161](https://github.com/cyberuni/dna/issues/161)). The same rule as for `dna:type`, so no new statement. Updated: text.
+
+## Q26
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+## Q27
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+## Q29
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+## K86
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J305: in which scope a membership makes a list. Updated: text.
+
+The judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D292): J9: the condition could be read as a rule that nobody can correct it. Updated: text.
+
+## K87
+
+The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `change recent` and `change list`. Added.
 
 ## K85
 

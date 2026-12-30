@@ -114,25 +114,26 @@ dna field list
 
 ```text
 fields[2]{name,description,used,field}:
-  job,What someone does for a living,2,mct0bns7/13
+  profession,What someone does for a living,2,mct0bns7/13
   works_on,The work that someone does now,0,mct0bns7/22
 built_in[3]{name,description,used,field}:
   "dna:by",Who recorded it. DNA fills it in,null,"dna:by"
   "dna:description",What something is or is for,2,"dna:description"
-  "dna:name",What a thing is called,3,"dna:name"
+  "dna:name",What a thing is called,4,"dna:name"
 help[1]:
-  dna field show job --view notebook
+  dna field show profession --view notebook
 ```
 
 `used` says how many facts in the field hold now. DNA stops at 100 and then says `more than 100`. It looks at the newest 1,000 facts of a field at most, and says `at least` when there are others. `built_in` has the fields of DNA itself. `not_in_view` says how many fields only other views have. A command finds those too. `dna field` alone does the same.
 
-Without `--full` it has 30 fields at most, also with `--format json`, and says in `fields_count` or `count` how many there are.
+It shows 30 fields, or as many as `--limit` says, and then `fields_count` says how many there are. With `--format json` it gives all of them, up to 1,000.
 
 {/* options of dna field list */}
 
 | Option | What it does |
 | --- | --- |
 | `--all` | Show what is in the whole store, and not only what is in the view. It needs no view |
+| `--limit <n>` | Show at most this many rows of each list, or `all`. Without it, 30 are shown |
 
 It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 
@@ -141,14 +142,14 @@ It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-a
 ## Show
 
 ```sh
-dna field show job
+dna field show profession
 ```
 
 ```text
 field: mct0bns7/13
-name: job
+name: profession
 description: What someone does for a living
-aliases: "field:job"
+aliases: "field:job, field:profession"
 by: Ada (mct0bns7/3)
 recorded_at: "2026-12-28T23:10:18.658680Z"
 reads: current
@@ -157,8 +158,8 @@ newest[2]{thing,value,by,fact}:
   Ben (mct0bns7/18),cook,Ada (mct0bns7/3),mct0bns7/20
   Ann (mct0bns7/11),nurse,Ada (mct0bns7/3),mct0bns7/16
 help[2]:
-  dna datum search job=cook --view notebook
-  dna field change job --description <text> --by <your-identity> --view notebook
+  dna datum search profession=cook --view notebook
+  dna field change profession --description <text> --by <your-identity> --view notebook
 ```
 
 `reads` is the [rule](/dna/concepts/asking/) by which the view reads the field. A line `called` follows `name` when answers call the field by another name than the one you type.

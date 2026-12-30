@@ -401,7 +401,10 @@ impl Home {
     /// Asks the installed DNA something of a store.
     fn ask(&self, store: &Path, typed: &[&str]) -> Result<Value, Value> {
         let mut command = Command::new(self.link());
-        command.env("HOME", self.at("")).env_remove("XDG_DATA_HOME");
+        command
+            .env("HOME", self.at(""))
+            .env_remove("XDG_DATA_HOME")
+            .env_remove("DNA_FORMAT");
         command.args(["--format", "json", "--store"]).arg(store).args(typed);
         if needs_a_view(typed) {
             command.env("DNA_VIEW", "chat");
@@ -1205,7 +1208,7 @@ fn an_update_mixes_no_earlier_store_into_a_copy() {
         home.ask(&b, &["datum", "add", &text, "--by", new_view["by"].as_str().unwrap()])
             .unwrap();
     }
-    let held = home.ask(&copies[0], &["change", "list"]).unwrap();
+    let held = home.ask(&copies[0], &["request", r#"{"do":"changes"}"#]).unwrap();
     home.ask(&copies[0], &["service", "stop"]).unwrap();
     for (copy, store) in copies.iter().zip([&a, &b]) {
         assert!(fs::metadata(beside(store, "-wal")).unwrap().len() > 0);
@@ -1214,8 +1217,12 @@ fn an_update_mixes_no_earlier_store_into_a_copy() {
     site.offer(&later(1), &program(&later(1)));
     let told = home.updated(&site);
     assert_eq!(told["restarted"], paths(&[&a, &b]), "R851");
-    assert_eq!(home.ask(&a, &["change", "list"]).unwrap(), held, "R851, copy#R724");
-    let other = home.ask(&b, &["change", "list"]).unwrap().to_string();
+    assert_eq!(
+        home.ask(&a, &["request", r#"{"do":"changes"}"#]).unwrap(),
+        held,
+        "R851, copy#R724"
+    );
+    let other = home.ask(&b, &["request", r#"{"do":"changes"}"#]).unwrap().to_string();
     assert!(other.contains("chat") && !other.contains("earlier"), "R851, copy#R722");
 }
 
@@ -1340,7 +1347,7 @@ fn nobody_notices_an_update() {
         );
         writers.into_iter().flat_map(|writer| writer.join().unwrap()).collect()
     });
-    let changes = home.ask(&store, &["change", "list"]).unwrap();
+    let changes = home.ask(&store, &["request", r#"{"do":"changes"}"#]).unwrap();
     let datums = changes["changes"].as_array().unwrap().iter();
     let held: Vec<_> = datums
         .flat_map(|one| one["datums"].as_array().unwrap())
@@ -1614,11 +1621,11 @@ fn dna_looks_for_a_version_only_when_it_is_asked_to() {
     for typed in [
         &["store", "show"][..],
         &["view", "add", "chat", "--by", "me"],
-        &["change", "list"],
+        &["request", r#"{"do":"changes"}"#],
         &["store", "check"],
-        &["service", "status"],
-        &["service", "restart"],
-        &["open", "--no-browser"],
+        &["service"],
+        &["service", "start"],
+        &["gui", "--no-browser"],
         &["mcp"],
         &["speaks"],
         &["--version"],
@@ -1644,7 +1651,7 @@ impl Home {
             .env("HOME", self.at(""))
             .arg("--store")
             .arg(store)
-            .args(["do", "-"]);
+            .args(["request", "-"]);
         command
             .stdin(fs::File::open(self.store("request")).unwrap())
             .stdout(Stdio::null());
@@ -1705,7 +1712,7 @@ fn an_update_waits_for_a_copy() {
                 .expect("R862: it goes on answering");
             if at % 3 == 2 {
                 // A person who does not want to wait still ends the copy.
-                let told = home.ask(&store, &["service", "restart", "--now"]).unwrap();
+                let told = home.ask(&store, &["service", "stop", "--now"]).unwrap();
                 ended += told["copies_ended"].as_array().unwrap().len();
             }
         }
@@ -2367,7 +2374,10 @@ fn no_store_is_removed() {
                     does(&home);
                     for store in kept {
                         assert!(store.exists(), "R879: {how}: {}", store.display());
-                        let held = home.ask(&store, &["change", "list"]).unwrap().to_string();
+                        let held = home
+                            .ask(&store, &["request", r#"{"do":"changes"}"#])
+                            .unwrap()
+                            .to_string();
                         assert!(held.contains("\"kept\""), "R879: {how}: {}", store.display());
                     }
                 });
@@ -2485,20 +2495,19 @@ fn an_update_goes_on_when_nobody_reads_what_it_says() {
 
     let service = StandIn::new(&home, "b.dna");
     let store = service.store.clone();
-    let mut restart = home.command(home.link(), &site);
-    let mut restart = restart
+    let mut stop = home.command(home.link(), &site);
+    let mut stop = stop
         .arg("--store")
         .arg(&store)
-        .args(["service", "restart"])
+        .args(["service", "stop"])
         .spawn()
         .unwrap();
-    drop(restart.stderr.take());
+    drop(stop.stderr.take());
     service.answer("409 Conflict");
     service.answer("200 OK");
     service.end();
-    let output = restart.wait_with_output().unwrap();
-    assert!(output.status.success(), "reach#R563: {output:?}");
-    assert_eq!(served_by(&store), later(1));
+    let output = stop.wait_with_output().unwrap();
+    assert!(output.status.success(), "reach#R569: {output:?}");
 }
 
 /// The 20 seconds for a service to end begin when its copy ended.

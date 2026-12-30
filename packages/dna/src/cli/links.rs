@@ -6,7 +6,7 @@ use super::{
     names::{can_be_given, is_identity, Names},
     run::{content, Cli, Stop, Told},
     shown,
-    steps::{Steps, Word},
+    steps::{self, Steps, Word, DATUM},
 };
 use serde_json::{json, Map, Value};
 
@@ -64,17 +64,6 @@ fn as_text(text: &str) -> String {
     format!("@{text}")
 }
 
-/// How a text is typed as a value, so that it is kept letter by letter and as a text.
-pub fn typed_as_text(text: &str) -> String {
-    match text.starts_with('@') {
-        // The shell drops a line break at the end, unless it is written as in JSON.
-        _ if text.ends_with(['\n', '\r']) => Value::from(text).to_string(),
-        true => as_text(text),
-        false if content(text) == *text => text.to_owned(),
-        false => Value::from(text).to_string(),
-    }
-}
-
 /// What a value means for a field. The field is an identity or a word, or none when it is new.
 pub fn meant(names: &Names<'_>, field: Option<&str>, text: &str) -> Result<Result<Meant, NoLink>, Stop> {
     let Some(to) = linked(text) else {
@@ -96,12 +85,7 @@ pub fn meant(names: &Names<'_>, field: Option<&str>, text: &str) -> Result<Resul
     if to.trim().is_empty() {
         return no_link("nothing follows the `@`".into());
     }
-    let found = names.datum(to).and_then(|id| {
-        // A text in the form of an identity is taken for one without a look at the store.
-        names.ask(&json!({ "do": "get", "ids": [id] }))?;
-        Ok(id)
-    });
-    match found {
+    match names.held(to) {
         Ok(id) => Ok(Ok(Meant::Links(id))),
         Err(Stop::Offered(refused, _) | Stop::Refused(refused)) => {
             let cause = refused["cause"].as_str().unwrap_or_default().to_owned();
@@ -156,12 +140,35 @@ fn parts<'w>(names: &Names<'_>, word: &'w str, reads: Reads<'_>) -> Result<(&'w 
     })
 }
 
+/// Whether a value links to a placeholder. It is no text, and there is nothing to look up.
+fn is_open(value: &str) -> bool {
+    linked(value).is_some_and(steps::reads_open)
+}
+
+/// A `field=value` with a placeholder in the place of a link that leads to no one datum. Why is kept, for the refusal to
+/// say.
+pub fn or_open(names: &Names<'_>, word: &str) -> String {
+    let link = parts(names, word, Reads::Pairs)
+        .ok()
+        .and_then(|(before, value, field)| {
+            let to = linked(value).filter(|_| !field.as_deref().is_some_and(holds_words))?;
+            Some((before, to))
+        });
+    match link {
+        Some((before, to)) if !steps::reads_open(to) && !names.leads(to) => format!("{before}@{DATUM}"),
+        _ => word.to_owned(),
+    }
+}
+
 /// The words with each link that leads to no one datum written as the text that it is.
 pub fn settled(names: &Names<'_>, words: &[String], reads: Reads<'_>) -> Result<Vec<String>, Stop> {
     words
         .iter()
         .map(|word| {
             let (before, value, field) = parts(names, word, reads)?;
+            if is_open(value) {
+                return Ok(word.clone());
+            }
             Ok(match meant(names, field.as_deref(), value)? {
                 Ok(_) => word.clone(),
                 Err(_) => format!("{before}{}", as_text(value)),
@@ -293,12 +300,13 @@ pub fn shown(cli: &Cli<'_>, names: &Names<'_>, rows: &[Value]) -> Result<Vec<Val
     Ok(rows.into_iter().map(Value::Object).collect())
 }
 
-/// Tells to whom each new value links, and which plain word could link (reach#R1043). `by` is the author as typed.
+/// Tells to whom each new value links, and which plain word could link (reach#R1043). `ends` adds the
+/// options that were typed to a command that is offered.
 pub fn tell(
     cli: &Cli<'_>,
     names: &Names<'_>,
     all: &[Kept<'_>],
-    by: &str,
+    ends: &dyn Fn(Vec<Word>) -> Vec<Word>,
     lead: &mut Vec<(&str, Value)>,
     answer: &mut Value,
     steps: &mut Steps<'_>,
@@ -310,7 +318,7 @@ pub fn tell(
         }
     }
     put(cli, names, "links", "links_to", rows, lead, answer)?;
-    tell_could(cli, names, all, by, lead, answer, steps)
+    tell_could(cli, names, all, ends, lead, answer, steps)
 }
 
 /// Tells which values were typed as a word that could link, and how to make them links.
@@ -318,7 +326,7 @@ pub fn tell_could(
     cli: &Cli<'_>,
     names: &Names<'_>,
     all: &[Kept<'_>],
-    by: &str,
+    ends: &dyn Fn(Vec<Word>) -> Vec<Word>,
     lead: &mut Vec<(&str, Value)>,
     answer: &mut Value,
     steps: &mut Steps<'_>,
@@ -336,7 +344,7 @@ pub fn tell_could(
             let to = if found.len() == 1 { kept.typed } else { one };
             let mut words = command(&["fact", "correct", &kept.fact]);
             words.extend(written(&[&as_value(&format!("@{to}"))]));
-            steps.command(&with_by(words, by), names.view_if_any());
+            steps.command(&ends(words), names.view_if_any());
         }
     }
     // Only a hint, so a table that cannot be told is left out (reach#R1246).

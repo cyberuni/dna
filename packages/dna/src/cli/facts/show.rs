@@ -5,7 +5,8 @@ use super::{command, fact, replaced_by, scope_of, written};
 use crate::cli::{
     links::{self, MOST_OFFERED},
     names::Names,
-    run::{identities, Cli, Stop, Told, SHOWN},
+    paging::{limit_words, Limited, EVERY},
+    run::{identities, Cli, Stop, Told},
     shown::{self, Shown},
     stale,
     steps::Word,
@@ -25,6 +26,8 @@ pub struct Show {
     /// Also what no longer holds, newest first, and what became of each
     #[arg(long)]
     history: bool,
+    #[command(flatten)]
+    limited: Limited,
     #[command(flatten)]
     asked: Asked,
 }
@@ -218,7 +221,7 @@ pub fn table(
     (thing, typed): (&str, &str),
     (history, is_now): (bool, bool),
 ) -> Result<Table, Stop> {
-    let most = |count: usize| if cli.out.full { count } else { count.min(SHOWN) };
+    let most = |count: usize| count.min(cli.out.rows());
     if history {
         let told = recalled(cli, names, asked, thing, None, &[typed.to_owned()])?;
         let first = &told.rows[..most(told.rows.len())];
@@ -241,14 +244,15 @@ pub fn table(
                 .collect(),
         });
     }
-    let limit = limit(cli);
+    // JSON tells all of them, and leaves out what goes with an erased thing before it shows the first.
+    let limit = limit(cli).filter(|_| !cli.out.is_json());
     let mut now = Now::read(names, asked, is_now, thing, None, limit)?;
     let count = now.count;
     let mut stale = now.tell_stale(cli, names, asked, most(count))?;
     // Its name is told, also when it is not among the first facts.
     if now.is_cut() {
         let mut named = Now::read(names, asked, is_now, thing, Some("dna:name"), limit)?;
-        stale.extend(named.tell_stale(cli, names, asked, SHOWN)?);
+        stale.extend(named.tell_stale(cli, names, asked, cli.out.rows())?);
         now.detail = named.detail;
     }
     let (count, counted_all, held) = (now.count, now.counted_all, now.held);
@@ -391,6 +395,7 @@ impl Show {
         if history {
             all.extend(command(&["--history"]));
         }
+        all.extend(limit_words(self.limited.limit));
         self.asked_alike(all, &self.asked.scopes)
     }
 
@@ -478,7 +483,7 @@ impl Show {
         field: Option<&str>,
     ) -> Result<(), Stop> {
         let mut read = Now::read(names, asked, !self.at_a_moment(), thing, field, limit(cli))?;
-        read.tell_stale(cli, names, asked, SHOWN)?;
+        read.tell_stale(cli, names, asked, cli.out.rows())?;
         let columns = read.columns();
         let Now {
             mut answer,
@@ -510,14 +515,22 @@ impl Show {
                     !(is_empty("facts") && is_empty("unplaced") && state["history_dropped"] == false)
                 });
             }
-            answer["facts"] = detail.into();
+            let most = detail.len().min(cli.out.rows());
+            answer["facts"] = detail[..most].to_vec().into();
+            if most < count || !counted_all {
+                answer["facts_count"] = count.into();
+                if !counted_all {
+                    answer["facts_counted_all"] = false.into();
+                }
+                answer["more"] = true.into();
+            }
             if let Some(note) = note {
                 answer["note"] = note.into();
             }
             cli.out.json(&answer);
             return Ok(());
         }
-        let most = if cli.out.full { count } else { count.min(SHOWN) };
+        let most = count.min(cli.out.rows());
         let rows = labelled(cli, names, columns, rows, most)?;
         let none = match self.words.get(1) {
             Some(field) => format!("0 facts hold in {field:?} for {:?}", self.words[0]),
@@ -544,7 +557,7 @@ impl Show {
         }
         if count > most {
             listing.put("more", true);
-            listing.steps.again_full(view);
+            listing.steps.again_whole(view);
         }
         if let (0, Some(words)) = (count, self.by_the_word(names, thing)) {
             listing.steps.command(&words, view);
@@ -711,7 +724,7 @@ pub struct Columns {
 
 /// How many facts are read for a table that shows only the first.
 fn limit(cli: &Cli<'_>) -> Option<usize> {
-    (!cli.out.is_json() && !cli.out.full).then_some(SHOWN)
+    Some(cli.out.rows()).filter(|most| *most < EVERY)
 }
 
 impl Now {
@@ -740,7 +753,7 @@ impl Now {
         if !asked["at"].is_null() {
             return Ok(HashMap::new());
         }
-        let shows_all = cli.out.is_json() || cli.out.full;
+        let shows_all = cli.out.is_json();
         let shown = self.detail.iter().enumerate();
         let shown = shown.filter(|(at, row)| shows_all || *at < most || row["field"] == "dna:name");
         let shown: HashSet<&str> = shown.filter_map(|(_, row)| row["fact"].as_str()).collect();
@@ -915,9 +928,7 @@ pub fn labelled(
         for column in ["by", "links_to"] {
             row[column] = shown::who(&people, &row[column]);
         }
-        if !cli.out.full {
-            row["value"] = shown::cut(row["value"].clone());
-        }
+        row["value"] = cli.out.cut(row["value"].take());
         if columns.scope {
             row.entry("scope").or_insert(Value::Null);
         }
@@ -1231,7 +1242,7 @@ fn items(cli: &Cli<'_>, people: &Value, rows: &[Row], with_field: bool, history:
         .iter()
         .map(|row| {
             let (value, links_to) = links::columns(&row.value);
-            let value = if cli.out.full { value } else { shown::cut(value) };
+            let value = cli.out.cut(value);
             let holds = row.became == Became::Holds;
             // Without the past, only what means something for this one fact.
             let timed = history || holds || row.became == Became::NotYet;
@@ -1297,10 +1308,15 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: Option<&str>, account: Account<'
         next,
     } = account;
     if cli.out.is_json() {
-        let facts: Vec<Value> = rows.iter().map(|row| row.detail(of.1.is_none())).collect();
+        let most = rows.len().min(cli.out.rows());
+        let facts: Vec<Value> = rows[..most].iter().map(|row| row.detail(of.1.is_none())).collect();
         let mut answer = json!({
             "thing": of.0, "field": of.1, "facts": facts, "history_dropped": dropped,
         });
+        if most < rows.len() {
+            answer["facts_count"] = rows.len().into();
+            answer["more"] = true.into();
+        }
         if about_it > 0 {
             answer["facts_about_it"] = about_it.into();
         }
@@ -1317,14 +1333,13 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: Option<&str>, account: Account<'
         cli.out.json(&answer);
         return Ok(());
     }
-    let shown = if cli.out.full {
-        rows.len()
-    } else {
-        rows.len().min(SHOWN)
-    };
+    let shown = rows.len().min(cli.out.rows());
     let people = named_in(cli, names, &rows[..shown], of.1.is_none())?;
     let mut listing = Shown::new(cli.out.steps());
     let items = items(cli, &people, &rows[..shown], of.1.is_none(), history);
+    if rows.len() > shown {
+        listing.put("facts_count", rows.len());
+    }
     listing.list("facts", items, &none);
     if let Some(empty) = empty {
         listing.put("holding", empty);
@@ -1343,7 +1358,7 @@ fn tell(cli: &Cli<'_>, names: &Names<'_>, view: Option<&str>, account: Account<'
     }
     if rows.len() > shown {
         listing.put("more", true);
-        listing.steps.again_full(view);
+        listing.steps.again_whole(view);
     }
     cli.tell_outside_of_view(names, of.0, &mut listing)?;
     for words in next {

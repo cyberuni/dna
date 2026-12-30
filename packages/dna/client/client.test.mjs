@@ -114,6 +114,15 @@ async function everything({ ask }) {
 	await ask({ do: 'capture', by, view: 'x', datums: [{ connects: { removes: keys.tea, starts_at: '#recording' } }] })
 	await keep({ do: 'state', thing: keys.ann, others_too: true, asked })
 	await keep({ do: 'members', set: keys.thread, fields: ['dna:text'], part: { from: 'last', most: 5 }, asked })
+	const list = await keep({ do: 'change-list', name: 'groceries', by, view: 'x' })
+	const told = { list: list.list, by, view: 'x', add: [{ new: 'Milk' }, keys.ann], place: 'first' }
+	assert.equal((await ask({ do: 'change-list', ...told, only_tell: true })).only_told, true)
+	answers['change-list'] = await ask({ do: 'change-list', ...told })
+	const lists = await keep({ do: 'lists', part: { most: 5 }, asked })
+	assert.ok(
+		lists.lists.some((one) => one.id === list.list && one.items === 2),
+		'R1360',
+	)
 	await keep({ do: 'timeline', scope: keys.thread, asked })
 	await keep({ do: 'threads', asked })
 	await keep({ do: 'alias', alias: 'people/ann', asked })
@@ -184,6 +193,12 @@ async function everything({ ask }) {
 	})
 	await keep({ do: 'recent', view: 'x' })
 	await keep({ do: 'changes', after: 'beginning', view: 'x' })
+	const log = await keep({ do: 'log', since: 'beginning', part: { most: 500 }, asked })
+	assert.ok(log.steps.some((one) => one.did === 'erased') === false && log.not_in_view > 0, 'R1378')
+	assert.ok(
+		log.steps.some((one) => one.about === keys.ann),
+		'R1376',
+	)
 	return answers
 }
 
@@ -338,7 +353,7 @@ test('a change whose answer is lost is not known, and is not sent again (R508, R
 	// No process can have this number, and it can work with every program, so nothing takes its place.
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 14 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 15 }),
 	)
 	const { ask } = dna({ store, program })
 	try {
@@ -373,7 +388,7 @@ test('an application is told in time when the service stops taking requests (R54
 	const store = join(folder, 'silent.dna')
 	writeFileSync(
 		`${store}.door`,
-		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 14 }),
+		JSON.stringify({ port: service.address().port, key: 'k', process: 999_999_999, version: '999.0.0', speaks: 15 }),
 	)
 	const since = Date.now()
 	try {
@@ -542,7 +557,7 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 	await new Promise((listening) => service.listen(0, '127.0.0.1', listening))
 	const store = join(folder, 'lacking.dna')
 	const refusal = async (version) => {
-		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 14 }
+		const door = { port: service.address().port, key: 'k', process: 999_999_999, version, speaks: 15 }
 		writeFileSync(`${store}.door`, JSON.stringify(door))
 		const error = await dna({ store, program })
 			.ask({ do: 'threads' })
@@ -551,9 +566,12 @@ test('what a service does not have is named, and what may bring it (R557, R567)'
 		return error.message
 	}
 	try {
-		assert.equal(await refusal('0.0.1'), `${why}. A restart of the service may bring it: \`dna service restart\``)
+		assert.equal(
+			await refusal('0.0.1'),
+			`${why}. The DNA that is on the machine now is newer and may have it: after \`dna service stop\`, the next command starts it`,
+		)
 		const newer = `${why}. If that part is spelled right, a newer DNA may have it: run \`${program} update\``
-		assert.equal(await refusal('999.0.0'), newer, 'R557, R962: a restart would not bring it')
+		assert.equal(await refusal('999.0.0'), newer, 'R557, R962: a newer service would not have it')
 		for (const mistake of ['missing field `by`', 'invalid type: integer `1`, expected a string']) {
 			why = mistake
 			assert.equal(await refusal('0.0.1'), mistake, 'R962: a plain mistake does not blame the version')

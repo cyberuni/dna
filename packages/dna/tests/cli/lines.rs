@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 
 /// A request as a program sends it.
 fn ask(ada: &Ada, request: &Value) -> Value {
-    ada.json(&["do", &request.to_string()])
+    ada.json(&["request", &request.to_string()])
 }
 
 /// The field that a text names, which is made when there is none.
@@ -213,7 +213,7 @@ fn an_erased_value_is_nowhere_also_when_somebody_removed_it() {
     assert_eq!(answer["left"], json!([]), "R432: {answer}");
     let then = ada.json(&["fact", "show", &ann, "note", "--recorded-by", &fact]);
     assert!(!then.to_string().contains("xyzzy"), "R1032: {then}");
-    let all = ada.json(&["do", r#"{"do":"changes"}"#]);
+    let all = ada.json(&["request", r#"{"do":"changes"}"#]);
     assert!(!all.to_string().contains("xyzzy"), "R1032: {all}");
 }
 
@@ -659,7 +659,7 @@ fn a_long_list_of_what_holds_is_cut() {
         "R1016: {told}"
     );
     assert!(
-        ada.run(&["fact", "remove", &removed(1), "--full"])
+        ada.run(&["fact", "remove", &removed(1), "--no-truncate"])
             .done()
             .contains("holds[30]{"),
         "R1016"

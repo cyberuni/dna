@@ -118,7 +118,7 @@ help[1]:
   dna datum show jby9tzxx/7 --view notebook
 ```
 
-Ann stays, with her other aliases. The text `ann-work` is free, and can be given to another thing.
+Ann stays, with her other aliases. The text `ann-work` is free, and can be given to another thing. If the alias was a text that somebody had recorded for itself, that text [stays too](/dna/concepts/identity/#an-alias-is-not-an-identity).
 
 {/* options of dna alias remove */}
 
@@ -151,8 +151,9 @@ help[1]:
 
 | Option | What it does |
 | --- | --- |
-| `--part <from>` | Show a part of the list: from the `first`, from the `last` back, or on from the `next` of an earlier part |
-| `--most <most>` | Show at most this many |
+| `--limit <n>` | Show at most this many, or `all`. Without it, 30 are shown |
+| `--cursor <next>` | Go on where an answer ended, by the cursor that it offered |
+| `--reverse` | Begin at the other end |
 
 It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 

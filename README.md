@@ -17,8 +17,13 @@ store, and an example reads issues from GitHub.
 ## Use it
 
 [`packages/dna`](packages/dna/) is DNA as one program, `dna`, built in Rust: a command line, a local service, an endpoint for
-agents over MCP, a dashboard, and a client for TypeScript. [Get started](apps/web/src/content/docs/start.mdx) installs it and walks through a
-first store, and the [examples](packages/dna/examples/) show agents talking, a story, and work on GitHub. The pages link to each other as
+agents over MCP, a GUI, and a client for TypeScript. Install it on Linux, or on macOS 15 or later:
+
+```sh
+curl -fsSL https://cyberuni.github.io/dna/install.sh | sh
+```
+
+[Get started](apps/web/src/content/docs/start.mdx) walks through a first store, and the [examples](packages/dna/examples/) show agents talking, a story, and work on GitHub. The pages link to each other as
 on [the site](https://cyberuni.github.io/dna/), so read them there.
 
 ## What is here

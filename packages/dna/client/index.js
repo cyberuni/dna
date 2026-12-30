@@ -9,9 +9,9 @@ const INSTALL = 'curl -fsSL https://cyberuni.github.io/dna/install.sh | sh'
 const PATIENCE = 15_000
 
 /** What this client and a service say to each other. It rises only when that changes, and not with the version. */
-const SPEAKS = 14
+const SPEAKS = 15
 /** The lowest number of a service that this client can work with. One that tells no number is too old. */
-const OLDEST_SERVICE = 14
+const OLDEST_SERVICE = 15
 
 export class DnaError extends Error {
 	constructor(cause, message, found, missing) {
@@ -100,9 +100,9 @@ async function reach(program, store) {
 async function advice(program, store, why) {
 	// The words of the service for a part that it has no name for. A request that is wrong in another way has others.
 	if (!/^unknown (variant|field) `/.test(why)) return ''
-	const { current_is_newer } = await run(program, store, ['service', 'status', '--format', 'json']).catch(() => ({}))
-	return current_is_newer
-		? '. A restart of the service may bring it: `dna service restart`'
+	const { newer_version } = await run(program, store, ['service', '--format', 'json']).catch(() => ({}))
+	return newer_version
+		? '. The DNA that is on the machine now is newer and may have it: after `dna service stop`, the next command starts it'
 		: `. If that part is spelled right, a newer DNA may have it: run \`${program} update\``
 }
 

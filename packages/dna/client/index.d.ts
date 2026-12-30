@@ -33,7 +33,7 @@ export interface Asked {
 }
 
 export interface NewDatum {
-	/** A name inside this capture. Others refer to it as `#key`. */
+	/** A name inside this capture. Others refer to it as `#key`. It cannot be `recording`: `#recording` is the recording. */
 	key?: string
 	content?: Content
 	/**
@@ -148,6 +148,7 @@ export interface Requests {
 	post: {
 		thread: Id
 		text: string
+		/** An identity, a name or an alias. A name that nobody in the store has makes a new person. */
 		by: string
 		direction?: boolean
 		answers?: Id
@@ -208,7 +209,31 @@ export interface Requests {
 		scopes_too?: boolean
 		asked?: Asked
 	}
-	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; asked?: Asked }
+	/** With `count`, each scope also has how many members there are in all, whatever the part and `after`. */
+	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; count?: boolean; asked?: Asked }
+	/** The lists, the one recorded last first, 100 at a time without `part`. */
+	lists: { part?: Part; asked?: Asked }
+	/**
+	 * Makes a list with `name`, or changes the one in `list`, all or nothing. `add` puts items on it, `remove` takes them
+	 * off, `move` gives them another `place`, and `from` with `add` brings them from another list.
+	 */
+	'change-list': {
+		list?: Id
+		/** What a new list is called. */
+		name?: string
+		aliases?: string[]
+		/** Identities, or the names of new things. */
+		add?: (Id | { new: string })[]
+		remove?: Id[]
+		move?: Id[]
+		from?: Id
+		/** Without it, `add` puts them at the end. */
+		place?: 'first' | 'last' | { before: Id } | { after: Id }
+		by: Id
+		view: string
+		/** Record nothing. It is refused where the same request without it would be. */
+		only_tell?: boolean
+	}
 	timeline: { scope: Id; asked?: Asked }
 	threads: { most?: number; asked?: Asked }
 	/** With `any_case`, letter case is not regarded. */
@@ -291,6 +316,11 @@ export interface Requests {
 	/** What is removed, the one removed last first, 100 at a time by default. */
 	removed: { before?: Id; most?: number; asked?: Asked }
 	recent: { before?: Id | 'beginning'; most?: number; within?: number; view?: string }
+	/**
+	 * What was done, step by step, the newest first, 100 at a time without `part`. `about` is a datum, or the point of one
+	 * change. `since` is a date, a point, or `beginning`. The `from` of `part` can also be a point.
+	 */
+	log: { about?: Id; since?: string; oldest_first?: boolean; part?: Part; asked?: Asked }
 	changes: { after?: Id | 'beginning' | 'now'; most?: number; within?: number; view?: string }
 	/** Takes a datum away from now on, or, given a removal, brings back what that took away. */
 	remove: {
@@ -465,6 +495,13 @@ export interface Fit extends Datum, BecameOf {
 	holds: boolean
 	/** What connects this text as an alias. */
 	alias?: Id
+	/** Of `alias`: who said it, and when. */
+	alias_recording?: Recording | null
+	/**
+	 * The text does not stand as itself for this question, so only the alias is told, and no reason. `connects` is empty and
+	 * `recording` is null, whatever the text has.
+	 */
+	only_as_alias?: true
 	/** Of a kept answer, unless the search asked about a moment in the world. */
 	state?: Freshness
 	because?: Reason[]
@@ -486,11 +523,20 @@ export interface Said extends Datum {
 	/**
 	 * Given when the match is an alias or a name of datums, or has aliases that hold the words: each such datum, those
 	 * aliases, and `listed`, which is true on one match of that datum. The aliases are given where `listed` is true.
-	 * A text that is only an alias connects nothing.
+	 * A text that was recorded together with its alias is only an alias. Any other text is also of itself.
 	 */
 	leads_to?: { datum: Id; aliases: string[]; listed: boolean }[]
-	corrected: boolean
-	corrected_by: Id[]
+	/**
+	 * The text does not stand as itself for this question, so only the alias is told, and no reason. `connects` is empty and
+	 * `recording` is null, whatever the text has.
+	 */
+	only_as_alias?: true
+	/** Given with `only_as_alias`: what connects this text as an alias. */
+	connections?: Id[]
+	/** Not given with `only_as_alias`. */
+	corrected?: boolean
+	/** Not given with `only_as_alias`. */
+	corrected_by?: Id[]
 	/** What removed it. Given when it was removed and not corrected. */
 	removed_by?: Id[]
 	recording: Recording | null
@@ -540,6 +586,39 @@ export interface Change {
 	count: number
 	datums: Datum[]
 }
+
+/** One thing that somebody did. A datum in `value` or `was` is an `id`, and anything else a `content`. */
+export interface Step {
+	recorded_at: string
+	by: Id
+	did:
+		| 'erased'
+		| 'dropped'
+		| 'copied'
+		| 'brought-back'
+		| 'corrected'
+		| 'changed'
+		| 'placed'
+		| 'included'
+		| 'excluded'
+		| 'removed'
+		| 'parted'
+		| 'merged'
+		| 'added'
+		| 'recorded'
+	about: Id | null
+	field: Id | null
+	value: StepValue | null
+	was: StepValue | null
+	/** The datum that says it. */
+	datum: Id
+	/** The change that it is a part of. */
+	point: Id
+	/** Whether it is the last step of its change that fits, in the order asked for. Going on from its `point` leaves out none. */
+	ends_change: boolean
+}
+
+export type StepValue = { id: Id } | { content: Content }
 
 interface Named {
 	/**
@@ -689,7 +768,44 @@ export interface Answers {
 		history_dropped?: boolean
 	} & Named
 	/** `members_outside` says that the set has members that the view does not have, which are left out. */
-	members: { sets: ({ scope: Id | null; members: Member[]; members_outside: boolean } & Further)[] } & Named
+	members: {
+		sets: ({ scope: Id | null; members: Member[]; members_outside: boolean; count?: number } & Further)[]
+		is_list: boolean
+		/** Lists that were merged with this one, each with how many items it has that are not on this one, in no scope. */
+		merged?: { id: Id; items: number }[]
+	} & Named
+	/** `items` counts up to 1000, and `counted_all` says whether there are no more. */
+	lists: {
+		lists: {
+			id: Id
+			items: number
+			counted_all: boolean
+			recording: Recording | null
+			/** As in the answer to `members`. */
+			merged?: { id: Id; items: number }[]
+		}[]
+		more: boolean
+		next: string | null
+	} & Named
+	/** What was done. With `only_tell`, what would be, and only `only_told`, `list`, `name`, and the items. */
+	'change-list': {
+		list?: Id
+		name?: string
+		from?: Id
+		added?: { item: Id; new: boolean; membership: Id }[]
+		moved?: { item: Id; membership: Id }[]
+		removed?: { item: Id }[]
+		/** Given when everything that was taken off was removed. Remove it to put it back. */
+		removal?: Id
+		/** Others got a number for the place, so what was taken off would come back at another place among them. */
+		comes_back_elsewhere?: true
+		/** What only another view had, and is in this one now, because it is listed again beside what changed. */
+		now_in_view?: Id[]
+		ids: Id[]
+		point: Id
+		at: string
+		only_told?: boolean
+	} & Named
 	/** `null` when the scope uses ordinary dates. */
 	timeline: { points: Id[] | null } & Named
 	threads: {
@@ -782,6 +898,20 @@ export interface Answers {
 		history_dropped: boolean
 	} & Named
 	recent: { changes: Change[]; point: Id | null; more: boolean } & Named
+	/**
+	 * `not_in_view` counts the steps that were passed over because the view does not show them. `looked_at` is given when
+	 * DNA stopped after so many changes, so that there may be more. `since` is the point that the one asked for stands for.
+	 */
+	log: {
+		steps: Step[]
+		more: boolean
+		next: string | null
+		not_in_view: number
+		/** What the question named that the view does not have. It is shown for that question. */
+		named_not_in_view?: Id[]
+		looked_at?: number
+		since?: Id | 'beginning'
+	} & Omit<Named, 'not_in_view'>
 	changes: { changes: Change[]; point: Id | 'beginning' } & Named
 	/** `next` goes into `before` for what was removed earlier. */
 	removed: {
@@ -971,6 +1101,7 @@ export type Cause =
 	| 'nothing-to-remove'
 	| 'no-world-time'
 	| 'not-a-fact'
+	| 'not-a-list'
 	| 'not-a-store'
 	| 'not-allowed'
 	| 'not-an-identity'
@@ -1006,6 +1137,7 @@ export type Cause =
 	| 'store-gone'
 	| 'store-moved'
 	| 'too-large'
+	| 'too-many-to-number'
 	| 'too-early-store'
 	| 'trouble'
 	| 'view-in-use'

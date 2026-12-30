@@ -16,7 +16,7 @@ const GROUPS: [&str; 5] = ["datum", "fact", "field", "alias", "view"];
 const START: &str = "{/* options of dna ";
 const END: &str = "{/* end of options */}";
 /// Every command takes them.
-const ALWAYS: [&str; 4] = ["--store", "--format", "--full", "--help"];
+const ALWAYS: [&str; 4] = ["--store", "--format", "--no-truncate", "--help"];
 /// They go with the command, and mean the same everywhere.
 const SHARED: [&str; 2] = ["--by", "--view"];
 /// The settings of a question.

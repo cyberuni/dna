@@ -96,34 +96,32 @@ impl Store for Memory {
         if after != BEGINNING && !self.recordings.contains_key(&after) {
             return Err(Refusal::NotHeld(after));
         }
-        let mut first = after.later(1);
-        let mut changes = vec![];
-        for recording in self
-            .recordings
-            .values()
-            .filter(|recording| recording.id > after)
-            .take(most)
-        {
-            let datums = self
-                .datums
-                .range(first..recording.id)
-                .map(|(_, datum)| datum.clone())
-                .collect();
-            changes.push(Change::new(recording.clone(), datums));
-            first = recording.id.later(1);
-        }
-        Ok(changes)
+        self.changes_between(after, Id::AFTER_ALL, Toward::End, most)
     }
 
     fn changes_before(&self, before: Option<Id>, most: usize) -> Result<Vec<Change>, Refusal> {
-        let mut changes = self.changes(BEGINNING, usize::MAX)?;
-        if let Some(before) = before {
-            if before != BEGINNING && !self.recordings.contains_key(&before) {
-                return Err(Refusal::NotHeld(before));
-            }
-            changes.retain(|change| change.point() < before);
+        if let Some(before) = before.filter(|before| *before != BEGINNING && !self.recordings.contains_key(before)) {
+            return Err(Refusal::NotHeld(before));
         }
-        changes.reverse();
+        self.changes_between(BEGINNING, before.unwrap_or(Id::AFTER_ALL), Toward::Start, most)
+    }
+
+    fn changes_between(&self, after: Id, before: Id, way: Toward, most: usize) -> Result<Vec<Change>, Refusal> {
+        let mut first = BEGINNING.later(1);
+        let mut changes = vec![];
+        for recording in self.recordings.values() {
+            if recording.id > after && recording.id < before {
+                let datums = self.datums.range(first..recording.id);
+                changes.push(Change::new(
+                    recording.clone(),
+                    datums.map(|(_, datum)| datum.clone()).collect(),
+                ));
+            }
+            first = recording.id.later(1);
+        }
+        if way == Toward::Start {
+            changes.reverse();
+        }
         changes.truncate(most);
         Ok(changes)
     }
@@ -215,6 +213,11 @@ impl Network for Memory {
     }
 
     /// A recording comes right after the datums it records.
+    fn sets(&self) -> Result<Vec<Id>, Refusal> {
+        let sets: BTreeSet<Id> = self.datums.values().flat_map(|datum| datum.all(v::SET)).collect();
+        Ok(sets.into_iter().collect())
+    }
+
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
         let mut newest: BTreeMap<Id, Id> = BTreeMap::new();
         for datum in self.datums.values().filter(|datum| datum.one(v::MEMBER).is_some()) {
@@ -342,17 +345,10 @@ impl Network for Memory {
         Ok(fits.map(|(id, _)| *id).take(most).collect())
     }
 
-    fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
-        let mut found = vec![];
-        for (id, datum) in self.datums.range(Id::FIRST_MINTED..).rev() {
-            if before.is_some_and(|before| *id >= before) || !is_for_itself(datum) {
-                continue;
-            }
-            if found.len() < most {
-                found.push(*id);
-            }
-        }
-        Ok(found)
+    fn newest_for_themselves(&self, from: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
+        let minted = self.datums.range(Id::FIRST_MINTED..);
+        let all = minted.filter(|(_, datum)| is_for_itself(datum)).map(|(id, _)| *id);
+        way.part(all.collect(), from, most, Id::cmp)
     }
 
     fn fields(&self) -> Result<Vec<Id>, Refusal> {
@@ -363,9 +359,9 @@ impl Network for Memory {
         Ok(all.into_iter().collect())
     }
 
-    fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
+    fn newest_apart(&self, from: Id, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
         let all: BTreeSet<Id> = self.datums.values().flat_map(listed_apart).collect();
-        Ok(all.range(..before).rev().take(most).copied().collect())
+        way.part(all.into_iter().collect(), Some(from), most, Id::cmp)
     }
 
     fn sources(
@@ -383,8 +379,15 @@ impl Network for Memory {
         self.held(|held| held.brought_into(thing, most))
     }
 
-    fn newest_in(&self, of: EntriesOf, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.held(|held| held.newest_in(of, for_history, before, most))
+    fn newest_in(
+        &self,
+        of: EntriesOf,
+        for_history: bool,
+        from: Id,
+        way: Toward,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        self.held(|held| held.newest_in(of, for_history, from, way, most))?
     }
 
     fn dropped(&self, after: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {

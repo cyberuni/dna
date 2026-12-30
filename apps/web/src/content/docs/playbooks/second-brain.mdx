@@ -51,25 +51,24 @@ save biome https://github.com/biomejs/biome "Formats and lints JavaScript, TypeS
 A topic is a list. A thing can be in more than one:
 
 ```sh
-dna datum add "Terminal tools" --alias terminal
-for tool in ripgrep fd bat fzf zoxide delta hyperfine jq just; do dna set add terminal $tool; done
-dna datum add Python
-dna set add python ruff
-dna set add python uv
-dna datum add "Code quality" --alias quality
-for tool in ruff eslint prettier biome; do dna set add quality $tool; done
+dna list add "Terminal tools" --alias terminal
+for tool in ripgrep fd bat fzf zoxide delta hyperfine jq just; do dna list change terminal --add $tool; done
+dna list add Python
+dna list change Python --add ruff --add uv
+dna list add "Code quality" --alias quality
+for tool in ruff eslint prettier biome; do dna list change quality --add $tool; done
 ```
 
 ```sh
-dna set show quality --field dna:name --field note
+dna list show quality --field note
 ```
 
 ```text
-members[4]{id,by,"dna:name",note}:
-  4dz1v4ga/67,Ada (4dz1v4ga/3),ruff,Lints and formats Python.
-  4dz1v4ga/77,Ada (4dz1v4ga/3),eslint,Finds problems in JavaScript. Set up in a .eslintrc file.
-  4dz1v4ga/82,Ada (4dz1v4ga/3),prettier,Formats code.
-  4dz1v4ga/87,Ada (4dz1v4ga/3),biome,"Formats and lints JavaScript, TypeScript and JSON in one program."
+items[4]{item,name,note,by}:
+  4dz1v4ga/67,ruff,Lints and formats Python.,Ada (4dz1v4ga/3)
+  4dz1v4ga/77,eslint,Finds problems in JavaScript. Set up in a .eslintrc file.,Ada (4dz1v4ga/3)
+  4dz1v4ga/82,prettier,Formats code.,Ada (4dz1v4ga/3)
+  4dz1v4ga/87,biome,"Formats and lints JavaScript, TypeScript and JSON in one program.",Ada (4dz1v4ga/3)
 ```
 
 Your identities will differ.

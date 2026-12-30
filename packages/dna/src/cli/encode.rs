@@ -1,7 +1,61 @@
 //! Writes a value as TOON, or as text for a person.
 
 use super::steps::ERASURES;
+use jiff::{civil::DateTime, tz::TimeZone, SignedDuration, Timestamp};
 use serde_json::{Map, Value};
+
+/// How text shows a time.
+const CLOCK: &str = "%Y-%m-%d %H:%M";
+
+/// From the begin of a minute to its last moment that DNA can tell from the next.
+const MINUTE_BUT_ONE: SignedDuration = SignedDuration::from_micros(59_999_999);
+
+/// The moment at which a minute begins that was typed in the form in which text shows a time, by the clock here.
+fn minute(text: &str) -> Option<Timestamp> {
+    let is_so = text.len() >= "2026-12-28 12:39".len() && text.contains(' ');
+    let read = DateTime::strptime(CLOCK, text).ok().filter(|_| is_so)?;
+    Some(read.to_zoned_datetime(TimeZone::system()).ok()?.timestamp())
+}
+
+/// A date or a time as it was typed. The form in which text shows a time becomes the one that the service reads, in UTC, at
+/// the begin of that minute (commands#R577). Anything else stays as it is.
+#[allow(clippy::unnecessary_wraps)]
+pub fn moment(text: &str) -> Result<String, String> {
+    Ok(minute(text).map_or_else(|| text.to_owned(), |time| time.to_string()))
+}
+
+/// The same for a question as of a time. It takes in the whole minute, so that it leaves out nothing that text shows with
+/// that time (commands#R577).
+#[allow(clippy::unnecessary_wraps)]
+pub fn moment_as_of(text: &str) -> Result<String, String> {
+    let last = minute(text).and_then(|time| time.checked_add(MINUTE_BUT_ONE).ok());
+    Ok(last.map_or_else(|| text.to_owned(), |time| time.to_string()))
+}
+
+/// The options that ask as of a time.
+const AS_OF: [&str; 2] = ["--at", "--recorded-by"];
+
+/// The words that were typed, with the time now in the place of a minute that is not over in an option that asks as of a
+/// time. Each command that is offered has it in full then, so a next page asks the same also when the minute is over.
+/// `None` when there is none.
+pub fn as_of_now(words: &[String]) -> Option<Vec<String>> {
+    let now = Timestamp::now();
+    let is_open = |text: &str| {
+        let last = minute(text).and_then(|time| Some((time, time.checked_add(MINUTE_BUT_ONE).ok()?)));
+        last.is_some_and(|(time, last)| time <= now && now < last)
+    };
+    let end = words.iter().position(|word| word == "--").unwrap_or(words.len());
+    let mut told = words.to_vec();
+    for at in 0..end {
+        let is_after_one = at > 0 && AS_OF.contains(&words[at - 1].as_str());
+        match words[at].split_once('=') {
+            Some((flag, text)) if AS_OF.contains(&flag) && is_open(text) => told[at] = format!("{flag}={now}"),
+            _ if is_after_one && is_open(&words[at]) => told[at] = now.to_string(),
+            _ => {}
+        }
+    }
+    (told != words).then_some(told)
+}
 
 /// A value as TOON: a list of things with the same plain parts is a table, and a single thing is `name: value` lines.
 pub fn toon(value: &Value) -> Vec<String> {
@@ -129,22 +183,31 @@ fn escaped(text: &str) -> String {
     written
 }
 
-/// The same parts for a person: the columns of a list are aligned under a line that names them.
-pub fn text(value: &Value) -> Vec<String> {
+/// The same parts for a person: the columns of a list are aligned under a line that names them. `fields` are the columns
+/// of lists that somebody named, which can be called like a part of DNA.
+pub fn text(value: &Value, fields: &[String]) -> Vec<String> {
+    parts(value, &[], fields)
+}
+
+/// `here` are the names among these parts that somebody gave, and `rows` those in the lists below them.
+fn parts(value: &Value, here: &[String], rows: &[String]) -> Vec<String> {
     match value {
-        Value::Object(all) => all.iter().flat_map(|(name, one)| text_named(name, one)).collect(),
-        Value::Array(_) => text_named("", value),
+        Value::Object(all) => all
+            .iter()
+            .flat_map(|(name, one)| text_named(name, one, here, rows))
+            .collect(),
+        Value::Array(_) => text_named("", value, here, rows),
         plain => vec![word(plain)],
     }
 }
 
-fn text_named(name: &str, value: &Value) -> Vec<String> {
+fn text_named(name: &str, value: &Value, here: &[String], rows: &[String]) -> Vec<String> {
     let name = escaped(name);
     match value {
         Value::Object(all) if all.is_empty() => vec![format!("{name}: none")],
         Value::Object(_) => {
             let mut lines = vec![format!("{name}:")];
-            lines.extend(text(value).into_iter().map(indent));
+            lines.extend(parts(value, here, rows).into_iter().map(indent));
             lines
         }
         Value::Array(all) if all.is_empty() => vec![format!("{name}: none")],
@@ -161,8 +224,12 @@ fn text_named(name: &str, value: &Value) -> Vec<String> {
             let count = all.iter().filter(|one| one["id"] != ERASURES).count();
             let mut lines = vec![format!("{name} ({count}):")];
             match columns(all) {
-                Some(columns) => lines.extend(table(&columns, all).into_iter().map(indent)),
-                None => lines.extend(all.iter().flat_map(|item| list_item(text(item))).map(indent)),
+                Some(columns) => lines.extend(table(&columns, all, rows).into_iter().map(indent)),
+                None => lines.extend(
+                    all.iter()
+                        .flat_map(|item| list_item(parts(item, rows, rows)))
+                        .map(indent),
+                ),
             }
             lines
         }
@@ -172,7 +239,7 @@ fn text_named(name: &str, value: &Value) -> Vec<String> {
             lines.extend(said.split('\n').map(|line| indent(escaped(line))));
             lines
         }
-        plain => vec![format!("{name}: {}", word(plain))],
+        plain => vec![format!("{name}: {}", word_of(&name, plain, here))],
     }
 }
 
@@ -184,12 +251,28 @@ fn word(value: &Value) -> String {
     }
 }
 
-fn table(columns: &[String], all: &[Value]) -> Vec<String> {
+/// The parts of an answer that say when something was.
+const TIMES: [&str; 6] = ["at", "excluded_at", "recorded_at", "removed_at", "since", "until"];
+
+/// The value of a part with this name. A time that DNA wrote is shown as the clock of the person has it, to the minute
+/// (commands#R577). A date that somebody gave says no more than that, and stays, and so does the value of a field.
+pub fn word_of(name: &str, value: &Value, fields: &[String]) -> String {
+    let is_time = TIMES.contains(&name) && !fields.iter().any(|field| field == name);
+    let time = value.as_str().filter(|_| is_time).and_then(|text| {
+        let time: Timestamp = text.parse().ok()?;
+        Some(time.to_zoned_datetime(TimeZone::system()).strftime(CLOCK).to_string())
+    });
+    time.unwrap_or_else(|| word(value))
+}
+
+fn table(columns: &[String], all: &[Value], fields: &[String]) -> Vec<String> {
     let mut rows = vec![columns.to_vec()];
-    rows.extend(
-        all.iter()
-            .map(|item| columns.iter().map(|column| word(&item[column.as_str()])).collect()),
-    );
+    rows.extend(all.iter().map(|item| {
+        columns
+            .iter()
+            .map(|one| word_of(one, &item[one.as_str()], fields))
+            .collect()
+    }));
     let widths: Vec<usize> = (0..columns.len())
         .map(|at| rows.iter().map(|row| row[at].chars().count()).max().unwrap_or(0))
         .collect();
@@ -219,7 +302,7 @@ mod tests {
             "R577"
         );
         assert_eq!(
-            text(&value),
+            text(&value, &[]),
             ["items (2):", "  id   says", "  a/1  one, two\\nthree", "  a/2  12"],
             "R577"
         );

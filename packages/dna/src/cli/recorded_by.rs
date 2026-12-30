@@ -3,7 +3,7 @@
 use super::{
     facts::{command, with_by, written},
     names::Names,
-    run::{Cli, Stop, SHOWN},
+    run::{Cli, Stop},
     shown::{who, Shown},
     steps::Word,
 };
@@ -40,8 +40,14 @@ impl RecordedBy<'_> {
         let request = json!({
             "do": "remove", "recorded_by": person, "view": view, "by": by, "only_tell": !self.yes,
         });
-        let answer = names.ask(&request)?;
+        let mut answer = names.ask(&request)?;
         if cli.out.is_json() {
+            // How many there are stands beside each.
+            for part in ["changes", "stays", "goes"] {
+                if let Some(all) = answer[part].as_array_mut() {
+                    all.truncate(cli.out.rows());
+                }
+            }
             cli.out.json(&answer);
             return Ok(());
         }
@@ -110,7 +116,7 @@ impl RecordedBy<'_> {
             told.put("also_gone_from", gone);
         }
         let mut changes = vec![];
-        for one in rows(&answer["changes"]).take(if cli.out.full { usize::MAX } else { SHOWN }) {
+        for one in rows(&answer["changes"]).take(cli.out.rows()) {
             let field = match one["field"].as_str() {
                 Some(field) => names.called_field(field)?,
                 None => String::new(),
@@ -151,7 +157,7 @@ impl RecordedBy<'_> {
     }
 
     fn stays(&self, cli: &Cli<'_>, answer: &Value, view: &str, told: &mut Shown<'_>) {
-        let all = rows(&answer["stays"]).take(if cli.out.full { usize::MAX } else { SHOWN });
+        let all = rows(&answer["stays"]).take(cli.out.rows());
         let row = |one: &Value| {
             let by = match one["by"].is_null() {
                 true => "".into(),
@@ -160,9 +166,9 @@ impl RecordedBy<'_> {
             json!({ "datum": who(answer, &one["datum"]), "by": by, "why": one["why"] })
         };
         listed(answer, "stays", "stays", all.map(row).collect(), told);
-        let is_cut = |part: &str| rows(&answer[part]).count() > SHOWN;
-        if !cli.out.full && (is_cut("changes") || is_cut("stays")) {
-            told.steps.again_full(Some(view));
+        let is_cut = |part: &str| rows(&answer[part]).count() > cli.out.rows();
+        if is_cut("changes") || is_cut("stays") {
+            told.steps.again_whole(Some(view));
         }
     }
 }

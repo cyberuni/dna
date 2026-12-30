@@ -161,6 +161,12 @@ impl<N: Network + ?Sized> Reader<'_, N> {
     pub fn field(&self, thing: Id, field: Id) -> Result<Vec<FieldState>, Refusal> {
         self.named(thing)?;
         self.named(field)?;
+        self.field_of_shown(thing, field)
+    }
+
+    /// The same of a thing and a field that the view has already. Such a thing need not count as named, and with each one that
+    /// does, all that was worked out of what the view shows is worked out anew.
+    pub fn field_of_shown(&self, thing: Id, field: Id) -> Result<Vec<FieldState>, Refusal> {
         self.scopes
             .iter()
             .map(|scope| self.named_field_in(thing, field, *scope))

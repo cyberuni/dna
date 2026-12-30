@@ -2,7 +2,7 @@
 
 use super::{names::Names, Failure};
 use crate::{
-    ask::{fields::by_recording, moment, FieldState, Found, Member, Network, Other, Reader, Reading},
+    ask::{fields::by_recording, moment, FieldState, Found, Member, Network, Old, Other, Reader, Reading},
     datum::{vocabulary as v, Body, Content, Datum, Id, Recording},
     derive::{self, Cause, Gone, Judge, Reason, Report, State, Why},
     follow::{Change, Kind},
@@ -57,6 +57,14 @@ pub fn datum(names: &Names<'_>, datum: &Datum) -> Value {
     shown
 }
 
+/// A text that is told only as an alias, because it does not stand as itself (ask#R1390).
+pub fn only_as_alias(names: &Names<'_>, text: &Datum) -> Value {
+    json!({
+        "id": names.text(text.id), "content": content(text.content()), "connects": {}, "recording": null,
+        "only_as_alias": true,
+    })
+}
+
 /// Adds what a datum has in some roles from what it replaced, so that nobody has to follow a long chain for it
 /// (ask#R1110).
 pub fn put_takes_over<N: Network + ?Sized>(
@@ -98,7 +106,7 @@ pub fn member<N: Network + ?Sized>(
     if !fields.is_empty() {
         let mut states = vec![];
         for asked in fields {
-            let found = reader.field(member.datum, *asked)?;
+            let found = reader.field_of_shown(member.datum, *asked)?;
             for state in found.iter().filter(|state| state.scope == scope) {
                 states.push(field(names, reader, state)?);
             }
@@ -242,6 +250,7 @@ pub fn found<N: Network + ?Sized>(
     reader: &Reader<'_, N>,
     found: &Found,
     scope: Option<Id>,
+    old: Old,
     judge: Option<&RefCell<Judge<'_, N>>>,
 ) -> Result<Value, Failure> {
     let captured = |id: Id| -> Result<Value, Failure> {
@@ -273,7 +282,14 @@ pub fn found<N: Network + ?Sized>(
     }
     let mut fits = vec![];
     for fit in &found.fits {
-        let mut shown = captured(fit.datum)?;
+        let stands = fit.alias.is_none() || reader.stands_as_itself(fit.datum, old, scope)?;
+        let mut shown = match stands {
+            true => captured(fit.datum)?,
+            false => {
+                let text = reader.network().find(fit.datum)?;
+                only_as_alias(names, &text.ok_or_else(|| Failure::not_held(fit.datum))?)
+            }
+        };
         if let (Some(thing), Some(recording)) = (fit.recorded, reader.network().recording(fit.datum)?) {
             let held = by_recording(thing, fit.datum, recording.by);
             shown = datum(names, &held);
@@ -282,10 +298,12 @@ pub fn found<N: Network + ?Sized>(
         shown["holds"] = fit.holds.into();
         if let Some(connection) = fit.alias {
             shown["alias"] = names.text(connection).into();
+            let by = reader.network().recording(connection)?;
+            shown["alias_recording"] = by.map(|by| recording(names, &by)).into();
         }
         if !fit.holds {
             became(&mut shown, fit.alias.unwrap_or(fit.datum), scope)?;
-        } else if let Some(judge) = judge {
+        } else if let Some(judge) = judge.filter(|_| stands) {
             if derive::is_kept(reader, fit.datum)? {
                 let report = judge.borrow_mut().report_on_found(fit.datum)?;
                 (shown["state"], shown["because"]) = judged(names, &report);

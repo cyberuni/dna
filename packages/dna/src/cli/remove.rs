@@ -4,8 +4,9 @@ use super::{
     facts::{self, command, with_by, written},
     links::MOST_OFFERED,
     names::{is_identity, Names},
+    paging::Limited,
     recorded_by::RecordedBy,
-    run::{Cli, Stop, Told, SHOWN},
+    run::{Cli, Stop, Told},
     shown::{self, Shown},
     steps::{Word, ERASURES},
     views::{cause, not_in_use},
@@ -32,10 +33,13 @@ pub struct Remove {
     /// The view in use, by name or identity
     #[arg(long, env = "DNA_VIEW")]
     view: Option<String>,
+    #[command(flatten)]
+    limited: Limited,
 }
 
 #[derive(Args)]
 pub struct Erase {
+    /// What to erase, by identity, alias, or name
     #[arg(required = true, value_name = "DATUM")]
     ids: Vec<String>,
     /// Erase only the facts about the datums in this field, in every version, such as `--field dna:text` for the
@@ -84,6 +88,17 @@ pub fn view_of(names: &Names<'_>, id: &str) -> Result<Option<String>, Stop> {
 }
 
 impl Remove {
+    pub fn of(datum: String, by: String, view: Option<String>) -> Self {
+        Remove {
+            datum: Some(datum),
+            recorded_by: None,
+            yes: false,
+            by,
+            view,
+            limited: Limited { limit: None },
+        }
+    }
+
     pub fn datum(&self) -> Option<&str> {
         self.datum.as_deref()
     }
@@ -131,10 +146,16 @@ impl Remove {
             return facts::Remove::one(&id, &self.by, self.view.clone()).run(cli);
         }
         let request = json!({ "do": "remove", "datum": id, "by": by, "view": view });
-        let answer = names
+        let mut answer = names
             .ask(&request)
             .map_err(|stop| self.refused(&names, stop, datum, view.as_deref()))?;
         if cli.out.is_json() {
+            // Those recorded last are at the end, and how many there are stands beside each.
+            for part in ["removes", "taken_away", "brought_back"] {
+                if let Some(all) = answer[part].as_array_mut() {
+                    all.drain(..all.len().saturating_sub(cli.out.rows()));
+                }
+            }
             cli.out.json(&answer);
             return Ok(());
         }
@@ -153,7 +174,7 @@ impl Remove {
             .map(Value::from)
             .collect();
         // One removal can take away a hundred thousand, and bring them back (R1171). Those recorded last are at the end.
-        let most = if cli.out.full { usize::MAX } else { SHOWN };
+        let most = cli.out.rows();
         let listed = |name: &str, all: &[Value], count: &Value, told: &mut Shown<'_>| {
             if all.is_empty() {
                 return;
@@ -504,7 +525,7 @@ impl Erase {
                 // What connects an alias is known by its word, and the words of `what` say the role.
                 if let Some(alias) = one["alias"].as_str() {
                     let id = one["id"].as_str().unwrap_or_default();
-                    row["datum"] = format!("{} ({id})", shown::cut(alias.into()).as_str().unwrap_or(alias)).into();
+                    row["datum"] = format!("{} ({id})", cli.out.cut(alias.into()).as_str().unwrap_or(alias)).into();
                 }
                 row.shift_remove("role");
                 row.shift_remove("alias");
@@ -563,11 +584,7 @@ impl Erase {
             told.put("about", about);
         }
         told.put("parts", parts);
-        let most = if cli.out.full {
-            left.len()
-        } else {
-            left.len().min(SHOWN)
-        };
+        let most = left.len().min(cli.out.rows());
         if most < left.len() || answer["more_left"] == true && most > 0 {
             let count = left.len();
             told.put(

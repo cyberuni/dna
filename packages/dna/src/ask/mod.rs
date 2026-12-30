@@ -26,7 +26,7 @@ pub use about_views::{Including, KindInView};
 pub use before::{Before, Inclusion};
 pub use connect::{Match, Matches, MatchesPart, Reached, Steps, Way};
 pub use fields::Used;
-pub use holding::{Lead, Listing, Proposed, Said, SaidPart};
+pub use holding::{Lead, Listing, Old, Proposed, Said, SaidPart};
 pub use left::{Condition, Only};
 pub use newest::{Made, Which};
 pub use reader::{Moment, Reader};
@@ -228,7 +228,10 @@ pub trait Network {
     fn derivations(&self, after: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal>;
     /// Datums that connect something in the role `removes`, the newest first, before one.
     fn removals(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
-    /// Sets with their newest membership, the newest first, beginning after one that was given before.
+    /// Each set that some datum connects as `set`, once, in no order to rely on. Words are among them.
+    fn sets(&self) -> Result<Vec<Id>, Refusal>;
+    /// Sets on which something says a text, with their newest membership, the newest first, beginning after one that was
+    /// given before.
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal>;
     /// The recording of a datum. A recording is its own. The starting vocabulary has none.
     fn recording(&self, id: Id) -> Result<Option<Recording>, Refusal>;
@@ -310,7 +313,7 @@ pub trait Network {
     fn recorded_by(&self, by: &[Id], before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
         let (mut found, mut before) = (vec![], Some(before));
         while found.len() < most {
-            let part = self.newest_for_themselves(before, 1000)?;
+            let part = self.newest_for_themselves(before, Toward::Start, 1000)?;
             let Some(last) = part.last() else { break };
             before = Some(*last);
             for id in part {
@@ -321,16 +324,26 @@ pub trait Network {
         }
         Ok(found)
     }
+    /// Those of these datums that some datum connects as an alias.
+    fn aliases_among(&self, datums: &[Proposed]) -> Result<HashSet<Id>, Refusal> {
+        let mut found = HashSet::new();
+        for one in datums {
+            if !self.attached(one.datum, Some(v::ALIAS))?.is_empty() {
+                found.insert(one.datum);
+            }
+        }
+        Ok(found)
+    }
     /// What a store can tell at once of each of these datums, in their order.
     fn telling(&self, datums: &[Proposed]) -> Result<Vec<Telling>, Refusal> {
         Ok(vec![Telling::default(); datums.len()])
     }
-    /// The datums that are for themselves by their own words (`newest::is_for_itself`), the newest first, beginning before
-    /// one. Gives none only when there are no more.
-    fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal>;
-    /// What a list of the newest can give though no entry brings it into a view by itself (`newest::listed_apart`), the newest
-    /// first, before one. Gives fewer than `most` only when there are no more.
-    fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// The datums that are for themselves by their own words (`newest::is_for_itself`), in the direction of `way`, beginning
+    /// after one. Gives none only when there are no more.
+    fn newest_for_themselves(&self, from: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// What a list of the newest can give though no entry brings it into a view by itself (`newest::listed_apart`), in
+    /// the direction of `way`, beginning after one. Gives fewer than `most` only when there are no more.
+    fn newest_apart(&self, from: Id, way: Toward, most: usize) -> Result<Vec<Id>, Refusal>;
     /// Every datum that some datum names as a field or reads by a rule, or to which an alias that begins with `field:` was ever
     /// attached, by identity. It may give others too. Whether one is a field is for `fields` to say.
     fn fields(&self) -> Result<Vec<Id>, Refusal>;
@@ -358,8 +371,16 @@ pub trait Network {
         -> Result<Vec<Id>, Refusal>;
     /// Under what the entries are found that can bring a thing into a view, in any order. Gives fewer than `most` only when there are no more.
     fn brought_into(&self, thing: Id, most: usize) -> Result<Vec<EntriesOf>, Refusal>;
-    /// The things that can be in a view by these entries, each once, the newest thing first, before one, by the same rules.
-    fn newest_in(&self, of: EntriesOf, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal>;
+    /// The things that can be in a view by these entries, each once, in the direction of `way`, beginning after one, by the
+    /// same rules.
+    fn newest_in(
+        &self,
+        of: EntriesOf,
+        for_history: bool,
+        from: Id,
+        way: Toward,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal>;
     /// Each member that some membership ever put on a list, with that membership, in recorded order.
     fn ever_on(&self, list: Id) -> Result<Vec<(Id, Id)>, Refusal> {
         let mut found = vec![];

@@ -83,6 +83,8 @@ So DNA keeps both. The store and the native ID identify the datum. DNA attaches 
 
 Aliases are useful inside DNA too. Give one to whatever you will need again. To give a datum another alias in place of one, use `dna alias change`, and `dna alias remove` makes an alias lead nowhere.
 
+What a text is gets decided when it is recorded. Suppose you say a sentence in a talk, and Sam records that sentence as an alias of Homer. A search for its words then finds both: your sentence as itself, and Homer by the alias. When Sam removes the alias, your sentence is still there. The text that `dna alias add` records is only an alias from the start, so it is never listed as a note. A program that wants the same records the text and its alias in one capture.
+
 ## A move adds an alias
 
 A native ID survives a rename. It does not always survive a move. The specification records two cases: a GitHub issue transferred to another repository gets a new `node_id`, and moving a GitLab issue creates a new issue.

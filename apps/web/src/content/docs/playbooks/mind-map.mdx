@@ -15,57 +15,56 @@ dna view add maps --by Ada --include Ada
 export DNA_BY=Ada
 dna datum add helper
 dna datum add "Trip to Japan" --alias japan
-dna set add japan --name "Food" --alias food
-dna set add japan --name "Places" --alias places
-dna set add food --name "Ramen in Fukuoka" --alias ramen
-dna set add places --name "Kyoto" --alias kyoto
+dna list change japan --add Food --add Places
+dna list change Food --add "Ramen in Fukuoka"
+dna list change Places --add Kyoto
 ```
 
 ## 2. See the whole map
 
-The column `depth` says how far from the middle an idea is, and `set` which branch it is on:
+The column `depth` says how far from the middle an idea is, and `list` which branch it is on:
 
 ```sh
-dna set show japan --depth 3
+dna list show japan --depth 3
 ```
 
 ```text
-members[4]{id,depth,set,by,"dna:name"}:
-  a8ejav7e/16,1,a8ejav7e/11,Ada (a8ejav7e/3),Food
-  a8ejav7e/28,2,a8ejav7e/16,Ada (a8ejav7e/3),Ramen in Fukuoka
-  a8ejav7e/22,1,a8ejav7e/11,Ada (a8ejav7e/3),Places
-  a8ejav7e/34,2,a8ejav7e/22,Ada (a8ejav7e/3),Kyoto
+items[4]{item,depth,list,name,by}:
+  a8ejav7e/16,1,japan,Food,Ada (a8ejav7e/3)
+  a8ejav7e/28,2,Food (a8ejav7e/16),Ramen in Fukuoka,Ada (a8ejav7e/3)
+  a8ejav7e/22,1,japan,Places,Ada (a8ejav7e/3)
+  a8ejav7e/34,2,Places (a8ejav7e/22),Kyoto,Ada (a8ejav7e/3)
 ```
 
 ## 3. Move a branch
 
 ```sh
-dna set move ramen --from food --to places
-dna set show japan --depth 3
+dna list move "Ramen in Fukuoka" --from Food --to Places
+dna list show japan --depth 3
 ```
 
 ```text
-members[4]{id,depth,set,by,"dna:name"}:
-  a8ejav7e/16,1,a8ejav7e/11,Ada (a8ejav7e/3),Food
-  a8ejav7e/22,1,a8ejav7e/11,Ada (a8ejav7e/3),Places
-  a8ejav7e/34,2,a8ejav7e/22,Ada (a8ejav7e/3),Kyoto
-  a8ejav7e/28,2,a8ejav7e/22,Ada (a8ejav7e/3),Ramen in Fukuoka
+items[4]{item,depth,list,name,by}:
+  a8ejav7e/16,1,japan,Food,Ada (a8ejav7e/3)
+  a8ejav7e/22,1,japan,Places,Ada (a8ejav7e/3)
+  a8ejav7e/34,2,Places (a8ejav7e/22),Kyoto,Ada (a8ejav7e/3)
+  a8ejav7e/28,2,Places (a8ejav7e/22),Ramen in Fukuoka,Ada (a8ejav7e/3)
 ```
 
 ## 4. Put an idea on two branches
 
 ```sh
-dna set add food ramen
-dna set show food
+dna list change Food --add "Ramen in Fukuoka"
+dna list show Food
 ```
 
 ```text
-members[1]{id,by,"dna:name"}:
-  a8ejav7e/28,Ada (a8ejav7e/3),Ramen in Fukuoka
+items[1]{item,name,by}:
+  a8ejav7e/28,Ramen in Fukuoka,Ada (a8ejav7e/3)
 ```
 
 It is one idea in two places. What you write about it shows in both.
 
 ## Good to know
 
-- **It is a list, not a drawing.** The terminal shows the branches as rows. The [dashboard](/dna/using/dashboard/) draws no map.
+- **It is a list, not a drawing.** The terminal shows the branches as rows. The [GUI](/dna/using/gui/) draws no map.

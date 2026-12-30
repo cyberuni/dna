@@ -9,8 +9,15 @@ The client talks to the `dna` program on the same machine, which npm does not in
 
 ```sh
 curl -fsSL https://cyberuni.github.io/dna/install.sh | sh
-npm install @cyberuni/dna
 ```
+
+The client is not published yet, so install it from a copy of [the repository](https://github.com/cyberuni/dna):
+
+```sh
+npm install /path/to/dna/packages/dna
+```
+
+Once npm has it, `npm install @cyberuni/dna` will do.
 
 It needs Node 22 or newer, and installs no other package. DNA starts by itself when your application first asks.
 

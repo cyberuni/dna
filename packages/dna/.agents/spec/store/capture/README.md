@@ -187,6 +187,10 @@ flowchart TD
   <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
 - **R137** (assumed) A request that posts a message to a thread, through the local service, the command line, or the endpoint for agents, takes questions that must find nothing in the same way, and is refused in the same way (E112, E113).
   <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D86 -->
+- **R1403** (assumed) A request that posts a message to a thread, through each entry point that R137 names, takes its author as a request for a new view does (store#R25): by an identity, a name, or an alias. A name or an alias is looked for in the whole store at once, whichever view the message is recorded in, and is compared exactly, letter case included (store#R31). The datum that it leads to is the author. When it leads to none, the same capture makes a new datum with that name, which is the author. When it leads to several, the request is refused with the identity of each, and nothing is recorded. What store#R25 refuses as the name of a new author is refused here too. So a second post by a name that was new in the first one has the same author. The thread, and every other datum that such a request names, is given by its identity (E100, E102).
+  <!-- ail sdd.from: UC3, store#R25, store#R31; sdd.decided-by: decisions#D123 -->
+- **R1404** (assumed) A datum of a capture can have a key, by which the others of that capture name it, written as `#` and the key. `#recording` always names the recording of the capture. So a capture that gives a datum the key `recording` is refused, saying so, and nothing is recorded (E100).
+  <!-- ail sdd.from: UC3 -->
 - **R138** (assumed) A text with the mark of a store and a number leads to the datum that the store recorded under that number, or is refused. It never leads to a datum of the starting vocabulary, also when that one has the same number (E100).
   <!-- ail sdd.from: UC3; sdd.decided-by: decisions#D117 -->
 - **R139** (assumed) DNA adds no mention (K49 of the parent) that a request does not give as a fact of its own: none for a post, and none for a text that names a participant (E100).

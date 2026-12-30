@@ -1160,6 +1160,32 @@ test('a person who is new, or whom the view does not count, has an inbox too (R6
 	assert.ok(await page.run(has('1 not read')), 'an answer does not say that the thread was read')
 })
 
+test('who types a name that somebody has posts as that one, and a new name makes one person (R648, capture#R1403)', async () => {
+	const { dna, told, page } = await opened(({ thread }) => `/thread/${thread}`)
+	await page.until('document.getElementById("other")')
+	const { ann, thread } = told
+	const said = () => {
+		const { sets } = dna.ask({ do: 'members', set: thread, asked: { ...chat, only: 'every' } })
+		return dna.ask({ do: 'get', ids: [sets[0].members.at(-1).id] }).datums[0].recording.by
+	}
+	const post = async (name, text) => {
+		await page.type('#other', name)
+		await page.click('This is me')
+		await page.sees(`You are ${name}`)
+		await page.type('#say', text)
+		await page.click('Post')
+		await page.until(has(text))
+		await page.until('!document.querySelector("#say").value')
+		await page.click('Change')
+		await page.until('document.getElementById("other")')
+		return said()
+	}
+	assert.equal(await post('ann', 'I am here already.'), ann)
+	const zoe = await post('zoe', 'I am new.')
+	assert.notEqual(zoe, ann)
+	assert.equal(await post('zoe', 'I am new no longer.'), zoe)
+})
+
 test('a word of DNA is refused as the name of a person, before anything is kept (R648)', async () => {
 	const { dna, told, page } = await opened(({ thread }) => `/thread/${thread}`)
 	await page.until(has('Mark this thread as read'))

@@ -2310,6 +2310,78 @@ fn a_request_gives_no_name_in_the_form_of_a_name_of_dna() {
     );
 }
 
+/// capture#R1403: the author of a post is looked for as the author of a new view is.
+#[test]
+fn a_post_by_a_name_is_by_the_one_who_has_it() {
+    let store = &mut Memory::default();
+    let made = ok(store, json!({ "do": "new-view", "name": "work", "by": "me" }));
+    let me = made["by"].clone();
+    let ben = ok(store, json!({ "do": "new-view", "name": "other", "by": "Ben" }))["by"].clone();
+    let datums = json!([
+        { "key": "thread" },
+        { "key": "text", "content": "benny" },
+        { "connects": { "alias": "#text", "of": ben } },
+    ]);
+    let made = ok(
+        store,
+        json!({ "do": "capture", "by": me, "view": "other", "datums": datums }),
+    );
+    let thread = made["keys"]["thread"].clone();
+    let post = |by: &str| json!({ "do": "post", "thread": thread, "text": "hi", "by": by, "view": "work" });
+
+    let ada = ok(store, post("Ada"))["by"].clone();
+    assert_eq!(ok(store, post("Ada"))["by"], ada, "somebody new is made once");
+    let before = Network::last(store).unwrap().unwrap().id;
+    assert_eq!(ok(store, post("me"))["by"], me);
+    // Ben is only in the other view, and a new view finds him there too.
+    assert_eq!(ok(store, post("Ben"))["by"], ben);
+    assert_eq!(ok(store, post("benny"))["by"], ben, "by an alias");
+    let after = Network::last(store).unwrap().unwrap().id;
+    let new_view = |name: &str, by: &str| json!({ "do": "new-view", "name": name, "by": by });
+    for (name, by, is) in [("a", "Ada", &ada), ("b", "Ben", &ben), ("c", "benny", &ben)] {
+        assert_eq!(&ok(store, new_view(name, by))["by"], is);
+    }
+    assert_eq!(after, before.later(12), "three posts, and nobody new");
+    assert_ne!(ok(store, post("ada"))["by"], ada, "letter case counts");
+
+    // With two of the name, both requests are refused, with the same words.
+    let another = json!({ "do": "capture", "by": me, "view": "other", "datums": [{ "content": "Ada" }] });
+    let another = ok(store, another)["ids"][0].clone();
+    let last = Network::last(store).unwrap();
+    let failure = refused(store, post("Ada"));
+    assert_eq!(failure["cause"], "several-named", "{failure}");
+    assert_eq!(failure["found"], json!([ada, another]), "{failure}");
+    assert_eq!(failure, refused(store, new_view("d", "Ada")));
+    // `#` is how a request names a part of itself (store#R25).
+    for request in [post("#t"), new_view("d", "#t")] {
+        assert_eq!(refused(store, request.clone())["cause"], "not-a-name", "{request}");
+    }
+    assert_eq!(Network::last(store).unwrap(), last, "nothing was recorded");
+
+    // One that has such a name already is still found.
+    let old = json!({ "do": "capture", "by": me, "view": "work", "datums": [{ "content": "#old" }] });
+    let old = ok(store, old)["ids"][0].clone();
+    assert_eq!(ok(store, post("#old"))["by"], old);
+}
+
+/// capture#R1404: `#recording` names the recording, so no datum of the capture can be named so.
+#[test]
+fn no_datum_of_a_capture_has_the_key_recording() {
+    let store = &mut Memory::default();
+    let me = ok(store, json!({ "do": "new-view", "name": "work", "by": "me" }))["by"].clone();
+    let last = Network::last(store).unwrap();
+    let capture = |key: &str| {
+        json!({ "do": "capture", "by": me, "view": "work", "datums": [
+            { "key": key, "content": "x" },
+            { "content": "y", "connects": { "subject": format!("#{key}"), "field": "dna:text" } },
+        ] })
+    };
+    let failure = refused(store, capture("recording"));
+    assert_eq!(failure["cause"], "not-a-name", "{failure}");
+    assert_eq!(Network::last(store).unwrap(), last, "nothing was recorded");
+    ok(store, capture("recordings"));
+}
+
 /// ask#R1001: each alias is given, whatever it looks like. A raw capture can record one that has the form of an identity.
 #[test]
 fn an_alias_that_looks_like_an_identity_that_is_not_held_is_listed() {

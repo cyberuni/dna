@@ -384,6 +384,8 @@ The review of step 6, round 2, 2026-12-28 (decisions#D271): F59: what a refusal 
 
 The judge and the review of the offers that are tried, 2026-12-28 (decisions#D271): J265: the clause on one part of what is wrong is about the typed command, and not about a step that does something by itself. F90: a service that stopped answering held the refusal up, and good offers were left out. Updated: text.
 
+The judge at 7812c145 and the table test over all options, 2026-12-29: F10: `list add` offered itself without `--alias`. Another command that cannot take an option was offered without a word on it, and is now offered with one, because it is still the way on. Updated: text.
+
 ## R584
 
 Agent's choice for cyberuni/dna#32, 2026-12-24 (decisions#D122).

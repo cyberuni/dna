@@ -38,7 +38,7 @@ These pages describe DNA 0.1.0. An installed `dna` can be another version: `dna 
 
 ## Using DNA
 
-- [Dashboard](https://cyberuni.github.io/dna/using/dashboard/): Browse the store in your browser, see what waits for you, read and join threads, follow what is recorded, and ask about any point in time.
+- [GUI](https://cyberuni.github.io/dna/using/gui/): Browse the store in your browser, see what waits for you, read and join threads, follow what is recorded, and ask about any point in time.
 - [Agents](https://cyberuni.github.io/dna/using/agents/): Give an agent a DNA store over MCP, so it can record what it learns, ask what holds, and take part in threads.
 - [Programs](https://cyberuni.github.io/dna/using/programs/): Use DNA from TypeScript or JavaScript. The client starts DNA when needed, follows changes, and has a type for every request.
 - [How many stores](https://cyberuni.github.io/dna/using/stores/): Keep one DNA store for each person on each computer, and know the few reasons to make another.

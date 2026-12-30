@@ -38,7 +38,7 @@ These pages describe the next version of DNA. For the version that you can insta
 
 ## Using DNA
 
-- [Dashboard](https://cyberuni.github.io/dna/next/using/dashboard/): Browse the store in your browser, see what waits for you, read and join threads, follow what is recorded, and ask about any point in time.
+- [GUI](https://cyberuni.github.io/dna/next/using/gui/): Browse the store in your browser, see what waits for you, read and join threads, follow what is recorded, and ask about any point in time.
 - [Agents](https://cyberuni.github.io/dna/next/using/agents/): Give an agent a DNA store over MCP, so it can record what it learns, ask what holds, and take part in threads.
 - [Programs](https://cyberuni.github.io/dna/next/using/programs/): Use DNA from TypeScript or JavaScript. The client starts DNA when needed, follows changes, and has a type for every request.
 - [How many stores](https://cyberuni.github.io/dna/next/using/stores/): Keep one DNA store for each person on each computer, and know the few reasons to make another.

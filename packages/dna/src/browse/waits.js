@@ -1,7 +1,7 @@
 // What waits for somebody, and what they have not read. All of it is asked, and only `answer`, `dealWith` and `markRead` say anything.
 
 import { ask, Refused } from './ask.js'
-import { checkName } from './person.js'
+import { found, isKnown } from './person.js'
 
 /** A wait ends when the one who is waited for answers, or it is dealt with. An answer by anyone else leaves it. */
 const OVER = [
@@ -97,20 +97,24 @@ export async function unread(thread, person, asked) {
 	return { count: all, isMore: all >= COUNTED, last: last.sets[0].members[0]?.id }
 }
 
-/** A capture or a post by somebody who may be new to the store. Gives who it was recorded as. */
+/** A capture by somebody who may be new to the store. Gives who it was recorded as. */
 async function capture(who, datums, view) {
-	if (who.by.includes('/')) return ask({ do: 'capture', by: who.by, datums, view })
-	// DNA cannot tell that this new datum is meant as a person, so the name is looked at first.
-	await checkName(who.name)
-	return ask({ do: 'capture', by: '#who', datums: [{ key: 'who', content: who.name }, ...datums], view })
+	const me = await found(who)
+	if (isKnown(me)) {
+		await ask({ do: 'capture', by: me.by, datums, view })
+		return me
+	}
+	const made = [{ key: 'who', content: me.by }, ...datums]
+	const { keys } = await ask({ do: 'capture', by: '#who', datums: made, view })
+	return { ...me, by: keys.who }
 }
-const isNow = (who, told) => (who.by.includes('/') ? who : { ...who, by: told.keys.who })
 
-export async function markRead(thread, last, who, asked) {
-	const mark = who.by.includes('/') && (await markOf(thread, who.by, asked))
+export async function markRead(thread, last, person, asked) {
+	const who = await found(person)
+	const mark = isKnown(who) && (await markOf(thread, who.by, asked))
 	if (!mark) {
 		const datums = [{ connects: { subject: thread, field: 'dna:read_to', value: last } }]
-		return isNow(who, await capture(who, datums, asked.view))
+		return capture(who, datums, asked.view)
 	}
 	await ask({ do: 'edit', fact: mark.id, value: last, meaning: 'happened', by: who.by, view: asked.view })
 	return who

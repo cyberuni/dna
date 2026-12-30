@@ -318,7 +318,7 @@ flowchart TD
   <!-- ail sdd.from: UC27, ask#R249; sdd.decided-by: decisions#D21 -->
 - **R647** (induced) A message that a person posts is recorded as said by the person they chose to be, and by nobody else (E622).
   <!-- ail sdd.from: UC27, store#A8.1 -->
-- **R648** (assumed) Before the first post a person chooses who they are: an author the store holds, or a new one by name. Until then nothing is posted. The choice is kept in that browser, is always shown beside the place to type, and can be changed. A text that is empty or that holds a `/` is never taken as a new name, and neither is a word of the starting vocabulary (store#R27). A person who chooses such a word is told so at once, and nothing is posted, marked or captured under it (E623).
+- **R648** (assumed) Before the first post a person chooses who they are: an author the store holds, or a name. A name or an alias stands for the one that a post by it would have as its author (capture#R1403), so it makes somebody new only when nobody has it. That holds for all that the person then does in the GUI: to post, to answer, and to mark a thread as read. Until then nothing is posted. The choice is kept in that browser, is always shown beside the place to type, and can be changed. A text that is empty or that holds a `/` is never taken as a new name, and neither is a word of the starting vocabulary (store#R27). A person who chooses such a word, or a name that DNA refuses for a post, such as one that several have, is told so at once, and nothing is posted, marked or captured under it (E623).
   <!-- ail sdd.from: UC27 -->
 - **R649** (induced) A posted message comes after every message the thread held when it was posted (E622).
   <!-- ail sdd.from: UC27, ask#{R246, R247} -->

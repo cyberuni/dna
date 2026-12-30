@@ -144,6 +144,8 @@ The review of the lists, 2026-12-29 (decisions#D292): M2: what is listed again c
 
 Merging, 2026-12-29 (decisions#D310): where an item goes on merged lists. Updated: text.
 
+The judge on merging, 2026-12-29 (M3, decisions#D310): it no longer speaks of a place on the same list, which R1365 has. Updated: text.
+
 ## R905
 
 Agent's choice, 2026-12-24 (decisions#D123). A move of what was moved meanwhile would leave the datum in two lists.
@@ -231,6 +233,8 @@ The second round of the review of the lists, 2026-12-29 (decisions#D299): M13: w
 The third round of the review of the lists, 2026-12-29 (decisions#D299): S3: what is listed again can have a lower place of its own; S4: `list show` of a removed list shows an item beside which nothing can be placed. Updated: text.
 
 Merging, 2026-12-29 (decisions#D310): where an item goes on merged lists. Updated: text.
+
+The judge on merging, 2026-12-29 (M2, M3, decisions#D310): an item keeps its list, and nothing is placed across lists. Updated: text.
 
 ## R1366
 

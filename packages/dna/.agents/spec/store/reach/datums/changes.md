@@ -12,6 +12,8 @@ Round 1 of the judge on the switch, 2026-12-28: J202, J203: `datum erase crew` t
 
 Round 2 of the judge on the switch, 2026-12-28: J211: The offer to remove a view that was removed already was refused when it was followed. Updated: text.
 
+The judge on merging, 2026-12-29 (M5): the text decides which of a merged group is erased. Updated: text.
+
 ## R885
 
 Agent's choice, 2026-12-24 (decisions#D123). Naming a new thing needed hand-written JSON.
@@ -196,6 +198,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `s
 
 Merging, 2026-12-29 (decisions#{D306, D307, D309}): the merges of a thing were shown nowhere, so nobody could name the one to take back. Updated: text.
 
+The judge on merging, 2026-12-29 (M12): equal names once, and 5 are shown. Updated: text.
+
 ## R1047
 
 The brief of the work asked that a long list stops at 30 with the total, 2026-12-25 (decisions#D148). The limits of the count and of JSON are the agent's choice. Added.
@@ -215,6 +219,8 @@ Revised on 2026-12-25 after a last cold judge and the test over random stores (d
 The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
 Merging, 2026-12-29 (decisions#{D306, D307, D309}): the merges of a thing were shown nowhere, so nobody could name the one to take back. Updated: text.
+
+The judge on merging, 2026-12-29 (M12): equal names once, and 5 are shown. Updated: text.
 
 ## R1048
 
@@ -529,6 +535,8 @@ The rethink before round 11 of the judge, 2026-12-29 (decisions#D294): J30. What
 ## R1400
 
 Merging, 2026-12-29 (decisions#{D303, D307, D308}). The command is the owner's decision. What it reads and tells is the agent's choice. Added.
+
+The judge on merging, 2026-12-29 (M5, M9, M12, M13): what a name means is in commands#R880, and the name of a view is read as everywhere. Updated: text.
 
 ## R1401
 

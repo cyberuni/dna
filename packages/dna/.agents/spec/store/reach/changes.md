@@ -728,6 +728,8 @@ The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without 
 
 The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
+The judge on merging, 2026-12-29 (M7, decisions#D307): what a merged thing is called. Updated: text.
+
 ## UC17.13
 
 dna#127, 2026-12-26 (decisions#D157). Added.

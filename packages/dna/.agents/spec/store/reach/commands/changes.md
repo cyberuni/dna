@@ -518,6 +518,8 @@ The commands on fields, 2026-12-28 (decisions#D275): what a field is, is in stor
 
 Merging, 2026-12-29 (decisions#{D306, D307}): one rule says which datum of a merged group is given. Updated: text.
 
+The judge on merging, 2026-12-29 (M5, decisions#D307): one rule for every command that records, and no exception for `datum merge`. Updated: text.
+
 ## R1282
 
 Review of the switch, 2026-12-27 (decisions#D230): F1, F2: a name fell back to the whole store, so a command that was typed twice erased another Tom. Added.

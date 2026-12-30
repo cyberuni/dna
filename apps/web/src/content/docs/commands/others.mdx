@@ -162,7 +162,9 @@ It updates a DNA that was installed from a release. One that you built with carg
 }
 ```
 
-`by` is the identity of who says it, and `view` is where it is recorded. A word of DNA itself begins with `dna:`. A `key` names a datum inside this capture, and `#ann` refers to it. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
+`by` is the identity of who says it, and `view` is where it is recorded. A word of DNA itself begins with `dna:`. A `key` names a datum inside this capture, and `#ann` refers to it. `#recording` refers to the recording of the capture itself, so no `key` can be `recording`. In `connects`, each role has one identity or a list of them. Content is a text, a number, `true`, `false`, or nothing.
+
+Where a request wants an identity, a text that is none is refused today, and a later DNA may read it as a name. The `by` of the request `post` can be a name or an alias already. A name that nobody in the store has makes a new person.
 
 ### Capture something only if it is not there yet
 

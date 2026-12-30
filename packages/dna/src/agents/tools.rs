@@ -302,7 +302,7 @@ pub fn all() -> Vec<Value> {
                         "type": "object",
                         "additionalProperties": false,
                         "properties": {
-                            "key": text("A name inside this capture"),
+                            "key": text("A name inside this capture, but not `recording`"),
                             "content": content("What it says"),
                             "connects": {
                                 "type": "object",
@@ -332,7 +332,7 @@ pub fn all() -> Vec<Value> {
                 "answers": text("The identity of the message it answers"),
                 "awaits": texts("The people it waits for, by identity, such as when you ask something. It then shows in the inbox of each until that person answers it, or deals with it"),
                 "claimed_in": text("The story or supposition it belongs to"),
-                "by": by(),
+                "by": text("Who says it: an identity, a name or an alias, or a name for a new person. Not needed when this connection already knows who you are"),
                 "from": text("Where it comes from: an identity"),
                 "why": text("Why it is posted: the identity of what led to it"),
                 "unless": unless(),

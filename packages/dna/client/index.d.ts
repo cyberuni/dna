@@ -33,7 +33,7 @@ export interface Asked {
 }
 
 export interface NewDatum {
-	/** A name inside this capture. Others refer to it as `#key`. */
+	/** A name inside this capture. Others refer to it as `#key`. It cannot be `recording`: `#recording` is the recording. */
 	key?: string
 	content?: Content
 	/**
@@ -148,6 +148,7 @@ export interface Requests {
 	post: {
 		thread: Id
 		text: string
+		/** An identity, a name or an alias. A name that nobody in the store has makes a new person. */
 		by: string
 		direction?: boolean
 		answers?: Id

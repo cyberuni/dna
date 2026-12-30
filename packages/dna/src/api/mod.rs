@@ -27,7 +27,7 @@ use crate::{
     },
     capture::{
         is_removed_view, views, views_there, Capture, Edit, Edited, Meaning, NewDatum, Question, Ref, RemoveRefusal,
-        Removing, Start, Unless, Written,
+        Removing, Start, Unless, Who, Written,
     },
     copy::{self, elsewhere},
     datum::{vocabulary as v, Content, Id, Link, Recording},
@@ -1658,11 +1658,10 @@ fn to_post(store: &dyn Store, asked: &request::NewPost, now: i64) -> Result<Capt
     }
     let by = match asked.by.as_deref() {
         None => return Err(Failure::no_author()),
-        Some(by) => match held_or_named(&names, by)? {
-            Some(id) => Ref::Held(id),
-            None => {
-                Failure::unless_free(by)?;
-                datums.push(NewDatum::saying(by));
+        Some(by) => match people::author(store, by, now)? {
+            Who::Held(id) => Ref::Held(id),
+            Who::Named(name) => {
+                datums.push(NewDatum::saying(name.as_str()));
                 Ref::New(datums.len() - 1)
             }
         },
@@ -1686,6 +1685,10 @@ pub fn to_capture(store: &dyn Store, asked: &request::NewCapture, now: i64) -> R
     let mut keys: Map<String, Value> = Map::new();
     for (at, datum) in asked.datums.iter().enumerate() {
         if let Some(key) = &datum.key {
+            if key == "recording" {
+                let why = "no datum can have the key recording, because #recording names the recording of the capture";
+                return Err(Failure::new("not-a-name", why));
+            }
             if keys.insert(key.clone(), at.into()).is_some() {
                 return Err(Failure::new("key-used-twice", format!("two datums have the key {key}")));
             }

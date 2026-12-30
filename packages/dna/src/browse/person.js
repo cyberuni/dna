@@ -21,17 +21,22 @@ export function remember(name, value) {
 export const whoIs = (screen) => recall(`who-${screen.store}`)
 export const isKnown = (who) => who.by.includes('/')
 
-/** Fails when a new name is a word of DNA. DNA knows its words, and tells so when one is named as a person to count. */
-export async function checkName(name) {
-	try {
-		await askDna({ do: 'threads', most: 1, asked: { all: true, only: [name] } })
-	} catch (error) {
-		// Any other name is no identity, so it is refused too. That is how a new name should be.
-		if (!(error instanceof Refused) || error.cause === 'not-a-person') throw error
-	}
-	// What a capture holds is not checked by DNA, and only its own names begin so (store#R1279).
-	if (/^dna(_[^\s:]*)?:\S/i.test(name))
-		throw new Refused({ cause: 'not-a-name', message: `“${name}” begins as only the names of DNA itself do` })
+/**
+ * Who a person is that may have been typed as a name: the one who has that name or alias, in whichever view, or else the
+ * same, for somebody new. It is looked up as `post` does. Fails when several have it, or when it can be the name of nobody.
+ */
+export async function found(who) {
+	if (isKnown(who)) return who
+	// This records nothing. It is refused as a post by this name would be, and the view needs a name that is free.
+	await askDna({ do: 'new-view', name: crypto.randomUUID(), by: who.by, include: [], only_tell: true })
+	const asked = { all: true }
+	const [named, alias] = await Promise.all([
+		askDna({ do: 'named', name: who.by, or_content: true, asked }),
+		askDna({ do: 'alias', alias: who.by, asked }),
+	])
+	// There are several here only when they were merged, and then they are one.
+	const by = named.datums[0] ?? alias.datums.find((id) => id.includes('/'))
+	return by ? { ...who, by } : who
 }
 
 /** Says who the person is, and lets them choose. `alone` stands under the choice and can say more. */
@@ -51,13 +56,14 @@ export function chooser(screen, { as, changed, alone = () => [] }) {
 			const id = known.value || other.value.trim()
 			if (!id) return ask()
 			what.replaceChildren()
+			let who
 			try {
-				if (!isKnown({ by: id })) await checkName(id)
+				who = await found({ by: id, name: known.value ? nameOf(id) : id })
 			} catch (error) {
 				const why = error instanceof Refused ? error.message : 'DNA did not answer'
 				return what.replaceChildren(note('bad', `${why}. Nothing was kept.`))
 			}
-			keep({ by: id, name: known.value ? nameOf(id) : id })
+			keep(who)
 			draw()
 			changed(true)
 		}

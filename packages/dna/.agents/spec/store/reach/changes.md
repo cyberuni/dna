@@ -124,6 +124,8 @@ R2 of the parent asks that they share one store. This one asks that none fails o
 
 Otherwise closing a terminal would cut off every agent.
 
+A script that reads from a pipe waited until the service ended, 2026-12-29 ([dna#254](https://github.com/cyberuni/dna/pull/254), decisions#D312). Found while a hang of the tests on macOS was looked into. Updated: text.
+
 ## R503
 
 The person has nothing to look after, so nothing may stay behind for good. 60 minutes is an agent choice. Asked in the parent, Q27.

@@ -247,8 +247,8 @@ flowchart TD
   <!-- ail sdd.from: UC17, store#UC1; sdd.decided-by: decisions#D32 -->
 - **R501** (assumed) When 32 processes send the first request to a store at the same moment, each of them is answered, and none is refused because another one is starting the service (E500, E502).
   <!-- ail sdd.from: UC17, store#K12; sdd.decided-by: decisions#D32 -->
-- **R502** (assumed) A service goes on answering after the process that started it has ended (E501).
-  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D32 -->
+- **R502** (assumed) A service goes on answering after the process that started it has ended, and keeps nothing open that this process had open. So whoever reads what a program writes, such as a script that reads from a pipe, does not wait for a service that the program started (E501).
+  <!-- ail sdd.from: UC17; sdd.decided-by: decisions#{D32, D312} -->
 - **R503** (assumed) A service stops once 60 minutes have passed in which it got no request and nobody waited for a change, except as R504, R570, and R1101 say (E508).
   <!-- ail sdd.from: UC17; sdd.decided-by: decisions#D156 -->
 - **R1101** (assumed) A service whose file was deleted, so that no name in any folder leads to it, stops once 5 minutes have passed in which it got no request and nobody waited for a change. One that was unused for as long already stops within 5 minutes after the file was deleted. What counts as a request is the same as for R503, and one that is refused because no file is there (R572) counts. R504 and R570 hold for it too. It makes no file at the old place, and leaves the log of the store there as it is. When that log holds something, copy#R1112 says what a request gets that is sent there after that. Otherwise the place counts as one where no store was. For a file that was moved on its drive, also when it only lost the name that the service was started for and has another, R1105 holds. Where the system does not tell how many names a file has, R503 holds (E508).

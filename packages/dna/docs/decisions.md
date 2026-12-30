@@ -1876,3 +1876,9 @@ What would change it: stores that fill with values that do not fit, because prog
 A year is the whole year, and what cannot be compared, such as `2026` with a day in it, is told apart and not guessed (agent). A type that was released never reads a value differently later, or the same question would get another answer (agent).
 Alternative: words such as `before`, as in Asana, which take names from the fields of people.
 Who is there at chapter 6 is left out. The owner: "We can derive a field called presence and use and calculate based on arrive in and leaves in", which needs functions ([dna#189](https://github.com/cyberuni/dna/issues/189)). `starts_at`, `ends_at` and the timeline of a story stay as they are.
+
+**D312. A service closes what it was given by the program that started it.** Agent, on 2026-12-29, on [dna#254](https://github.com/cyberuni/dna/pull/254).
+A process gets every open file of the one that starts it, unless that one says otherwise for each. A service goes on for an hour. When one of those files was a pipe, whoever read from it waited for that hour. That is so in a script that has a pipe under a number of its own, on every system, and since 0.1.0. On macOS it also happens without such a script: a program that starts two others at once can give one the pipe of the other, because macOS has no way to open a pipe that is private from the beginning.
+The service does it as the first thing, so it does not matter who started it. DNA allows no unsafe code of its own, and the standard library closes no file by its number, so the crate `nix` does it.
+Alternatives: start the service through a shell that closes them, which can name only the numbers up to 9 everywhere; and have the program that starts it mark its files, which needs the same crate and leaves out what another thread opens at that moment.
+What would change it: a way of the standard library to start a process with nothing but what it is told to give.

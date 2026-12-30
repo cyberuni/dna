@@ -1255,6 +1255,29 @@ fn a_service_outlives_the_command_that_started_it() {
     assert_eq!(place.door()["process"], started, "R502");
 }
 
+/// A script can have more open than the output of the command. On macOS, a program that starts two at once can give one of
+/// them the pipe of the other by mistake.
+#[cfg(unix)]
+#[test]
+fn nobody_who_reads_from_a_pipe_waits_for_the_service() {
+    let place = Place::new();
+    let script = r#"{ "$0" --store "$1" store show 3>&1 > /dev/null; } | cat"#;
+    let mut reads = Command::new("sh");
+    reads
+        .args(["-c", script, env!("CARGO_BIN_EXE_dna")])
+        .arg(place.store())
+        .env("HOME", concat!(env!("CARGO_TARGET_TMPDIR"), "/home"));
+    let (ended, told) = channel();
+    let script = thread::spawn(move || ended.send(reads.status().unwrap()).unwrap());
+    let told = told.recv_timeout(Duration::from_secs(30));
+    let is_running = place.door()["process"].is_u64();
+    // Also ends a script that waits.
+    place.kill();
+    script.join().unwrap();
+    assert!(told.is_ok_and(|status| status.success()), "R502");
+    assert!(is_running, "the service went on meanwhile");
+}
+
 /// Sends the head of a request, and gives the line once the service says that it takes it.
 fn held_request(door: &Value, body: &str) -> BufReader<TcpStream> {
     let port = u16::try_from(door["port"].as_u64().unwrap()).unwrap();

@@ -904,6 +904,8 @@ Finding of the cold judge, second round, 2026-12-22, on D89. Updated through the
 
 The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in place of a space. Updated: text.
 
+The judge on merging, 2026-12-29 (M4, decisions#D310): by the order of a merged list, an old message of the second thread would be unread, and a new one of the first would not. Updated: text.
+
 ## K38
 
 The specification, "Kept answers and staleness".
@@ -1179,6 +1181,8 @@ Judge and review of dna#240, 2026-12-29 (decisions#D301): T5: a reason was taken
 Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): U4: the text of an alias can be a thing of its own. Updated: text.
 
 Merging, 2026-12-29 (decisions#D307): one rule says which datum is given. Updated: text.
+
+The judge on merging, 2026-12-29 (M5, decisions#D307): what is recorded is of the datum that was named. Updated: text.
 
 ## R32
 
@@ -2094,9 +2098,13 @@ Round 1 of the judge on the commands on fields, 2026-12-28: J145: an alias that 
 
 Merging, 2026-12-29 (decisions#{D302, D306}). What is one by merges was said in several places, each for its own answer. Added.
 
+The judge on merging, 2026-12-29 (M12): a dropped merge. Updated: text.
+
 ## K89
 
 Merging, 2026-12-29 (decisions#{D303, D306}). `dna datum` and a lookup by name could give different ones. Added.
+
+The judge on merging, 2026-12-29 (M1, decisions#D306): what is typed after `--into` always stands for both. The way along the merges and the rule for circles go. Updated: text.
 
 ## N36
 

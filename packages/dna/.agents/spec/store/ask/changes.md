@@ -1006,6 +1006,8 @@ Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a nam
 
 Merging, 2026-12-29 (decisions#D306): one rule says which datum of a merged group is given. Updated: text.
 
+The judge on merging, 2026-12-29 (M5): a command that records has to know which datum has the name. Updated: text.
+
 ## UC10.5
 
 The extension for a name that nothing has (decisions#D145). Added.
@@ -1197,6 +1199,8 @@ the judge of the specs, in the last round on dna#147 (J26) Updated through the c
 The switch, 2026-12-27 (decisions#D221): What became of a datum is told whatever view is asked, and a removal of a view counts as any other. Updated: text.
 
 Merging, 2026-12-29 (decisions#D306): one rule says which datum of a merged group is given. Updated: text.
+
+The judge on merging, 2026-12-29 (M8, M12): taken-back merges only for history, and a limit to the count. Updated: text.
 
 ## UC49
 
@@ -1544,13 +1548,19 @@ Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions
 
 Merging, 2026-12-29 (decisions#{D302, D306, D308}). The laws that random tests check against groups worked out apart from DNA. Added.
 
+The judge on merging, 2026-12-29 (M1, M8): `dna:by` is an exception by name. Updated: text.
+
 ## R1392
 
 Merging, 2026-12-29 (decisions#{D303, D307}). The newest name of the group won, and the other name led nowhere. Added.
 
+The judge on merging, 2026-12-29 (M5, M6, M7, decisions#D307): the other names are names and not aliases, where each is called by its own is said, and what an edit of a name does. Updated: text.
+
 ## R1393
 
 Merging, 2026-12-29 (decisions#{D302, D310}). The owner decided that a merged list has the items of all its lists. Added.
+
+The judge on merging, 2026-12-29 (M1): another merge can change only the order. Updated: text.
 
 ## R1394
 

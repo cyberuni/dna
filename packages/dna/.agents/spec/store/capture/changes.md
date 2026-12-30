@@ -758,18 +758,28 @@ Merging, 2026-12-29 (decisions#D303). The owner decided on a command for it. Add
 
 Merging, 2026-12-29 (decisions#{D303, D306}). Added.
 
+The judge on merging, 2026-12-29 (M1, decisions#D306): `into` always stands for all. Updated: text.
+
 ## R1396
 
 Merging, 2026-12-29 (decisions#D308). Added.
+
+The judge on merging, 2026-12-29 (M9, decisions#D308): the view that is never removed. Updated: text.
 
 ## R1397
 
 Merging, 2026-12-29 (decisions#D308). Added.
 
+The judge on merging, 2026-12-29 (M11, decisions#D308): what is told from other views. Updated: text.
+
 ## R1398
 
 Merging, 2026-12-29 (decisions#D309). The owner agreed that `dna datum remove` takes a merge back. The form is the agent's choice. Added.
 
+The judge on merging, 2026-12-29 (M10): a merge that is taken back or erased already. Updated: text.
+
 ## R1399
 
 Merging, 2026-12-29 (decisions#{D303, D308}). The owner agreed to what is told. The form is the agent's choice. Added.
+
+The judge on merging, 2026-12-29 (M12): counts end at 1,000. Updated: text.

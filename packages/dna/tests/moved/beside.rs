@@ -5,7 +5,10 @@ use rusqlite::Connection;
 use std::{
     fs,
     process::Command,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Mutex,
+    },
     thread,
     time::{Duration, Instant},
 };
@@ -538,6 +541,8 @@ fn a_log_is_judged_again_when_the_file_was_written_since() {
                 place.kill("a/x.dna");
                 fs::hard_link(place.at("a/x.dna"), place.at("b/x.dna")).unwrap();
                 let place = &place;
+                let confirmed = Mutex::new(vec![]);
+                let kept = &confirmed;
                 thread::scope(|scope| {
                     for (store, text) in [
                         ("a/x.dna", "one"),
@@ -546,10 +551,13 @@ fn a_log_is_judged_again_when_the_file_was_written_since() {
                         ("b/x.dna", "four"),
                     ] {
                         scope.spawn(move || match place.say(store, text, 1) {
-                            Ok(said) => match place.dna(store, &["request", r#"{"do":"changes"}"#]) {
-                                Ok(held) => assert!(held.to_string().contains(&said[0]), "{store}"),
-                                Err(refused) => assert_eq!(refused["cause"], "leftovers", "{refused}"),
-                            },
+                            Ok(said) => {
+                                kept.lock().unwrap().extend(said.clone());
+                                match place.dna(store, &["request", r#"{"do":"changes"}"#]) {
+                                    Ok(held) => assert!(held.to_string().contains(&said[0]), "{store}"),
+                                    Err(refused) => assert_eq!(refused["cause"], "leftovers", "{refused}"),
+                                }
+                            }
                             Err(refused) => {
                                 let causes = ["leftovers", "in-use", "result-not-known", "not-reached"];
                                 assert!(causes.iter().any(|cause| refused["cause"] == *cause), "{refused}");
@@ -560,8 +568,17 @@ fn a_log_is_judged_again_when_the_file_was_written_since() {
                 for store in ["a/x.dna", "b/x.dna"] {
                     match place.dna(store, &["store", "check"]) {
                         Ok(told) => assert_eq!(told["whole"], true, "{store}"),
-                        Err(refused) => assert_eq!(refused["cause"], "leftovers", "{refused}"),
+                        Err(refused) => {
+                            assert_eq!(refused["cause"], "leftovers", "{refused}");
+                            // As the refusal says. The log of the other name is the right one, or is in the file.
+                            place.stop();
+                            fs::rename(place.at(&format!("{store}-wal")), place.at(&format!("{store}-kept"))).unwrap();
+                        }
                     }
+                }
+                let confirmed = confirmed.lock().unwrap().clone();
+                for store in ["a/x.dna", "b/x.dna"] {
+                    place.holds(store, &confirmed);
                 }
             });
         }

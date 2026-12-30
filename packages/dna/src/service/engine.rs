@@ -96,7 +96,7 @@ pub struct Engine {
 }
 
 /// Says why the store at this place was not opened.
-fn not_opened(place: &Path, refusal: OpenRefusal) -> Failure {
+pub fn not_opened(place: &Path, refusal: OpenRefusal) -> Failure {
     let store = place.display();
     match refusal {
         OpenRefusal::Newer => Failure::new(

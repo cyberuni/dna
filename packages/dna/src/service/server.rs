@@ -4,7 +4,7 @@ use super::{
     door::Left,
     door::{keep_private, make_private, own, same, Door},
     elsewhere::{self, shares_its_log},
-    engine::{moved_just_now, opens, Copying, Engine},
+    engine::{moved_just_now, not_opened, opens, Copying, Engine, Opens},
     listed, location,
     location::Kept,
     visits::Visits,
@@ -14,6 +14,7 @@ use crate::{
     api::renamed,
     api::{Failure, Request},
     browse,
+    sqlite::OpenRefusal,
 };
 use axum::{
     body::{to_bytes, Body},
@@ -182,6 +183,8 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
                 (judged, how) = judge();
                 file = Arc::new(Kept::of(&store));
             }
+            // It is too late to try once more.
+            Err(failure) if !is_as_judged() => break Err(as_it_is_now(&store, failure, || judge().1)),
             started => break started,
         }
     }
@@ -208,6 +211,18 @@ pub fn serve(store: &Path, idle: Duration) -> Result<(), Failure> {
         listed::remove(&store);
     }
     Ok(())
+}
+
+/// What to say of a store whose file was written since it was judged. A file and a log that did not fit each other then are
+/// not damaged, and a person who is told so may put an old backup over a store that is whole.
+fn as_it_is_now(store: &Path, failure: Failure, judge: impl FnOnce() -> Result<Opens, Failure>) -> Failure {
+    match failure.cause {
+        "damaged" | "leftovers" => match judge() {
+            Err(failure) => failure,
+            Ok(_) => not_opened(store, OpenRefusal::InUse),
+        },
+        _ => failure,
+    }
 }
 
 fn serve_with(engine: Engine, file: Arc<Kept>, store: &Path, idle: Duration) -> Result<(), Failure> {
@@ -596,7 +611,6 @@ fn refuse(status: StatusCode, failure: &Failure) -> Response {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::engine::Opens;
 
     #[tokio::test]
     async fn a_service_that_makes_a_copy_does_not_stop_for_lack_of_use() {
@@ -688,5 +702,50 @@ mod tests {
         assert!(!stops(long, 0, true, true).await, "R504");
         let hour = Duration::from_millis(60 * 60 * 1000 - 100);
         assert!(stops(hour, 0, false, false).await, "R503");
+    }
+
+    /// The service of another name of the file put its own log there, after this log was judged and before it was read.
+    /// There was no time left to try again.
+    ///
+    /// copy#R1113
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_file_that_was_written_since_it_was_judged_is_not_called_damaged() {
+        let folder = tempfile::tempdir().unwrap();
+        let [ours, theirs] = ["a.dna", "b.dna"].map(|name| folder.path().join(name));
+        let log = |store: &Path| super::super::door::beside(store, "-wal");
+        keep_private(&theirs).unwrap();
+        let other = Engine::start(&theirs, &Arc::new(Kept::of(&theirs)), Opens::AsItIs, &|| true).unwrap();
+        let say = async |text: String| {
+            let new = json!({ "do": "new-view", "name": text, "by": "Ada", "name_new": true });
+            other.ask(serde_json::from_value(new).unwrap()).await.unwrap();
+        };
+        say("before".into()).await;
+        std::fs::copy(&theirs, &ours).unwrap();
+        std::fs::copy(log(&theirs), log(&ours)).unwrap();
+        assert!(opens(&ours).is_ok(), "the log fits the file");
+        // So much that the parts of the store are not where the older log has them.
+        for at in 0..20 {
+            say(format!("{at} {}", "x".repeat(20_000))).await;
+        }
+        assert!(other.end(true).await);
+        std::fs::copy(&theirs, &ours).unwrap();
+
+        let start = |is_as_judged| Engine::start(&ours, &Arc::new(Kept::of(&ours)), Opens::AsItIs, &|| is_as_judged);
+        let failure = start(false).err().unwrap();
+        assert_eq!(failure.cause, "damaged", "{}", failure.message);
+        let told = as_it_is_now(&ours, failure.clone(), || opens(&ours));
+        assert_eq!(told.cause, "leftovers", "{}", told.message);
+        assert!(
+            told.message.contains(&log(&ours).display().to_string()),
+            "{}",
+            told.message
+        );
+        // The file changed once more, and nothing is known to be wrong with it now.
+        assert_eq!(as_it_is_now(&ours, failure, || Ok(Opens::AsItIs)).cause, "in-use");
+        // Nothing was done to either file.
+        std::fs::remove_file(log(&ours)).unwrap();
+        assert!(opens(&ours).is_ok());
+        assert!(std::fs::read(&ours).unwrap() == std::fs::read(&theirs).unwrap());
     }
 }

@@ -330,6 +330,8 @@ The rethink after round 2 of the judge on the names of fields, 2026-12-28: the t
 
 The commands on fields, 2026-12-28 (decisions#D276): a description is words too. Updated: text.
 
+The judge at 7812c145, 2026-12-29: a command that is not understood for another reason offers a placeholder for such a link, and not a text. Updated: text.
+
 ## R1043
 
 The owner approved that the answer says when a word is also an alias or a name, 2026-12-25 (decisions#D148). Where it stays silent is the agent's choice. Added.

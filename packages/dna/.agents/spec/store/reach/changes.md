@@ -464,6 +464,8 @@ The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service 
 
 One program that stood still in the middle of a request kept a service from ending, and every other request to the store was refused meanwhile, 2026-12-29 ([dna#254](https://github.com/cyberuni/dna/pull/254), decisions#D313). Updated: text.
 
+The judge, 2026-12-30: the next service can do a request that the ending one did not get whole. Updated: text.
+
 ## R554
 
 The other half of R506: most versions change nothing that the two say to each other.

@@ -102,7 +102,7 @@ pub fn lets_go_of_what_it_was_given() {
     }
 }
 
-/// Windows gives a process only what it is told to give.
+/// Not done on Windows, which DNA does not support yet (D116).
 #[cfg(not(unix))]
 pub fn lets_go_of_what_it_was_given() {}
 

@@ -4,9 +4,10 @@
 use super::{
     facts::{as_value, command, with_by, written},
     names::{can_be_given, is_identity, Names},
+    old_thread::led,
     run::{content, Cli, Stop, Told},
     shown,
-    steps::{Steps, Word},
+    steps::{self, Steps, Word, DATUM},
 };
 use serde_json::{json, Map, Value};
 
@@ -156,12 +157,35 @@ fn parts<'w>(names: &Names<'_>, word: &'w str, reads: Reads<'_>) -> Result<(&'w 
     })
 }
 
+/// Whether a value links to a placeholder. It is no text, and there is nothing to look up.
+fn is_open(value: &str) -> bool {
+    linked(value).is_some_and(steps::reads_open)
+}
+
+/// A `field=value` with a placeholder in the place of a link that leads to no one datum. Why is kept, for the refusal to
+/// say.
+pub fn or_open(names: &Names<'_>, word: &str) -> String {
+    let link = parts(names, word, Reads::Pairs)
+        .ok()
+        .and_then(|(before, value, field)| {
+            let to = linked(value).filter(|_| !field.as_deref().is_some_and(holds_words))?;
+            Some((before, to))
+        });
+    match link {
+        Some((before, to)) if !steps::reads_open(to) && led(names, to).is_none() => format!("{before}@{DATUM}"),
+        _ => word.to_owned(),
+    }
+}
+
 /// The words with each link that leads to no one datum written as the text that it is.
 pub fn settled(names: &Names<'_>, words: &[String], reads: Reads<'_>) -> Result<Vec<String>, Stop> {
     words
         .iter()
         .map(|word| {
             let (before, value, field) = parts(names, word, reads)?;
+            if is_open(value) {
+                return Ok(word.clone());
+            }
             Ok(match meant(names, field.as_deref(), value)? {
                 Ok(_) => word.clone(),
                 Err(_) => format!("{before}{}", as_text(value)),

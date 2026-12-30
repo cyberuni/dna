@@ -2,12 +2,12 @@
 
 use super::{names::Ada, Told};
 
-fn said(told: &Told) -> &str {
+pub fn said(told: &Told) -> &str {
     told.out.lines().next().unwrap()
 }
 
 /// The offers, each without the store and the view that it names.
-fn offers(told: &Told) -> Vec<String> {
+pub fn offers(told: &Told) -> Vec<String> {
     let short = |line: String| {
         let after = line
             .split_once(".dna")

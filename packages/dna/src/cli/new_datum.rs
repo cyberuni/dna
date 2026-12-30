@@ -4,10 +4,11 @@ use super::{
     alias::tell_also_name_of,
     facts::{all_named, command, joined, pair, sources, with_by, with_sources, written, Facts, Reasons},
     included::add_note,
-    links::{self, Kept, Reads},
+    links::{self, typed_as_text, Kept, Reads},
     names::{can_be_given, is_identity, Names},
+    old_thread,
     run::{content, Cli, Stop, Told},
-    steps::{self, Word, NAME},
+    steps::{self, Word, DATUM, IDENTITY, NAME},
     word_beside::{self, WordBeside},
 };
 use crate::service::caseless;
@@ -280,6 +281,11 @@ impl Add {
     }
 
     fn typed_from(&self, name: Option<&str>, pairs: &[String], from: &[String]) -> Vec<Word> {
+        with_by(with_sources(self.said(name, pairs), from), &self.by)
+    }
+
+    /// The same up to its sources and who says it.
+    fn said(&self, name: Option<&str>, pairs: &[String]) -> Vec<Word> {
         let mut words = command(&["datum", "add"]);
         words.push(name.map_or(NAME.into(), steps::written));
         words.extend(pairs.iter().map(|word| steps::written(word)));
@@ -287,7 +293,7 @@ impl Add {
             words.extend(command(&["--alias"]));
             words.push(steps::written(alias));
         }
-        with_by(with_sources(words, from), &self.by)
+        words
     }
 
     fn misread(&self, message: &str, offered: Vec<Word>) -> Stop {
@@ -295,35 +301,49 @@ impl Add {
         Stop::misread(refused, Told::Commands(vec![offered], self.view.clone()))
     }
 
-    /// Refuses `--name` and `--connect` of 0.1.0, and offers the command of today.
-    fn is_now(&self) -> Stop {
+    /// Whether it was typed with `--name` or `--connect` of 0.1.0.
+    pub fn is_old(&self) -> bool {
+        self.old_name.is_some() || !self.connects.is_empty()
+    }
+
+    /// Refuses `--name` and `--connect` of 0.1.0, and offers the command of today. With names, what leads to nothing or to
+    /// several is a placeholder, and never a text (commands#R1369).
+    pub fn is_now(&self, names: Option<&Names<'_>>) -> Stop {
         let mut pairs = vec![];
         let name = match (&self.old_name, &self.name) {
             (Some(name), text) => {
-                pairs.extend(text.iter().map(|text| format!("dna:text={text}")));
+                pairs.extend(text.iter().map(|text| format!("dna:text={}", typed_as_text(text))));
                 Some(name)
             }
             (None, text) => text.as_ref(),
         };
-        pairs.extend(self.pairs.iter().cloned());
+        pairs.extend(self.pairs.iter().map(|word| match names {
+            Some(names) => links::or_open(names, word),
+            None => word.clone(),
+        }));
         for connect in &self.connects {
             let Some((role, to)) = connect.split_once('=') else {
                 continue;
             };
             // What a datum was about has no word of its own any more: it is a fact as any other.
             let field = if role == "subject" { "about" } else { role };
-            pairs.push(format!("{field}=@{to}"));
+            pairs.push(format!("{field}=@{}", old_thread::to_link(names, to)));
         }
         let message = match self.old_name.is_some() {
             true => "`--name` is gone: the name comes first, as in `datum add <name> <field>=<value>`",
             false => "`--connect` is gone: a fact links with `@`, as in `datum add <name> <field>=@<datum>`",
         };
-        self.misread(message, self.typed(name.map(String::as_str), &pairs))
+        let mut offered = self.said(name.map(String::as_str), &pairs);
+        for from in &self.derived_from {
+            offered.extend(["--derived-from".into(), old_thread::or_open(names, from, DATUM)]);
+        }
+        offered.extend(["--by".into(), old_thread::or_open(names, &self.by, IDENTITY)]);
+        self.misread(message, offered)
     }
 
     pub fn understood(&self) -> Result<(), Stop> {
-        if self.old_name.is_some() || !self.connects.is_empty() {
-            return Err(self.is_now());
+        if self.is_old() {
+            return Err(self.is_now(None));
         }
         let Some(name) = self.name.as_deref() else {
             let message = "datum add takes the name first, and then field=value";

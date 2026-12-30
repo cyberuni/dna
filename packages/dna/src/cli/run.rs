@@ -907,7 +907,9 @@ fn would_be_done(line: &str, trial: &Arc<Trial>) -> Tried {
         return Tried::Done;
     }
     let path = node(&words);
-    let can_be_tried = ["datum", "fact", "alias", "list", "view", "log", "request"];
+    let can_be_tried = [
+        "datum", "fact", "field", "alias", "list", "view", "log", "request", "gui",
+    ];
     if !path.first().is_some_and(|group| can_be_tried.contains(&group.as_str())) || is_for_programs(&path, &words) {
         return Tried::Done;
     }
@@ -931,7 +933,7 @@ fn would_be_done(line: &str, trial: &Arc<Trial>) -> Tried {
     }
     // To try it in a store that is not there would make one.
     let store = typed.store.clone().map_or_else(|| usual_place().ok(), Some);
-    if !store.is_some_and(|store| store.exists()) {
+    if !store.as_ref().is_some_and(|store| store.exists()) {
         return Tried::Done;
     }
     let out = Out {
@@ -950,7 +952,17 @@ fn would_be_done(line: &str, trial: &Arc<Trial>) -> Tried {
         takes_a_view: false,
         trial: Some(trial.clone()),
     };
-    let done = act(&typed, &out, view, by.as_deref());
+    let done = match &typed.what {
+        // It would open the browser, so only its page is looked up.
+        Some(What::Gui { page, view, .. }) => {
+            let client = store.and_then(|store| Client::of(&store).ok());
+            let page = page.as_deref().zip(client.map(|client| client.on_trial(trial.clone())));
+            page.map_or(Ok(()), |(page, client)| {
+                page_of(&client, page, view.as_deref()).map(drop)
+            })
+        }
+        _ => act(&typed, &out, view, by.as_deref()),
+    };
     match done {
         _ if trial.take_reached() => Tried::Done,
         Ok(()) => Tried::Done,
@@ -2348,28 +2360,37 @@ fn meant_in(typed: &Typed, out: &Out<'_>, stop: Stop, view: Option<&Option<Strin
     let is_lost = is_open || not_there.is_some();
     let lost = not_there.and_then(gone_options::why_none);
     let named = named.filter(|_| !is_lost);
+    let names = client.as_ref().map(|client| Names::new(client, named));
+    let lost = lost.zip(view.and_then(Option::clone)).map(|(why, view)| (view, why));
+    let nowhere = || names.iter().flat_map(|names| names.led_nowhere.take());
     let stop = match &typed.what {
         // What it names is told by identity where a request has it.
         Some(What::Gone(gone)) => {
-            let names = client.as_ref().map(|client| Names::new(client, named));
             let stop = gone.told_in(&Here {
                 client: of_any.as_ref(),
                 names: names.as_ref(),
                 is_aside: wrong.is_some(),
                 is_lost,
             });
-            let lost = lost.zip(view.and_then(Option::clone)).map(|(why, view)| (view, why));
-            let nowhere = names.iter().flat_map(|names| names.led_nowhere.take());
             // A placeholder took the place of these, so nothing looked them up.
             let differing = gone_commands::differing(out.typed.words).into_iter();
             let differing = differing.filter_map(|(flag, value)| {
                 let why = gone_options::leads_nowhere(client.as_ref()?, named, &flag, &value)?;
                 Some((value, why))
             });
-            let stop = gone_commands::saying_why(stop, lost.into_iter().chain(differing).chain(nowhere));
+            let stop = gone_commands::saying_why(stop, lost.into_iter().chain(differing).chain(nowhere()));
             gone_commands::keeping(stop, typed)
         }
-        _ => stop,
+        what => {
+            let stop = match what {
+                Some(What::Datum {
+                    what: Some(DatumDo::Add(add)),
+                    ..
+                }) if add.is_old() => add.is_now(names.as_ref()),
+                _ => stop,
+            };
+            gone_commands::saying_why(stop, lost.into_iter().chain(nowhere()))
+        }
     };
     let stop = match stop {
         Stop::Misread(refused, next) => Stop::Misread(refused, Box::new(within(*next, named))),

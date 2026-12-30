@@ -5,11 +5,12 @@ pub mod show;
 use show::{first, Gathered, Show};
 
 use super::{
-    encode, fields,
+    encode, fields, gone_options,
     included::add_note,
     links::{self, Kept, Meant, Reads},
     names::{can_be_given, is_identity, listed, Names},
     offers,
+    old_thread::saying_why,
     run::{Cli, Stop, Told},
     shown::{self, Shown},
     steps::{self, Word, DATUM, FIELD, IDENTITY, VALUE, VIEW},
@@ -440,7 +441,13 @@ impl Add {
                  alone"
             }
         };
-        let refused = json!({ "cause": "not-understood", "message": message });
+        let mut refused = json!({ "cause": "not-understood", "message": message });
+        if self.starts.is_some() {
+            refused["message"] = format!("{message}. {NOW_SINCE}").into();
+            let why = names.datum(thing).err().filter(|_| pair(thing).is_none());
+            let why = why.and_then(gone_options::why_none);
+            gone_options::besides(&mut refused, why.map(|why| (thing.to_owned(), why)));
+        }
         Ok(Stop::misread(refused, Told::Commands(offered, self.view.clone())))
     }
 
@@ -457,6 +464,11 @@ impl Add {
             .any(|word| pair(word).is_none_or(|(field, _)| field.trim().is_empty()))
         {
             return Err(Stop::refused("not-named", "a field needs a text"));
+        }
+        if self.starts.is_some() && !self.pairs.is_empty() {
+            let refused = json!({ "cause": "not-understood", "message": NOW_SINCE });
+            let offered = self.typed(&self.thing, &self.pairs);
+            return Err(Stop::misread(refused, Told::Commands(vec![offered], self.view.clone())));
         }
         Ok(())
     }
@@ -487,14 +499,6 @@ impl Add {
         all_named(names, &self.pairs, &|pairs| self.typed(&self.thing, pairs))?;
         // Each link leads somewhere before anything else is told, so that what is offered then can be done.
         let checked = |pairs: &[String]| -> Result<Facts, Stop> {
-            if self.starts.is_some() {
-                let refused = json!({ "cause": "not-understood", "message": NOW_SINCE });
-                let offered = self.typed(&self.thing, pairs);
-                return Err(Stop::misread(
-                    refused,
-                    Told::Commands(vec![offered], Some(view.clone())),
-                ));
-            }
             let because = names.datums(&self.because)?;
             let since = self.since().map(|since| start(names, since)).transpose()?;
             let again = |from: &[String]| self.typed_from(&self.thing, &self.pairs, from);
@@ -1033,7 +1037,11 @@ impl Old {
     }
 
     /// `old` is the command of 0.1.0, by its name.
-    pub fn told(&self, old: &str) -> Stop {
+    pub fn told(&self, old: &str, names: Option<&Names<'_>>) -> Stop {
+        // One word alone can be the new value.
+        let thing = self.words.first().filter(|_| self.fact.is_none());
+        let thing = thing.filter(|_| old != "fact edit" || self.words.len() > 1);
+        saying_why(names, thing.map_or(&[], std::slice::from_ref));
         let verbs = match old {
             "fact edit" => verbs_of(self.meaning.as_deref()),
             "fact withdraw" => &["remove"],
@@ -1075,6 +1083,11 @@ impl Change {
         if self.words.len() < 2 {
             let why = format!("fact {verb} takes <datum> <field=value>..., or <fact> <value>");
             return Err(Stop::NotUnderstood(why));
+        }
+        // Words that cannot be read are told first, with the option of today.
+        let rest = &self.words[1..];
+        if self.starts.is_some() && (rest.len() == 1 || rest.iter().all(|word| pair(word).is_some())) {
+            return Err(self.anew(verb, NOW_SINCE.into()));
         }
         Ok(())
     }
@@ -1125,11 +1138,11 @@ impl Change {
 
     fn change(&self, cli: &Cli<'_>, verb: &'static str, names: &Names<'_>) -> Result<(), Stop> {
         let by = names.person(&self.by)?;
-        let (target, rest) = (self.words[0].as_str(), &self.words[1..]);
-        // Words that cannot be read are told first, with the option of today.
-        if self.starts.is_some() && (rest.len() == 1 || rest.iter().all(|word| pair(word).is_some())) {
-            return Err(self.anew(verb, NOW_SINCE.into()));
+        // Only the service would say it else, so an offer could not be known to be refused.
+        if let Some(since) = self.since() {
+            start(names, since)?;
         }
+        let (target, rest) = (self.words[0].as_str(), &self.words[1..]);
         match rest {
             [value] if !value.contains('=') || value.starts_with('=') => {
                 let value = value.strip_prefix('=').unwrap_or(value);

@@ -3,7 +3,7 @@
 use super::{
     facts::{command, written},
     names::{is_identity, Names},
-    old_thread::{settings, Part},
+    old_thread::{saying_why, settings, Part},
     run::{Stop, Told},
     steps::{Word, REST},
     Asked,
@@ -71,10 +71,13 @@ fn shows(id: &str) -> Vec<Word> {
 }
 
 impl Get {
-    pub fn told(&self) -> Stop {
+    pub fn told(&self, names: Option<&Names<'_>>) -> Stop {
         let offered = match self.ids.is_empty() {
             true => vec![command(&["datum", "show", "--help"])],
-            false => self.ids.iter().map(|id| shows(id)).collect(),
+            false => {
+                saying_why(names, &self.ids);
+                self.ids.iter().map(|id| shows(id)).collect()
+            }
         };
         gone(
             "`datum get` is now `datum show`, which takes one datum and shows all about it",

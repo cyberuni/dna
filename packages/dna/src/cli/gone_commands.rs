@@ -440,14 +440,14 @@ impl Gone {
             Gone::Service { what } => what.told(here),
             Gone::Datum { what } => match what {
                 DatumDo::Find(old) => old.told(here.names),
-                DatumDo::Get(old) => old.told(),
+                DatumDo::Get(old) => old.told(here.names),
                 DatumDo::Connections(old) => old.told(here.names),
                 DatumDo::Capture(old) => old.told(),
             },
             Gone::Fact { what } => match what {
-                FactDo::History(old) => old.told("fact history"),
-                FactDo::Edit(old) => old.told("fact edit"),
-                FactDo::Withdraw(old) => old.told("fact withdraw"),
+                FactDo::History(old) => old.told("fact history", here.names),
+                FactDo::Edit(old) => old.told("fact edit", here.names),
+                FactDo::Withdraw(old) => old.told("fact withdraw", here.names),
                 FactDo::DropReplaced(_) => Old::dropped(),
             },
         }

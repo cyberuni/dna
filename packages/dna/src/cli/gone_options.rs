@@ -3,6 +3,7 @@
 
 use super::{
     names::Names,
+    paging::reads_as_cursor,
     run::{valued, walk, Stop, Told},
     setting,
     steps::{self, DATUM, IDENTITY, REST, VIEW},
@@ -122,6 +123,12 @@ fn opened(words: Vec<String>, client: &Client) -> (Vec<String>, Vec<(String, Str
         }
     }
     let view = named.filter(is_there);
+    // `datum` goes on from a datum too, which is named as any other.
+    let goes_on_from = walk(&Typed::command(), &words).0 == ["datum"];
+    let open_for = |flag: &str, value: &str| match flag {
+        "--cursor" if goes_on_from && !reads_as_cursor(value) => Some(DATUM),
+        _ => open_for(flag),
+    };
     let (mut kept, mut why) = (vec![], vec![]);
     let mut front = words[..end].iter();
     while let Some(word) = front.next() {
@@ -134,7 +141,7 @@ fn opened(words: Vec<String>, client: &Client) -> (Vec<String>, Vec<(String, Str
             None if valued().contains(flag) => front.next().map(String::as_str),
             None => None,
         };
-        if let Some((open, value)) = open_for(flag).zip(value) {
+        if let Some((open, value)) = value.and_then(|value| Some((open_for(flag, value)?, value))) {
             let said = leads_nowhere(client, view.as_deref(), flag, value);
             if said.is_some() || steps::reads_open(value) {
                 kept.extend([flag.to_owned(), steps::open(open)]);

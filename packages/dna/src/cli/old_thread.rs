@@ -152,6 +152,13 @@ pub fn led(names: &Names<'_>, text: &str) -> Option<String> {
     led.map_err(|stop| nowhere(names, text, stop)).ok()
 }
 
+/// Keeps why each of these leads to nothing, also where no offer names it.
+pub fn saying_why(names: Option<&Names<'_>>, texts: &[String]) {
+    for text in texts {
+        names.and_then(|names| led(names, text));
+    }
+}
+
 /// Keeps why a text leads to nothing, for the refusal to say.
 pub fn nowhere(names: &Names<'_>, text: &str, stop: Stop) {
     if let Some(why) = gone_options::why_none(stop) {
@@ -168,10 +175,25 @@ fn list(names: Option<&Names<'_>>, text: Option<&String>) -> Vec<Word> {
 }
 
 /// The value of an option, with a placeholder where it leads to nothing.
-fn or_open(names: Option<&Names<'_>>, text: &str, open: &'static str) -> Word {
+pub fn or_open(names: Option<&Names<'_>>, text: &str, open: &'static str) -> Word {
     match text != open && names.is_none_or(|names| led(names, text).is_some()) {
         true => text.to_owned().into(),
         false => open.into(),
+    }
+}
+
+/// What follows the `@` of a link to somebody or something that was typed without one. Two `@` begin a text, so one whose
+/// name begins with one is named by identity.
+pub fn to_link(names: Option<&Names<'_>>, text: &str) -> String {
+    let is_odd = text.starts_with('@');
+    match names {
+        Some(names) => match led(names, text) {
+            Some(id) if is_odd => id,
+            Some(_) => text.to_owned(),
+            None => DATUM.into(),
+        },
+        None if is_odd => DATUM.into(),
+        None => text.to_owned(),
     }
 }
 
@@ -252,15 +274,7 @@ impl Post {
             None => return gone(vec![command(&["datum", "add", "--help"])], None),
         }
         for person in &self.awaits {
-            // Two `@` begin a text, so somebody whose name begins with one is named by identity.
-            let to = match names {
-                Some(names) => match led(names, person) {
-                    Some(id) if person.starts_with('@') => id,
-                    Some(_) => person.clone(),
-                    None => DATUM.into(),
-                },
-                None => person.clone(),
-            };
+            let to = to_link(names, person);
             words.extend(written(&[&format!("dna:awaits=@{to}")]));
         }
         let thread = list(names, self.thread.as_ref());

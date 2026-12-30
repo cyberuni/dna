@@ -3,7 +3,7 @@
 use super::{
     facts::{as_value, command, with_by, written},
     names::Names,
-    old_thread::settings,
+    old_thread::{saying_why, settings},
     run::{Stop, Told},
     steps::{Word, IDENTITY},
     Asked,
@@ -74,7 +74,7 @@ pub fn alone(view: Option<&String>) -> Stop {
 impl AnswerDo {
     pub fn told(&self, names: Option<&Names<'_>>) -> Stop {
         match self {
-            AnswerDo::Keep(keep) => keep.told(),
+            AnswerDo::Keep(keep) => keep.told(names),
             AnswerDo::List(list) => list.told(names),
             AnswerDo::Check(check) => check.told(names),
         }
@@ -82,7 +82,7 @@ impl AnswerDo {
 }
 
 impl Keep {
-    fn told(&self) -> Stop {
+    fn told(&self, names: Option<&Names<'_>>) -> Stop {
         let Some(text) = &self.text else {
             let offered = vec![command(&["datum", "add", "--help"])];
             return gone(
@@ -106,6 +106,7 @@ impl Keep {
         let mut offered = vec![with([command(&["datum", "add"]), written(&[text])].concat())];
         let mut message = "`answer keep` is now `datum add <text> --derived-from <datum>`".to_owned();
         if let Some(older) = &self.replaces {
+            saying_why(names, std::slice::from_ref(older));
             message += ". An older answer that is a fact gets its new text with `fact change <fact> <text>`";
             let words = [command(&["fact", "change"]), written(&[older, &as_value(text)])].concat();
             offered.push(with(words));
@@ -142,6 +143,7 @@ impl Check {
     fn told(&self, names: Option<&Names<'_>>) -> Stop {
         let message =
             "`answer check` is now `datum show`, which says without being asked when a text is stale, and why";
+        saying_why(names, &self.answers);
         let offered = match self.answers.is_empty() {
             true => vec![command(&["datum", "show", "--help"])],
             false => self

@@ -205,6 +205,7 @@ the membership is a third datum.
 - **By rule:** a question picks the members. A rule may not use its own answer, or anything derived from
   it, through a "not" or a count. Otherwise "does this set contain itself?" never settles.
 - **A member of a member is not a member.**
+- **One with no member yet** is known as a set when a datum types it as `set`.
 - **Order is captured on the membership.** Its content is the member's position. A thread, a narrative and a timeline are
   sets in order.
 

@@ -451,3 +451,7 @@ The reviewer of the code tried it, 2026-12-27 (decisions#D158): the text said mo
 The reviewer of the code tried it again, 2026-12-27 (decisions#D158): what is a fault is told as one ([dna#166](https://github.com/cyberuni/dna/issues/166)), and the conditions are those of the program. Updated: text.
 
 The judge, 2026-12-27: said wider than it is, or twice. Updated: text.
+
+## Q133
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): R571 of reach was about `service restart`, which goes. Updated: text.

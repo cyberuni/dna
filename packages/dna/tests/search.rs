@@ -823,7 +823,7 @@ fn compare(
         judge,
         asked,
         all,
-        listed: of_anybody.newest(None, 9999).unwrap(),
+        listed: of_anybody.newest(None, Toward::Start, 9999).unwrap(),
         without: &without,
     };
     let mut every = 0;
@@ -1507,7 +1507,7 @@ fn one_of_the_merged_that_is_seen_only_as_it_is_named_is_not_given() {
         let settings = Settings::of(world.view, NOW);
         let newest = Reader::new(store.as_ref(), &settings)
             .unwrap()
-            .newest(None, 99)
+            .newest(None, Toward::Start, 99)
             .unwrap();
         assert!(newest.contains(&ours) && !newest.contains(&theirs), "{newest:?}");
         for named in [ours, theirs] {
@@ -1699,7 +1699,10 @@ fn a_search_in_a_removed_story_gives_what_the_newest_things_have() {
         put(store, other, NewDatum::new().link(v::REMOVES, story));
         let mut settings = Settings::of(world.view, NOW);
         settings.scopes = vec![Some(story)];
-        let newest = Reader::new(store, &settings).unwrap().newest(None, 99).unwrap();
+        let newest = Reader::new(store, &settings)
+            .unwrap()
+            .newest(None, Toward::Start, 99)
+            .unwrap();
         let newest: Vec<Id> = newest.into_iter().filter(|id| [ours, theirs].contains(id)).collect();
         let asked = Asked {
             words: Some("zeta"),

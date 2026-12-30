@@ -35,11 +35,11 @@ fn as_json(typed: &[&str]) -> &'static [&'static str] {
 }
 
 /// What this program and its service say to each other (D107). A service that says less is replaced.
-const SPEAKS: u32 = 14;
+const SPEAKS: u32 = 15;
 
 /// Whether a command needs a view and names none.
 fn needs_a_view(typed: &[&str]) -> bool {
-    let of_view = ["datum", "fact", "alias", "set", "thread", "inbox"];
+    let of_view = ["datum", "fact", "alias", "list"];
     typed.first().is_some_and(|first| of_view.contains(first))
         && !typed.iter().any(|one| ["--view", "--all"].contains(one))
 }
@@ -62,6 +62,7 @@ impl Place {
         let mut command = program();
         command
             .env_remove("DNA_VIEW")
+            .env_remove("DNA_FORMAT")
             .arg("--store")
             .arg(self.store())
             .args(as_json(typed))
@@ -82,7 +83,7 @@ impl Place {
 
     /// A datum as it was captured.
     fn got(&self, id: &str) -> Value {
-        self.dna(&["do", &json!({ "do": "get", "ids": [id] }).to_string()])
+        self.dna(&["request", &json!({ "do": "get", "ids": [id] }).to_string()])
             .unwrap()["datums"][0]
             .clone()
     }
@@ -99,7 +100,7 @@ impl Place {
         if request["view"].is_null() {
             request["view"] = "chat".into();
         }
-        self.dna(&["do", &request.to_string()])
+        self.dna(&["request", &request.to_string()])
     }
 
     /// Sets up a view, and gives the identity of the person who did.
@@ -133,7 +134,7 @@ impl Place {
     }
 
     fn texts(&self) -> Vec<String> {
-        let changes = self.dna(&["change", "list"]).unwrap();
+        let changes = self.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
         let datums = changes["changes"]
             .as_array()
             .unwrap()
@@ -278,13 +279,23 @@ struct Follower {
 impl Follower {
     fn new(place: &Place, after: &str) -> Self {
         let mut running = place
-            .command(&["change", "list", "--after", after, "--follow"])
+            .command(&match after {
+                "now" => vec!["log", "--all", "--follow"],
+                after => vec!["log", "--all", "--follow", "--since", after],
+            })
             .spawn()
             .unwrap();
         let lines = BufReader::new(running.stdout.take().unwrap()).lines();
         let (say, heard) = channel();
         thread::spawn(move || lines.map_while(Result::ok).try_for_each(|line| say.send(line)));
         Follower { running, lines: heard }
+    }
+
+    /// The text of the note that the next step added.
+    fn next_note(&self) -> String {
+        let step = self.next();
+        assert_eq!(step["did"], "added", "{step}");
+        step["names"][step["about"].as_str().unwrap()].as_str().unwrap().into()
     }
 
     /// The next line. One that never comes fails the test, and does not hold it up for ever.
@@ -307,12 +318,11 @@ fn a_follower_hears_a_change_at_once() {
     let me = place.me();
     let follower = Follower::new(&place, "now");
     let first = follower.next();
-    assert_eq!(first, json!({ "point": first["point"] }), "R303, R573");
+    assert_eq!(first, json!({ "point": first["point"] }), "R303, R1371");
     for text in ["one", "two"] {
         let said = Instant::now();
         place.note(text, &me).unwrap();
-        let heard = follower.next();
-        assert_eq!(heard["datums"][0]["content"], text);
+        assert_eq!(follower.next_note(), text);
         assert!(said.elapsed() < Duration::from_secs(2), "{:?}", said.elapsed());
     }
 }
@@ -442,7 +452,7 @@ fn what_cannot_be_a_store_is_refused_and_left_alone() {
 fn a_request_can_be_piped_in() {
     let place = Place::new();
     let me = place.me();
-    let mut command = place.command(&["do"]).spawn().unwrap();
+    let mut command = place.command(&["request"]).spawn().unwrap();
     let capture = json!({ "do": "capture", "by": me, "view": "chat", "datums": [{ "key": "a", "content": "é\n\"" }] });
     command
         .stdin
@@ -513,7 +523,7 @@ fn an_agent_uses_the_store_as_itself() {
     assert_eq!(found["supportedVersions"], json!(["2026-07-28"]));
     assert!(found["instructions"].as_str().unwrap().contains(&me));
     let listed = agent.ask("tools/list", &modern);
-    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 29);
+    assert_eq!(listed["result"]["tools"].as_array().unwrap().len(), 31);
 
     let datums = json!([{ "key": "thing" }, { "key": "field" },
         { "content": "plan", "connects": { "subject": "#thing", "field": "#field" } }]);
@@ -682,7 +692,7 @@ fn a_service_is_replaced_when_it_is_too_old_and_not_for_its_version() {
 fn a_request_that_is_too_large_is_refused_as_such() {
     let place = Place::new();
     let me = place.me();
-    let mut command = place.command(&["do"]).spawn().unwrap();
+    let mut command = place.command(&["request"]).spawn().unwrap();
     let capture = json!({ "do": "capture", "by": me, "datums": [{ "content": "x".repeat(65 * 1024 * 1024) }] });
     command
         .stdin
@@ -723,12 +733,12 @@ fn a_request_that_is_too_large_is_refused_as_such() {
 fn a_follower_that_stops_before_the_first_change_goes_on_from_its_point() {
     let place = Place::new();
     let me = place.me();
-    let follow = |after| Follower::new(&place, after).next();
-    let told = follow("now");
+    let told = Follower::new(&place, "now").next();
     place.note("missed", &me).unwrap();
-    // From a point there is no such line: the first one is the change after it.
-    let next = follow(told["point"].as_str().unwrap());
-    assert_eq!(next["datums"][0]["content"], "missed", "R301, R303");
+    // The first line holds only the point again, and the next the step after it.
+    let follower = Follower::new(&place, told["point"].as_str().unwrap());
+    assert_eq!(follower.next(), told, "R1371");
+    assert_eq!(follower.next_note(), "missed", "R301, R303, R1371");
 }
 
 #[test]
@@ -744,8 +754,7 @@ fn a_follower_from_now_misses_nothing_when_dna_stops() {
         place.note(text, &me).unwrap();
     }
     for text in ["one", "two", "three"] {
-        let heard = follower.next();
-        assert_eq!(heard["datums"][0]["content"], text, "R547");
+        assert_eq!(follower.next_note(), text, "R547, R1371");
     }
 }
 
@@ -835,7 +844,7 @@ fn an_agent_that_calls_wrongly_is_told_what_is_wrong() {
     }
     assert_eq!(agent.call("dna_about", &json!({}))["isError"], false);
     assert_eq!(
-        place.dna(&["change", "list"]).unwrap()["changes"]
+        place.dna(&["request", r#"{"do":"changes"}"#]).unwrap()["changes"]
             .as_array()
             .unwrap()
             .len(),
@@ -851,12 +860,12 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
     let place = Place::new();
     let me = place.me();
     let new = json!({ "do": "new-view", "name": "x", "by": me, "include": [me], "may_drop": ["dna:text"] });
-    place.dna(&["do", &new.to_string()]).unwrap();
+    place.dna(&["request", &new.to_string()]).unwrap();
     let thread = place.note("a thread", &me).unwrap()["ids"][0].clone();
     let fact = json!({ "content": "a", "connects": { "subject": thread, "field": "dna:text" } });
     let fact = json!({ "do": "capture", "by": me, "view": "chat", "datums": [fact] });
-    let fact = place.dna(&["do", &fact.to_string()]).unwrap()["ids"][0].clone();
-    let held = place.dna(&["change", "list"]).unwrap();
+    let fact = place.dna(&["request", &fact.to_string()]).unwrap()["ids"][0].clone();
+    let held = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     let nobody = me.replace(me.split('/').nth(1).unwrap(), "99999");
     let mut agent = Agent::new(&place, &["--by", &nobody]);
     for (tool, arguments) in [
@@ -875,7 +884,7 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
         let message = refused["structuredContent"]["message"].as_str().unwrap();
         assert!(message.contains(&nobody), "R529: {tool}: {message}");
     }
-    assert_eq!(place.dna(&["change", "list"]).unwrap(), held, "R529");
+    assert_eq!(place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(), held, "R529");
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }
@@ -884,7 +893,7 @@ fn an_agent_whose_fixed_author_is_unknown_records_nothing() {
 fn a_part_that_is_not_known_is_named() {
     let place = Place::new();
     let me = place.me();
-    let held = place.dna(&["change", "list"]).unwrap();
+    let held = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     let ways = |way: Value| json!({ "do": "steps", "from": me, "ways": [way] });
     for request in [
         json!({ "do": "zzz" }),
@@ -899,7 +908,7 @@ fn a_part_that_is_not_known_is_named() {
         json!({ "do": "drop", "by": me, "zzz": 1 }),
         ways(json!({ "role": "subject", "zzz": 1 })),
     ] {
-        let refused = place.dna(&["do", &request.to_string()]).unwrap_err();
+        let refused = place.dna(&["request", &request.to_string()]).unwrap_err();
         assert_eq!(refused["cause"], "not-understood", "R514: {request}");
         assert!(
             refused["message"].as_str().unwrap().contains("zzz"),
@@ -907,7 +916,7 @@ fn a_part_that_is_not_known_is_named() {
         );
     }
     for way in [json!({}), json!({ "role": "subject", "field": "dna:name" })] {
-        let refused = place.dna(&["do", &ways(way).to_string()]).unwrap_err();
+        let refused = place.dna(&["request", &ways(way).to_string()]).unwrap_err();
         assert!(refused["message"].as_str().unwrap().contains("`ways`"), "{refused}");
     }
     let mut agent = Agent::new(&place, &[]);
@@ -921,7 +930,11 @@ fn a_part_that_is_not_known_is_named() {
         assert_eq!(refused["cause"], "not-understood", "R535");
         assert!(refused["message"].as_str().unwrap().contains(named), "R535: {refused}");
     }
-    assert_eq!(place.dna(&["change", "list"]).unwrap(), held, "R514, R535");
+    assert_eq!(
+        place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(),
+        held,
+        "R514, R535"
+    );
     agent.process.kill().unwrap();
     agent.process.wait().unwrap();
 }
@@ -1045,30 +1058,32 @@ fn a_command_reads_the_end_of_a_long_list() {
     for at in ["1", "2", "3"] {
         let one = place.note(at, &me).unwrap()["ids"][0].as_str().unwrap().to_owned();
         place
-            .dna(&["set", "add", &set, &one, "--by", &me, "--view", "chat"])
+            .dna(&["list", "change", &set, "--add", &one, "--by", &me, "--view", "chat"])
             .unwrap();
         ids.push(one);
     }
-    let read = |part: &str| {
-        place
-            .dna(&["set", "show", &set, "--part", part, "--most", "2", "--view", "chat"])
-            .unwrap()
+    let read = |part: &[&str]| {
+        let typed = ["list", "show", &set, "--reverse", "--limit", "2", "--view", "chat"];
+        place.dna(&[&typed[..], part].concat()).unwrap()
     };
-    let last = read("last")["sets"][0].clone();
+    let last = read(&[])["sets"][0].clone();
     assert_eq!(
         (last["members"][0]["id"].as_str(), last["members"][1]["id"].as_str()),
         (Some(&*ids[2]), Some(&*ids[1]))
     );
-    let first = read(last["next"].as_str().unwrap())["sets"][0].clone();
+    let first = read(&["--cursor", last["next"].as_str().unwrap()])["sets"][0].clone();
     assert_eq!(
         (first["members"][0]["id"].as_str(), &first["next"]),
         (Some(&*ids[0]), &Value::Null)
     );
 
-    let newest = place.dna(&["change", "recent", "--most", "1"]).unwrap();
+    let newest = place.dna(&["request", r#"{"do":"recent","most":1}"#]).unwrap();
     assert_eq!(
-        (newest["changes"][0]["datums"][0]["content"].as_i64(), &newest["more"]),
-        (Some(3), &Value::Bool(true))
+        (
+            newest["changes"][0]["datums"][0]["connects"]["member"][0].as_str(),
+            &newest["more"]
+        ),
+        (Some(&*ids[2]), &Value::Bool(true))
     );
 }
 
@@ -1094,7 +1109,7 @@ fn only_a_browser_that_was_let_in_sees_the_store() {
     let place = Place::new();
     place.me();
     let opened = place
-        .command(&["open", "--no-browser", "http://127.0.0.1:1/#/changes?at=2026"])
+        .command(&["gui", "--no-browser", "http://127.0.0.1:1/#/changes?at=2026"])
         .output()
         .unwrap();
     let address = told(&opened).unwrap()["address"].as_str().unwrap().to_owned();
@@ -1131,7 +1146,7 @@ fn only_a_browser_that_was_let_in_sees_the_store() {
     assert_eq!(status, 200);
     assert!(head.contains("frame-ancestors 'none'") && !page.contains(key) && !head.contains(key));
     let (status, _, closed) = browse(port, "GET /", &[host], "");
-    assert!(status == 403 && closed.contains("dna open"), "{closed}");
+    assert!(status == 403 && closed.contains("dna gui"), "{closed}");
     assert_eq!(browse(port, "GET /", &[("host", "evil.example"), me], "").0, 403);
 
     let ask = |head: &[(&str, &str)]| browse(port, "POST /do", head, r#"{ "do": "about" }"#).0;
@@ -1159,23 +1174,23 @@ fn only_a_browser_that_was_let_in_sees_the_store() {
 fn opening_uses_the_browser_and_says_when_there_is_none() {
     let place = Place::new();
     place.me();
-    let opened = place.command(&["open"]).env("BROWSER", "true").output().unwrap();
+    let opened = place.command(&["gui"]).env("BROWSER", "true").output().unwrap();
     assert!(opened.status.success() && !String::from_utf8_lossy(&opened.stdout).contains("127.0.0.1"));
     // With this browser, an address is given only when it was not started.
     let declined = place
-        .command(&["open", "--no-browser"])
+        .command(&["gui", "--no-browser"])
         .env("BROWSER", "true")
         .output()
         .unwrap();
     assert!(told(&declined).unwrap()["address"].is_string(), "R974");
     let no_page = place
-        .command(&["open", "changes"])
+        .command(&["gui", "https://changes"])
         .env("BROWSER", "true")
         .output()
         .unwrap();
     assert_eq!(told(&no_page).unwrap_err()["cause"], "not-understood", "R975");
     let opened = place
-        .command(&["open"])
+        .command(&["gui"])
         .env("BROWSER", "false")
         .env("PATH", "")
         .output()
@@ -1200,11 +1215,11 @@ fn a_command_takes_its_view_from_the_environment() {
     in_chat(&["fact", "correct", &fact, "Anna", "--by", &me]).unwrap();
     let state = in_chat(&["datum", "show", &ann]).unwrap();
     assert_eq!(state["name"], "Anna");
-    let recent = in_chat(&["change", "recent"]).unwrap();
-    assert_eq!(recent["names"][&ann], "Anna");
+    let log = in_chat(&["log", &ann]).unwrap();
+    assert_eq!(log["names"][&ann], "Anna");
     // Dropping cannot be undone, so it wants the view named.
     let drop = json!({ "do": "drop", "by": me }).to_string();
-    let dropped = place.command(&["do", &drop]).env("DNA_VIEW", "chat").output();
+    let dropped = place.command(&["request", &drop]).env("DNA_VIEW", "chat").output();
     assert!(!dropped.unwrap().status.success());
 }
 
@@ -1328,6 +1343,7 @@ impl StandIn {
         let mut command = program();
         command
             .env_remove("DNA_VIEW")
+            .env_remove("DNA_FORMAT")
             .arg("--store")
             .arg(self.folder.path().join("a.dna"))
             .args(as_json(typed))
@@ -1371,10 +1387,10 @@ fn a_change_whose_answer_is_lost_is_not_known_and_is_not_sent_again() {
     let service = StandIn::new(SPEAKS);
     for typed in [
         &["datum", "add", "x", "--by", "a/1"][..],
-        &["do", r#"{"do":"edit","fact":"a/1","content":"x","by":"a/1"}"#],
+        &["request", r#"{"do":"edit","fact":"a/1","content":"x","by":"a/1"}"#],
         &["view", "add", "x", "--by", "me"],
         &["datum", "erase", "a/1", "--by", "a/1"],
-        &["do", r#"{"do":"drop","by":"a/1","view":"x"}"#],
+        &["request", r#"{"do":"drop","by":"a/1","view":"x"}"#],
     ] {
         let running = service.command(typed).spawn().unwrap();
         drop(service.take());
@@ -1477,7 +1493,7 @@ fn a_wait_ends_with_a_change_or_with_the_point_to_go_on_from() {
     let place = Place::new();
     let me = place.me();
     let mut agent = Agent::new(&place, &[]);
-    let point = place.dna(&["change", "list"]).unwrap()["point"].clone();
+    let point = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap()["point"].clone();
     let since = Instant::now();
     let none = agent.call("dna_changes", &json!({ "after": point, "wait_seconds": 1 }));
     assert!(since.elapsed() >= Duration::from_secs(1), "R545: it waits its time");
@@ -1503,7 +1519,7 @@ fn a_wait_that_is_cut_off_can_be_sent_again_from_the_same_point() {
     let place = Place::new();
     let me = place.me();
     let mut agent = Agent::new(&place, &[]);
-    let point = place.dna(&["change", "list"]).unwrap()["point"].clone();
+    let point = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap()["point"].clone();
     let wait = json!({ "name": "dna_changes", "arguments": { "after": point, "wait_seconds": 30 } });
     agent.send(&json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": wait }));
     thread::sleep(Duration::from_millis(300));
@@ -1527,7 +1543,7 @@ fn a_wait_that_is_cut_off_can_be_sent_again_from_the_same_point() {
 
 /// Lets a browser in, and gives the port and the cookie of its session.
 fn let_in(place: &Place) -> (u16, String) {
-    let opened = place.command(&["open", "--no-browser"]).output().unwrap();
+    let opened = place.command(&["gui", "--no-browser"]).output().unwrap();
     let address = told(&opened).unwrap()["address"].as_str().unwrap().to_owned();
     let port = u16::try_from(place.door()["port"].as_u64().unwrap()).unwrap();
     let path = address.strip_prefix(&format!("http://127.0.0.1:{port}")).unwrap();
@@ -1542,7 +1558,7 @@ fn without_the_key_nothing_is_read_or_done() {
     let place = Place::new();
     let me = place.me();
     place.note("a-secret", &me).unwrap();
-    let held = place.dna(&["change", "list"]).unwrap();
+    let held = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     let store = place.dna(&["store", "show"]).unwrap()["store"]
         .as_str()
         .unwrap()
@@ -1570,7 +1586,11 @@ fn without_the_key_nothing_is_read_or_done() {
             }
         }
     }
-    assert_eq!(place.dna(&["change", "list"]).unwrap(), held, "R515: nothing was done");
+    assert_eq!(
+        place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(),
+        held,
+        "R515: nothing was done"
+    );
     assert_eq!(place.door()["process"], service, "R515: it did not leave");
 }
 
@@ -1579,7 +1599,7 @@ fn a_page_that_dna_did_not_serve_reads_nothing_and_does_nothing() {
     let place = Place::new();
     let me = place.me();
     place.note("a-secret", &me).unwrap();
-    let held = place.dna(&["change", "list"]).unwrap();
+    let held = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     let (port, cookie) = let_in(&place);
     let here = format!("127.0.0.1:{port}");
     let capture = json!({ "do": "capture", "by": me, "datums": [{ "content": "intruder" }] }).to_string();
@@ -1609,7 +1629,11 @@ fn a_page_that_dna_did_not_serve_reads_nothing_and_does_nothing() {
             }
         }
     }
-    assert_eq!(place.dna(&["change", "list"]).unwrap(), held, "R517: nothing was done");
+    assert_eq!(
+        place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(),
+        held,
+        "R517: nothing was done"
+    );
 }
 
 #[cfg(target_os = "linux")]
@@ -1656,7 +1680,7 @@ fn a_refusal_is_told_apart_from_an_answer_without_reading_it() {
     place.me();
     let answered = place.command(&["store", "show"]).output().unwrap();
     assert!(answered.status.success() && answered.stderr.is_empty(), "R523");
-    for typed in [&["datum", "show", "nothing/1"][..], &["do", "{"], &["stat"]] {
+    for typed in [&["datum", "show", "nothing/1"][..], &["request", "{"], &["stat"]] {
         let refused = place.command(typed).output().unwrap();
         assert!(!refused.status.success(), "R523: {typed:?}");
         assert!(refused.stdout.is_empty(), "R523: {typed:?}");
@@ -1675,8 +1699,8 @@ fn a_command_that_is_not_understood_sends_nothing() {
         (&["store", "show", "--nope"], "--nope"),
         (&["datum", "add", "x"], "--by"),
         (&["datum", "add", "x", "--by", "me", "nope"], "nope"),
-        (&["do", "{"], "line 1 column 1"),
-        (&["open", "no-page"], "#"),
+        (&["request", "{"], "line 1 column 1"),
+        (&["gui", "https://no-page"], "#"),
     ] {
         let output = place.command(typed).output().unwrap();
         let said = String::from_utf8_lossy(&output.stderr);
@@ -1778,7 +1802,7 @@ fn every_request_can_be_sent_from_the_command_line() {
     let place = Place::new();
     every_request(false, |action, mut request| {
         request["do"] = action.into();
-        place.dna(&["do", &request.to_string()]).expect("R521")
+        place.dna(&["request", &request.to_string()]).expect("R521")
     });
 }
 
@@ -1896,6 +1920,7 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "fields",
                 "fresh",
                 "get",
+                "lists",
                 "members",
                 "named",
                 "newest",
@@ -1909,7 +1934,15 @@ fn each_tool_says_whether_it_reads_adds_or_removes_for_good() {
                 "views",
                 "words"
             ],
-            vec!["capture", "change_view", "edit", "new_view", "post", "remove"],
+            vec![
+                "capture",
+                "change_list",
+                "change_view",
+                "edit",
+                "new_view",
+                "post",
+                "remove"
+            ],
             vec!["drop", "erase"],
         ],
         "R533"
@@ -1935,7 +1968,7 @@ fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
         got["structuredContent"]["datums"][0]["recording"]["by"], other,
         "R548: {got}"
     );
-    let held = place.dna(&["change", "list"]).unwrap();
+    let held = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     for (tool, arguments) in [
         ("dna_capture", json!({ "datums": datums })),
         ("dna_post", json!({ "thread": id, "text": "x" })),
@@ -1951,7 +1984,7 @@ fn an_agent_with_no_fixed_author_records_as_the_one_it_names() {
         );
     }
     assert_eq!(
-        place.dna(&["change", "list"]).unwrap(),
+        place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(),
         held,
         "R548: nothing is recorded"
     );
@@ -1969,11 +2002,11 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
         .clone();
     let keeper = keeper.as_str().unwrap();
     let new = json!({ "do": "new-view", "name": "kept", "by": me, "include": [me], "may_drop": ["dna:text"] });
-    place.dna(&["do", &new.to_string()]).unwrap();
+    place.dna(&["request", &new.to_string()]).unwrap();
     let secret = place.note("a secret", &me).unwrap()["ids"][0].clone();
     let mut agent = Agent::new(&place, &["--by", keeper, "--view", "kept"]);
     // It only tells what would go, until the call says that it is meant (R1283).
-    let before = place.dna(&["change", "list"]).unwrap();
+    let before = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     let whole = json!({ "datums": [secret], "what": "whole" });
     for (tool, arguments, does) in [
         ("dna_erase", json!({ "datums": [secret] }), "erased"),
@@ -1988,7 +2021,7 @@ fn an_erasure_uses_the_view_that_was_fixed_for_an_agent() {
         let would: Value = if does == "erased" { json!([secret]) } else { json!([]) };
         assert_eq!(told[does], would, "R1283: {told}");
     }
-    assert_eq!(place.dna(&["change", "list"]).unwrap(), before, "R1283");
+    assert_eq!(place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(), before, "R1283");
     let erased = agent.call("dna_erase", &json!({ "datums": [secret], "yes": true }));
     assert_eq!(erased["structuredContent"]["note"], Value::Null, "{erased}");
     assert_eq!(erased["structuredContent"]["erased"], json!([secret]), "R24: {erased}");
@@ -2038,14 +2071,14 @@ fn a_trial_takes_back_nothing_of_a_person() {
     let place = Place::new();
     let me = place.me();
     place.note("a note", &me).unwrap();
-    let before = place.dna(&["change", "list"]).unwrap();
+    let before = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     let trial = Trial::within(Duration::from_secs(60));
     let client = Client::of(&place.store()).unwrap().on_trial(trial.clone());
     let request = json!({ "do": "remove", "recorded_by": me, "view": "chat", "by": me, "only_tell": false });
     let refused = client.ask(&request, Duration::ZERO).unwrap_err();
     assert_eq!(refused["cause"], "only-tried", "{refused:?}");
     assert!(trial.take_reached(), "it would be done");
-    assert_eq!(place.dna(&["change", "list"]).unwrap(), before);
+    assert_eq!(place.dna(&["request", r#"{"do":"changes"}"#]).unwrap(), before);
 }
 
 #[test]
@@ -2053,7 +2086,7 @@ fn every_way_in_refuses_the_same_requests() {
     let place = Place::new();
     let me = place.me();
     let mut agent = Agent::new(&place, &["--by", &me]);
-    let held = place.dna(&["change", "list"]).unwrap();
+    let held = place.dna(&["request", r#"{"do":"changes"}"#]).unwrap();
     for (request, arguments, cause) in [
         (
             "new-view",
@@ -2082,16 +2115,20 @@ fn every_way_in_refuses_the_same_requests() {
         if request == "new-view" {
             whole["by"] = me.clone().into();
         }
-        let refused = place.dna(&["do", &whole.to_string()]).unwrap_err();
+        let refused = place.dna(&["request", &whole.to_string()]).unwrap_err();
         assert_eq!(refused["cause"], cause, "R25, R552: {whole}");
         let told = agent.call(&format!("dna_{}", request.replace('-', "_")), &arguments);
         assert_eq!(told["structuredContent"]["cause"], cause, "R24: {whole}: {told}");
     }
+    // The tools call the time of a recording `recorded_at`, as the command line does. A request as JSON has the words of the
+    // service.
+    let held = held.to_string().replace("\"at\":", "\"recorded_at\":");
+    let held: Value = serde_json::from_str(&held).unwrap();
     let from_the_start = agent.call("dna_changes", &json!({}));
     assert_eq!(from_the_start["structuredContent"], held, "R24");
     for typed in [
         &["datum", "show", &me, "--view", "none"][..],
-        &["change", "list", "--view", "none"],
+        &["log", "--view", "none"],
     ] {
         assert_eq!(place.dna(typed).unwrap_err()["cause"], "not-a-view", "R16: {typed:?}");
     }
@@ -2143,7 +2180,7 @@ fn of_several_that_claim_one_thing_at_once_exactly_one_gets_it() {
                         request["do"] = if round % 2 == 0 { "capture" } else { "post" }.into();
                         request["by"] = me.as_str().into();
                         start.wait();
-                        match place.dna(&["do", &request.to_string()]) {
+                        match place.dna(&["request", &request.to_string()]) {
                             Ok(_) => 1,
                             Err(refused) => {
                                 assert_eq!(refused["cause"], "already-there", "{refused}");
@@ -2222,7 +2259,7 @@ fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
         for (part, value) in more.as_object().into_iter().flatten() {
             post[part] = value.clone();
         }
-        let answer = place.dna(&["do", &post.to_string()])?;
+        let answer = place.dna(&["request", &post.to_string()])?;
         Ok::<_, Value>(answer["message"].as_str().unwrap().to_owned())
     };
     let one = post("one", json!({})).unwrap();
@@ -2243,7 +2280,7 @@ fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
         for (part, value) in more.as_object().into_iter().flatten() {
             members[part] = value.clone();
         }
-        let sets = place.dna(&["do", &members.to_string()]).unwrap()["sets"].clone();
+        let sets = place.dna(&["request", &members.to_string()]).unwrap()["sets"].clone();
         let id = |one: &Value| one["id"].as_str().unwrap().to_owned();
         sets[0]["members"]
             .as_array()
@@ -2262,7 +2299,7 @@ fn the_command_line_asks_for_what_is_left_and_posts_only_once() {
     let asked = json!({
         "do": "connecting", "connects": [{ "to": one }], "without": [{ "role": "answers" }], "asked": { "view": view },
     });
-    let answers = place.dna(&["do", &asked.to_string()]);
+    let answers = place.dna(&["request", &asked.to_string()]);
     assert!(answers.unwrap()["answers"][0]["datums"].is_array());
 }
 
@@ -2536,22 +2573,22 @@ fn what_a_service_does_not_have_is_named() {
         assert_eq!(refused["cause"], "not-understood");
         message(&refused).to_owned()
     };
-    let why = answer(&["do", r#"{"do":"threads"}"#]);
+    let why = answer(&["request", r#"{"do":"threads"}"#]);
     assert!(why.contains("0.0.0") && why.contains("`threads`"), "R557: {why}");
+    assert!(why.contains("dna service stop"), "R557: a newer program is here: {why}");
+    let why = answer(&["request", r#"{"do":"fly"}"#]);
     assert!(
-        why.contains("dna service restart"),
-        "R557: a newer program is here: {why}"
-    );
-    let why = answer(&["do", r#"{"do":"fly"}"#]);
-    assert!(
-        !why.contains("restart"),
+        !why.contains("service stop"),
         "R557: this program does not know it either: {why}"
     );
     let door_file = service.folder.path().join("a.dna.door");
     let door = fs::read_to_string(&door_file).unwrap().replace("0.0.0", "999.0.0");
     fs::write(&door_file, door).unwrap();
-    let why = answer(&["do", r#"{"do":"threads"}"#]);
-    assert!(why.contains("`threads`") && !why.contains("restart"), "R557: {why}");
+    let why = answer(&["request", r#"{"do":"threads"}"#]);
+    assert!(
+        why.contains("`threads`") && !why.contains("service stop"),
+        "R557: {why}"
+    );
 }
 
 fn is_running(process: &Value) -> bool {
@@ -2582,59 +2619,62 @@ fn a_service_whose_store_is_gone_is_not_replaced() {
     place.me();
     let service = place.door()["process"].clone();
     fs::remove_file(place.store()).unwrap();
-    for typed in [&["service", "restart"][..], &["service", "restart", "--now"]] {
-        assert_eq!(cause(place.dna(typed)), "store-gone", "R571: {typed:?}");
-        assert!(!place.store().exists(), "R571: {typed:?}");
-        assert!(is_running(&service), "R571: {typed:?}");
-        assert_eq!(place.door()["process"], service, "R571: {typed:?}");
-    }
+    // Nothing offers to stop it.
+    let state = place.dna(&["service"]).unwrap();
+    assert!(
+        state["running"] == true && state["trouble"].as_str().unwrap().contains("is gone"),
+        "R1373: {state}"
+    );
+    let output = place.command(&["service", "--format", "toon"]).output().unwrap();
+    let said = String::from_utf8(output.stdout).unwrap();
+    assert!(said.contains("only its service still has the data"), "R1373: {said}");
+    assert!(
+        !said.contains("service stop\n") && !said.contains("service start"),
+        "R1373: {said}"
+    );
+    assert!(!place.store().exists() && is_running(&service), "R1373");
+    assert_eq!(place.door()["process"], service, "R1373");
     // An ordinary request is refused too, also when the service is too old for the program.
     for speaks in [1, 0] {
         place.tell("speaks", &json!(speaks));
         for typed in [
             &["store", "show"][..],
             &["datum", "add", "x", "--by", "1"],
-            &["open", "--no-browser"],
+            &["gui", "--no-browser"],
             &["door"],
         ] {
             assert_eq!(cause(place.dna(typed)), "store-gone", "R572: {typed:?}");
             assert!(!place.store().exists() && is_running(&service), "R572: {typed:?}");
         }
     }
-    // Whatever else would refuse a restart.
-    place.tell("form", &json!(99));
-    assert_eq!(cause(place.dna(&["service", "restart"])), "store-gone", "R571");
-    assert!(!place.store().exists() && is_running(&service), "R571");
-}
-
-/// The file goes while the person waits for a copy, or after the service agreed to end.
-#[test]
-fn a_restart_makes_no_store_when_the_file_goes_meanwhile() {
-    for (status, goes_on) in [("409 Conflict", true), ("200 OK", false)] {
-        let service = StandIn::new(SPEAKS);
-        let store = service.folder.path().join("a.dna");
-        let lock = fs::File::create(service.folder.path().join("a.dna.lock")).unwrap();
-        lock.try_lock().unwrap();
-        let restart = service.command(&["service", "restart"]).spawn().unwrap();
-        let mut line = service.take();
-        fs::remove_file(&store).unwrap();
-        write!(line, "HTTP/1.1 {status}\r\nContent-Length: 2\r\n\r\n{{}}").unwrap();
-        if !goes_on {
-            fs::remove_file(service.folder.path().join("a.dna.door")).unwrap();
-            drop(lock);
-        }
-        let output = restart.wait_with_output().unwrap();
-        let why = String::from_utf8(output.stderr).unwrap();
-        assert!(why.contains("store-gone"), "R571: {status}: {why}");
-        assert!(!store.exists(), "R571: {status}");
-        assert!(!service.was_asked_again(), "R571: {status}: it goes on");
+    // Who follows an offer never loses the data, also when a newer DNA is there than the service.
+    place.tell("speaks", &json!(SPEAKS));
+    place.tell("version", &json!("0.0.9"));
+    let state = place.dna(&["service"]).unwrap();
+    assert_eq!(state["newer_version"], env!("CARGO_PKG_VERSION"), "R1373: {state}");
+    for typed in [
+        &["service"][..],
+        &["datum"],
+        &["store"],
+        &["request", r#"{"do":"about"}"#],
+        &["gui", "--no-browser"],
+        &["datum", "add", "x"],
+        &["datum", "add", "x", "--by", "1"],
+    ] {
+        let output = place.command(typed).args(["--format", "toon"]).output().unwrap();
+        let said = String::from_utf8(output.stdout).unwrap();
+        assert!(said.contains(" is gone"), "R1373: {typed:?}: {said}");
+        assert!(!said.contains("service stop"), "R1373: {typed:?}: {said}");
+        let offers = said.lines().any(|line| line.ends_with(" service"));
+        assert_eq!(offers, typed != ["service"], "R1373: {typed:?}: {said}");
     }
+    assert!(is_running(&service), "R1373");
 }
 
 #[test]
 fn a_person_asks_for_the_state_of_a_service() {
     let place = Place::new();
-    let state = || place.dna(&["service", "status"]).expect("R559");
+    let state = || place.dna(&["service"]).expect("R559");
     assert_eq!(state()["running"], false, "R559");
     assert_eq!(
         fs::read_dir(place.folder.path()).unwrap().count(),
@@ -2645,24 +2685,51 @@ fn a_person_asks_for_the_state_of_a_service() {
     let first = place.door()["process"].clone();
     let this = env!("CARGO_PKG_VERSION");
     let told = state();
-    let parts = ["running", "version", "current_version", "too_old"].map(|part| told[part].clone());
-    assert_eq!(parts, [json!(true), json!(this), json!(this), Value::Null], "R559");
+    let parts = ["running", "version", "newer_version", "trouble"].map(|part| told[part].clone());
+    assert_eq!(
+        parts,
+        [json!(true), json!(this), Value::Null, Value::Null],
+        "R559, R1373"
+    );
     place.tell("version", &json!("0.0.9"));
     let told = state();
     assert_eq!(
-        (&told["version"], &told["current_version"], &told["current_is_newer"]),
-        (&json!("0.0.9"), &json!(this), &json!(true)),
-        "R559"
+        (&told["version"], &told["newer_version"]),
+        (&json!("0.0.9"), &json!(this)),
+        "R559, R1373"
     );
+    let shown = |place: &Place| {
+        let output = place.command(&["service", "--format", "toon"]).output().unwrap();
+        String::from_utf8(output.stdout).unwrap()
+    };
+    let said = shown(&place);
+    assert!(
+        said.contains("service stop") && !said.contains("trouble"),
+        "R1373: {said}"
+    );
+    let trouble = || state()["trouble"].as_str().unwrap().to_owned();
     place.tell("speaks", &json!(0));
-    assert_eq!(state()["too_old"], "service", "R559, R565");
+    assert!(
+        trouble().starts_with("the service, DNA 0.0.9, is too old"),
+        "R559, R565: {}",
+        trouble()
+    );
     place.tell("speaks", &json!(SPEAKS));
     place.tell("oldest_program", &json!(999));
-    assert_eq!(state()["too_old"], "current program", "R559, R565");
+    assert!(
+        trouble().contains("is too old for the service, DNA 0.0.9"),
+        "R559, R565: {}",
+        trouble()
+    );
     assert_eq!(place.door()["process"], first, "R559: none stops");
     assert!(is_running(&first), "R559: none stops");
     place.kill();
     assert_eq!(state()["running"], false, "R559: its door is still there");
+    let said = shown(&place);
+    assert!(
+        said.contains("service start") && !said.contains("version"),
+        "R1373: {said}"
+    );
 }
 
 #[test]
@@ -2712,39 +2779,28 @@ fn a_person_starts_and_stops_a_service() {
 }
 
 #[test]
-fn a_restart_brings_a_new_service_of_the_current_program() {
+fn a_stop_and_a_start_bring_a_service_of_the_current_program() {
     let (home, place) = (Home::new(), Place::new());
-    let restart = |typed: &[&str]| told(&home.command("1", &place, typed).output().unwrap());
-    let told = restart(&["service", "restart"]).expect("R562");
-    assert_eq!(
-        (&told["running"], &told["stopped"]),
-        (&json!(true), &json!(false)),
-        "R562"
-    );
+    let service = |what: &str| told(&home.command("1", &place, &["service", what]).output().unwrap());
+    assert_eq!(service("start").expect("R560")["started"], true);
     let first = place.door()["process"].clone();
     // Of the same version, too old for the program, and one that the program is too old for.
     for (part, number) in [("speaks", 1), ("speaks", 0), ("oldest_program", 999)] {
         let before = place.door()["process"].clone();
         place.tell(part, &json!(number));
-        let told = restart(&["service", "restart"]).expect("R562, R565");
-        assert_eq!(told["stopped"], true, "R562");
-        assert!(ends(&before), "R562, R565: {part}");
-        assert!(is_running(&place.door()["process"]), "R562, R565: {part}");
-        place.tell(part, &json!(number));
-        assert_eq!(
-            restart(&["service", "stop"]).expect("R565")["stopped"],
-            true,
-            "R565: {part}"
-        );
-        assert_eq!(restart(&["service", "start"]).expect("R560")["started"], true);
+        assert_eq!(service("stop").expect("R565")["stopped"], true, "R565: {part}");
+        assert!(ends(&before), "R561, R565: {part}");
+        assert_eq!(service("start").expect("R560")["started"], true);
+        assert!(is_running(&place.door()["process"]), "R560: {part}");
     }
     assert!(ends(&first));
     #[cfg(target_os = "linux")]
     {
         home.install("2");
         home.lead_to("2");
-        restart(&["service", "restart"]).expect("R562");
-        assert_eq!(runs(&place), home.at("2"), "R562: from the current program");
+        service("stop").expect("R561");
+        service("start").expect("R560");
+        assert_eq!(runs(&place), home.at("2"), "R560: from the current program");
     }
 
     // The current program cannot serve the store.
@@ -2758,11 +2814,9 @@ fn a_restart_brings_a_new_service_of_the_current_program() {
     ] {
         script(&home.at("3"), does);
         home.lead_to("3");
-        for what in ["start", "restart"] {
-            assert_eq!(cause(restart(&["service", what])), expected, "R563: {what}");
-            assert_eq!(place.door()["process"], last, "R563: {what}");
-            assert!(is_running(&last), "R563: it goes on");
-        }
+        assert_eq!(cause(service("start")), expected, "R563");
+        assert_eq!(place.door()["process"], last, "R563");
+        assert!(is_running(&last), "R563: it goes on");
     }
 }
 
@@ -2785,7 +2839,7 @@ fn a_service_that_does_not_do_as_it_is_told_is_reported_in_time() {
         scope.spawn(|| {
             let silent = StandIn::new(SPEAKS);
             let _held = held(&silent);
-            let (refused, _) = in_time(silent.command(&["service", "status"]), "R568");
+            let (refused, _) = in_time(silent.command(&["service"]), "R568");
             assert_eq!(refused["cause"], "not-reached", "R568");
             assert!(
                 message(&refused).contains("runs, and does not answer"),
@@ -2814,20 +2868,18 @@ fn a_service_that_does_not_do_as_it_is_told_is_reported_in_time() {
                 "no way",
             ),
         ] {
-            for asks in ["restart", "start"] {
-                scope.spawn(move || {
-                    let (home, place) = (Home::new(), Place::new());
-                    let tells = "speaks) echo '{\"version\":\"9.0.0\",\"speaks\":2,\"form\":4}' ;;";
-                    script(&home.at("2"), &format!("{tells}\n*serve) {serves} ;;"));
-                    home.lead_to("2");
-                    let (refused, _) = in_time(home.command("1", &place, &["service", asks]), "R564");
-                    let why = message(&refused);
-                    assert!(
-                        why.contains("the new service did not start") && why.contains(named),
-                        "R564: {asks}: {why}"
-                    );
-                });
-            }
+            scope.spawn(move || {
+                let (home, place) = (Home::new(), Place::new());
+                let tells = "speaks) echo '{\"version\":\"9.0.0\",\"speaks\":2,\"form\":4}' ;;";
+                script(&home.at("2"), &format!("{tells}\n*serve) {serves} ;;"));
+                home.lead_to("2");
+                let (refused, _) = in_time(home.command("1", &place, &["service", "start"]), "R564");
+                let why = message(&refused);
+                assert!(
+                    why.contains("the new service did not start") && why.contains(named),
+                    "R564: {why}"
+                );
+            });
         }
     });
 }
@@ -2861,17 +2913,13 @@ fn a_stop_ends_waits_and_answers_what_was_taken() {
 }
 
 #[test]
-fn a_service_that_is_stopped_and_restarted_refuses_nobody() {
+fn a_service_that_is_stopped_all_the_time_refuses_nobody() {
     let place = Place::new();
     let me = place.me();
     let is_done = std::sync::atomic::AtomicBool::new(false);
     thread::scope(|scope| {
         scope.spawn(|| {
-            let ways = [
-                &["service", "stop"][..],
-                &["service", "restart"],
-                &["service", "stop", "--now"],
-            ];
+            let ways = [&["service", "stop"][..], &["service", "stop", "--now"]];
             for way in ways.iter().cycle() {
                 if is_done.load(std::sync::atomic::Ordering::Relaxed) {
                     break;
@@ -2931,7 +2979,7 @@ fn a_word_of_dna_is_refused_as_a_person_on_each_way_in() {
         &["fact", "add", thread, "a=b", "--by", "dna:read-to"],
         &["datum", "add", "x", "--by", "dna:awaits"],
         &["datum", "erase", thread, "--by", "dna:awaits"],
-        &["do", r#"{"do":"drop","by":"dna:awaits","view":"chat"}"#],
+        &["request", r#"{"do":"drop","by":"dna:awaits","view":"chat"}"#],
         &["store", "copy", copy, "--by", "dna:awaits"],
         &["datum", "show", thread, "--only", "dna:awaits", "--view", "chat"],
     ];
@@ -3063,7 +3111,7 @@ fn dna_mcp_is_refused_when_its_author_leads_nobody_and_speaks_no_protocol() {
 
 /// The view of what was recorded last.
 fn recorded_in(place: &Place) -> Value {
-    let recent = place.dna(&["do", r#"{"do":"recent","most":1}"#]).unwrap();
+    let recent = place.dna(&["request", r#"{"do":"recent","most":1}"#]).unwrap();
     recent["changes"][0]["recording"]["view"].clone()
 }
 
@@ -3198,7 +3246,7 @@ fn nobody_makes_a_view_of_somebody_elses_note() {
         place.capture(&request.to_string()).unwrap_err()["cause"],
         "typed-as-view"
     );
-    let views = place.dna(&["do", r#"{"do":"views"}"#]).unwrap();
+    let views = place.dna(&["request", r#"{"do":"views"}"#]).unwrap();
     assert_eq!(views["views"].as_array().unwrap().len(), 1, "{views}");
     agent.end();
 }
@@ -3263,7 +3311,7 @@ fn an_agent_is_told_when_the_name_of_its_view_leads_to_another_one() {
     assert_eq!(early.refusal("dna_capture", &as_me).0, "not-a-view");
 
     let erase = json!({ "do": "erase", "datums": [old], "by": me, "view": "chat" });
-    place.dna(&["do", &erase.to_string()]).unwrap();
+    place.dna(&["request", &erase.to_string()]).unwrap();
     for agent in [&mut used, &mut idle] {
         let (cause, message) = agent.refusal("dna_capture", &capture);
         assert_eq!(cause, "not-a-view");
@@ -3273,7 +3321,7 @@ fn an_agent_is_told_when_the_name_of_its_view_leads_to_another_one() {
     let new = recorded_in(&place);
     let new = match new == old {
         true => panic!("the new view is another one"),
-        false => place.dna(&["do", r#"{"do":"views"}"#]).unwrap()["views"]
+        false => place.dna(&["request", r#"{"do":"views"}"#]).unwrap()["views"]
             .as_array()
             .unwrap()
             .last()
@@ -3420,7 +3468,7 @@ fn a_refusal_does_not_wait_for_what_it_tells_beside_its_cause() {
     place.me();
     let between = Between::new(place);
     let refusal = || {
-        let mut command = between.place.command(&["change", "list", "--after", "nothing"]);
+        let mut command = between.place.command(&["log", "--all", "--since", "nothing"]);
         let mut child = command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().unwrap();
         let since = Instant::now();
         while child.try_wait().unwrap().is_none() && since.elapsed() < Duration::from_secs(15) {

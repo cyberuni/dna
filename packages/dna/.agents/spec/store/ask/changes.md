@@ -1026,6 +1026,8 @@ Review of 6e19c902 and the decision of the coordinating agent, 2026-12-29 (decis
 
 Third round of the judge on dna#240, 2026-12-29 (A2): `words` with corrected datums and `search` with the history differ for an unseen text whose alias was withdrawn, and this says so. Updated: text.
 
+Fourth round of the judge on dna#240, 2026-12-29 (J31): the sentence named only a text that is not seen, and only an alias that was withdrawn or has ended. A seen text, and an alias that was removed, replaced, or starts later, count in the same way. Updated: text.
+
 ## R1005
 
 A search for an alias gave the text of the alias and not the datum (decisions#D146). The answer is added to, so that programs that read it go on. Added.
@@ -1117,6 +1119,8 @@ The switch, 2026-12-27 (decisions#D221): The list of a view is what is in it. Th
 The switch, 2026-12-27 (decisions#D228): Such a record is `held`, so without this the view of erasures would list nothing. Updated: text.
 
 Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a new thing outside of the view was given by store#R12 and not by this. Updated: text.
+
+The judge of the built paging, 2026-12-29 (decisions#D297): F2: a point was not looked at without a view, so a page showed what was recorded after the first one. Updated: text.
 
 The commands on fields, 2026-12-28 (decisions#D275): a field that is made before it is used was a thing among the newest. Updated: text.
 
@@ -1457,6 +1461,26 @@ Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: Two
 ## UC15.4
 
 Round 7 of the judge on the switch, 2026-12-28 (decisions#D233): J127, J128: The refusal of R1292. Added.
+
+## UC54
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+## UC54.1
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+## R1360
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Added.
+
+The commands of 0.2.0, round 1 of the judge, 2026-12-28 (decisions#D292): J306: merged things of which one is a list. Updated: text.
+
+The review of the built commands on lists, 2026-12-28 (decisions#D299): the answer for the members of a set said whether it is a list, and no statement said so. Updated: text.
+
+The review of the lists, 2026-12-29 (decisions#D299): M3 and M6: what a merged list, and merged items, are counted as; M8: `count`, so that a page and the number of all are one reading. Updated: text.
+
+The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D299): J18: the same, said from this side. Updated: text.
 
 ## R1330
 

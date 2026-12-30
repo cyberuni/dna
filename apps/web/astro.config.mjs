@@ -24,7 +24,7 @@ export default defineConfig({
 	// /dna/next/ and each PR preview are built under their own base, passed in SITE_BASE. The workflow moves hard-coded links there.
 	base: process.env.SITE_BASE ?? '/dna',
 	// A page that was renamed keeps its old address (D144).
-	redirects: { '/concepts/instances': '/dna/concepts/views/' },
+	redirects: { '/concepts/instances': '/dna/concepts/views/', '/using/dashboard': '/dna/using/gui/' },
 	integrations: [
 		noPageNamedNext,
 		starlight({

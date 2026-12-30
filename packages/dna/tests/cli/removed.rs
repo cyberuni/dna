@@ -23,8 +23,8 @@ impl World {
         let ben = ada.add(&["Ben", "job=nurse", "city=Rome", "--alias", "ben", "--alias", "benny"]);
         let ann = ada.add(&["Ann", "friend=@ben", "--alias", "ann"]);
         let team = ada.add(&["Team", "--alias", "team"]);
-        ada.done(&["set", "add", "team", "ben"]);
-        ada.done(&["set", "add", "team", "ann"]);
+        ada.done(&["list", "change", "team", "--add", "ben"]);
+        ada.done(&["list", "change", "team", "--add", "ann"]);
         ada.done(&["fact", "change", "ben", "job=doctor"]);
         let note = ada.add(&["Summary", "dna:text=heals people", "--derived-from", "ben"]);
         World {
@@ -49,7 +49,7 @@ impl World {
             &["datum", "search", "--stale"],
             &["datum", "search", "--history", "nurse"],
             &["alias", "list"],
-            &["set", "show", "team"],
+            &["list", "show", "team"],
             &["fact", "show", &self.ben, "--history"],
             &["fact", "show", &self.ann],
         ];
@@ -96,7 +96,7 @@ fn a_thing_is_taken_away_and_brought_back_as_it_was() {
         &["datum"][..],
         &["datum", "search", "doctor"],
         &["alias", "list"],
-        &["set", "show", "team"],
+        &["list", "show", "team"],
     ] {
         let out = ada.done(typed);
         assert!(
@@ -194,7 +194,7 @@ fn what_was_erased_since_does_not_come_back_with_the_rest() {
     let beate = ada.add(&["Beate", "city=Rome"]);
     let merge = json!([{ "connects": { "duplicate": beate, "of": bea } }]);
     ada.done(&[
-        "do",
+        "request",
         &json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": merge }).to_string(),
     ]);
     let removal = line(&ada.done(&["datum", "remove", &bea]), "removal");
@@ -227,7 +227,7 @@ fn a_list_a_view_a_note_and_a_fact_are_removed_too() {
     let (_, list) = world.remove("team");
     let shown = ada.done(&["datum", "show", "ann"]);
     assert!(!shown.contains("member_of"), "R1148: {shown}");
-    let members = ada.done(&["set", "show", &world.team]);
+    let members = ada.done(&["list", "show", &world.team]);
     assert!(
         members.contains("Ann") && members.contains("Ben"),
         "R1142, R1148: {members}"
@@ -246,7 +246,8 @@ fn a_list_a_view_a_note_and_a_fact_are_removed_too() {
         refused.out
     );
     let id = text(
-        &ada.json(&["do", &json!({ "do": "get", "ids": [view] }).to_string()])["datums"][0]["connects"]["removes"][0],
+        &ada.json(&["request", &json!({ "do": "get", "ids": [view] }).to_string()])["datums"][0]["connects"]["removes"]
+            [0],
     );
     let named = ada.run(&["datum", "--view", "side"]);
     assert!(
@@ -281,7 +282,12 @@ fn a_list_a_view_a_note_and_a_fact_are_removed_too() {
 fn what_cannot_be_removed_is_refused_with_the_reason() {
     let world = World::new();
     let ada = &world.ada;
-    let city = text(&ada.json(&["do", r#"{"do":"alias","alias":"field:city","asked":{"view":"chat"}}"#])["datums"][0]);
+    let city = text(
+        &ada.json(&[
+            "request",
+            r#"{"do":"alias","alias":"field:city","asked":{"view":"chat"}}"#,
+        ])["datums"][0],
+    );
     for (typed, cause) in [
         ("dna:name", "of-dna"),
         (city.as_str(), "field-in-use"),
@@ -421,8 +427,10 @@ fn an_erasure_says_first_what_goes_and_then_leaves_only_the_identity() {
     }
     ada.refused(&["datum", "show", "xan-alias"], "not-named");
     let removal = text(
-        &ada.json(&["do", &json!({ "do": "get", "ids": [xan], "view": "chat" }).to_string()])["datums"][0]
-            ["removed_by"][0],
+        &ada.json(&[
+            "request",
+            &json!({ "do": "get", "ids": [xan], "view": "chat" }).to_string(),
+        ])["datums"][0]["removed_by"][0],
     );
     ada.refused(&["datum", "remove", &removal], "erased");
     let again = ada.run(&["datum", "erase", &xan, "--yes"]);
@@ -509,7 +517,7 @@ fn a_store_of_0_1_0_is_changed_the_same_way() {
             continue;
         }
         assert_eq!(told.status, 0, "{}", told.out);
-        assert!(!run(&["datum", "--full"]).out.contains(&thing), "R1140");
+        assert!(!run(&["datum", "--limit", "all"]).out.contains(&thing), "R1140");
         run(&["datum", "remove", &line(&told.out, "removal"), "--by", &me]);
         let after = (
             json(&["datum"]),

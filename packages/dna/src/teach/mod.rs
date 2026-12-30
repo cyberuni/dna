@@ -1,5 +1,5 @@
-//! What the installed program knows about its own use: the pages of the website, and the instructions for an agent.
-//! The build script writes both into the program from their sources (D126).
+//! What the installed program knows about its own use: the pages of the website. The build script writes them into the
+//! program from their sources (D126). The help is with the commands, in `cli`.
 
 include!(concat!(env!("OUT_DIR"), "/teach.rs"));
 
@@ -31,8 +31,18 @@ fn holding<'a>(pages: &'a [Page], words: &[&str]) -> Vec<&'a Page> {
     pages.iter().filter(holds).collect()
 }
 
-/// The topics whose last part is this text.
+/// Pages of 0.1.0 that have another topic now.
+const MOVED: [(&str, &str); 2] = [
+    ("concepts/instances", "concepts/views"),
+    ("using/dashboard", "using/gui"),
+];
+
+/// The topics whose last part is this text, or the one that a page of 0.1.0 has now.
 pub fn near(given: &str) -> Vec<&'static str> {
+    let is_it = |old: &str| old == given || old.rsplit('/').next() == Some(given);
+    if let Some((_, now)) = MOVED.iter().find(|(old, _)| is_it(old)) {
+        return vec![now];
+    }
     let topics = PAGES.iter().map(|page| page.topic);
     topics.filter(|topic| topic.rsplit('/').next() == Some(given)).collect()
 }

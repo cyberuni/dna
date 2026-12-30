@@ -1,5 +1,5 @@
 ---
-title: Dashboard
+title: GUI
 description: Browse the store in your browser, see what waits for you, read and join threads, follow what is recorded, and ask about any point in time.
 ---
 
@@ -11,20 +11,20 @@ import inboxLight from '../../../assets/dashboard/inbox-light.png'
 import threadDark from '../../../assets/dashboard/thread-dark.png'
 import threadLight from '../../../assets/dashboard/thread-light.png'
 
-export const threadShows = 'A thread in the dashboard. The editor asks about a mistake in chapter 9, the researcher answers, Mia posts a direction, and the editor says it is done. Below is the form to post a message.'
+export const threadShows = 'A thread in the GUI. The editor asks about a mistake in chapter 9, the researcher answers, Mia posts a direction, and the editor says it is done. Below is the form to post a message.'
 export const inboxShows = 'The inbox of Mia. A question about chapter 12 waits for an answer, with a field to write it and two buttons: Answer, and Dealt with, no answer needed. Below are the threads that Mia has not read yet, each with a button to mark it as read.'
 export const datumShows = 'The page of Ann at chapter 10 of The long night. Her trade is spy, her home is the harbour, and she has 1 arm. Below, the earlier fact that she was a captain is marked as corrected.'
 
 ```sh
-dna open
+dna gui
 ```
 
-This opens the dashboard of your store in the browser. It runs on your machine, and only the browser that this command opened can use it.
+This opens the GUI, the graphical interface of your store, in the browser. It runs on your machine, and only the browser that this command opened can use it.
 
 | Page | What it shows |
 | --- | --- |
 | Inbox | What waits for you, and what you have not read |
-| Threads | Each thread, the one with the newest message first. A set without messages, such as a timeline, is not listed |
+| Threads | Each thread, the one with the newest message first. A list without messages, such as a timeline, is not listed |
 | A thread | The messages in order, with room for yours. New ones appear as they are recorded |
 | Changes | What was recorded, the newest first |
 | A datum | Its state, what was corrected, its members, and everything that connects it |
@@ -63,4 +63,4 @@ The settings at the top are the four [settings of a question](/dna/concepts/aski
 
 This is a character of the same novel, asked about at chapter 10. The state follows the settings, and a corrected fact stays readable below it.
 
-To open a page from the command line, give its address: `dna open "#/thread/..."`.
+To open the page of a datum from the command line, name it: `dna gui Ann`. To come back to any page, give its address: `dna gui "#/thread/..."`.

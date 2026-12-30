@@ -19,7 +19,7 @@ fn refused(told: &Told, cause: &str) {
 
 /// Everything that was recorded so far, without the point of the question.
 fn recorded(place: &Place) -> Value {
-    place.json(&["change", "recent", "--full"])["changes"].clone()
+    place.json(&["request", r#"{"do":"recent","most":1000}"#])["changes"].clone()
 }
 
 #[test]
@@ -83,7 +83,7 @@ fn a_name_of_two_is_never_taken_to_remove_or_erase_one() {
     let me = place.json(&["datum", "show", "Ada"])["datum"].clone();
     let merge =
         json!({ "by": me, "view": "general", "datums": [{ "connects": { "duplicate": ids[0], "of": ids[1] } }] });
-    place.run(&["do", &captured(&merge.to_string())]).done();
+    place.run(&["request", &captured(&merge.to_string())]).done();
     refused(
         &place.run(&["datum", "erase", "Eve", "--yes", "--by", "Ada"]),
         "several-named",
@@ -133,24 +133,27 @@ fn the_first_view_stays_by_its_name_and_by_its_identity() {
 #[test]
 fn a_list_whose_members_are_in_another_view_says_so() {
     let place = started();
-    place.run(&["datum", "add", "Tasks", "--by", "Ada"]).done();
-    let empty = place.run_in("mission", &["set", "show", "Tasks"]).done();
-    assert!(!empty.contains("members_outside"), "R1286: {empty}");
+    place.run(&["list", "add", "Tasks", "--by", "Ada"]).done();
+    let empty = place.run_in("mission", &["list", "show", "Tasks"]).done();
+    assert!(!empty.contains("items_outside"), "R1286: {empty}");
     place
-        .run(&["set", "add", "Tasks", "--name", "one", "--by", "Ada"])
+        .run(&["list", "change", "Tasks", "--add", "one", "--by", "Ada"])
         .done();
-    for typed in [&["set", "show", "Tasks"][..], &["datum", "show", "Tasks"]] {
+    for (typed, outside) in [
+        (&["list", "show", "Tasks"][..], "items_outside: "),
+        (&["datum", "show", "Tasks"], "members_outside: "),
+    ] {
         let told = place.run_in("mission", typed);
         assert_eq!(told.status, 0);
-        assert!(told.out.contains("members_outside: "), "R899: {}", told.out);
+        assert!(told.out.contains(outside), "R899: {}", told.out);
         assert!(!told.out.contains("one"), "R899: it does not show them: {}", told.out);
         let there = told.help().into_iter().find(|line| line.ends_with("--view general"));
         let there = place
             .follow_in("mission", &there.expect("R899: the view that has it"), "Ada")
             .done();
-        assert!(!there.contains("members_outside"), "R899: {there}");
+        assert!(!there.contains(outside), "R899: {there}");
         let all = place.run_in("mission", &[typed, &["--all"]].concat()).done();
-        assert!(!all.contains("members_outside"), "R899: {all}");
+        assert!(!all.contains(outside), "R899: {all}");
     }
 }
 

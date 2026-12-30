@@ -43,7 +43,7 @@ export const readingOrder: (Entry | Group)[] = [
 	{
 		label: 'Using DNA',
 		items: [
-			{ label: 'Dashboard', link: '/using/dashboard/' },
+			{ label: 'GUI', link: '/using/gui/' },
 			{ label: 'Agents', link: '/using/agents/' },
 			{ label: 'Programs', link: '/using/programs/' },
 			{ label: 'How many stores', link: '/using/stores/' },

@@ -104,9 +104,9 @@ fn a_thing_is_shown_with_what_links_to_it_and_the_sets_it_is_in() {
     let ann = ada.add(&["Ann", "--alias", "ann"]);
     let trip = ada.add(&["Trip", "with=@ann"]);
     ada.done(&["fact", "add", &trip, "leader=@ann", "--by", "Bo"]);
-    ada.done(&["set", "add", "Trip", "ann"]);
+    ada.done(&["list", "change", "Trip", "--add", "ann"]);
     let note = json!({ "by": ada.me, "datums": [{ "content": "Ann likes tea", "connects": { "subject": ann } }] });
-    let note = text(&ada.json(&["do", &captured(&note.to_string())])["ids"][0]);
+    let note = text(&ada.json(&["request", &captured(&note.to_string())])["ids"][0]);
 
     let told = ada.run(&["datum", "show", "ann"]);
     let out = &told.out;
@@ -135,7 +135,7 @@ fn a_thing_is_shown_with_what_links_to_it_and_the_sets_it_is_in() {
 
     let set = ada.run(&["datum", "show", "Trip"]);
     assert!(
-        set.out.contains("\nmembers: 1\n") && set.help()[0].contains("set show Trip"),
+        set.out.contains("\nmembers: 1\n") && set.help()[0].contains("list show Trip"),
         "R1046: {}",
         set.out
     );
@@ -189,10 +189,9 @@ fn a_note_and_a_message_are_shown_with_what_they_say() {
         .unwrap();
     let wait = wait.rsplit(',').next().unwrap();
     ada.done(&["fact", "add", wait, "dna:dealt_with=true"]);
-    assert!(ada.done(&["inbox"]).contains("0 messages"), "R1046");
     // A note that was replaced, and one that was withdrawn, say so.
     let newer = json!({ "by": ada.me, "datums": [{ "content": "Feed it daily", "connects": { "replaces": note } }] });
-    let newer = text(&ada.json(&["do", &captured(&newer.to_string())])["ids"][0]);
+    let newer = text(&ada.json(&["request", &captured(&newer.to_string())])["ids"][0]);
     let told = ada.run(&["datum", "show", &note]);
     assert!(
         told.out.contains("became: corrected") && told.out.contains(&format!("into: {newer}")),
@@ -201,7 +200,7 @@ fn a_note_and_a_message_are_shown_with_what_they_say() {
     );
     ada.follow_all(&told);
     let gone = json!({ "by": ada.me, "datums": [{ "connects": { "withdraws": newer } }] });
-    ada.done(&["do", &captured(&gone.to_string())]);
+    ada.done(&["request", &captured(&gone.to_string())]);
     let told = ada.run(&["datum", "show", &newer]);
     assert!(told.out.contains("became: "), "R1046: {}", told.out);
     ada.follow_all(&told);
@@ -333,7 +332,7 @@ fn a_long_table_stops_at_thirty_and_tells_the_total() {
     let things: Vec<_> = (0..1100).map(|at| json!({ "key": at.to_string() })).collect();
     let datums = [things, links].concat();
     let all = json!({ "by": ada.me, "datums": datums });
-    ada.done(&["do", &captured(&all.to_string())]);
+    ada.done(&["request", &captured(&all.to_string())]);
     let told = ada.run(&["datum", "show", "ann"]);
     assert!(
         told.out.contains("linked_by[30]{") && told.out.contains("linked_by_count: 1101"),
@@ -341,7 +340,7 @@ fn a_long_table_stops_at_thirty_and_tells_the_total() {
         told.out
     );
     assert!(
-        told.help().iter().any(|one| one.contains("--full")),
+        told.help().iter().any(|one| one.contains("--limit all")),
         "R1047: {}",
         told.out
     );
@@ -425,71 +424,11 @@ fn datum_alone_shows_the_newest_things_and_notes() {
     }
     let told = ada.run(&["datum"]);
     assert!(told.out.starts_with("datums[30]"), "R1049: {}", told.out);
-    let next = told.help().into_iter().find(|one| one.contains("--before")).unwrap();
+    let next = told.help().into_iter().find(|one| one.contains("--cursor")).unwrap();
     let rest = ada.follow(&next);
     assert_eq!(table(&rest.out, "datums").len(), 15, "R1049: {}", rest.out);
     ada.follow_all(&told);
     ada.follow_all(&rest);
-}
-
-/// R1050: each old form tells the new one, records nothing, and what it offers works.
-#[test]
-fn a_form_that_went_is_refused_with_the_one_of_today() {
-    let ada = Ada::new();
-    let ann = ada.add(&["Ann", "--alias", "ann"]);
-    let capture = json!({ "by": ada.me, "view": "chat", "datums": [{ "content": "x" }] }).to_string();
-    for (typed, offered) in [
-        (&["datum", "get", "ann"][..], "datum show ann "),
-        (&["datum", "get", &ann, "ann"], "datum show"),
-        (&["datum", "connections", "ann"], "datum show ann "),
-        (
-            &["datum", "connections", &ann, "--role", "subject"],
-            "\"role\":\"subject\"",
-        ),
-        (
-            &["datum", "connections", &ann, "--without", "answers", "--most", "3"],
-            "\"without\"",
-        ),
-        (&["datum", "capture", &capture], "do '{\"do\":\"capture\""),
-        (&["datum", "add", "--name", "Bo"], "datum add Bo "),
-        (
-            &["datum", "add", "some text", "--name", "Bo"],
-            "datum add Bo 'dna:text=some text'",
-        ),
-        (
-            &["datum", "add", "Bo", "--connect", "derived from=ann"],
-            "datum add Bo dna:derived_from=@ann",
-        ),
-        (
-            &["datum", "add", "a note", "--connect", "subject=ann"],
-            "datum add 'a note' about=@ann",
-        ),
-        (&["datum", "add", "--alias", "bo"], "datum add <name> --alias bo"),
-    ] {
-        let before = ada.last();
-        let told = ada.run(typed);
-        assert_eq!(told.status, 2, "R1050: {typed:?}: {}", told.out);
-        assert_eq!(ada.last(), before, "R1050: {typed:?}");
-        let help = told.help();
-        assert!(
-            help.iter().any(|one| one.contains(offered)),
-            "R1050: {typed:?}: {}",
-            told.out
-        );
-        for one in help {
-            let next = ada.place.follow_in("chat", &one, &ada.me);
-            assert_eq!(next.status, 0, "R1050: {typed:?}: {one}: {}", next.out);
-        }
-    }
-    let help = ada.done(&["datum", "--help"]);
-    for gone in ["capture", "connections", "\n  get"] {
-        assert!(!help.contains(gone), "R1050: {gone}: {help}");
-    }
-    let help = ada.done(&["datum", "add", "--help"]);
-    assert!(
-        !help.contains("--name") && !help.contains("--connect") && help.contains('@'),
-        "R1050: {help}"
-    );
 }
 
 /// R1044: a fact that a program made with a value and a link, or with two links, hides neither.
@@ -503,7 +442,10 @@ fn a_fact_with_a_value_and_links_shows_all_of_them() {
         { "content": "best", "connects": { "subject": ann, "field": field, "value": ben, "added_beside": field } },
         { "connects": { "subject": ann, "field": field, "value": [ben, cy], "added_beside": field } },
     ]);
-    ada.done(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
+    ada.done(&[
+        "request",
+        &captured(&json!({ "by": ada.me, "datums": datums }).to_string()),
+    ]);
     for typed in [&["fact", "show", &ann, "friend"][..], &["datum", "show", &ann]] {
         let out = ada.done(typed);
         assert!(out.contains(&format!("best,Ben ({ben}),")), "R1044: {out}");
@@ -524,7 +466,7 @@ fn a_reason_is_no_note() {
     let note = ada.content("the old key leaked");
     let with_reason = |why: &str, datums: Value| {
         ada.done(&[
-            "do",
+            "request",
             &captured(&json!({ "by": ada.me, "why": why, "datums": datums }).to_string()),
         ]);
     };
@@ -588,8 +530,8 @@ fn a_link_and_a_word_are_in_columns_of_their_own() {
     let none = ada.done(&["fact", "show", &thing, "to"]);
     assert!(none.starts_with("facts[1]{value,by,fact}:"), "R1044: {none}");
     let set = ada.add(&["Trips"]);
-    ada.done(&["set", "add", &set, &thing]);
-    let out = ada.done(&["set", "show", &set, "--field", "with"]);
+    ada.done(&["list", "change", &set, "--add", &thing]);
+    let out = ada.done(&["list", "show", &set, "--field", "with"]);
     assert!(out.contains(&format!("Ben ({ben})")), "R1044: {out}");
 }
 
@@ -610,7 +552,7 @@ fn a_thing_that_others_use_later_stays_listed() {
             { "content": 300, "connects": { "subject": zoe, "field": id } },
             { "content": "x", "connects": { "subject": zoe, "field": "dna:text", "starts_at": id } },
         ]});
-        ada.done(&["do", &captured(&uses.to_string())]);
+        ada.done(&["request", &captured(&uses.to_string())]);
     }
     // One that is named in the same capture as what starts there is a thing too, and a bare date is none.
     let story = json!({ "by": ada.me, "datums": [
@@ -619,7 +561,7 @@ fn a_thing_that_others_use_later_stays_listed() {
         { "content": "tired", "connects": { "subject": chapter, "field": "dna:text", "starts_at": "#two" } },
         { "content": "awake", "connects": { "subject": chapter, "field": "dna:text", "starts_at": "#date" } },
     ]});
-    ada.done(&["do", &captured(&story.to_string())]);
+    ada.done(&["request", &captured(&story.to_string())]);
     let out = ada.done(&["datum"]);
     for name in ["Chapter 1", "a chapter without a name", "Chapter 2"] {
         assert!(out.contains(name), "R1055: {name}: {out}");
@@ -636,9 +578,9 @@ fn what_links_to_one_of_those_that_were_merged_links_to_all() {
     let annie = ada.add(&["Annie", "--alias", "annie"]);
     let ann = ada.add(&["Ann", "--alias", "ann"]);
     let trip = ada.add(&["Trip", "with=@annie", "leader=@ann"]);
-    ada.done(&["set", "add", "Trip", "annie"]);
+    ada.done(&["list", "change", "Trip", "--add", "annie"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": annie, "of": ann } }] });
-    ada.done(&["do", &captured(&merge.to_string())]);
+    ada.done(&["request", &captured(&merge.to_string())]);
     for (name, line) in [("annie", "merged_into"), ("ann", "merged_from")] {
         let told = ada.run(&["datum", "show", name]);
         assert_eq!(table(&told.out, "linked_by").len(), 2, "R1054: {}", told.out);
@@ -673,7 +615,7 @@ fn a_note_that_connects_in_one_role_is_listed_and_shown_with_its_text() {
     for role in roles {
         let note =
             json!({ "by": ada.me, "datums": [{ "content": format!("a note by {role}"), "connects": { role: ann } }] });
-        ada.done(&["do", &captured(&note.to_string())]);
+        ada.done(&["request", &captured(&note.to_string())]);
     }
     let listed = ada.done(&["datum"]);
     let shown = ada.done(&["datum", "show", &ann]);
@@ -696,7 +638,7 @@ fn a_fact_of_a_story_holds_there_and_the_answer_says_so() {
     let fact = json!({ "by": ada.me, "datums": [
         { "content": "a fear of water", "connects": { "subject": ann, "field": "dna:text", "claimed_in": story } },
     ]});
-    let fact = text(&ada.json(&["do", &captured(&fact.to_string())])["ids"][0]);
+    let fact = text(&ada.json(&["request", &captured(&fact.to_string())])["ids"][0]);
     for command in ["datum", "fact"] {
         let told = ada.run(&[command, "show", &fact]);
         assert!(
@@ -744,7 +686,7 @@ fn a_long_table_of_what_a_datum_connects_stops_at_thirty_too() {
     let note = json!({ "key": "note", "content": "about many", "connects": { "because": all } });
     let datums = [things, vec![note]].concat();
     let capture = json!({ "by": ada.me, "datums": datums });
-    let note = text(&ada.json(&["do", &captured(&capture.to_string())])["keys"]["note"]);
+    let note = text(&ada.json(&["request", &captured(&capture.to_string())])["keys"]["note"]);
     let told = ada.run(&["datum", "show", &note]);
     assert!(
         told.out.contains("connects[30]{") && told.out.contains("connects_count: 150"),
@@ -781,15 +723,15 @@ fn an_alias_of_a_new_datum_that_is_the_name_of_another_is_told() {
     assert_eq!(json["also_name_of"], Value::Null, "R1045: {json}");
 }
 
-/// R1049: `--full` shows the same table, with each text whole.
+/// R582, R1049: with `--no-truncate` it is the same table, with each text whole.
 #[test]
-fn the_newest_in_full_are_the_same_table_with_nothing_cut() {
+fn the_newest_with_whole_texts_are_the_same_table_with_nothing_cut() {
     let ada = Ada::new();
     let long = "a long word ".repeat(60);
     ada.done(&["datum", "add", "Ann", &format!("dna:text={long}")]);
     ada.content(long.clone());
     let short = ada.done(&["datum"]);
-    let full = ada.done(&["datum", "--full"]);
+    let full = ada.done(&["datum", "--no-truncate"]);
     let head = |out: &str| out.lines().next().unwrap().to_owned();
     assert_eq!(head(&full), head(&short), "R1049: {full}");
     assert!(
@@ -810,7 +752,7 @@ fn one_fact_tells_its_end_its_scope_and_what_stands_to_it() {
         { "key": "fact", "content": "a lease", "connects": { "subject": ann, "field": "dna:text", "ends_at": "#end" } },
         { "key": "told", "content": "a fear", "connects": { "subject": ann, "field": "dna:text", "claimed_in": story } },
     ]});
-    let made = ada.json(&["do", &captured(&capture.to_string())]);
+    let made = ada.json(&["request", &captured(&capture.to_string())]);
     let (lease, fear) = (text(&made["keys"]["fact"]), text(&made["keys"]["told"]));
     let out = shown(&ada, &[&lease]);
     assert_eq!(out["connects"][0]["role"], "ends_at", "R1046: {out}");
@@ -821,23 +763,33 @@ fn one_fact_tells_its_end_its_scope_and_what_stands_to_it() {
     let beside = json!({ "by": ada.me, "datums": [
         { "content": "a car", "connects": { "subject": ann, "field": "dna:text", "added_beside": lease } },
     ]});
-    let beside = text(&ada.json(&["do", &captured(&beside.to_string())])["ids"][0]);
+    let beside = text(&ada.json(&["request", &captured(&beside.to_string())])["ids"][0]);
     let out = shown(&ada, &[&lease]);
     assert_eq!(out["connected_by"][0]["datum"], *beside, "R1056: {out}");
 }
 
-/// R1049: JSON and `--full` give a hundred.
+/// R1049: JSON gives a hundred, and `--limit all` gives all.
 #[test]
-fn json_and_full_give_a_hundred_of_the_newest() {
+fn json_gives_a_hundred_of_the_newest() {
     let ada = Ada::new();
     let many: Vec<_> = (0..120).map(|at| json!({ "content": format!("note {at}") })).collect();
     let capture = json!({ "by": ada.me, "datums": many });
-    ada.done(&["do", &captured(&capture.to_string())]);
+    ada.done(&["request", &captured(&capture.to_string())]);
     let json = ada.json(&["datum"]);
     assert_eq!(json["datums"].as_array().unwrap().len(), 100, "R1049");
     assert_eq!(json["more"], true, "R1049");
-    let told = ada.run(&["datum", "--full"]);
-    assert!(told.out.starts_with("datums[100]{"), "R1049: {}", told.out);
+    let told = ada.run(&["datum", "--limit", "all"]);
+    // With the person who is there.
+    assert!(
+        told.out.starts_with("datums[12") && !told.out.contains("more: true"),
+        "R581: {}",
+        told.out
+    );
+    let all = ada.json(&["datum", "--limit", "all"]);
+    assert!(
+        all["datums"].as_array().unwrap().len() > 120 && all["more"] == false,
+        "R581"
+    );
     ada.follow_all(&told);
 }
 
@@ -851,16 +803,16 @@ fn what_became_is_told_of_the_datum_and_the_scope_that_were_named() {
         ada.add(&["Annie", "--alias", "annie"]),
     ];
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": two, "of": one } }] });
-    ada.done(&["do", &captured(&merge.to_string())]);
+    ada.done(&["request", &captured(&merge.to_string())]);
     let removal = json!({ "by": ada.me, "datums": [{ "connects": { "removes": two } }] });
-    ada.done(&["do", &captured(&removal.to_string())]);
+    ada.done(&["request", &captured(&removal.to_string())]);
     assert_eq!(shown(&ada, &[&one])["became"], Value::Null, "R1046");
     assert_eq!(shown(&ada, &[&two])["became"], "removed", "R1046");
     let [mist, dawn] = [ada.add(&["Mist"]), ada.add(&["Dawn"])];
     let fact = json!({ "by": ada.me, "datums": [
         { "content": "a fear", "connects": { "subject": one, "field": "dna:text", "claimed_in": [mist, dawn] } },
     ]});
-    let fact = text(&ada.json(&["do", &captured(&fact.to_string())])["ids"][0]);
+    let fact = text(&ada.json(&["request", &captured(&fact.to_string())])["ids"][0]);
     for (scope, told) in [(None, &mist), (Some(&mist), &mist), (Some(&dawn), &dawn)] {
         let options: Vec<&str> = scope.into_iter().flat_map(|scope| ["--scope", scope]).collect();
         let datum = shown(&ada, &[&[fact.as_str()], &options[..]].concat());
@@ -887,7 +839,7 @@ fn a_note_that_was_followed_twice_still_says_so() {
                 connects["claimed_in"] = scope.as_str().into();
             }
             let capture = json!({ "by": ada.me, "datums": [{ "content": says, "connects": connects }] });
-            text(&ada.json(&["do", &captured(&capture.to_string())])["ids"][0])
+            text(&ada.json(&["request", &captured(&capture.to_string())])["ids"][0])
         };
         let first = note("one", None);
         let second = note("two", Some(&first));
@@ -899,7 +851,7 @@ fn a_note_that_was_followed_twice_still_says_so() {
         }
         let removal =
             json!({ "by": ada.me, "datums": [{ "connects": { "removes": third, "starts_at": "#recording" } }] });
-        ada.done(&["do", &captured(&removal.to_string())]);
+        ada.done(&["request", &captured(&removal.to_string())]);
         assert_eq!(shown(&ada, &[&second])["became"], "changed", "R1046");
         assert_eq!(shown(&ada, &[&third])["became"], "removed", "R1046");
         assert_eq!(
@@ -912,7 +864,7 @@ fn a_note_that_was_followed_twice_still_says_so() {
         { "key": "start", "content": "2020-01-01" },
         { "key": "fact", "content": "friends", "connects": { "subject": [ann, story], "field": "dna:text", "starts_at": "#start" } },
     ]});
-    let both = text(&ada.json(&["do", &captured(&both.to_string())])["keys"]["fact"]);
+    let both = text(&ada.json(&["request", &captured(&both.to_string())])["keys"]["fact"]);
     for options in [&[][..], &["--at", "2021-01-01"]] {
         let out = shown(&ada, &[&[both.as_str()], options].concat());
         assert_eq!(out["about"], *ann, "R1046: {out}");
@@ -937,7 +889,7 @@ fn the_offer_of_a_scope_asks_the_same_question() {
         { "key": "fact", "content": "a captain", "connects": {
             "subject": ann, "field": "dna:text", "claimed_in": story, "starts_at": "#start", "ends_at": "#end" } },
     ]});
-    let made = ada.json(&["do", &captured(&fact.to_string())]);
+    let made = ada.json(&["request", &captured(&fact.to_string())]);
     for command in ["datum", "fact"] {
         let told = ada.run(&[command, "show", &ann, "--at", "2021-01-01"]);
         assert!(told.out.contains("also_holds_in[1]"), "R1057: {}", told.out);
@@ -947,7 +899,7 @@ fn the_offer_of_a_scope_asks_the_same_question() {
     let now = json!({ "by": ada.me, "datums": [
         { "content": "a pilot", "connects": { "subject": ann, "field": "dna:name", "claimed_in": story } },
     ]});
-    ada.done(&["do", &captured(&now.to_string())]);
+    ada.done(&["request", &captured(&now.to_string())]);
     let told = ada.run(&["datum", "show", &ann, "--history"]);
     let there = told.help().into_iter().find(|one| one.contains("--scope")).unwrap();
     assert!(there.contains("--history"), "R1057: {there}");
@@ -972,7 +924,7 @@ fn a_thing_that_was_merged_into_two_others_is_listed_once() {
     let [ann, annie, anna] = ["Ann", "Annie", "Anna"].map(|name| ada.add(&[name]));
     for into in [&annie, &anna] {
         let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": ann, "of": into } }] });
-        ada.done(&["do", &captured(&merge.to_string())]);
+        ada.done(&["request", &captured(&merge.to_string())]);
     }
     let listed = ada.json(&["datum"]);
     let listed: Vec<&Value> = listed["datums"]
@@ -996,9 +948,9 @@ fn a_new_wording_of_a_kept_answer_is_told_as_one() {
     let ada = Ada::new();
     let ann = ada.add(&["Ann"]);
     let kept = json!({ "by": ada.me, "datums": [{ "content": "Ann is well", "connects": { "derived_from": ann } }] });
-    let kept = text(&ada.json(&["do", &captured(&kept.to_string())])["ids"][0]);
+    let kept = text(&ada.json(&["request", &captured(&kept.to_string())])["ids"][0]);
     let new = json!({ "by": ada.me, "datums": [{ "content": "Ann is fine", "connects": { "replaces": kept } }] });
-    let new = text(&ada.json(&["do", &captured(&new.to_string())])["ids"][0]);
+    let new = text(&ada.json(&["request", &captured(&new.to_string())])["ids"][0]);
     assert_eq!(ada.json(&["datum", "show", &new])["state"], "fresh", "R1081");
     ada.done(&["fact", "add", "Ann", "mood=low"]);
     let told = ada.run(&["datum", "show", &new]);
@@ -1034,7 +986,7 @@ fn more_than_dna_looks_at_is_never_left_unsaid() {
     let link = |of: &str, many: usize| {
         let one = json!({ "connects": { "subject": of, "field": "dna:text", "value": doing } });
         let all = json!({ "by": ada.me, "view": "other", "datums": vec![one; many] });
-        ada.done(&["do", &captured(&all.to_string())]);
+        ada.done(&["request", &captured(&all.to_string())]);
     };
     // One argument of a command holds no more of them.
     for _ in 0..101 {
@@ -1062,7 +1014,10 @@ fn more_than_dna_looks_at_is_never_left_unsaid() {
 fn capture_all(ada: &Ada, datums: Vec<Value>) -> Vec<String> {
     let mut ids = vec![];
     for part in datums.chunks(400) {
-        let told = ada.json(&["do", &captured(&json!({ "by": ada.me, "datums": part }).to_string())]);
+        let told = ada.json(&[
+            "request",
+            &captured(&json!({ "by": ada.me, "datums": part }).to_string()),
+        ]);
         ids.extend(told["ids"].as_array().unwrap().iter().map(text));
     }
     ids
@@ -1089,8 +1044,8 @@ fn a_thing_with_very_many_facts_shows_the_first_and_counts_to_a_thousand() {
         many.contains("name: Ann") && many.contains("facts[30]{"),
         "R1047: {many}"
     );
-    assert!(many.contains("--full"), "R1047: {many}");
-    let full = ada.done(&["datum", "show", &ann, "--full"]);
+    assert!(many.contains("--limit all"), "R1047: {many}");
+    let full = ada.done(&["datum", "show", &ann, "--limit", "all"]);
     assert!(
         full.contains("facts[1101]{") && !full.contains("at least"),
         "R1047: {full}"
@@ -1117,7 +1072,7 @@ fn a_thing_that_very_many_were_merged_into_names_the_first_of_them() {
         line.contains(&others[0]) && shown.contains("merged_from_count: 40"),
         "R1047: {shown}"
     );
-    let full = ada.done(&["datum", "show", &ann, "--full"]);
+    let full = ada.done(&["datum", "show", &ann, "--limit", "all"]);
     let line = full.lines().find(|line| line.starts_with("merged_from: ")).unwrap();
     assert_eq!(line.matches(" / ").count(), 39, "R1047: {full}");
     assert_eq!(
@@ -1149,11 +1104,11 @@ fn a_search_by_alias_finds_no_thing_by_its_name() {
         { "connects": { "alias": "#led", "of": "#it" } },
     ]);
     let capture = serde_json::json!({ "do": "capture", "view": "chat", "by": ada.me, "datums": datums });
-    ada.done(&["do", &capture.to_string()]);
+    ada.done(&["request", &capture.to_string()]);
     let search = |alias: &str| {
         let facts = serde_json::json!([{ "field": "dna:alias", "content": alias }]);
         let asked = serde_json::json!({ "do": "search", "facts": facts, "asked": { "view": "chat" } });
-        ada.json(&["do", &asked.to_string()])["answers"][0].clone()
+        ada.json(&["request", &asked.to_string()])["answers"][0].clone()
     };
     let listed = ada.done(&["alias", "list"]);
     for (text, count) in [("Bert", 0), ("Carl", 1)] {

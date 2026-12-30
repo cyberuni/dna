@@ -50,6 +50,8 @@ Review of the switch, 2026-12-27 (decisions#D176): F3: R885 says it. Updated: te
 
 Round 1 of the judge on the switch, 2026-12-28: J204: an alias is looked for in the view in use, as in R985 and R1004. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
 ## R984
 
 The owner approved `alias add` as the command, 2026-12-25 (decisions#D145). Added.
@@ -98,6 +100,8 @@ Added (decisions#D145).
 
 Added (decisions#D145). Field aliases are counted and not listed, which the owner agreed, and the list goes in parts (decisions#D145).
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## R998
 
 Added (decisions#D145). Says what `--by` then means (decisions#D145).
@@ -111,6 +115,10 @@ Added (decisions#D145).
 Letter case (decisions#D146). Updated: text.
 
 `--name` of `datum add` went, 2026-12-25 (decisions#D148). Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
+The review of the built commands on lists, 2026-12-28 (decisions#D299): `list change --add` makes nothing of a text that leads to a datum, so this cannot happen there. Updated: text.
 
 ## R1000
 
@@ -126,11 +134,17 @@ Independent review, 2026-12-25 (decisions#D146). Two aliases of one command lead
 
 `--name` of `datum add` went, 2026-12-25 (decisions#D148). Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
+The review of the built commands on lists, 2026-12-28 (decisions#D299): `list change --add` makes nothing of a text that leads to a datum, so this cannot happen there. Updated: text.
+
 ## R1006
 
 The owner approved that `datum find` goes, 2026-12-25 (decisions#D146). Added.
 
 The brief of the work moved the search and the kept answers to other commands, 2026-12-25 (decisions#D150). Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Removed.
 
 ## R1045
 
@@ -176,6 +190,10 @@ The names of fields, 2026-12-28 (decisions#D251): The words of DNA have `_` in p
 
 The commands on views, 2026-12-28 (decisions#D261): Two lines more. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
 ## R1047
 
 The brief of the work asked that a long list stops at 30 with the total, 2026-12-25 (decisions#D148). The limits of the count and of JSON are the agent's choice. Added.
@@ -191,6 +209,8 @@ Revised again on 2026-12-25 after a third cold judge (decisions#D148). Updated: 
 Revised on 2026-12-25 after a last cold judge and the test over random stores (decisions#D148). Updated: text.
 
 `datum show` and `fact show` read every fact of a thing to show 30, 2026-12-26 ([dna#113](https://github.com/cyberuni/dna/issues/113), decisions#D153). Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
 ## R1048
 
@@ -210,6 +230,8 @@ The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/
 
 The switch, 2026-12-27 (decisions#D176): No view is used by default, also when there is only one. Updated: text.
 
+What was before is dropped, 2026-12-29 (decisions#D305): `DNA_INSTANCE` is not read any more. Updated: text.
+
 ## R1049
 
 The owner approved that `dna datum` shows the newest things and notes, 2026-12-25 (decisions#D148). Added.
@@ -224,6 +246,14 @@ the second round of the judge found it, after the review of dna#147 Updated thro
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
+The cursor holds the moment of the first page, found while it was built, 2026-12-28 (decisions#D297): a thing that somebody moved, corrected, or merged between two pages was missing or came twice. Updated: text.
+
+The judge of the built paging, 2026-12-29 (decisions#D297): F1 and F3: a cursor of the other direction was taken, and it was not said what a text that is neither a datum nor a cursor of it gets. Updated: text.
+
+The second round of the judge of the built paging, 2026-12-29 (decisions#D297): F5 and F6: a cursor of another store, and a text that only begins like a cursor. Updated: text.
+
 ## R1050
 
 The owner approved that the old forms go, and that each is refused with the new one, 2026-12-25 (decisions#D148). Added.
@@ -231,6 +261,10 @@ The owner approved that the old forms go, and that each is refused with the new 
 Revised on 2026-12-25 after a cold judge of the spec (decisions#D148). Updated: text.
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Removed.
 
 ## R1051
 
@@ -268,6 +302,10 @@ The names of fields, 2026-12-28 (decisions#D254): `due=..2026` is a text today a
 
 The names of fields, 2026-12-28 (decisions#D254): A value that is always a text is never a range, so it is not refused, and a value such as `../src` can still be found in its field. Decided by the coordinating agent. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
+The owner approved that `datum search` takes `--limit`, to 1,000, and no `--cursor` in 0.2.0, 2026-12-28 (decisions#D294). The text stays.
+
 ## R1076
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -284,7 +322,11 @@ The owner approved the word on [dna#100](https://github.com/cyberuni/dna/issues/
 
 The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 Judge and review of dna#240, 2026-12-29 (decisions#D301): T2: `by` named who recorded the text. Updated: text.
+
+The merge of dna#240, 2026-12-29 (decisions#D301): who connected an alias is only in JSON, as who recorded a text is. Updated: text.
 
 ## R1077
 
@@ -304,6 +346,14 @@ The switch, 2026-12-27 (decisions#D227): A field `alias` is a person's own now. 
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
+The commands of 0.2.0, round 2 of the judge, 2026-12-28 (decisions#D294): J278: `--limit all` was offered also where it shows no more. Updated: text.
+
+The commands of 0.2.0, round 3 of the judge, 2026-12-28 (decisions#D294): J280: when `--limit all` is offered is said in commands#R581 only. Updated: text.
+
+The owner approved that `datum search` takes `--limit`, to 1,000, and no `--cursor` in 0.2.0, 2026-12-28 (decisions#D294). The text stays.
+
 The commands on fields, 2026-12-28 (decisions#D276): a description is words too. Updated: text.
 
 ## R1078
@@ -314,9 +364,13 @@ Revised on 2026-12-26 after an independent review of the work (decisions#D150). 
 
 Revised on 2026-12-26: the owner found `--cannot-tell` unclear, and approved a second table `unsure` of `--stale` in its place (decisions#D150). Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## R1079
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
 
 ## R1080
 
@@ -358,6 +412,10 @@ The judge's round of 2026-12-27 after J31: the statement did not say how an eras
 
 The judge's fourth round, 2026-12-27: the statement did not say where an erased thing without a name is called in words and where by its identity (J34), and it left open more than Q67 asked (J36). It says now also what DNA does when an erased source tells of an erased thing, and Q68 asks whether that is right (J35). No behavior changed. The words are the agent's. Updated through the command: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## R1082
 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
@@ -369,6 +427,8 @@ Revised on 2026-12-26 after an independent review of the work (decisions#D150). 
 The brief of the work asked for it, 2026-12-25 (decisions#D150). The form is the agent's choice. Added.
 
 The review of step 6, 2026-12-28 (decisions#D267): F54: `answer zork` offered the help of a group that is gone, as `thread zork` did. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Removed.
 
 ## R1084
 
@@ -387,6 +447,8 @@ After the first reading of the switch, 2026-12-27 (decisions#D229): R1181 says i
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D280): one removal can bring back thousands. Updated: text.
+
+The merge of the commands of 0.2.0 with the command that takes back what one person recorded, 2026-12-29 (decisions#D294): `--limit`, as for `--recorded-by`. Updated: text.
 
 ## R1173
 
@@ -436,6 +498,10 @@ Cold judge, 2026-12-27, a new judge, first round (F4). Updated through the comma
 
 Review of the switch, 2026-12-27 (decisions#D176): F3: `datum add` needs a view now. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
+
+The review of the built commands on lists, 2026-12-28 (decisions#D299): `list change --add` makes nothing of a text that leads to a datum. Updated: text.
+
 ## R1343
 
 Removing what one person recorded in a view, 2026-12-28 (decisions#D280): the owner agreed to the command (Q120). Added.
@@ -449,3 +515,9 @@ Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions
 Round 3 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J257: a line for how many are in doubt or stale afterwards. Updated: text.
 
 The build of step 9, 2026-12-28 (C1, C2): the coordinating agent decided that a line `more` says that there is more to remove, which no line did. The example has no quotes that DNA does not write. Updated: text, example.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D294): `--limit` takes the place of `--full`. Updated: text.
+
+The merge of the command with the commands of 0.2.0, 2026-12-29 (decisions#D294): the two changes joined. Updated: text.
+
+The rethink before round 11 of the judge, 2026-12-29 (decisions#D294): J30. What failed: that each gap can be closed in the statement in which it was found. Four of the five findings, J245, J253, J257, and J278, were about what another statement decides, capture#R1342 or commands#R581, said here again in other words or not at all. What a removal changes is said only in capture#R1342 now, and when more rows are offered only in commands#R581. A statement here names its lines and tables, and cites those. So the offer of `--limit all` goes. Updated: text.

@@ -87,7 +87,7 @@ fn a_new_alias_that_differs_only_by_case_from_one_in_use_is_refused() {
         &["alias", "add", &bo, "Annie"][..],
         &["alias", "add", &ann, "ANNIE"],
         &["datum", "add", "thing", "--alias", "Annie"],
-        &["set", "add", &bo, "--alias", "aNNie"],
+        &["list", "add", "Team", "--alias", "aNNie"],
     ] {
         let refused = ada.refused(typed, "already-there");
         let message = refused["message"].as_str().unwrap();
@@ -194,10 +194,10 @@ fn a_request_of_a_program_is_exact_unless_it_asks() {
         ),
     ] {
         let mut request = request;
-        let exact = ada.json(&["do", &request.to_string()]);
+        let exact = ada.json(&["request", &request.to_string()]);
         assert_eq!(exact[key], json!([]), "{request}");
         request["any_case"] = true.into();
-        let found = ada.json(&["do", &request.to_string()]);
+        let found = ada.json(&["request", &request.to_string()]);
         assert_eq!(found[key].as_array().unwrap().len(), 1, "{request}: {ann}");
     }
 }
@@ -233,7 +233,7 @@ fn a_search_lists_the_datum_that_an_alias_leads_to_once() {
     // A request of a program gets the match as it was, with where it leads.
     let milk = ada.add(&["Buy milk", "--alias", "shop/milk"]);
     let words = json!({ "do": "words", "words": "shop", "asked": { "view": "chat" } });
-    let json = ada.json(&["do", &words.to_string()]);
+    let json = ada.json(&["request", &words.to_string()]);
     let found = &json["answers"][0]["datums"][0];
     assert_eq!(found["content"], "shop/milk");
     assert_eq!(
@@ -243,30 +243,6 @@ fn a_search_lists_the_datum_that_an_alias_leads_to_once() {
     // An alias that was removed finds nothing.
     ada.done(&["alias", "remove", "shop/milk"]);
     assert!(ada.done(&["datum", "search", "shop"]).starts_with("found: \"0 "));
-}
-
-/// R1006
-#[test]
-fn datum_find_is_gone_and_says_what_to_use() {
-    let ada = Ada::new();
-    for (typed, new) in [
-        (&["datum", "find", "x"][..], "datum search x"),
-        (
-            &["datum", "find", "a=b", "--view", "chat"],
-            "datum search --view chat -- a=b",
-        ),
-        (&["datum", "find"], "datum search --help"),
-    ] {
-        ada.not_understood(typed);
-        let told = ada.run(typed);
-        assert!(
-            told.out.contains("datum search <text>") && told.out.contains("datum show <alias>"),
-            "{}",
-            told.out
-        );
-        assert!(told.help()[0].ends_with(new), "{}", told.out);
-        ada.follow_all(&told);
-    }
 }
 
 /// R1005: the alias connections that count say whether a text is only an alias.
@@ -285,7 +261,7 @@ fn what_is_said_of_the_text_of_an_alias_leaves_its_datum_found() {
     // Once something is said of the text of the alias itself, that is listed too, and Kim stays.
     let fact =
         json!({ "by": ada.me, "datums": [{ "content": "y", "connects": { "subject": text, "field": "dna:name" } }] });
-    ada.done(&["do", &captured(&fact.to_string())]);
+    ada.done(&["request", &captured(&fact.to_string())]);
     let out = found(&[]);
     assert!(
         out.starts_with("found[2]") && out.contains(&format!("{kim},Kim,")),
@@ -316,13 +292,12 @@ fn a_person_of_the_exact_name_is_taken_first() {
 
 /// R1004
 #[test]
-fn set_add_says_when_a_name_differs_only_by_case() {
+fn list_add_says_when_a_name_differs_only_by_case() {
     let ada = Ada::new();
     let ann = ada.add(&["Ann"]);
-    let list = ada.add(&["Team"]);
-    let out = ada.json(&["set", "add", &list, "--name", "ANN"]);
+    let out = ada.json(&["list", "add", "ANN"]);
     assert_eq!(out["name_differs_by_case_from"], json!([ann]));
-    let out = ada.done(&["set", "add", &list, "--name", "ann"]);
+    let out = ada.done(&["datum", "add", "ann"]);
     assert!(out.contains("name_differs_by_case_from[2]"), "{out}");
 }
 
@@ -333,7 +308,7 @@ fn merged_datums_are_listed_once_as_the_one_they_were_merged_into() {
     let robert = ada.add(&["Robert", "--alias", "bob-home"]);
     let bobby = ada.add(&["Bobby", "--alias", "bob-work"]);
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": bobby, "of": robert } }] });
-    ada.done(&["do", &captured(&merge.to_string())]);
+    ada.done(&["request", &captured(&merge.to_string())]);
     let out = ada.done(&["datum", "search", "bob"]);
     assert!(out.starts_with("found[1]"), "{out}");
     assert!(
@@ -367,7 +342,10 @@ fn a_datum_with_very_many_aliases_is_searched_soon() {
             datums.push(json!({ "key": format!("a{at}"), "content": format!("tag{at}") }));
             datums.push(json!({ "connects": { "alias": format!("#a{at}"), "of": it } }));
         }
-        ada.done(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
+        ada.done(&[
+            "request",
+            &captured(&json!({ "by": ada.me, "datums": datums }).to_string()),
+        ]);
     }
     let begun = std::time::Instant::now();
     let out = ada.done(&["datum", "search", "tag"]);
@@ -386,8 +364,8 @@ fn an_alias_of_two_finds_both() {
         .to_owned();
     let two = ada.add(&["Two"]);
     let connects = json!({ "by": ada.me, "datums": [{ "connects": { "alias": text, "of": two } }] });
-    ada.done(&["do", &captured(&connects.to_string())]);
-    let out = ada.done(&["datum", "search", "pair", "--full"]);
+    ada.done(&["request", &captured(&connects.to_string())]);
+    let out = ada.done(&["datum", "search", "pair"]);
     assert!(times(&out, &one) == 1 && times(&out, &two) == 1, "{out}");
     assert!(!out.contains(&format!("datum show {text}")), "{out}");
 }
@@ -501,7 +479,7 @@ fn a_question_for_listing_matches_goes_on_in_parts_from_either_end() {
         let request = json!({
             "do": "words", "words": "fig", "listed_only": listed_only, "part": part, "asked": { "view": "chat" },
         });
-        ada.json(&["do", &request.to_string()])["answers"][0].clone()
+        ada.json(&["request", &request.to_string()])["answers"][0].clone()
     };
     // `first` begins with the one recorded last (K25), and `last` with the one recorded first.
     for (from, expected) in [
@@ -535,7 +513,7 @@ fn a_datum_merged_into_two_leaves_none_named_and_not_listed() {
     let [a, b, d] = ["plum a", "plum b", "plum d"].map(|name| ada.add(&[name, "--alias", &name.replace(' ', "-")]));
     for of in [&a, &b] {
         let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": d, "of": of } }] });
-        ada.done(&["do", &captured(&merge.to_string())]);
+        ada.done(&["request", &captured(&merge.to_string())]);
     }
     let answer = ada.json(&["datum", "search", "plum"]);
     let leads: Vec<&Value> = answer["answers"][0]["datums"]

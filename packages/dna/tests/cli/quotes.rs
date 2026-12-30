@@ -38,14 +38,14 @@ impl World {
     fn captured(&self, by: &str, view: &str, datums: Value) -> String {
         let by = self.place.json_in(view, &["datum", "show", by]);
         let request = json!({ "do": "capture", "by": by["datum"], "view": view, "datums": datums });
-        id(&self.place.json(&["do", &request.to_string()])["ids"][0])
+        id(&self.place.json(&["request", &request.to_string()])["ids"][0])
     }
 
     /// Sam makes the sentence an alias of Homer.
     fn quotes(&self, view: &str) -> String {
         let alias = json!([{ "connects": { "alias": self.sentence, "of": self.homer } }]);
         let request = json!({ "do": "capture", "by": self.sam, "view": view, "datums": alias });
-        id(&self.place.json(&["do", &request.to_string()])["ids"][0])
+        id(&self.place.json(&["request", &request.to_string()])["ids"][0])
     }
 
     /// What a search gives, by identity, with the aliases that fit.
@@ -137,17 +137,17 @@ fn a_sentence_is_found_as_itself_when_another_view_makes_it_an_alias() {
     assert!(found[0].0 == world.homer && !found[0].1.is_null(), "{found:?}");
 }
 
-/// datums#R1076: Sam said that Homer is called so, and nothing tells who recorded the sentence elsewhere.
+/// datums#R1076, ask#{R1066, R1390}: Sam said that Homer is called so, and nothing tells who recorded the sentence elsewhere.
 #[test]
-fn the_row_for_an_alias_names_who_connected_it() {
+fn what_fitted_by_an_alias_names_who_connected_it() {
     let world = World::new();
     world.quotes("quotes");
-    let out = world
-        .place
-        .run(&["datum", "search", "debugger", "--view", "quotes", "--full"])
-        .done();
-    let row = out.lines().nth(1).unwrap();
-    assert!(row.contains(",Sam (") && !out.contains("Me ("), "{out}");
+    let found = world.place.json_in("quotes", &["datum", "search", "debugger"]);
+    let fit = &found["answers"][0]["datums"][0]["fits"][0];
+    assert_eq!(fit["alias_recording"]["by"], world.sam.as_str(), "{found}");
+    assert_eq!(fit["only_as_alias"], true, "{found}");
+    assert!(fit["recording"].is_null(), "{found}");
+    assert!(!found.to_string().contains("\"Me\""), "{found}");
 }
 
 /// R1005: a text that was recorded together with its alias is a label, also once that is removed.

@@ -208,7 +208,31 @@ export interface Requests {
 		scopes_too?: boolean
 		asked?: Asked
 	}
-	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; asked?: Asked }
+	/** With `count`, each scope also has how many members there are in all, whatever the part and `after`. */
+	members: { set: Id; fields?: Id[]; without?: Without[]; after?: Id; part?: Part; count?: boolean; asked?: Asked }
+	/** The lists, the one recorded last first, 100 at a time without `part`. */
+	lists: { part?: Part; asked?: Asked }
+	/**
+	 * Makes a list with `name`, or changes the one in `list`, all or nothing. `add` puts items on it, `remove` takes them
+	 * off, `move` gives them another `place`, and `from` with `add` brings them from another list.
+	 */
+	'change-list': {
+		list?: Id
+		/** What a new list is called. */
+		name?: string
+		aliases?: string[]
+		/** Identities, or the names of new things. */
+		add?: (Id | { new: string })[]
+		remove?: Id[]
+		move?: Id[]
+		from?: Id
+		/** Without it, `add` puts them at the end. */
+		place?: 'first' | 'last' | { before: Id } | { after: Id }
+		by: Id
+		view: string
+		/** Record nothing. It is refused where the same request without it would be. */
+		only_tell?: boolean
+	}
 	timeline: { scope: Id; asked?: Asked }
 	threads: { most?: number; asked?: Asked }
 	/** With `any_case`, letter case is not regarded. */
@@ -291,6 +315,11 @@ export interface Requests {
 	/** What is removed, the one removed last first, 100 at a time by default. */
 	removed: { before?: Id; most?: number; asked?: Asked }
 	recent: { before?: Id | 'beginning'; most?: number; within?: number; view?: string }
+	/**
+	 * What was done, step by step, the newest first, 100 at a time without `part`. `about` is a datum, or the point of one
+	 * change. `since` is a date, a point, or `beginning`. The `from` of `part` can also be a point.
+	 */
+	log: { about?: Id; since?: string; oldest_first?: boolean; part?: Part; asked?: Asked }
 	changes: { after?: Id | 'beginning' | 'now'; most?: number; within?: number; view?: string }
 	/** Takes a datum away from now on, or, given a removal, brings back what that took away. */
 	remove: {
@@ -557,6 +586,39 @@ export interface Change {
 	datums: Datum[]
 }
 
+/** One thing that somebody did. A datum in `value` or `was` is an `id`, and anything else a `content`. */
+export interface Step {
+	recorded_at: string
+	by: Id
+	did:
+		| 'erased'
+		| 'dropped'
+		| 'copied'
+		| 'brought-back'
+		| 'corrected'
+		| 'changed'
+		| 'placed'
+		| 'included'
+		| 'excluded'
+		| 'removed'
+		| 'parted'
+		| 'merged'
+		| 'added'
+		| 'recorded'
+	about: Id | null
+	field: Id | null
+	value: StepValue | null
+	was: StepValue | null
+	/** The datum that says it. */
+	datum: Id
+	/** The change that it is a part of. */
+	point: Id
+	/** Whether it is the last step of its change that fits, in the order asked for. Going on from its `point` leaves out none. */
+	ends_change: boolean
+}
+
+export type StepValue = { id: Id } | { content: Content }
+
 interface Named {
 	/**
 	 * Short names of the datums that the answer mentions. In an answer to `state` or `members`, a fact that is only
@@ -705,7 +767,44 @@ export interface Answers {
 		history_dropped?: boolean
 	} & Named
 	/** `members_outside` says that the set has members that the view does not have, which are left out. */
-	members: { sets: ({ scope: Id | null; members: Member[]; members_outside: boolean } & Further)[] } & Named
+	members: {
+		sets: ({ scope: Id | null; members: Member[]; members_outside: boolean; count?: number } & Further)[]
+		is_list: boolean
+		/** Lists that were merged with this one, each with how many items it has that are not on this one, in no scope. */
+		merged?: { id: Id; items: number }[]
+	} & Named
+	/** `items` counts up to 1000, and `counted_all` says whether there are no more. */
+	lists: {
+		lists: {
+			id: Id
+			items: number
+			counted_all: boolean
+			recording: Recording | null
+			/** As in the answer to `members`. */
+			merged?: { id: Id; items: number }[]
+		}[]
+		more: boolean
+		next: string | null
+	} & Named
+	/** What was done. With `only_tell`, what would be, and only `only_told`, `list`, `name`, and the items. */
+	'change-list': {
+		list?: Id
+		name?: string
+		from?: Id
+		added?: { item: Id; new: boolean; membership: Id }[]
+		moved?: { item: Id; membership: Id }[]
+		removed?: { item: Id }[]
+		/** Given when everything that was taken off was removed. Remove it to put it back. */
+		removal?: Id
+		/** Others got a number for the place, so what was taken off would come back at another place among them. */
+		comes_back_elsewhere?: true
+		/** What only another view had, and is in this one now, because it is listed again beside what changed. */
+		now_in_view?: Id[]
+		ids: Id[]
+		point: Id
+		at: string
+		only_told?: boolean
+	} & Named
 	/** `null` when the scope uses ordinary dates. */
 	timeline: { points: Id[] | null } & Named
 	threads: {
@@ -798,6 +897,20 @@ export interface Answers {
 		history_dropped: boolean
 	} & Named
 	recent: { changes: Change[]; point: Id | null; more: boolean } & Named
+	/**
+	 * `not_in_view` counts the steps that were passed over because the view does not show them. `looked_at` is given when
+	 * DNA stopped after so many changes, so that there may be more. `since` is the point that the one asked for stands for.
+	 */
+	log: {
+		steps: Step[]
+		more: boolean
+		next: string | null
+		not_in_view: number
+		/** What the question named that the view does not have. It is shown for that question. */
+		named_not_in_view?: Id[]
+		looked_at?: number
+		since?: Id | 'beginning'
+	} & Omit<Named, 'not_in_view'>
 	changes: { changes: Change[]; point: Id | 'beginning' } & Named
 	/** `next` goes into `before` for what was removed earlier. */
 	removed: {
@@ -987,6 +1100,7 @@ export type Cause =
 	| 'nothing-to-remove'
 	| 'no-world-time'
 	| 'not-a-fact'
+	| 'not-a-list'
 	| 'not-a-store'
 	| 'not-allowed'
 	| 'not-an-identity'
@@ -1022,6 +1136,7 @@ export type Cause =
 	| 'store-gone'
 	| 'store-moved'
 	| 'too-large'
+	| 'too-many-to-number'
 	| 'too-early-store'
 	| 'trouble'
 	| 'view-in-use'

@@ -142,6 +142,36 @@ fn a_set_says_that_the_view_leaves_members_out() {
     assert_eq!(main[0]["members_outside"], false, "R1286: {main}");
 }
 
+/// ask#R1286: also when the view includes the list, and only what else a membership is about hides it.
+#[test]
+fn a_membership_on_two_lists_is_told_of_where_one_list_is_not_seen() {
+    let mut said = Said::new();
+    let ada = said.ada.clone();
+    let made = said.capture(
+        &ada,
+        "mission",
+        json!([
+            { "key": "one", "content": "one list" }, { "key": "other", "content": "another list" },
+            { "key": "a", "content": "a task" }, { "key": "b", "content": "a task too" },
+            { "connects": { "set": ["#one", "#other"], "member": ["#a", "#b"] } },
+        ]),
+    );
+    let keys = &made["keys"];
+    said.both
+        .ask(json!({ "do": "new-view", "name": "bare", "by": ada, "include": [keys["one"], keys["a"]] }));
+    for count in [false, true] {
+        let mut of = |set: &Value, view: &str| {
+            let asked = json!({ "do": "members", "set": set, "count": count, "asked": { "view": view } });
+            said.both.ask(asked)["sets"][0].clone()
+        };
+        let bare = of(&keys["one"], "bare");
+        assert_eq!(bare["members"], json!([]), "store#K66: {bare}");
+        assert_eq!(bare["members_outside"], true, "R1286: {bare}");
+        let mission = of(&keys["one"], "mission");
+        assert_eq!(mission["members_outside"], false, "R1286: {mission}");
+    }
+}
+
 #[test]
 fn following_connections_stops_at_the_edge_of_the_view() {
     let mut said = Said::new();

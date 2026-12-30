@@ -4,7 +4,7 @@ use super::{linking::Entries, number, packed, stored::stored, Sqlite, NO_FIELD};
 use crate::{
     ask::{
         newest::{is_for_itself, listed_apart},
-        Network, Refusal,
+        Network, Refusal, Toward,
     },
     datum::{vocabulary as v, Datum, Id, Link},
 };
@@ -98,12 +98,13 @@ impl Sqlite {
         Ok(())
     }
 
-    pub(super) fn find_newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        let mut find = self
-            .file
-            .prepare_cached("select datum from apart where datum < ? order by datum desc limit ?")?;
+    pub(super) fn find_newest_apart(&self, from: Id, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
+        let mut find = self.file.prepare_cached(match way {
+            Toward::Start => "select datum from apart where datum < ? order by datum desc limit ?",
+            Toward::End => "select datum from apart where datum > ? order by datum limit ?",
+        })?;
         let most = i64::try_from(most).unwrap_or(i64::MAX);
-        let found = find.query_map([stored(before), most], |row| number(row, 0))?;
+        let found = find.query_map([stored(from), most], |row| number(row, 0))?;
         Ok(found.collect::<Result<_, _>>()?)
     }
 
@@ -144,23 +145,34 @@ impl Sqlite {
         Ok(found)
     }
 
-    pub(super) fn find_newest(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
-        let before = before.map_or(i64::MAX, stored);
-        let mut things = self
-            .file
-            .prepare_cached("select id from datum where links = x'' and id > 0 and id < ? order by id desc limit ?")?;
+    pub(super) fn find_newest(&self, from: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
+        let newest_first = way == Toward::Start;
+        let from = match newest_first {
+            true => from.map_or(i64::MAX, stored),
+            // No word is among them.
+            false => from.map_or(0, stored).max(0),
+        };
+        let mut things = self.file.prepare_cached(match newest_first {
+            true => "select id from datum where links = x'' and id > 0 and id < ? order by id desc limit ?",
+            false => "select id from datum where links = x'' and id > ? order by id limit ?",
+        })?;
         let limit = i64::try_from(most).unwrap_or(i64::MAX);
         let mut found: Vec<Id> = things
-            .query_map([before, limit], |row| number(row, 0))?
+            .query_map([from, limit], |row| number(row, 0))?
             .collect::<Result<_, _>>()?;
         // Beyond the last of the things there may be more of them, so no note is taken from there.
         let end = found.last().filter(|_| found.len() == most).copied();
         let mut notes = self.file.prepare_cached(&format!(
-            "select id from datum where {} and id > ? and id < ? order by id desc",
-            is_loose()
+            "select id from datum where {} and id > ? and id < ? order by id{}",
+            is_loose(),
+            if newest_first { " desc" } else { "" }
         ))?;
+        let between = match newest_first {
+            true => [end.map_or(0, stored), from],
+            false => [from, end.map_or(i64::MAX, stored)],
+        };
         let mut given = 0;
-        for id in notes.query_map([end.map_or(0, stored), before], |row| number(row, 0))? {
+        for id in notes.query_map(between, |row| number(row, 0))? {
             let id = id?;
             if self.find(id)?.is_some_and(|datum| is_for_itself(&datum)) {
                 found.push(id);
@@ -171,7 +183,9 @@ impl Sqlite {
             }
         }
         found.sort_unstable();
-        found.reverse();
+        if newest_first {
+            found.reverse();
+        }
         found.truncate(most);
         Ok(found)
     }

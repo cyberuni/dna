@@ -1,10 +1,10 @@
 //! `dna alias`: gives, changes, removes, shows and lists the texts that lead to a datum. Each one is read in the view in use.
 
-use super::Part;
 use super::{
     names::{listed, Names},
     new_datum::taken_already,
-    run::{Cli, Stop, Told, SHOWN},
+    paging::Paged,
+    run::{Cli, Stop, Told},
     shown::{self, Shown},
     steps::{written, Steps, ALIAS, IDENTITY},
     views::cause,
@@ -16,6 +16,8 @@ use serde_json::{json, Map, Value};
 #[derive(Subcommand)]
 pub enum AliasDo {
     /// Give a datum an alias
+    ///
+    /// An alias leads to one datum. Give one when a name leads to several, and to all that you will need later.
     Add {
         /// The datum, by identity, alias, or name
         datum: String,
@@ -55,7 +57,7 @@ pub enum AliasDo {
     /// that DNA made for fields are only counted
     List {
         #[command(flatten)]
-        part: Part,
+        paged: Paged,
         /// The view in use, by name or identity
         #[arg(long, env = "DNA_VIEW")]
         view: Option<String>,
@@ -233,16 +235,9 @@ fn given(alias: &str, of: &str) -> [Value; 2] {
 }
 
 /// Says what stands in the way, when the question whether the alias leads anywhere found something.
-fn taken(
-    cli: &Cli<'_>,
-    names: &Names<'_>,
-    given: (&str, &str),
-    by: &str,
-    refused: &Value,
-    changed: Option<(&str, &str)>,
-) -> Stop {
+fn taken(names: &Names<'_>, given: (&str, &str), by: &str, refused: &Value, changed: Option<(&str, &str)>) -> Stop {
     let (alias, datum) = given;
-    taken_already(cli, names, alias, Some(datum), by, texts(&refused["found"]), changed)
+    taken_already(names, alias, Some(datum), by, texts(&refused["found"]), changed)
 }
 
 /// Where a text that was taken from a datum still leads, found as a command finds what a text leads to, so that the two
@@ -361,7 +356,7 @@ impl AliasDo {
             } => change(cli, alias, new_alias, of.as_deref(), who),
             AliasDo::Remove { alias, of, who } => remove(cli, alias, of.as_deref(), who),
             AliasDo::Show { alias, view } => show(cli, alias, view.as_deref()),
-            AliasDo::List { part, view } => list(cli, part, view.as_deref()),
+            AliasDo::List { paged, view } => list(cli, paged, view.as_deref()),
         }
     }
 }
@@ -375,7 +370,7 @@ fn add(cli: &Cli<'_>, datum: &str, alias: &str, who: &Who) -> Result<(), Stop> {
     let capture = json!({ "do": "capture", "by": by, "datums": given(alias, &datum), "unless": unless, "view": names.view_if_any() });
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(|refused| match refused["cause"].as_str() {
-            Some("already-there") => taken(cli, &names, (alias, &datum), &who.by, &refused, None),
+            Some("already-there") => taken(&names, (alias, &datum), &who.by, &refused, None),
             _ => no_alias(refused),
         })
     })?;
@@ -415,7 +410,7 @@ fn change(cli: &Cli<'_>, alias: &str, new: &str, of: Option<&str>, who: &Who) ->
     let answer = names.ask(&capture).map_err(|stop| {
         stop.map_refused(
             |refused| match (refused["cause"] == "already-there", refused["question"].as_u64()) {
-                (true, Some(0)) => taken(cli, &names, (new, &datum), &who.by, &refused, changed),
+                (true, Some(0)) => taken(&names, (new, &datum), &who.by, &refused, changed),
                 (true, _) => gone(alias, &view),
                 _ => no_alias(refused),
             },
@@ -502,7 +497,7 @@ fn show(cli: &Cli<'_>, typed: &str, view: Option<&str>) -> Result<(), Stop> {
     let items: Vec<Value> = aliases
         .iter()
         .map(|(alias, recording)| {
-            let by = match cli.out.full || cli.out.is_json() {
+            let by = match cli.out.is_json() {
                 true => recording["by"].clone(),
                 false => shown::who(&people, &recording["by"]),
             };
@@ -532,18 +527,20 @@ fn show(cli: &Cli<'_>, typed: &str, view: Option<&str>) -> Result<(), Stop> {
     Ok(())
 }
 
-fn list(cli: &Cli<'_>, part: &Part, view: Option<&str>) -> Result<(), Stop> {
+fn list(cli: &Cli<'_>, paged: &Paged, view: Option<&str>) -> Result<(), Stop> {
     let names = cli.names(view);
     let mut request = json!({ "do": "aliases", "without_fields": true, "asked": names.now()? });
-    let part = part.json();
-    let whole = part.is_null() && (cli.out.full || cli.out.is_json());
-    if !whole {
-        request["part"] = match part.is_null() {
-            true => json!({ "most": SHOWN }),
-            false => part,
-        };
+    let page = paged.page(&names, cli.out, &request["asked"])?;
+    let is_reversed = page.is_reversed();
+    request["part"] = paged.part(cli.out, &page);
+    let mut answer = page.ask(&names, cli.out, &mut request, &[])?;
+    if is_reversed {
+        // DNA gives the last ones in the order of the list.
+        answer["aliases"]
+            .as_array_mut()
+            .into_iter()
+            .for_each(|all| all.reverse());
     }
-    let answer = names.ask(&request)?;
     // Two connections can say the same, which is one alias.
     let mut pairs: Vec<(Value, Value)> = vec![];
     for one in answer["aliases"].as_array().into_iter().flatten() {
@@ -576,6 +573,7 @@ fn list(cli: &Cli<'_>, part: &Part, view: Option<&str>) -> Result<(), Stop> {
             told["not_shown"] = not_shown.into();
         }
         if let Some(next) = next {
+            told["more"] = true.into();
             told["next"] = next.into();
         }
         cli.out.json(&told);
@@ -590,7 +588,7 @@ fn list(cli: &Cli<'_>, part: &Part, view: Option<&str>) -> Result<(), Stop> {
     shown.list("aliases", items, "0 aliases");
     if let Some(next) = next {
         shown.put("more", true);
-        shown.steps.go_on("--part", next, view);
+        shown.steps.go_on("--cursor", next, view);
     }
     if let Some(first) = first {
         shown.steps.offer(&["datum", "show", &first], view);

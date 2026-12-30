@@ -14,23 +14,33 @@ Issue 18: the owner needs to see what DNA holds and take part in threads. D32: t
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. R974 lets a person decline the browser. Updated: inputs.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## UC23.1
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## UC23.2
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## UC23.3
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## UC24
 
 The owner approved `alias` in place of `handle`, 2026-12-25 (decisions#D145). Only the word changed. Updated: text.
 
 Issue 18: browse any datum and everything attached to it.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## UC24.1
 
@@ -54,6 +64,8 @@ Independent spec judge, 2026-12-25, after the rename (decisions#D144). A page (K
 
 The owner then rejected `viewpoint`, 2026-12-25: a view includes datums (decisions#D144). Only the words changed. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## UC25.1
 
 Induced from the source it names.
@@ -72,6 +84,8 @@ The switch, 2026-12-27 (decisions#D221): No view is used by default, also when t
 
 Issue 18: watch new datums arrive. The order newest first is UC16 of Follow.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## UC26.1
 
 From the decision graph: a path that does not reach the goal, which the sources leave open.
@@ -83,6 +97,8 @@ Induced from the source it names.
 ## UC27
 
 Issue 18: read ongoing threads, and post messages and directions. A5.5 and A8.1 of the parent give the goal.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## UC27.1
 
@@ -108,13 +124,19 @@ Agent choice: the dashboard is for the owner and for other people, who differ in
 
 D89: the inbox has to be usable in the same ways.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R600
 
 A9.1 of the parent: nothing to start or look after.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R601
 
 The key must not stand in the output of a command (R520), so the address holds something that is soon worth nothing. 5 minutes is an agent choice. Asked in the parent, Q27.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R602
 
@@ -124,17 +146,25 @@ Agent decision given with the request for this spec. Opening a browser passes th
 
 A shared address must not give access.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R604
 
 What a store holds is private, and a request to elsewhere can tell of it.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R605
 
 Such a page could lead a person to post without knowing.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R606
 
 A page that looks alive and is not misleads the person. 10 seconds is an agent choice. Asked in the parent, Q27.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R608
 
@@ -144,6 +174,8 @@ The owner approved `alias` for the connection and what a person types, in place 
 
 A test failed on GitHub: the page took the keyboard when all of it was read, and what a person had typed since was lost. An answer to an earlier search could also be shown over a later one. Found and mended by the agent, 2026-12-26. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R609
 
 It is all that was captured.
@@ -151,6 +183,8 @@ It is all that was captured.
 ## R610
 
 The specification: there is one kind of thing.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R611
 
@@ -260,11 +294,15 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 Independent spec judge, 2026-12-25, after the rename (decisions#D144). The sentence said the same thing twice.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R630
 
 A service picks a new port and a new key each time it starts, so an old address alone leads nowhere.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R631
 
@@ -275,6 +313,8 @@ See UC25.1.
 A setting that is ignored gives a wrong answer that looks right.
 
 The independent spec judge, second round, 2026-12-24, accepted by the coordinating agent. An unknown page was not specified. It says what the program did already. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R633
 
@@ -356,6 +396,8 @@ Rests on the parts that Ask now gives, read from the last member (D57). Updated 
 
 Second review of the switch, 2026-12-28 (decisions#D221): F16: a list of another view looked as if it were empty. Added.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R645
 
 The parent takes the first form for granted (Q6), and nothing keeps an application from using the second.
@@ -408,6 +450,8 @@ R102: a repeated capture makes new datums.
 
 The person decides, because sending it twice would say it twice.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R655
 
 Such a view would not show the post, or would not say where it belongs.
@@ -436,6 +480,8 @@ N17 of the parent: what is typed is not in DNA until it is captured.
 
 Agent decision given with the request for this spec.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R660
 
 A mark that cannot be seen by everyone hides something silently.
@@ -448,6 +494,8 @@ Agent decision given with the request for this spec. 320 pixels is the width tha
 
 Agent decision given with the request for this spec.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## R663
 
 The number is that of WCAG 2.2, level AA.
@@ -459,6 +507,8 @@ The specification, "The starting vocabulary": a datum with neither is shown by i
 Finding of the cold judge, second round, 2026-12-22. What holds for a field cannot be asked without an instance. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). Only the words changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R665
 
@@ -500,6 +550,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 
 Agent choice, D89. The trial of cynapse on DNA found that a person cannot see what waits for them (G4).
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
+
 ## UC33.1
 
 Agent choice, D89. What waits depends on who asks.
@@ -527,6 +579,8 @@ decisions#D89
 Finding of the cold judge, 2026-12-22, on D89. Updated through the command: text.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R669
 
@@ -633,6 +687,8 @@ The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25
 Agent's choice, 2026-12-24, from the independent spec judge's findings. `dna open <view>` was not specified. It says what the program did already.
 
 The owner approved `view` for `instance` and `viewpoint` for `voice`, 2026-12-25 (decisions#D144). What the dashboard called a view is a page. Only the words changed. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## UC23.4
 

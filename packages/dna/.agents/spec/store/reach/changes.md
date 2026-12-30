@@ -146,6 +146,8 @@ Cold judge, 2026-12-26, on dna#127 (decisions#D157): a service also ends for a s
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
+
 ## R506
 
 Without it, an update of DNA would have no effect until the service happens to stop. Asked in the parent, Q28.
@@ -183,6 +185,8 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
 The judge, 2026-12-26, second round: shorter, because most of the findings were about words that the first round had added. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
 
 ## R508
 
@@ -223,6 +227,8 @@ A misspelled setting that is ignored gives a wrong answer that looks right.
 The machine lets every user and every web page try the address of the service.
 
 Finding of the second cold judge, 2026-12-22. It names the two exceptions, which are in Browse. Updated through the command: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): only the names changed. Updated: text.
 
 ## R516
 
@@ -422,6 +428,8 @@ Added on 2026-12-23 for D107: a person can see, start, stop and restart a servic
 
 Revised on 2026-12-23 for D110: the owner said that the commands should be there, so that a person can take control when needed. Updated through the command: state assumed to induced; added sdd.decided-by decisions#D110.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
+
 ## UC36.1
 
 From the decision graph: a path that does not reach the goal, which D107 leaves open.
@@ -450,6 +458,8 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 
 The judge, 2026-12-26: what the statements left out, or said in two ways. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
+
 ## R554
 
 The other half of R506: most versions change nothing that the two say to each other.
@@ -473,6 +483,8 @@ First cold judge, 2026-12-23. Control works whatever the numbers are (R565). Upd
 ## R557
 
 From D107, which tells this case apart and does not replace the service for it. R514 is about a part that DNA does not know.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
 
 ## R558
 
@@ -502,9 +514,13 @@ From D107.
 
 Revised on 2026-12-23 for D110: a restart may first wait for a copy. Updated through the command: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): `service restart` goes. Removed.
+
 ## R563
 
 What can be known before a service is ended is looked at first. D109: an older DNA cannot open a store that has a newer form.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
 
 ## R564
 
@@ -514,15 +530,21 @@ Revised on 2026-12-23 for D110: the time of a copy does not count. Updated throu
 
 Second cold judge round on dna#127, 2026-12-26: a start has the same limit, as E545 says. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
+
 ## R565
 
 They are the way out when the two cannot work together.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
 
 ## R566
 
 The person has to ask for that copy again.
 
 Revised on 2026-12-23 for D110: only then does a copy end because of it. Updated through the command: text; added sdd.decided-by decisions#D110.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
 
 ## R567
 
@@ -550,6 +572,8 @@ The judge, 2026-12-26: what the statements left out, or said in two ways. Update
 
 The judge of the third round, 2026-12-26: an older gap. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
+
 ## UC36.6
 
 Added on 2026-12-23 for D110.
@@ -565,6 +589,8 @@ Found by the cold judge, 2026-12-23. The program does so already, and no criteri
 Cold review of the code, 2026-12-23. A new service would make an empty store in its place.
 
 Cold judge, 2026-12-26, on dna#127 (decisions#D157): a file that was moved is not gone, so it says deleted. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): It was about `service restart`, which goes. Removed.
 
 ## R571
 
@@ -587,6 +613,8 @@ Deleting all files of a store, 2026-12-27 (decisions#D156): the statement did no
 The reviewer of the code tried it again, 2026-12-27 (decisions#D158): what is a fault is told as one ([dna#166](https://github.com/cyberuni/dna/issues/166)), and the conditions are those of the program. Updated: text.
 
 The judge of the spec of copies, 2026-12-27: with the log left, DNA refuses, and the two specs did not agree. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): It was about `service restart`, which goes. An update leaves such a service alone (install#R857). Removed.
 
 ## UC17.12
 
@@ -698,6 +726,8 @@ The switch, 2026-12-27 (decisions#D221): A name holds for the whole store, so wh
 
 The switch, 2026-12-28 (decisions#D227): The owner wants no word of DNA without its prefix. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
 ## UC17.13
 
 dna#127, 2026-12-26 (decisions#D157). Added.
@@ -744,6 +774,8 @@ The judge, 2026-12-26: what the statements left out, or said in two ways. Update
 
 The judge of the joined text, 2026-12-27: what the statements left out, or said in two ways. Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
+
 ## R1107
 
 dna#127, 2026-12-26 (decisions#D157). Added.
@@ -756,6 +788,8 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 
 Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
+
 ## R1125
 
 Third cold judge round on dna#127, 2026-12-26 (decisions#D157). Added.
@@ -767,6 +801,8 @@ The judge, 2026-12-26: what the statements left out, or said in two ways. Update
 The judge, 2026-12-26: a refusal had no edge of its own. Updated: text.
 
 The judge of the joined text, 2026-12-27: what the statements left out, or said in two ways. Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): A person restarts a service no more. Updated: text.
 
 ## R1118
 
@@ -811,3 +847,11 @@ A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). 
 ## UC17.17
 
 A cold judge of dna#129, 2026-12-26, without a recorded round (decisions#D158). No extension covered this refusal. Added.
+
+## Q55
+
+The commands of 0.2.0, 2026-12-28 (decisions#D294): Paging has other words, and `--full` goes. Updated: text.
+
+## Q125
+
+The commands of 0.2.0, 2026-12-28 (decisions#D290): R571 of reach was about `service restart`, which goes. Updated: text.

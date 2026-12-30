@@ -126,13 +126,14 @@ help[1]:
 
 `used` says how many facts in the field hold now. DNA stops at 100 and then says `more than 100`. It looks at the newest 1,000 facts of a field at most, and says `at least` when there are others. `built_in` has the fields of DNA itself. `not_in_view` says how many fields only other views have. A command finds those too. `dna field` alone does the same.
 
-Without `--full` it has 30 fields at most, also with `--format json`, and says in `fields_count` or `count` how many there are.
+It shows 30 fields, or as many as `--limit` says, and then `fields_count` says how many there are. With `--format json` it gives all of them, up to 1,000.
 
 {/* options of dna field list */}
 
 | Option | What it does |
 | --- | --- |
 | `--all` | Show what is in the whole store, and not only what is in the view. It needs no view |
+| `--limit <n>` | Show at most this many rows of each list, or `all`. Without it, 30 are shown |
 
 It takes `--view`, as [other commands](/dna/using/command-line/#say-who-speaks-and-in-which-view) do.
 

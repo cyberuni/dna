@@ -53,21 +53,12 @@ impl Place {
     }
 
     pub fn dna(&self, store: &str, typed: &[&str]) -> Result<Value, Value> {
-        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
-        command
-            .env("HOME", concat!(env!("CARGO_TARGET_TMPDIR"), "/home"))
-            .env_remove("XDG_DATA_HOME")
-            .env_remove("DNA_VIEW")
-            .env_remove("DNA_BY")
-            .arg("--store")
-            .arg(self.at(store))
-            .args(["--format", "json"])
-            .args(typed);
-        if needs_a_view(typed) {
-            command.env("DNA_VIEW", "home");
-        }
         let asked = Instant::now();
-        let output = command.stdin(Stdio::null()).output().unwrap();
+        let output = self
+            .command(store, "json", typed)
+            .stdin(Stdio::null())
+            .output()
+            .unwrap();
         // DNA waits for others, and says when that is in vain.
         assert!(
             asked.elapsed() < Duration::from_secs(60),
@@ -79,6 +70,30 @@ impl Place {
             true => Ok(read(&output.stdout)),
             false => Err(read(&output.stderr)),
         }
+    }
+
+    /// What a person reads.
+    pub fn shown(&self, store: &str, typed: &[&str]) -> String {
+        let output = self.command(store, "toon", typed).output().unwrap();
+        String::from_utf8(output.stdout).unwrap()
+    }
+
+    fn command(&self, store: &str, form: &str, typed: &[&str]) -> Command {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_dna"));
+        command
+            .env("HOME", concat!(env!("CARGO_TARGET_TMPDIR"), "/home"))
+            .env_remove("XDG_DATA_HOME")
+            .env_remove("DNA_VIEW")
+            .env_remove("DNA_FORMAT")
+            .env_remove("DNA_BY")
+            .arg("--store")
+            .arg(self.at(store))
+            .args(["--format", form])
+            .args(typed);
+        if needs_a_view(typed) {
+            command.env("DNA_VIEW", "home");
+        }
+        command
     }
 
     /// Asks again when the service did not begin in time. A machine with much to do can take longer than DNA waits for one,
@@ -110,7 +125,7 @@ impl Place {
         self.stop();
         for _ in 0..2 {
             let held = self
-                .dna(store, &["change", "list"])
+                .dna(store, &["request", r#"{"do":"changes"}"#])
                 .unwrap_or_else(|why| panic!("{store}: {why}"));
             let held = held.to_string();
             let lost: Vec<_> = said.iter().filter(|text| !held.contains(text.as_str())).collect();
@@ -231,8 +246,8 @@ pub fn ends_within(process: u64, time: Duration) {
 
 /// The state of a service is told, and it is stopped, also where every other request is refused.
 pub fn controls(place: &Place, store: &str) {
-    for asks in ["status", "stop"] {
-        let told = place.dna(store, &["service", asks]).unwrap();
+    for asks in [&["service"][..], &["service", "stop"]] {
+        let told = place.dna(store, asks).unwrap();
         assert_eq!(told["running"], false, "{told}");
     }
 }

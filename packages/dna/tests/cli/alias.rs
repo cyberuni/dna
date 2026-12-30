@@ -99,7 +99,6 @@ fn two_of_one_name_are_told_apart_by_an_alias() {
     for typed in [
         &["datum", "show", "Ann"][..],
         &["fact", "add", "Ann", "city=Oslo"],
-        &["inbox", "--by", "Ann"],
         &["fact", "add", &one, "city=Oslo", "--by", "Ann"],
     ] {
         let refused = ada.refused(typed, "several-named");
@@ -159,8 +158,8 @@ fn each_place_that_takes_a_datum_takes_a_name() {
         &["fact", "remove", "Ann", "city"],
         &["datum", "show", "Ann"],
         &["datum", "add", "note", "about=@Ann"],
-        &["set", "add", "Todo", "Ann"],
-        &["set", "show", "Todo"],
+        &["list", "change", "Todo", "--add", "Ann"],
+        &["list", "show", "Todo"],
         &["datum", "add", "All well", "--derived-from", "Ann"],
         &["alias", "add", "Ann", "annie"],
     ] {
@@ -271,7 +270,7 @@ fn a_person_need_not_be_in_the_view() {
     assert!(!told.contains("now_in_view"), "who acts is not in it by that: {told}");
     ada.post(&plans, "Hello", json!({ "awaits": [mia], "view": "mission" }));
     assert!(ada
-        .done(&["inbox", "--by", "Mia", "--view", "mission"])
+        .done(&["datum", "search", "dna:awaits=@Mia", "--view", "mission"])
         .contains("Hello"));
 
     // The text leads to her from the view that does not have her, and the answer says that it now does.
@@ -356,7 +355,7 @@ fn a_removed_alias_leads_nowhere_and_is_still_known_of_an_earlier_moment() {
     ada.refused(&["alias", "remove", "drink"], "not-named");
     assert_eq!(ada.json(&["alias", "list"])["count"], 0);
     let then = ada.json(&[
-        "do",
+        "request",
         &json!({ "do": "aliases", "alias": "drink", "asked": { "view": "chat", "recorded_by": before } }).to_string(),
     ]);
     assert_eq!(then["aliases"][0]["of"], *milk, "{then}");
@@ -382,7 +381,10 @@ fn an_alias_of_several_is_settled_by_naming_the_datum() {
         { "key": "a", "content": "both" },
         { "connects": { "alias": "#a", "of": [one, two] } },
     ]);
-    ada.done(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
+    ada.done(&[
+        "request",
+        &captured(&json!({ "by": ada.me, "datums": datums }).to_string()),
+    ]);
     let both = json!([one, two]);
     for typed in [&["alias", "remove", "both"][..], &["alias", "change", "both", "one"]] {
         let refused = ada.refused(typed, "several-named");
@@ -460,9 +462,12 @@ fn an_answer_says_when_a_text_is_an_alias_and_a_name() {
     }
     let made = ada.json(&["datum", "add", "Ada the second"]);
     assert_eq!(made["name_is_alias_of"], json!([two]));
-    let todo = ada.add(&["Todo"]);
-    let out = ada.done(&["set", "add", &todo, "--name", "Ada the second"]);
+    let out = ada.done(&["list", "add", "Ada the second"]);
     assert!(out.contains("name_is_alias_of[1]"), "{out}");
+    // After `--add` the text is read as the alias, so nothing new is made.
+    let todo = ada.add(&["Todo"]);
+    let added = ada.json(&["list", "change", &todo, "--add", "Ada the second"]);
+    assert_eq!(added["added"][0]["item"], *two, "lists#R1363: {added}");
     let out = ada.done(&["datum", "add", "Nobody else"]);
     assert!(!out.contains("name_is_alias_of"), "{out}");
 }
@@ -517,7 +522,6 @@ fn an_alias_names_a_person() {
     for typed in [
         &["datum", "add", "x", "--by", "Cy"][..],
         &["fact", "add", &thread, "for=@Cy"],
-        &["inbox", "--by", "Cy"],
         &["datum", "show", &thread, "--only", "Cy"],
     ] {
         ada.done(typed);
@@ -552,7 +556,7 @@ fn an_alias_of_a_datum_that_is_no_field_names_no_field() {
         &["alias", "add", &bob, "field:age"][..],
         &["alias", "change", "robert", "field:age"],
         &["datum", "add", "x", "--alias", "field:age"],
-        &["set", "add", &thing, "--alias", "field:age"],
+        &["list", "add", "Ages", "--alias", "field:age"],
     ] {
         ada.refused(typed, "not-an-alias");
     }
@@ -562,10 +566,9 @@ fn an_alias_of_a_datum_that_is_no_field_names_no_field() {
 #[test]
 fn the_alias_of_a_new_datum_is_refused_as_any_alias_is() {
     let ada = Ada::new();
-    let set = ada.add(&["Todo"]);
     for alias in ["", " ", "x/4", "dna:member", "field:x"] {
         ada.refused(&["datum", "add", "x", "--alias", alias], "not-an-alias");
-        ada.refused(&["set", "add", &set, "--alias", alias], "not-an-alias");
+        ada.refused(&["list", "add", "Ages", "--alias", alias], "not-an-alias");
     }
     let ann = ada.add(&["Ann", "--alias", "ann"]);
     let refused = ada.refused(&["datum", "add", "thing", "--alias", "ann"], "already-there");
@@ -611,15 +614,10 @@ fn a_command_that_takes_a_name_away_offers_what_still_leads_there() {
     ada.follow_all(&withdrawn);
     offers(&withdrawn.done(), &format!("fact show {ann} dna:name --history"));
 
-    let todo = ada.add(&["Todo"]);
     let other = ada.add(&["Later"]);
-    // A member with the name of the set makes that name lead to two.
-    let added = ada.run(&["set", "add", "Todo", "--name", "Todo"]);
+    let added = ada.run(&["list", "change", "Later", "--add", "more"]);
     ada.follow_all(&added);
-    offers(&added.done(), &format!("set show {todo}"));
-    let added = ada.run(&["set", "add", "Later", "--name", "more"]);
-    ada.follow_all(&added);
-    offers(&added.done(), "set show Later");
+    offers(&added.done(), "list show Later");
     assert!(!other.is_empty());
 }
 
@@ -632,7 +630,7 @@ fn a_name_and_the_aliases_of_merged_datums_are_those_of_one() {
     ada.done(&["alias", "add", &into, "beth1"]);
     ada.refused(&["datum", "show", "Beth"], "several-named");
     let merge = json!({ "by": ada.me, "datums": [{ "connects": { "duplicate": gone, "of": into } }] });
-    ada.done(&["do", &captured(&merge.to_string())]);
+    ada.done(&["request", &captured(&merge.to_string())]);
     assert_eq!(ada.json(&["datum", "show", "Beth"])["datum"], *into);
     let shown = ada.json(&["alias", "show", "Beth"]);
     assert_eq!(shown["datum"], *into);
@@ -648,7 +646,6 @@ fn a_name_and_the_aliases_of_merged_datums_are_those_of_one() {
     // Both of them included are one person.
     ada.done(&["view", "change", "chat", "--include", &gone, "--include", &into]);
     ada.done(&["datum", "add", "x", "--by", "Beth"]);
-    ada.done(&["inbox", "--by", "Beth"]);
 }
 
 /// R997: the list leaves out the aliases that DNA made for fields, says how many, and goes on in parts.
@@ -673,7 +670,7 @@ fn the_list_of_aliases_counts_all_and_leaves_out_those_of_fields() {
         ada.add(&["--alias", &format!("many{at:02}")]);
     }
     let first = ada.run(&["alias", "list"]);
-    let next = first.help().into_iter().find(|one| one.contains("--part")).unwrap();
+    let next = first.help().into_iter().find(|one| one.contains("--cursor")).unwrap();
     let first = first.done();
     assert!(
         first.starts_with("count: 35\n") && first.contains("aliases[30]"),
@@ -686,10 +683,18 @@ fn the_list_of_aliases_counts_all_and_leaves_out_those_of_fields() {
         "{rest}"
     );
     assert_eq!(ada.json(&["alias", "list"])["aliases"].as_array().unwrap().len(), 35);
-    let last = ada.json(&["alias", "list", "--part", "last", "--most", "2"]);
-    assert_eq!(last["aliases"][0]["alias"], "many33", "{last}");
-    let before = ada.json(&["alias", "list", "--part", last["next"].as_str().unwrap(), "--most", "2"]);
-    assert_eq!(before["aliases"][0]["alias"], "many31", "{before}");
+    let last = ada.json(&["alias", "list", "--reverse", "--limit", "2"]);
+    assert_eq!(last["aliases"][0]["alias"], "many34", "{last}");
+    let before = ada.json(&[
+        "alias",
+        "list",
+        "--cursor",
+        last["next"].as_str().unwrap(),
+        "--reverse",
+        "--limit",
+        "2",
+    ]);
+    assert_eq!(before["aliases"][0]["alias"], "many32", "{before}");
 }
 
 /// R997: `alias` alone offers to show one of them.
@@ -707,10 +712,8 @@ fn the_group_alone_offers_to_show_an_alias() {
 #[test]
 fn what_handle_was_called_is_told() {
     let ada = Ada::new();
-    let refused = ada.run(&["do", r#"{"do":"handle","handle":"a"}"#]);
+    let refused = ada.run(&["request", r#"{"do":"handle","handle":"a"}"#]);
     assert!(refused.out.contains("`handle` is now `alias`"), "{}", refused.out);
-    let refused = ada.run(&["datum", "add", "--handle", "x"]);
-    assert!(refused.out.contains("--alias"), "{}", refused.out);
 }
 
 /// R252, R1001: the requests `alias` and `aliases`, of a text, of a datum, and in parts.
@@ -721,7 +724,7 @@ fn the_requests_of_aliases_answer_for_a_text_and_for_a_datum() {
     ada.done(&["alias", "add", &one, "b"]);
     ada.done(&["alias", "add", &one, "a"]);
     ada.done(&["alias", "add", &two, "c"]);
-    let ask = |request: Value| ada.json(&["do", &request.to_string()]);
+    let ask = |request: Value| ada.json(&["request", &request.to_string()]);
     let asked = json!({ "view": "chat" });
     assert_eq!(
         ask(json!({ "do": "alias", "alias": "a", "asked": asked }))["datums"],
@@ -746,7 +749,10 @@ fn the_requests_of_aliases_answer_for_a_text_and_for_a_datum() {
 
     let eve = ada.add(&["Eve"]);
     let datums = json!([{ "key": "a", "content": "unseen" }, { "connects": { "alias": "#a", "of": one } }]);
-    ada.done(&["do", &captured(&json!({ "by": eve, "datums": datums }).to_string())]);
+    ada.done(&[
+        "request",
+        &captured(&json!({ "by": eve, "datums": datums }).to_string()),
+    ]);
     let unseen = ask(json!({ "do": "aliases", "alias": "unseen", "asked": asked }));
     assert_eq!(unseen["count"], 1, "store#R1204, whoever says it: {unseen}");
 }
@@ -759,7 +765,10 @@ fn a_field_of_a_scope_is_a_field_and_a_new_one_beside_an_alias_is_said() {
     let field = ada.add(&["Humor"]);
     ada.done(&["alias", "add", &field, "humour"]);
     let datums = json!([{ "content": "dry", "connects": { "subject": cat, "field": field, "claimed_in": story } }]);
-    ada.done(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
+    ada.done(&[
+        "request",
+        &captured(&json!({ "by": ada.me, "datums": datums }).to_string()),
+    ]);
     let shown = ada.json(&["fact", "show", &cat, "humour", "--scope", &story]);
     assert_eq!(shown["state"][0]["facts"][0]["content"], "dry", "{shown}");
     let added = ada.json(&["fact", "add", &cat, "humour=great"]);
@@ -805,7 +814,7 @@ fn an_offered_command_is_understood_with_a_text_that_begins_with_a_hyphen() {
 /// R583: a name that is also an option stays a name in each command that is offered.
 #[test]
 fn an_offered_command_is_understood_with_a_name_that_is_an_option() {
-    for name in ["--by", "--view", "--of", "--full"] {
+    for name in ["--by", "--view", "--of", "--no-truncate"] {
         let ada = Ada::new();
         let [_, milk, tea] = ["Bo", "Milk", "Tea"].map(|one| ada.add(&[one]));
         let in_view = format!("--view={name}");
@@ -820,13 +829,13 @@ fn an_offered_command_is_understood_with_a_name_that_is_an_option() {
             &["alias", "show", "--", name],
             &["alias", "change", "--", name, "Milk"],
             &["fact", "remove", "--", name, "dna:text"],
-            &["fact", "history", "--", name, "dna:text"],
+            &["fact", "show", "--history", "--", name, "dna:text"],
             &["fact", "add", "--", name, "dna:text=white"],
             &["view"],
             &["view", "list"],
-            &["set", "show", "--", name],
+            &["list", "show", "--", name],
             &[
-                "do",
+                "request",
                 &json!({ "do": "alias", "alias": name, "asked": { "view": "chat" } }).to_string(),
             ],
         ];
@@ -841,16 +850,22 @@ fn an_offered_command_is_understood_with_a_name_that_is_an_option() {
 /// R583: each command that names a list, a thread or a field by an option leads on.
 #[test]
 fn a_list_and_a_field_are_named_by_an_option_in_an_offered_command() {
-    for name in ["--by", "--view", "--of", "--full"] {
+    for name in ["--by", "--view", "--of", "--no-truncate"] {
         let ada = Ada::new();
         let milk = ada.add(&["Milk"]);
         let list = ada.add(&["Shop"]);
         ada.done(&["alias", "add", &list, "--", name]);
         let typed: [&[&str]; 5] = [
-            &["set", "add", "--", name, &milk],
-            &["set", "add", "--", name, &milk],
-            &["set", "show", "--", name],
-            &["set", "move", &milk, &format!("--from={list}"), &format!("--to={name}")],
+            &["list", "change", "--add", &milk, "--", name],
+            &["list", "change", "--add", &milk, "--", name],
+            &["list", "show", "--", name],
+            &[
+                "list",
+                "move",
+                &milk,
+                &format!("--from={list}"),
+                &format!("--to={name}"),
+            ],
             &["fact", "remove", "--", &milk, name],
         ];
         for one in typed {
@@ -889,9 +904,8 @@ fn a_field_with_an_empty_name_is_offered_nowhere() {
         &["fact", "add", "Milk", " =5", "b"],
         &["fact", "add", " =5"],
         &["fact", "remove", "Milk", " =5"],
-        &["fact", "history", "Milk", " "],
+        &["fact", "show", "Milk", " ", "--history"],
         &["datum", "add", "Tea", " =5", "c"],
-        &["datum", "add", "--name", "Tea", " =5"],
     ] {
         let told = ada.run(typed);
         assert_ne!(told.status, 0, "{typed:?}");
@@ -911,10 +925,13 @@ fn datums_merged_in_a_circle_are_one_by_name() {
     let [x, y, z] = [(); 3].map(|()| ada.add(&["Beth"]));
     for (duplicate, of) in [(&x, &y), (&y, &z), (&z, &y)] {
         let datums = json!([{ "connects": { "duplicate": duplicate, "of": of } }]);
-        ada.done(&["do", &captured(&json!({ "by": ada.me, "datums": datums }).to_string())]);
+        ada.done(&[
+            "request",
+            &captured(&json!({ "by": ada.me, "datums": datums }).to_string()),
+        ]);
     }
     let named = ada.json(&[
-        "do",
+        "request",
         &json!({ "do": "named", "name": "Beth", "asked": { "view": "chat" } }).to_string(),
     ]);
     assert_eq!(named["datums"], json!([y]), "{named}");

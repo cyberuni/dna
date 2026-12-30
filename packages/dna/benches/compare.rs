@@ -71,7 +71,7 @@ impl<'a> Other<'a> {
     fn of(program: &'a str, store: &Path) -> Self {
         let store = store.to_str().unwrap().to_owned();
         let started = Command::new(program)
-            .args(["--store", &store, "do", r#"{"do":"views"}"#])
+            .args(["--store", &store, "request", r#"{"do":"views"}"#])
             .output();
         assert!(started.unwrap().status.success(), "{program} does not start");
         let folder = std::fs::read_dir(Path::new(&store).parent().unwrap()).unwrap();

@@ -106,7 +106,7 @@ pub fn member<N: Network + ?Sized>(
     if !fields.is_empty() {
         let mut states = vec![];
         for asked in fields {
-            let found = reader.field(member.datum, *asked)?;
+            let found = reader.field_of_shown(member.datum, *asked)?;
             for state in found.iter().filter(|state| state.scope == scope) {
                 states.push(field(names, reader, state)?);
             }

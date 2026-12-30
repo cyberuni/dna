@@ -1,6 +1,6 @@
 //! The members of a set by list, and the datums an alias or a name leads to.
 
-use super::words::caseless;
+use super::{inside::Keys, words::caseless};
 use super::{Condition, Network, Only, Place, Reader, Reading, Refusal, Standing, Toward};
 use crate::datum::{vocabulary as v, Content, Id};
 use std::{
@@ -148,33 +148,102 @@ impl<N: Network + ?Sized> Reader<'_, N> {
         }
     }
 
-    /// Whether the set has members in a scope that an answer leaves out only because they, or their memberships, are not seen
-    /// in the view (R1286).
-    pub fn hides_members(&self, set: Id, scope: Option<Id>) -> Result<bool, Refusal> {
-        let Some(inside) = self.sees()? else { return Ok(false) };
-        if scope.is_none() && inside.has_all_on(set) {
+    /// Whether a datum is a list in a scope that is asked about (K86): one of those it is merged with is said to be one, or
+    /// has something on it, whoever recorded that.
+    pub fn is_list(&self, id: Id) -> Result<bool, Refusal> {
+        if id.is_vocabulary() {
             return Ok(false);
         }
+        let whole = self.of_everybody()?;
+        for one in whole.all_merged(id)?.iter() {
+            if whole.is_said_to_be_a_list(*one)? {
+                return Ok(true);
+            }
+            for membership in whole.attached(*one, v::SET)? {
+                for scope in &whole.scopes {
+                    if whole.is_given_and_holds(membership, *scope)? {
+                        return Ok(true);
+                    }
+                }
+            }
+        }
+        Ok(false)
+    }
+
+    /// Whether a datum says of this one that it is a list. What says so is counted and neither corrected nor removed.
+    pub fn is_said_to_be_a_list(&self, id: Id) -> Result<bool, Refusal> {
+        for typing in self.attached(id, v::TYPED)? {
+            if self.held(typing)?.connects(Some(v::TYPE), v::SET) && self.stands(typing)? && !self.is_away(typing)? {
+                return Ok(true);
+            }
+        }
+        Ok(false)
+    }
+
+    /// Every list that is seen, is not removed and is not corrected (R1360), the one recorded last first. Of those that
+    /// are merged, the one that they were merged into stands for all.
+    pub fn lists(&self) -> Result<Vec<Id>, Refusal> {
+        let mut said = BTreeSet::new();
+        for (_, typing) in self.network.attached(v::SET, Some(v::TYPE))? {
+            if let Some(typing) = self.datum(typing)? {
+                said.extend(typing.all(v::TYPED));
+            }
+        }
+        said.extend(self.network.sets()?);
+        let mut lists = BTreeSet::new();
+        for one in said {
+            if one.is_vocabulary() || self.datum(one)?.is_none() {
+                continue;
+            }
+            let one = self.merged_into(one)?;
+            if self.is_shown(one)? && self.stands(one)? && !self.is_away(one)? && self.is_list(one)? {
+                lists.insert(one);
+            }
+        }
+        Ok(lists.into_iter().rev().collect())
+    }
+
+    /// Whether the set has members in a scope that an answer leaves out only because they, or their memberships, are not seen
+    /// in the view (R1286). When it `counts`, also how many it has in all that an answer gives. Both look at every
+    /// membership, so they do it together.
+    pub fn members_in_all(&self, set: Id, scope: Option<Id>, counts: bool) -> Result<(bool, usize), Refusal> {
+        let sees = self.sees()?;
+        if sees.is_none() && !counts {
+            return Ok((false, 0));
+        }
+        let has_all = sees.is_none_or(|inside| scope.is_none() && inside.has_all_on(set));
         // A member can have one membership that is seen, and another that is not.
         let (mut hidden, mut given) = (HashSet::new(), HashSet::new());
         for membership in self.attached(set, v::SET)? {
             if !self.is_wanted(membership)? || !self.holds(membership, scope)? {
                 continue;
             }
+            let held = self.held(membership)?;
+            // With all on the list, a membership can only be hidden by something else that it is about, such as another list.
+            let is_of_this = |keys: Keys| matches!(keys, Keys::Each { all, .. } if all == [set]);
+            if has_all && !counts && is_of_this(Keys::of(&held)) {
+                continue;
+            }
             let is_seen = self.is_shown(membership)?;
-            for member in self.held(membership)?.all(v::MEMBER) {
+            for member in held.all(v::MEMBER) {
                 match is_seen && (member == set || self.is_shown(member)?) {
                     true => given.insert(member),
                     false => hidden.insert(member),
                 };
             }
         }
+        let is_there = |member: Id| -> Result<bool, Refusal> {
+            Ok((member == set || !self.is_away(member)?) && !self.is_left_out(member, scope)?)
+        };
+        let mut hides = false;
         for member in hidden.difference(&given) {
-            if (*member == set || !self.is_away(*member)?) && !self.is_left_out(*member, scope)? {
-                return Ok(true);
-            }
+            hides = hides || is_there(*member)?;
         }
-        Ok(false)
+        let mut count = 0;
+        for member in given.iter().filter(|_| counts) {
+            count += usize::from(is_there(*member)?);
+        }
+        Ok((hides, count))
     }
 
     /// The threads in one scope, the one that gained a member last first, and whether there are more.

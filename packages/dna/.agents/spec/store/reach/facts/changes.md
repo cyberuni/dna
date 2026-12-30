@@ -180,6 +180,8 @@ The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (dec
 
 The owner approved that `--starts` becomes `--since`, 2026-12-25 (decisions#D147). Updated: text.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Removed.
+
 ## R1016
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
@@ -206,6 +208,8 @@ The owner approved that `drop-replaced` leaves the command line, 2026-12-25 (dec
 
 The offered request was refused unless a program had set a schema, 2026-12-25 (decisions#D147). Updated: text.
 
+What was before is dropped, 2026-12-29 (decisions#D305): `fact drop-replaced` is not named any more. Updated: text.
+
 ## R1018
 
 The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
@@ -213,6 +217,8 @@ The owner approved the new fact commands, 2026-12-25 (decisions#D147). Added.
 A list showed what another added under the name of who posted, found by a review, 2026-12-25 (decisions#D147). Updated: text.
 
 `datum get` went, 2026-12-25 (decisions#D148). Updated: text.
+
+The commands of 0.2.0, 2026-12-28 (decisions#D292): `list` takes the place of `set`. Updated: text.
 
 ## R1023
 
@@ -294,6 +300,8 @@ The field of `fact show` can be left out, as the brief of the work asked, 2026-1
 
 The owner approved that `fact show` takes the place of `fact history` and of `datum show --field`, 2026-12-25 (decisions#D147). Added.
 
+The commands of 0.2.0, 2026-12-28 (decisions#D291): One rule and one table hold for all that is gone (commands#R1369). Updated: text.
+
 ## R1031
 
 Found by a review: `job = nurse` made a field with a space at its end, 2026-12-25 (decisions#D147). Added.
@@ -323,6 +331,12 @@ Round 1 of the judge on the names of fields, 2026-12-28: found in the same look:
 The rethink after round 2 of the judge on the names of fields, 2026-12-28: the two fields were named twice. Updated: text.
 
 The commands on fields, 2026-12-28 (decisions#D276): a description is words too. Updated: text.
+
+The judge at 7812c145, 2026-12-29: a command that is not understood for another reason offers a placeholder for such a link, and not a text. Updated: text.
+
+The judge at 69425414, 2026-12-29: a link that leads to several gets a placeholder too, and a field that holds words does not. Updated: text.
+
+The judge at 96822318, 2026-12-29: F15: `fact add` does not say that it offers a text. That is dna#248, so the statement does not promise it. Updated: text.
 
 ## R1043
 

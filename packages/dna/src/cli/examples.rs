@@ -98,26 +98,37 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
     ("alias remove", &["dna alias remove ada-work --by <you> --view <view>"]),
     ("alias show", &["dna alias show ada-work --view <view>"]),
     ("alias list", &["dna alias list --view <view>"]),
-    ("set", &["dna set show list:groceries --view <view>"]),
+    ("list", &["dna list --view <view>", "dna list --all"]),
     (
-        "set show",
+        "list add",
         &[
-            "dna set show list:groceries --view <view>",
-            "dna set show list:groceries --without done --view <view>",
-            "dna set show <set> --depth 3 --view <view>",
+            "dna list add groceries --by <you> --view <view>",
+            "dna list add 'Things to pack' --alias trip:packing --by <you> --view <view>",
         ],
     ),
     (
-        "set add",
+        "list show",
         &[
-            "dna set add list:groceries --name Milk --by <you> --view <view>",
-            "dna set add <set> <datum> --by <you> --view <view>",
+            "dna list show groceries --view <view>",
+            "dna list show groceries --field state --without state=done --view <view>",
+            "dna list show trips --depth 3 --view <view>",
         ],
     ),
     (
-        "set move",
-        &["dna set move <datum> --from todo --to done --by <you> --view <view>"],
+        "list change",
+        &[
+            "dna list change groceries --add Milk --add Bread --by <you> --view <view>",
+            "dna list change groceries --remove Milk --add Eggs --first --by <you> --view <view>",
+        ],
     ),
+    (
+        "list move",
+        &[
+            "dna list move Milk --from todo --to done --by <you> --view <view>",
+            "dna list move Milk --in groceries --before Bread --by <you> --view <view>",
+        ],
+    ),
+    ("list remove", &["dna list remove groceries --by <you> --view <view>"]),
     ("fact", &["dna fact add <thing> age=30 --by <you> --view <view>"]),
     (
         "fact add",
@@ -155,36 +166,44 @@ pub const EXAMPLES: &[(&str, &[&str])] = &[
             "dna fact show <thing> age --history --view <view>",
         ],
     ),
-    ("inbox", &["dna inbox --by <you> --view <view>"]),
-    ("change", &["dna change recent"]),
     (
-        "change list",
-        &["dna change list --after <point>", "dna change list --follow"],
+        "log",
+        &[
+            "dna log --view <view>",
+            "dna log <thing> --since 2026-12-01 --view <view>",
+            "dna log --follow --view <view>",
+        ],
     ),
-    ("change recent", &["dna change recent --most 20"]),
-    ("open", &["dna open", "dna open --no-browser"]),
-    ("do", &[r#"dna do '{"do":"about"}'"#]),
+    (
+        "gui",
+        &["dna gui", "dna gui <datum> --view <view>", "dna gui --no-browser"],
+    ),
+    ("request", &[r#"dna request '{"do":"about"}'"#]),
     ("mcp", &["dna mcp --by <your-identity> --view <view>"]),
-    ("service", &["dna service status"]),
-    ("service status", &["dna service status"]),
+    ("service", &["dna service"]),
     ("service start", &["dna service start"]),
-    ("service stop", &["dna service stop"]),
-    ("service restart", &["dna service restart", "dna service restart --now"]),
+    ("service stop", &["dna service stop", "dna service stop --now"]),
     ("update", &["dna update"]),
     (
         "docs",
         &["dna docs", "dna docs concepts/datum", "dna docs --find <words>"],
     ),
-    ("skill", &["dna skill"]),
 ];
 
-/// The commands with their examples after their help.
-pub fn shown(mut command: Command) -> Command {
+/// The commands with their examples after their help, which is the same whatever the environment holds (teach#R925).
+pub fn shown(command: Command) -> Command {
+    let mut command = without_environment(command);
     for (path, examples) in EXAMPLES {
         let words: Vec<_> = path.split(' ').collect();
         command = with(command, &words, examples);
     }
     command
+}
+
+fn without_environment(command: Command) -> Command {
+    command
+        .mut_args(|arg| arg.hide_env_values(true))
+        .mut_subcommands(without_environment)
 }
 
 fn with(command: Command, words: &[&str], examples: &[&str]) -> Command {

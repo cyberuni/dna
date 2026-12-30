@@ -94,13 +94,18 @@ impl Client {
         }
     }
 
+    /// Whether it only finds out what would be done.
+    pub fn is_on_trial(&self) -> bool {
+        self.trial.is_some()
+    }
+
     fn try_out(&self, request: &Value, trial: &Trial) -> Result<(), Refused> {
         let read = Request::deserialize(request);
         if !read.is_ok_and(|read| read.changes_the_store()) {
             return Ok(());
         }
         // What the others capture was looked at by who asks.
-        let can_tell = ["erase", "remove", "drop", "new-view", "change-view"];
+        let can_tell = ["erase", "remove", "drop", "new-view", "change-view", "change-list"];
         if can_tell.iter().any(|one| request["do"] == *one) {
             let mut request = request.clone();
             request["only_tell"] = true.into();
@@ -309,7 +314,8 @@ fn lacking(request: &Value, door: &Door, refusal: Refused, until: Instant) -> Re
     let (version, why) = (&door.program.version, refusal["message"].as_str().unwrap_or_default());
     let mut message = format!("the service of this store, DNA {version}, does not have this: {why}");
     if Program::current(until).is_ok_and(|current| current.is_newer_than(&door.program)) {
-        message += ". A restart of the service may bring it: `dna service restart`";
+        message += ". The DNA that is on the machine now is newer and may have it: after `dna service stop`, the next command \
+                    starts it";
     }
     refused("not-understood", message)
 }

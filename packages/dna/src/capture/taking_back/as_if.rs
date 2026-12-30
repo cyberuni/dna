@@ -157,6 +157,10 @@ impl<N: Network + ?Sized> Network for AsIf<'_, N> {
         Ok(found)
     }
 
+    fn sets(&self) -> Result<Vec<Id>, Refusal> {
+        self.network.sets()
+    }
+
     fn newest_memberships(&self, after: Option<(Id, Id)>, most: usize) -> Result<Vec<(Id, Id)>, Refusal> {
         self.network.newest_memberships(after, most)
     }
@@ -232,12 +236,12 @@ impl<N: Network + ?Sized> Network for AsIf<'_, N> {
         Ok(vec![Telling::default(); datums.len()])
     }
 
-    fn newest_for_themselves(&self, before: Option<Id>, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.network.newest_for_themselves(before, most)
+    fn newest_for_themselves(&self, from: Option<Id>, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.network.newest_for_themselves(from, way, most)
     }
 
-    fn newest_apart(&self, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.network.newest_apart(before, most)
+    fn newest_apart(&self, from: Id, way: Toward, most: usize) -> Result<Vec<Id>, Refusal> {
+        self.network.newest_apart(from, way, most)
     }
 
     fn fields(&self) -> Result<Vec<Id>, Refusal> {
@@ -275,8 +279,15 @@ impl<N: Network + ?Sized> Network for AsIf<'_, N> {
         self.network.brought_into(thing, most)
     }
 
-    fn newest_in(&self, of: EntriesOf, for_history: bool, before: Id, most: usize) -> Result<Vec<Id>, Refusal> {
-        self.network.newest_in(of, for_history, before, most)
+    fn newest_in(
+        &self,
+        of: EntriesOf,
+        for_history: bool,
+        from: Id,
+        way: Toward,
+        most: usize,
+    ) -> Result<Vec<Id>, Refusal> {
+        self.network.newest_in(of, for_history, from, way, most)
     }
 
     fn ever_on(&self, list: Id) -> Result<Vec<(Id, Id)>, Refusal> {

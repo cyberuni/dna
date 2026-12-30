@@ -14,22 +14,21 @@ Most commands are a group and then what to do, such as `dna datum add`. Find you
 | [`dna field`](/dna/commands/field/) | Which kinds of facts there are, and what each is for | `list`, `show`, `add`, `change` |
 | [`dna alias`](/dna/commands/alias/) | Short texts that find a thing again | `add`, `change`, `remove`, `show`, `list` |
 | [`dna view`](/dna/commands/view/) | What you see, and where you record | `add`, `change`, `remove`, `show`, `list` |
-| [`dna set`](/dna/commands/others/#lists) | Lists and outlines | `show`, `add`, `move` |
-| [`dna change`](/dna/commands/others/#what-changed) | What was recorded, and when | `recent`, `list` |
+| [`dna list`](/dna/commands/others/#lists) | Lists and outlines | `add`, `change`, `move`, `remove`, `show` |
+| [`dna log`](/dna/commands/others/#what-was-done) | What was done, by whom, and when | |
 | [`dna store`](/dna/commands/others/#check-a-store) | The file with your datums | `show`, `check`, `copy` |
-| [`dna service`](/dna/commands/others/#the-service) | The program that has the store open | `status`, `start`, `stop`, `restart` |
+| [`dna service`](/dna/commands/others/#the-service) | The program that has the store open | alone its state, `start`, `stop` |
 
 | Command | It is for |
 | --- | --- |
 | [`dna init`](/dna/commands/others/#begin) | Yourself and the first view of a new store |
-| [`dna inbox`](/dna/commands/others/#ask-somebody) | The messages that wait for you |
-| [`dna open`](/dna/using/dashboard/) | The dashboard in your browser |
-| [`dna mcp`](/dna/using/agents/), `dna skill` | Giving an agent the store, and its instructions |
-| [`dna do`](/dna/commands/others/#requests-as-json) | Any request as JSON, for programs |
+| [`dna gui`](/dna/using/gui/) | Your store in the browser |
+| [`dna mcp`](/dna/using/agents/) | Giving an agent the store |
+| [`dna request`](/dna/commands/others/#requests-as-json) | Any request as JSON, for programs |
 | [`dna update`](/dna/commands/others/#update-dna) | Getting the newest DNA |
 | `dna docs` | These pages in the terminal, as they fit the version that is installed |
 
-`dna` alone shows what the store holds, with the newest changes. For every option of one command, run it with `--help`.
+`dna` alone shows what the store holds, with the newest steps. `dna --help` says how to begin, and the help of a command, such as `dna fact change --help`, says when to use it and not another. An agent needs nothing more to use DNA well.
 
 This adds two people, and shows one of them:
 
@@ -108,7 +107,7 @@ An exact match wins over one that differs by letter case. A text that leads to n
 - **A person,** as in `--by`, `--awaits` and `--only`, is found by name in the view that you use. Otherwise the refusal offers what may help.
 - **A field** is found by its name, such as `job`. The name of a thing is never taken for a field.
 - **A new person** or agent is made by `dna datum add Ben`. `dna init` and `dna view add` make the one after `--by`, when nobody has that name. `--include` makes nobody: what it names has to exist.
-- **`dna do`** takes identities, as its JSON has them.
+- **`dna request`** takes identities, as its JSON has them.
 
 ## Say who speaks, and in which view
 
@@ -121,15 +120,15 @@ export DNA_BY=Ada          # who is speaking
 
 These options go with nearly every command. A command that records something needs `--by`:
 
-{/* options of dna datum add: --by --view --store --format --full */}
+{/* options of dna datum add: --by --view --store --format --no-truncate */}
 
 | Option | What it does |
 | --- | --- |
 | `--by <by>` | Who says it |
 | `--view <view>` | The view in use, by name or identity |
 | `--store <store>` | The file of the store. Without it, your own store is used |
-| `--format <format>` | How the answer is written. TOON without it, and text for `open`, `update`, and `service` |
-| `--full` | Show every part of each item, cut no text, and do not stop at 30 items |
+| `--format <format>` | How the answer is written. Without it, `DNA_FORMAT` says it, and without both it is TOON |
+| `--no-truncate` | Cut no text. Without it, one that is longer than 500 characters is cut |
 
 {/* end of options */}
 
@@ -168,20 +167,34 @@ Two more belong to [`dna datum search`](/dna/commands/datum/#search): `--stale` 
 
 ## Output
 
-A command answers in TOON, a compact form that agents read well. `open`, `update`, and `service` answer in text. `--format` chooses another form:
+A command answers in TOON, a compact form that agents read well. `--format` chooses another form, and `DNA_FORMAT` does so for every command:
 
 | Format | For |
 | --- | --- |
 | `toon` | Agents. It shows the main parts of each item |
-| `text` | People. The same parts, with the columns aligned |
+| `text` | People. The same parts, with the columns aligned, and each time as your clock has it |
 | `json` | Programs. It is the whole answer as DNA gives it, with nothing cut |
 
 In TOON and text:
 
 - **`help` lines** offer commands that may come next.
-- **A list stops at 30 items.** The answer then says `more: true`, and a `help` line gives the command that shows more. A search says under `found_count` how many there are.
-- **A text is cut after 500 characters,** and the answer says how long it is.
-- **`--full`** shows every part of each item, cuts no text, and does not stop at 30 items. A search then shows up to 100.
+- **A list stops at 30 items.** The answer then says `more: true`, and a `help` line gives the command that shows more. Where DNA can count them, it says how many there are, as under `found_count` of a search.
+- **A text is cut after 500 characters,** and the answer says how long it is. With `--no-truncate` no text is cut.
+
+`--limit <n>` shows another number of items, and `--limit all` shows them all. `datum show` has at most 100 rows of a table other than `facts`, and a search finds at most 1,000. JSON cuts no text. It has every item unless you give `--limit`, but for `datum`, `datum show`, `log` and a search, which give 100.
+
+### The pages of a list
+
+`dna list`, `dna list show`, `dna alias list`, `dna log` and `dna datum` alone each answer with one list, which you can read page by page. The `help` line of a page that is cut gives the command for the next one, with a `--cursor`. In JSON the cursor is in `next`.
+
+```sh
+dna list show list:plans --limit 20
+dna list show list:plans --limit 20 --cursor <next>
+```
+
+All pages show the list as it was when you read the first. So none leaves an item out or shows one twice, also when somebody adds, moves or removes items between two pages. Ask without `--cursor` to see what is new.
+
+`--reverse` begins at the other end: with the last item of a list, the last alias by the alphabet, or the oldest thing.
 
 ### Names in an answer
 
@@ -194,6 +207,7 @@ In an answer, the name of a part has `_` between its words, so that a program ca
 | `DNA_STORE` | The file of the store, as `--store` does. Without it, your own store in `$XDG_DATA_HOME/dna/store.dna`, which is `~/.local/share/dna/store.dna` unless you changed it. See [How many stores](/dna/using/stores/) |
 | `DNA_VIEW` | The view, for each command that uses one. No view is taken for you, also when the store has only one. An empty text counts as not set. `dna view change`, `show` and `remove` have you name the view |
 | `DNA_BY` | Who is speaking, for every command that takes `--by`, and for `dna mcp` |
+| `DNA_FORMAT` | How answers are written: `toon`, `json`, or `text`. `--format` wins over it, and an empty text counts as not set |
 
 An option wins over its variable.
 

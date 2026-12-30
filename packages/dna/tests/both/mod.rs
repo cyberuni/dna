@@ -38,7 +38,9 @@ impl Both {
             });
             assert_eq!(store.check().unwrap().problems, vec![], "copy#R725: after {request:?}");
         }
-        assert_eq!(told[0], told[1], "{request}");
+        for other in &told[1..] {
+            assert_eq!(told[0], *other, "{request}");
+        }
         told.remove(0)
     }
 

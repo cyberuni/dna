@@ -31,6 +31,8 @@ const ACTIONS: &[&str] = &[
     "get",
     "state",
     "members",
+    "lists",
+    "change-list",
     "alias",
     "named",
     "aliases",
@@ -61,17 +63,16 @@ pub fn asks_first(action: &str, request: &Value) -> bool {
 pub fn has_author(action: &str) -> bool {
     matches!(
         action,
-        "capture" | "post" | "edit" | "remove" | "erase" | "new-view" | "change-view" | "drop"
+        "capture" | "post" | "edit" | "remove" | "erase" | "new-view" | "change-view" | "change-list" | "drop"
     )
 }
 
 pub fn place_of_view(action: &str) -> Place {
     match action {
-        "state" | "members" | "threads" | "alias" | "named" | "aliases" | "fields" | "words" | "search"
+        "state" | "members" | "lists" | "threads" | "alias" | "named" | "aliases" | "fields" | "words" | "search"
         | "connecting" | "steps" | "fresh" | "derived" | "newest" | "removed" => Place::Settings,
-        "capture" | "post" | "new-view" | "edit" | "remove" | "erase" | "drop" | "get" | "changes" | "recent" => {
-            Place::Request
-        }
+        "capture" | "post" | "new-view" | "edit" | "remove" | "erase" | "drop" | "get" | "changes" | "recent"
+        | "change-list" => Place::Request,
         _ => Place::None,
     }
 }
@@ -396,6 +397,36 @@ pub fn all() -> Vec<Value> {
             reads(),
         ),
         tool(
+            "dna_lists",
+            "The lists there are",
+            "Give the lists, the one recorded last first: its name, how many items it has, up to 1000, and who made it.",
+            &[],
+            json!({ "part": part(), "asked": asked() }),
+            reads(),
+        ),
+        tool(
+            "dna_change_list",
+            "Make or change a list",
+            "Make a list with `name`, or change the one in `list`: put items on it with `add`, take some off with `remove`, \
+             give some another place with `move`, or bring them from the list in `from` with `add`. All or nothing. Items \
+             are identities; give a new one as {\"new\": \"its name\"}. What is taken off stays, and is only not on the list.",
+            &["view"],
+            json!({
+                "list": text("The list to change: an identity"),
+                "name": text("The name of a new list"),
+                "aliases": texts("Aliases of a new list"),
+                "add": { "type": "array", "items": {}, "description": "What goes on the list, in this order: identities, or {\"new\": \"name\"}" },
+                "remove": texts("Items to take off"),
+                "move": texts("Items that get another place, given in `place`"),
+                "from": text("The list that what `add` names leaves"),
+                "place": { "description": "Where it goes: \"first\", \"last\", {\"before\": id} or {\"after\": id}. Left out, `add` puts it at the end" },
+                "by": by(),
+                "view": text("The view in use"),
+                "only_tell": { "type": "boolean", "description": "Record nothing, and answer what would be done" }
+            }),
+            adds(),
+        ),
+        tool(
             "dna_alias",
             "Find by alias",
             "Find a datum by its alias in another place, such as acme/shop#12.",
@@ -566,7 +597,8 @@ pub fn all() -> Vec<Value> {
             "Give the things and notes that were recorded last, the latest first. What only says something of another datum, such as a fact or a membership, is none. Use it to see what a store is about, or what was added lately.",
             &[],
             json!({
-                "before": text("Go on before this one: the `next` of the part before"),
+                "before": text("Go on before this one: the `next` of the part before. With `oldest_first` it goes on after it"),
+                "oldest_first": { "type": "boolean", "description": "Begin with the one recorded first" },
                 "most": { "type": "integer", "minimum": 1, "description": "At most this many. 100 by default" },
                 "fields": texts("Fields to give the state of for each, such as `dna:name` and `dna:text`"),
                 "asked": asked_now()

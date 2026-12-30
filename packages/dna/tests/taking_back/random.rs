@@ -88,7 +88,7 @@ fn read(world: &World, but: &BTreeSet<Id>) -> Vec<String> {
         }
         all.push(format!(
             "{view:?} newest {:?}",
-            left(reader.newest(None, 1000).unwrap())
+            left(reader.newest(None, Toward::Start, 1000).unwrap())
         ));
     }
     all

@@ -37,33 +37,6 @@ pub fn role(old: &str) -> Option<&'static str> {
         .map(|new| new.trim_start_matches("dna:"))
 }
 
-/// What a command or an option is called now. `words` is all that was typed, because `--voice` has one name on a new view
-/// and another on a question, and there `every` has a flag of its own.
-pub fn typed(old: &str, words: &[String]) -> Option<&'static str> {
-    Some(match old {
-        "instance" => "view",
-        "set-up" => "add",
-        "--include-all" => "--all",
-        "add-voice" => "change",
-        "--handle" => "--alias",
-        "--instance" | "-i" => "--view",
-        "--voice"
-            if words.windows(2).any(|two| {
-                ["add", "new", "set-up"].iter().any(|verb| two == ["view", verb]) || two == ["view", "change"]
-            }) =>
-        {
-            "--include"
-        }
-        "--voice" if every_voice(words) => "--all",
-        "--voice" => "--only",
-        _ => return None,
-    })
-}
-
-fn every_voice(words: &[String]) -> bool {
-    words.iter().any(|word| word == "--voice=every") || words.windows(2).any(|two| two == ["--voice", "every"])
-}
-
 /// What a tool for agents is called now.
 pub fn tool(old: &str) -> Option<&'static str> {
     match old {

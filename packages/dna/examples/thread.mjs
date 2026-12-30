@@ -48,7 +48,7 @@ async function start() {
 
 const { builder, thread } = await start()
 const place = `${thread.split('/').map(encodeURIComponent).join('/')}`
-console.log(`To join, run:\n  dna --store ${store} open "#/thread/${place}"\n`)
+console.log(`To join, run:\n  dna --store ${store} gui "#/thread/${place}"\n`)
 
 /** The builder's whole mind: it answers each direction that it did not answer before. */
 async function work() {

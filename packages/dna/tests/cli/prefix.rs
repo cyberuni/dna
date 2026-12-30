@@ -40,7 +40,11 @@ fn a_name_in_the_form_of_a_name_of_dna_is_given_to_nothing() {
     let set = ada.add(&["List"]);
     for name in ["dna:colour", "DNA:Colour", "dna_x:y", "dna_log:more", "dna:name"] {
         ada.refused(&["datum", "add", name], "not-a-name");
-        ada.refused(&["set", "add", &set, "--name", name], "not-a-name");
+        ada.refused(&["list", "add", name], "not-a-name");
+        // `--add` reads a word of DNA as that word.
+        if name != "dna:name" {
+            ada.refused(&["list", "change", &set, "--add", name], "not-a-name");
+        }
         ada.refused(&["view", "add", name], "not-a-name");
         ada.refused(&["alias", "add", &tom, name], "not-an-alias");
         ada.refused(&["datum", "add", "Kim", "--alias", name], "not-an-alias");
@@ -172,7 +176,7 @@ fn a_question_that_finds_nothing_offers_itself_with_the_word() {
     let ada = Ada::new();
     let tom = ada.add(&["Tom"]);
     let set = ada.add(&["List"]);
-    ada.done(&["set", "add", &set, &tom]);
+    ada.done(&["list", "change", &set, "--add", &tom]);
     for is_there in [false, true] {
         if is_there {
             let kim = ada.add(&["Kim"]);
@@ -187,18 +191,21 @@ fn a_question_that_finds_nothing_offers_itself_with_the_word() {
         for typed in [
             &["datum", "search", "name=Tom"][..],
             &["fact", "show", &tom, "name"],
-            &["set", "show", &set, "--field", "name"],
+            &["list", "show", &set, "--field", "name"],
         ] {
             let (_, out) = said(&ada, typed);
             assert!(out.contains("dna:name"), "R1281 {typed:?}: {out}");
         }
     }
     let other = Ada::new();
-    let set = other.add(&["List"]);
+    let set = other.json(&["list", "add", "List"])["list"]
+        .as_str()
+        .unwrap()
+        .to_owned();
     offers(
         &other,
-        &["set", "show", &set, "--field", "name"],
-        &format!("dna set show {set} --field dna:name"),
+        &["list", "show", &set, "--field", "name"],
+        &format!("dna list show {set} --field dna:name"),
     );
     // Once the thing holds a value there, it is a field like any other.
     ada.done(&["fact", "add", &tom, "name=Thomas"]);
@@ -215,7 +222,7 @@ fn a_field_of_a_person_and_the_word_of_dna_are_two_fields() {
     let tom = ada.add(&["Tom", "from=Oslo"]);
     let datums = json!([{ "content": "Ada", "connects": { "subject": tom, "field": "dna:from" } }]);
     let capture = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
-    ada.json(&["do", &capture.to_string()]);
+    ada.json(&["request", &capture.to_string()]);
     let shown = ada.json(&["fact", "show", &tom]);
     let fields: Vec<&Value> = shown["facts"]
         .as_array()
@@ -305,7 +312,7 @@ fn an_erase_of_a_field_names_the_fact_there_that_is_also_about_something_else() 
     let field = ada.json(&["fact", "show", &other, "text"])["facts"][0]["field"].clone();
     let datums = json!([{ "content": "shared", "connects": { "subject": [note, other], "field": field } }]);
     let capture = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
-    let fact = ada.json(&["do", &capture.to_string()])["ids"][0].clone();
+    let fact = ada.json(&["request", &capture.to_string()])["ids"][0].clone();
     for more in [&[][..], &["--yes"]] {
         let typed = [&["datum", "erase", "Note", "--field", "text"], more].concat();
         let answer = ada.json(&typed);
@@ -334,7 +341,7 @@ fn an_erase_of_a_field_that_has_no_alias_does_not_say_that_the_field_is_empty() 
         { "content": "a secret", "connects": { "subject": note, "field": "#text" } },
     ]);
     let capture = json!({ "do": "capture", "by": ada.me, "view": "chat", "datums": datums });
-    let field = ada.json(&["do", &capture.to_string()])["keys"]["text"].clone();
+    let field = ada.json(&["request", &capture.to_string()])["keys"]["text"].clone();
     let field = field.as_str().unwrap();
     let typed = ["datum", "erase", "Note", "--field", "text", "--yes"];
     ada.refused(&typed, "no-fact");

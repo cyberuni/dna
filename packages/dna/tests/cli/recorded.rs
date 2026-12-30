@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 
 /// The view of the newest recording.
 fn newest(place: &Place) -> Value {
-    let recent = place.json(&["do", &json!({ "do": "recent", "most": 1 }).to_string()]);
+    let recent = place.json(&["request", &json!({ "do": "recent", "most": 1 }).to_string()]);
     recent["changes"][0]["recording"]["view"].clone()
 }
 
@@ -48,7 +48,7 @@ fn each_command_that_records_names_the_view_in_use() {
         &["alias", "add", &tom, "who/thomas"],
         &["alias", "change", "who/thomas", "who/tommy"],
         &["alias", "remove", "who/tommy"],
-        &["set", "add", &list, &tom],
+        &["list", "change", &list, "--add", &tom],
         &["fact", "add", &thread, "size=big"],
         &["datum", "remove", &thread],
     ];
@@ -92,7 +92,7 @@ fn a_view_that_is_changed_takes_the_change_and_do_names_none() {
     ada.add(&["x"]);
     assert_eq!(newest(&ada.place), chat);
     let raw = json!({ "do": "capture", "by": ada.me, "datums": [{ "content": "raw" }] }).to_string();
-    ada.refused(&["do", &raw], "no-view");
+    ada.refused(&["request", &raw], "no-view");
 }
 
 #[test]
@@ -129,13 +129,13 @@ fn each_view_that_is_added_is_recorded_in_itself() {
             None => place.run(&typed),
         };
         told.done();
-        let new = place.json(&["do", &json!({ "do": "view", "view": name }).to_string()]);
+        let new = place.json(&["request", &json!({ "do": "view", "view": name }).to_string()]);
         let first = json!({ "do": "get", "ids": [new["view"]] }).to_string();
-        let first = place.json(&["do", &first])["datums"][0]["recording"]["view"].clone();
+        let first = place.json(&["request", &first])["datums"][0]["recording"]["view"].clone();
         assert_eq!(first, new["view"], "R1257: {name}");
         let bo = json!({ "do": "named", "name": "Bo", "asked": { "view": new["view"] } }).to_string();
         assert_eq!(
-            place.json(&["do", &bo])["datums"].as_array().unwrap().len(),
+            place.json(&["request", &bo])["datums"].as_array().unwrap().len(),
             1,
             "R1257: {name}"
         );
@@ -147,7 +147,7 @@ fn each_view_that_is_added_is_recorded_in_itself() {
     // Without --include it includes nothing, and is a part of the one that is named.
     let made = place.json(&["view", "add", "after", "--by", "Ann", "--view", "mission"]);
     assert_eq!(made["includes"], json!([]), "R1179: {made}");
-    let mission = place.json(&["do", &json!({ "do": "view", "view": "mission" }).to_string()]);
+    let mission = place.json(&["request", &json!({ "do": "view", "view": "mission" }).to_string()]);
     assert_eq!(made["included_in"], json!([mission["view"]]), "R1179: {made}");
     assert_eq!(place.json(&["store", "check"])["whole"], true);
 }

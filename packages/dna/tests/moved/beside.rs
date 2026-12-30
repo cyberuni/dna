@@ -20,7 +20,7 @@ fn reads(place: &Place, store: &str) -> Connection {
 
 /// Refused, and once a person did what is said, it holds what was in the file.
 fn lacks_its_log(place: &Place, store: &str, said: &Said) {
-    let refused = place.dna(store, &["change", "list"]).unwrap_err();
+    let refused = place.dna(store, &["request", r#"{"do":"changes"}"#]).unwrap_err();
     assert_eq!(refused["cause"], "leftovers", "{refused}");
     assert!(message(&refused).contains("lacks its newest captures"), "{refused}");
     assert!(!message(&refused).to_lowercase().contains("remove"), "{refused}");
@@ -61,11 +61,14 @@ fn an_end_that_failed_leaves_the_note() {
                 place.say("a/x.dna", "newest", 5).unwrap();
                 place.kill("a/x.dna");
                 place.moves("a/x.dna", "b/x.dna", FILE);
-                let refused = place.dna("b/x.dna", &["change", "list"]).unwrap_err();
+                let refused = place.dna("b/x.dna", &["request", r#"{"do":"changes"}"#]).unwrap_err();
                 assert_eq!(refused["cause"], "leftovers", "{refused}");
                 // The log that it names is there.
                 place.moves("a/x.dna", "b/x.dna", &["-wal"]);
-                let held = place.dna("b/x.dna", &["change", "list"]).unwrap().to_string();
+                let held = place
+                    .dna("b/x.dna", &["request", r#"{"do":"changes"}"#])
+                    .unwrap()
+                    .to_string();
                 assert!(held.contains("newest 4.") && held.contains("before 4."));
             });
         }
@@ -109,7 +112,10 @@ fn a_copy_that_is_the_only_one_left_is_never_to_be_removed() {
     let copy = commands(&refused)[0].replace("<new file>", &place.text("b/whole.dna"));
     let found = place.dna("a/x.dna", &["view", "show", "home"]).unwrap();
     runs(&format!("{copy} --by {}", found["recording"]["by"]));
-    let held = place.dna("b/whole.dna", &["change", "list"]).unwrap().to_string();
+    let held = place
+        .dna("b/whole.dna", &["request", r#"{"do":"changes"}"#])
+        .unwrap()
+        .to_string();
     assert!(held.contains("newest 2."));
     place.kill("a/x.dna");
     fs::remove_dir_all(place.at("a")).unwrap();
@@ -144,7 +150,7 @@ fn an_older_copy_is_never_mixed_with_a_later_log() {
             kill();
             place.copies("b/bak.dna", "a/x.dna", FILE);
         }
-        let refused = place.dna("a/x.dna", &["change", "list"]).unwrap_err();
+        let refused = place.dna("a/x.dna", &["request", r#"{"do":"changes"}"#]).unwrap_err();
         assert_eq!(refused["cause"], "leftovers", "{wait:?}: {refused}");
         assert!(message(&refused).contains("Move it away, and keep it"), "{refused}");
         fs::rename(place.at("a/x.dna-wal"), place.at("b/kept-wal")).unwrap();
@@ -161,11 +167,14 @@ fn a_copy_of_a_folder_is_a_store_of_its_own() {
     let mut copy = Command::new("cp");
     copy.arg("-r").args([place.at("a"), place.at("c")]);
     assert!(copy.status().unwrap().success());
-    let told = place.dna("c/x.dna", &["service", "status"]).unwrap();
+    let told = place.dna("c/x.dna", &["service"]).unwrap();
     assert_eq!(told["running"], false, "{told}");
     let before = said.clone();
     said.extend(place.say("c/x.dna", "in the copy", 5).unwrap());
-    let held = place.dna("a/x.dna", &["change", "list"]).unwrap().to_string();
+    let held = place
+        .dna("a/x.dna", &["request", r#"{"do":"changes"}"#])
+        .unwrap()
+        .to_string();
     assert!(!held.contains("in the copy"));
     assert!(before.iter().all(|text| held.contains(text)));
     place.kill("a/x.dna");
@@ -208,7 +217,10 @@ fn a_program_that_reads_keeps_nobody_from_a_store() {
             place.moves("a/x.dna", store, WITH_LOG);
         }
         let since = Instant::now();
-        let held = place.dna(store, &["change", "list"]).unwrap().to_string();
+        let held = place
+            .dna(store, &["request", r#"{"do":"changes"}"#])
+            .unwrap()
+            .to_string();
         assert!(said.iter().all(|text| held.contains(text)));
         if is_reading && !is_moved {
             // An older copy of the log would fit the note that is in the file (copy#R1116).
@@ -246,7 +258,7 @@ fn a_log_that_was_left_behind_is_not_forgotten_for_an_older_one() {
         let files = ["b/x.dna", "b/x.dna-wal", "a/x.dna-wal"];
         let bytes = || files.map(|file| fs::read(place.at(file)).unwrap());
         let before = bytes();
-        let refused = place.dna("b/x.dna", &["change", "list"]).unwrap_err();
+        let refused = place.dna("b/x.dna", &["request", r#"{"do":"changes"}"#]).unwrap_err();
         assert_eq!(refused["cause"], "leftovers", "{refused}");
         for log in &files[1..] {
             assert!(message(&refused).contains(&place.text(log)), "{refused}");
@@ -315,7 +327,10 @@ fn a_capture_that_could_be_lost_is_refused() {
     let (place, mut said) = Place::new();
     place.stop();
     let reader = reads(&place, "a/x.dna");
-    let held = place.dna("a/x.dna", &["change", "list"]).unwrap().to_string();
+    let held = place
+        .dna("a/x.dna", &["request", r#"{"do":"changes"}"#])
+        .unwrap()
+        .to_string();
     assert!(said.iter().all(|text| held.contains(text)), "questions are answered");
     let refused = place.say("a/x.dna", "lost", 1).unwrap_err();
     assert_eq!(refused["cause"], "in-use", "{refused}");
@@ -323,7 +338,10 @@ fn a_capture_that_could_be_lost_is_refused() {
     // What it says to do.
     drop(reader);
     said.extend(place.say("a/x.dna", "kept", 1).unwrap());
-    let held = place.dna("a/x.dna", &["change", "list"]).unwrap().to_string();
+    let held = place
+        .dna("a/x.dna", &["request", r#"{"do":"changes"}"#])
+        .unwrap()
+        .to_string();
     assert!(!held.contains("lost 0."));
     place.holds("a/x.dna", &said);
 }
@@ -341,7 +359,7 @@ fn the_first_capture_is_as_safe_as_the_others() {
             for _ in 0..6 {
                 scope.spawn(|| {
                     while !is_over.load(Ordering::SeqCst) {
-                        let _ = place.dna("a/x.dna", &["change", "list"]);
+                        let _ = place.dna("a/x.dna", &["request", r#"{"do":"changes"}"#]);
                     }
                 });
             }
@@ -350,11 +368,14 @@ fn the_first_capture_is_as_safe_as_the_others() {
         });
         place.kill("a/x.dna");
         place.moves("a/x.dna", "b/x.dna", FILE);
-        let refused = place.dna("b/x.dna", &["change", "list"]).unwrap_err();
+        let refused = place.dna("b/x.dna", &["request", r#"{"do":"changes"}"#]).unwrap_err();
         assert_eq!(refused["cause"], "leftovers", "{refused}");
         place.moves("b/x.dna", "a/x.dna", FILE);
     }
-    let held = place.dna("a/x.dna", &["change", "list"]).unwrap().to_string();
+    let held = place
+        .dna("a/x.dna", &["request", r#"{"do":"changes"}"#])
+        .unwrap()
+        .to_string();
     assert!((0..8).all(|round| held.contains(&format!("round {round} 0."))));
     place.holds("a/x.dna", &said);
 }
@@ -415,7 +436,7 @@ fn a_file_that_was_cut_short_says_where_to_look_for_its_log() {
     file[..size].copy_from_slice(&first[24..]);
     fs::write(place.at("a/x.dna"), file).unwrap();
     place.moves("a/x.dna", "b/x.dna", FILE);
-    let refused = place.dna("b/x.dna", &["change", "list"]).unwrap_err();
+    let refused = place.dna("b/x.dna", &["request", r#"{"do":"changes"}"#]).unwrap_err();
     assert_eq!(refused["cause"], "damaged", "{refused}");
     let own = format!("move that to {}", place.text("b/x.dna-wal"));
     assert!(message(&refused).contains(&own), "{refused}");
@@ -525,7 +546,7 @@ fn a_log_is_judged_again_when_the_file_was_written_since() {
                         ("b/x.dna", "four"),
                     ] {
                         scope.spawn(move || match place.say(store, text, 1) {
-                            Ok(said) => match place.dna(store, &["change", "list"]) {
+                            Ok(said) => match place.dna(store, &["request", r#"{"do":"changes"}"#]) {
                                 Ok(held) => assert!(held.to_string().contains(&said[0]), "{store}"),
                                 Err(refused) => assert_eq!(refused["cause"], "leftovers", "{refused}"),
                             },
@@ -598,7 +619,7 @@ fn questions_do_not_wait_for_another_program() {
         let since = Instant::now();
         while !refused.is_finished() {
             let asked = Instant::now();
-            place.dna("a/x.dna", &["change", "list"]).unwrap();
+            place.dna("a/x.dna", &["request", r#"{"do":"changes"}"#]).unwrap();
             assert!(asked.elapsed() < Duration::from_secs(3), "{:?}", asked.elapsed());
         }
         assert!(since.elapsed() > Duration::from_secs(3), "it waited meanwhile");

@@ -2,6 +2,8 @@
 
 mod failure;
 mod fields;
+mod lists;
+mod log;
 mod names;
 mod part;
 mod people;
@@ -219,6 +221,7 @@ fn change(store: &mut dyn Store, request: &Request, now: i64) -> Answer {
             Ok(told)
         }
         Request::ChangeView(asked) if !asked.only_tell => people::change_view(store, asked, now),
+        Request::ChangeList(asked) if !asked.only_tell => lists::change(store, asked, now),
         Request::Erase(asked) if !asked.only_tell => {
             let request = to_erasure(&Names::of(store)?, asked)?;
             let erased = store.erase(&request, now)?;
@@ -669,6 +672,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
         }
         Request::Newest {
             before,
+            oldest_first,
             most,
             fields,
             asked,
@@ -681,10 +685,22 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             if settings.view.is_some() {
                 used = Some(Reader::new(store, &settings)?);
             }
+            let way = if *oldest_first { Toward::End } else { Toward::Start };
             // One more than was asked for shows whether there is more.
             let mut found = match &used {
-                Some(reader) => reader.newest(before, most.saturating_add(1))?,
-                None => newest::newest(store, before, most.saturating_add(1))?,
+                Some(reader) => reader.newest(before, way, most.saturating_add(1))?,
+                None => {
+                    // What was recorded by a point is the same in every view, and in none.
+                    let whole = Settings {
+                        is_whole: true,
+                        ..settings.clone()
+                    };
+                    let until = match settings.recorded_by {
+                        Some(_) => Reader::new(store, &whole)?.moment_cut(),
+                        None => Id::AFTER_ALL,
+                    };
+                    newest::newest(store, before, way, most.saturating_add(1), until)?
+                }
             };
             let more = found.len() > most;
             found.truncate(most);
@@ -869,6 +885,7 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
             without,
             after,
             part,
+            count,
             asked,
         } => {
             let settings = to_settings(&names, asked, now)?;
@@ -888,12 +905,17 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 for member in &members {
                     shown.push(shape::member(&names, &reader, member, scope, &fields)?);
                 }
-                sets.push(json!({
+                let (hides, in_all) = reader.members_in_all(set, scope, *count)?;
+                let mut told = json!({
                     "scope": scope.map(|id| names.text(id)),
                     "members": shown,
                     // Whether the view leaves some out only because it does not have them, or what says that they are members.
-                    "members_outside": reader.hides_members(set, scope)?,
-                }));
+                    "members_outside": hides,
+                });
+                if *count {
+                    told["count"] = in_all.into();
+                }
+                sets.push(told);
                 Ok(())
             };
             if let Some(part) = part {
@@ -921,8 +943,14 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                     show(found.scope, found.members)?;
                 }
             }
+            let mut told = json!({ "sets": sets, "is_list": reader.is_list(set)? });
+            // Read apart, so that it counts what `without` leaves out too, and nothing of it counts as named.
+            let merged = lists::merged(&names, &Reader::new(store, &settings)?, set)?;
+            if !merged.is_empty() {
+                told["merged"] = merged.into();
+            }
             used = Some(reader);
-            json!({ "sets": sets })
+            told
         }
         Request::Timeline { scope, asked } => {
             let reader = Reader::new(store, &to_settings(&names, asked, now)?)?;
@@ -1487,6 +1515,21 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
                 "included": names.texts(&changing.included), "excluded": names.texts(&exclude),
             })
         }
+        Request::ChangeList(asked) if asked.only_tell => lists::only_told(store, &names, asked, now)?,
+        Request::Lists { part, asked } => {
+            let settings = to_settings(&names, asked, now)?;
+            let reader = Reader::new(store, &settings)?;
+            let told = lists::all(store, &names, &reader, &settings, part.as_ref())?;
+            used = Some(reader);
+            told
+        }
+        Request::Log(asked) => {
+            let settings = to_settings(&names, &asked.asked, now)?;
+            let reader = Reader::new(store, &settings)?;
+            let told = log::asked(store, &names, &reader, &settings, asked)?;
+            used = Some(reader);
+            told
+        }
         Request::Remove(asked) if asked.only_tell => match to_take_away(asked)? {
             TakeAway::Datum(id) => {
                 let (removing, _) = to_remove(store, asked, id, now)?;
@@ -1512,7 +1555,12 @@ fn answer(store: &dyn Store, request: &Request, now: i64) -> Answer {
     if let Some(reader) = &used {
         let outside = reader.named_from_outside()?;
         if !outside.is_empty() {
-            told["not_in_view"] = names.texts(&outside).into();
+            // Some answers tell there how many they left out.
+            let part = match told["not_in_view"].is_number() {
+                true => "named_not_in_view",
+                false => "not_in_view",
+            };
+            told[part] = names.texts(&outside).into();
         }
     }
     let holds_only = matches!(request, Request::State { .. } | Request::Members { .. });

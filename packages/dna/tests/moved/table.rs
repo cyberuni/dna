@@ -108,7 +108,10 @@ fn goes(place: &Place, number: usize, [file, log, door]: [&str; 3]) {
     let mut wanted = does(file, log, door);
     // Followed until the store opens, unless there is none. No refusal needs more than two steps.
     for step in 0..3 {
-        let refused = match (place.dna(&store, &["change", "list", "--most", "100"]), &wanted) {
+        let refused = match (
+            place.dna(&store, &["request", r#"{"do":"changes","most":100}"#]),
+            &wanted,
+        ) {
             (Ok(held), Opens(upto)) => {
                 let held = held.to_string();
                 let found: BTreeSet<_> = ["old 2.", "new 2.", "later 2.", "other 2."]

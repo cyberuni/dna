@@ -906,9 +906,30 @@ fn newest<N: dna::ask::Network + ?Sized>(store: &dyn Store, reader: &Reader<'_, 
             }
         }
     };
-    assert_eq!(read_by(&|before| newest(store, before, 3).unwrap()), every);
+    assert_eq!(
+        read_by(&|before| newest(store, before, Toward::Start, 3, Id::AFTER_ALL).unwrap()),
+        every
+    );
+    let mut oldest_first = read_by(&|after| newest(store, after, Toward::End, 3, Id::AFTER_ALL).unwrap());
+    oldest_first.reverse();
+    assert_eq!(oldest_first, every);
+    // As of a point, which here is in the middle.
+    if let Some(until) = every.get(every.len() / 2).copied() {
+        let until = store.recording(until).unwrap().unwrap().id;
+        let then: Vec<Id> = every.iter().copied().filter(|id| *id <= until).collect();
+        assert_eq!(
+            read_by(&|before| newest(store, before, Toward::Start, 3, until).unwrap()),
+            then
+        );
+        let mut oldest_first = read_by(&|after| newest(store, after, Toward::End, 3, until).unwrap());
+        oldest_first.reverse();
+        assert_eq!(oldest_first, then);
+    }
     // Each one that counts and stands is there, or one that it was merged with is, and none twice.
-    let found = read_by(&|before| reader.newest(before, 3).unwrap());
+    let found = read_by(&|before| reader.newest(before, Toward::Start, 3).unwrap());
+    let mut oldest_first = read_by(&|after| reader.newest(after, Toward::End, 3).unwrap());
+    oldest_first.reverse();
+    assert_eq!(oldest_first, found);
     let stands: Vec<Id> = every
         .iter()
         .copied()
@@ -1788,6 +1809,11 @@ fn words_among_others(store: &mut dyn Store) -> Vec<String> {
         "the last set first"
     );
     told.push(format!("{sets:?}"));
+    let mut every = store.sets().unwrap();
+    every.sort_unstable();
+    assert!(sets.iter().all(|set| every.binary_search(set).is_ok()), "{every:?}");
+    assert!(every.windows(2).all(|two| two[0] != two[1]), "each once: {every:?}");
+    told.push(format!("{every:?}"));
     assert_eq!(store.derivations(None, dna::ask::Toward::End, 9).unwrap().len(), 1);
     assert!(store.check().unwrap().is_whole());
     told

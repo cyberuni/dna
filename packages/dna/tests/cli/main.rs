@@ -1,7 +1,15 @@
 //! What the `dna` command prints: groups, forms, refusals, lists, cuts, and the commands it offers next.
 
 use serde_json::{json, Value};
-use std::{fs, path::PathBuf, process::Command, sync::OnceLock};
+use std::{
+    fs,
+    path::PathBuf,
+    process::Command,
+    sync::{
+        atomic::{AtomicUsize, Ordering},
+        OnceLock,
+    },
+};
 
 mod alias;
 mod answers;
@@ -10,14 +18,19 @@ mod erased;
 mod facts;
 mod field_names;
 mod fields;
-mod inbox;
+mod forms;
 mod included;
+mod kept_options;
 mod lines;
 mod links;
+mod list_change;
 mod lists;
+mod log;
+mod misread;
 mod names;
 mod nothing_lost;
 mod offered;
+mod paging;
 mod prefix;
 mod quotes;
 mod recorded;
@@ -27,16 +40,16 @@ mod renamed;
 mod reviewed;
 mod search;
 mod seen;
-mod sets;
 mod show;
 mod things;
+mod unknown;
 mod view_names;
 mod views;
 mod words;
 
 const DNA: &str = env!("CARGO_BIN_EXE_dna");
 
-/// A capture as the request that `do` sends, in the view `chat` when it names none.
+/// A capture as the request that `request` sends, in the view `chat` when it names none.
 fn captured(capture: &(impl AsRef<str> + ?Sized)) -> String {
     let mut request: Value = serde_json::from_str(capture.as_ref()).unwrap();
     request["do"] = "capture".into();
@@ -44,6 +57,22 @@ fn captured(capture: &(impl AsRef<str> + ?Sized)) -> String {
         request["view"] = "chat".into();
     }
     request.to_string()
+}
+
+/// What a refusal says.
+fn said(told: &Told) -> &str {
+    told.out.lines().next().unwrap()
+}
+
+/// The commands that a refusal offers, each without the store and the view that it names.
+fn offers(told: &Told) -> Vec<String> {
+    let short = |line: String| {
+        let after = line
+            .split_once(".dna")
+            .map_or(line.clone(), |(_, after)| after.to_owned());
+        after.trim_start_matches('\'').trim().replace(" --view chat", "")
+    };
+    told.help().into_iter().map(short).collect()
 }
 
 /// A store of its own, with a view, the one who set it up, and a thread.
@@ -86,7 +115,7 @@ impl Place {
 
     fn set(command: &mut Command, home: &std::path::Path) {
         command.env("HOME", home);
-        for name in ["XDG_DATA_HOME", "DNA_STORE", "DNA_VIEW", "DNA_BY"] {
+        for name in ["XDG_DATA_HOME", "DNA_STORE", "DNA_VIEW", "DNA_BY", "DNA_FORMAT"] {
             command.env_remove(name);
         }
     }
@@ -104,6 +133,15 @@ impl Place {
         let mut command = Command::new(DNA);
         Self::set(&mut command, self.folder.path());
         command.env("DNA_VIEW", view);
+        command.arg("--store").arg(self.store()).args(typed);
+        Self::told(command)
+    }
+
+    /// Runs a command where the environment says these.
+    fn run_with(&self, set: &[(&str, &str)], typed: &[&str]) -> Told {
+        let mut command = Command::new(DNA);
+        Self::set(&mut command, self.folder.path());
+        command.envs(set.iter().copied());
         command.arg("--store").arg(self.store()).args(typed);
         Self::told(command)
     }
@@ -128,6 +166,9 @@ impl Place {
             true => self.json(&["view", "list"])["views"][0]["id"].as_str().map(Into::into),
             false => None,
         };
+        // What was put on a list before is refused, so each is another one.
+        static NEXT: AtomicUsize = AtomicUsize::new(0);
+        let item = format!("Something-{}", NEXT.fetch_add(1, Ordering::Relaxed));
         let typed = typed
             .replace("<your-identity>", me)
             .replace("<you>", "Somebody")
@@ -138,6 +179,7 @@ impl Place {
             .replace("<value>", "new")
             .replace("<field>", "colour")
             .replace("<datum>", "Ada")
+            .replace("<item>", &item)
             .replace("<words>", "nurse")
             .replace("<file>", &file.display().to_string());
         let mut command = Command::new("sh");
@@ -179,7 +221,7 @@ impl Place {
 
     fn post(&self, thread: &str, text: &str, me: &str) -> String {
         let post = serde_json::json!({ "do": "post", "thread": thread, "text": text, "by": me, "view": "chat" });
-        let posted = self.json(&["do", &post.to_string()]);
+        let posted = self.json(&["request", &post.to_string()]);
         posted["message"].as_str().unwrap().into()
     }
 }
@@ -195,23 +237,31 @@ impl Drop for Place {
     }
 }
 
-const GROUPS: [(&str, &[&str]); 9] = [
+const GROUPS: [(&str, &[&str]); 8] = [
     ("store", &["show", "check", "copy"]),
     ("view", &["list", "add", "change", "remove", "show"]),
     ("datum", &["add", "show", "search", "remove", "erase"]),
     ("alias", &["add", "change", "remove", "show", "list"]),
     ("fact", &["add", "change", "correct", "remove", "show"]),
     ("field", &["list", "show", "add", "change"]),
-    ("set", &["show", "add", "move"]),
-    ("change", &["list", "recent"]),
-    ("service", &["status", "start", "stop", "restart"]),
+    ("list", &["add", "change", "move", "remove", "show"]),
+    ("service", &["start", "stop"]),
 ];
 
 #[test]
 fn commands_are_a_group_and_what_to_do_and_help_shows_one_node() {
     let place = Place::new();
     let top = place.run(&["--help"]).done();
-    for hidden in ["door", "speaks", "serve", "install-this", "answer", "thread"] {
+    for hidden in [
+        "door",
+        "speaks",
+        "serve",
+        "install-this",
+        "answer",
+        "thread",
+        "change",
+        "set",
+    ] {
         assert!(!top.contains(&format!("\n  {hidden}")), "R574: {top}");
     }
     for (group, verbs) in GROUPS {
@@ -290,14 +340,18 @@ fn an_exit_status_and_a_stream_tell_what_happened() {
         r#"error: "\"nothing/1\" does not exist. It belongs to another store""#.to_owned()
             + "\ncause: another-store\nhelp[1]:\n  dna --store "
             + &place.store().display().to_string()
-            + " change recent\n",
+            + " log --all\n",
         "R587"
     );
     assert!(refused.err.is_empty(), "R587");
     let text = place.run(&["datum", "show", "nothing/1", "--format", "text"]);
     assert!(text.out.contains("cause: another-store") && text.err.is_empty(), "R587");
 
-    for typed in [&["datum", "show", "nothing/1"][..], &["do", "{"], &["datum", "stat"]] {
+    for typed in [
+        &["datum", "show", "nothing/1"][..],
+        &["request", "{"],
+        &["datum", "stat"],
+    ] {
         let told = place.run(&[typed, &["--format", "json"]].concat());
         assert!(told.out.is_empty(), "R587: {}", told.out);
         let last: Value = serde_json::from_str(told.err.lines().last().unwrap()).unwrap();
@@ -323,8 +377,17 @@ fn what_programs_run_keeps_its_form() {
         assert!(told.status == 2 && told.out.is_empty(), "R573: {}", told.out);
         serde_json::from_str::<Value>(&told.err).unwrap();
     }
-    let told = place.run(&["change", "list", "--follow", "--format", "text"]);
-    assert!(told.status == 2 && told.out.is_empty(), "R573: {}", told.out);
+    for wrong in [
+        &["--format", "toon"][..],
+        &["--limit", "2"],
+        &["--cursor", "x/1"],
+        &["--reverse"],
+    ] {
+        let told = place.run(&[&["log", "--all", "--follow"], wrong].concat());
+        assert!(told.status == 2 && told.out.is_empty(), "R1371: {}", told.out);
+        let refused = serde_json::from_str::<Value>(&told.err).unwrap();
+        assert_eq!(refused["help"][0], "dna log --help", "R1371: {refused}");
+    }
 }
 
 #[test]
@@ -333,20 +396,19 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     let (me, thread) = place.chat();
     let message = place.post(&thread, "We launch, on Friday.", &me);
 
-    let members = place.run(&["set", "show", &thread, "--view", "chat"]).done();
-    let table =
-        format!("members[1]{{id,by,\"dna:text\"}}:\n  {message},me ({me}),\"We launch, on Friday.\"\nhelp[2]:\n");
+    let members = place.run(&["list", "show", &thread, "--view", "chat"]).done();
+    let table = format!("items[1]{{item,name,by}}:\n  {message},\"We launch, on Friday.\",me ({me})\nhelp[2]:\n");
     assert!(members.starts_with(&table), "R577, R578: {members}");
     let text = place
-        .run(&["set", "show", &thread, "--view", "chat", "--format", "text"])
+        .run(&["list", "show", &thread, "--view", "chat", "--format", "text"])
         .done();
     assert!(
-        text.starts_with("members (1):\n  id") && text.contains("We launch, on Friday."),
+        text.starts_with("items (1):\n  item") && text.contains("We launch, on Friday."),
         "R577: {text}"
     );
 
     let threads = r#"{"do":"threads","asked":{"view":"chat"}}"#;
-    let threads = place.run(&["do", threads]).done();
+    let threads = place.run(&["request", threads]).done();
     assert!(
         threads.starts_with("threads[1]{id,name,by,recorded_at}:\n"),
         "R578: {threads}"
@@ -356,15 +418,11 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
         views.starts_with("views[2]{id,name,included_in,built_in}:\n"),
         "R578: {views}"
     );
-    let changes = place.run(&["change", "recent", "--most", "1"]).done();
+    let changes = place.run(&["request", r#"{"do":"recent","most":1}"#]).done();
     assert!(
         changes.starts_with("changes[1]{kind,point,by,count,says}:\n"),
         "R578: {changes}"
     );
-    let full = place.run(&["set", "show", &thread, "--view", "chat", "--full"]).done();
-    for part in ["membership:", "recording:", "types[", "names:"] {
-        assert!(full.contains(part), "R578: {part}: {full}");
-    }
 
     let added = place.run(&["datum", "add", "x", "--by", &me]).done();
     assert!(
@@ -374,7 +432,7 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
 
     let as_json = place.run(&["store", "show", "--format", "json"]).done();
     let as_json: Value = serde_json::from_str(&as_json).unwrap();
-    let sent = place.run(&["do", r#"{"do":"about"}"#, "--format", "json"]).done();
+    let sent = place.run(&["request", r#"{"do":"about"}"#, "--format", "json"]).done();
     let mut sent: Value = serde_json::from_str(&sent).unwrap();
     let last = sent["last"].as_object_mut().unwrap();
     let at = last.remove("at").unwrap();
@@ -382,11 +440,11 @@ fn a_list_is_a_table_and_one_thing_is_lines() {
     assert_eq!(as_json, sent, "R576, R1178");
     assert!(as_json.get("help").is_none(), "R576");
 
-    let status = place.run(&["service", "status"]).done();
+    let status = place.run(&["service"]).done();
     assert!(status.contains("running: true"), "R575: {status}");
-    let opened = place.run(&["open", "--no-browser"]).done();
-    assert!(opened.starts_with("address: http://127.0.0.1:"), "R575: {opened}");
-    let sent = place.run(&["do", r#"{"do":"views"}"#]).done();
+    let opened = place.run(&["gui", "--no-browser"]).done();
+    assert!(opened.starts_with("address: \"http://127.0.0.1:"), "R575: {opened}");
+    let sent = place.run(&["request", r#"{"do":"views"}"#]).done();
     assert!(
         sent.starts_with("views[1]{id,name,included_in,built_in}:\n"),
         "R575: {sent}"
@@ -402,7 +460,7 @@ fn rule_of(place: &Place, me: &str, view: &str, field: &str) {
         .unwrap();
     let says = serde_json::json!({ "view": id, "reads": field, "by_rule": "dna:current" });
     let capture = serde_json::json!({ "by": me, "datums": [{ "connects": says }] });
-    place.run(&["do", &captured(&capture.to_string())]).done();
+    place.run(&["request", &captured(&capture.to_string())]).done();
 }
 
 #[test]
@@ -412,7 +470,7 @@ fn a_fact_that_disagrees_is_marked() {
     let facts = format!(
         r##"{{"by":"{me}","datums":[{{"content":"red","connects":{{"subject":"{thing}","field":"dna:name"}}}},{{"content":"blue","connects":{{"subject":"{thing}","field":"dna:name"}}}}]}}"##
     );
-    place.run(&["do", &captured(&facts)]).done();
+    place.run(&["request", &captured(&facts)]).done();
     // With no rule for the field, DNA cannot know that the two are one value, and says nothing of it.
     let state = place.run(&["datum", "show", &thing, "--view", "chat"]).done();
     assert!(state.contains("\nfacts[2]{field,value,by,fact}:\n"), "R1018: {state}");
@@ -428,15 +486,18 @@ fn a_fact_that_disagrees_is_marked() {
 #[test]
 fn an_empty_list_says_so_in_words() {
     let place = Place::new();
-    let (me, thing) = place.chat();
+    let (me, _) = place.chat();
+    place
+        .run(&["list", "add", "Todo", "--by", &me, "--view", "chat"])
+        .done();
     for (typed, said) in [
         (
-            &["do", r#"{"do":"threads","asked":{"view":"chat"}}"#][..],
+            &["request", r#"{"do":"threads","asked":{"view":"chat"}}"#][..],
             "threads: 0 threads in the view chat".to_owned(),
         ),
         (
-            &["set", "show", &thing, "--view", "chat"],
-            format!("members: 0 members of {thing}"),
+            &["list", "show", "Todo", "--view", "chat"],
+            "items: 0 items on Todo".into(),
         ),
         (
             &["datum", "search", "--stale", "--view", "chat"],
@@ -449,7 +510,7 @@ fn an_empty_list_says_so_in_words() {
         (&["store", "check"], "problems: 0 problems".into()),
         (
             &[
-                "do",
+                "request",
                 &captured(&format!(r#"{{"by":"{me}","datums":[{{"content":1}}]}}"#)),
             ],
             "keys: 0 keys".into(),
@@ -461,7 +522,7 @@ fn an_empty_list_says_so_in_words() {
     let empty = Place::new();
     assert!(
         empty
-            .run(&["change", "list"])
+            .run(&["request", r#"{"do":"changes"}"#])
             .done()
             .starts_with("changes: 0 changes after beginning\n"),
         "R580"
@@ -470,7 +531,8 @@ fn an_empty_list_says_so_in_words() {
 
 /// The identities in the first column of a table.
 fn ids(out: &str) -> Vec<String> {
-    let rows = out.lines().skip(1).take_while(|line| line.starts_with("  "));
+    let rows = out.lines().skip_while(|line| !line.contains("]{"));
+    let rows = rows.skip(1).take_while(|line| line.starts_with("  "));
     rows.map(|row| row.trim().split(',').next().unwrap().to_owned())
         .collect()
 }
@@ -481,48 +543,51 @@ fn a_long_list_stops_at_30_and_goes_on_with_nothing_left_out() {
     let (me, thread) = place.chat();
     let messages: Vec<String> = (0..35).map(|at| place.post(&thread, &format!("m{at}"), &me)).collect();
 
-    let first = place.run(&["set", "show", &thread, "--view", "chat"]);
+    let first = place.run(&["list", "show", &thread, "--view", "chat"]);
     assert!(
-        first.out.starts_with("members[30]") && first.out.contains("\nmore: true\n"),
+        first.out.starts_with("items_count: 35\nitems[30]") && first.out.contains("\nmore: true\n"),
         "R581: {}",
         first.out
     );
-    let next = first.help().into_iter().find(|one| one.contains("--part")).unwrap();
+    let next = first.help().into_iter().find(|one| one.contains("--cursor")).unwrap();
     let rest = place.follow(&next, &me).done();
     assert_eq!([ids(&first.out), ids(&rest)].concat(), messages, "R581");
     assert!(!rest.contains("more: true"), "R581: {rest}");
-    let all = place.run(&["set", "show", &thread, "--view", "chat", "--full"]).done();
-    assert!(all.starts_with("members[35]"), "R582");
+    let all = place
+        .run(&["list", "show", &thread, "--view", "chat", "--limit", "all"])
+        .done();
+    assert!(all.starts_with("items[35]"), "R582");
 
-    let points = |out: &str| {
+    let every: Value = place.json(&["log", "--all", "--limit", "all"]);
+    let every: Vec<Value> = every["steps"].as_array().unwrap().clone();
+    let row = |one: &Value| format!("{},{}", one["did"].as_str().unwrap(), one["point"].as_str().unwrap());
+    let rows = |out: &str| {
         let rows = out.lines().skip(1).take_while(|line| line.starts_with("  "));
-        rows.map(|row| row.split(',').nth(1).unwrap().to_owned())
-            .collect::<Vec<_>>()
+        let ends = |row: &str| {
+            let parts: Vec<_> = row.split(',').collect();
+            format!("{},{}", parts[2], parts[parts.len() - 1])
+        };
+        rows.map(ends).collect::<Vec<_>>()
     };
-    let every: Value = place.json(&["change", "list"]);
-    let every: Vec<String> = every["changes"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|one| one["point"].as_str().unwrap().into())
-        .collect();
-    let first = place.run(&["change", "list"]);
-    assert!(
-        first.out.starts_with("changes[30]") && first.out.contains("\nmore: true\n"),
-        "R581"
-    );
-    let next = first.help().into_iter().find(|one| one.contains("--after")).unwrap();
-    let rest = place.follow(&next, &me).done();
-    assert_eq!([points(&first.out), points(&rest)].concat(), every, "R581");
-    let exact = place.run(&["change", "list", "--most", &every.len().to_string()]);
+    for way in [&[][..], &["--reverse"]] {
+        let first = place.run(&[&["log", "--all"], way].concat());
+        assert!(
+            first.out.starts_with("steps[30]") && first.out.contains("\nmore: true\n"),
+            "R581"
+        );
+        let mut told = rows(&first.out);
+        let mut page = first;
+        while let Some(next) = page.help().into_iter().find(|one| one.contains("--cursor")) {
+            page = place.follow(&next, &me);
+            told.extend(rows(&page.out));
+        }
+        if !way.is_empty() {
+            told.reverse();
+        }
+        assert_eq!(told, every.iter().map(row).collect::<Vec<_>>(), "R581, R1375");
+    }
+    let exact = place.run(&["log", "--all", "--limit", &every.len().to_string()]);
     assert!(!exact.out.contains("more: true"), "R580: {}", exact.out);
-
-    let newest = place.run(&["change", "recent"]);
-    let next = newest.help().into_iter().find(|one| one.contains("--before")).unwrap();
-    let older = place.follow(&next, &me).done();
-    let mut backwards = [points(&newest.out), points(&older)].concat();
-    backwards.reverse();
-    assert_eq!(backwards, every, "R581");
 
     for at in 0..31 {
         let thing = place.json(&["datum", "add", &format!("t{at}"), "--by", &me])["ids"][0]
@@ -531,7 +596,9 @@ fn a_long_list_stops_at_30_and_goes_on_with_nothing_left_out() {
             .to_owned();
         place.post(&thing, "hello", &me);
     }
-    let sent = place.run(&["do", r#"{"do":"threads","asked":{"view":"chat"}}"#]).done();
+    let sent = place
+        .run(&["request", r#"{"do":"threads","asked":{"view":"chat"}}"#])
+        .done();
     assert!(sent.starts_with("threads[32]"), "R575: {sent}");
 }
 
@@ -541,12 +608,18 @@ fn a_long_text_is_cut_and_says_so() {
     let (me, thread) = place.chat();
     let long = "é".repeat(600);
     place.post(&thread, &long, &me);
-    let cut = place.run(&["set", "show", &thread, "--view", "chat"]).done();
-    let said = format!("{}… (600 characters, --full shows all)", "é".repeat(500));
+    let cut = place.run(&["list", "show", &thread, "--view", "chat"]);
+    let next = cut
+        .help()
+        .into_iter()
+        .find(|one| one.contains("--no-truncate"))
+        .unwrap();
+    let cut = cut.done();
+    let said = format!("{}… (600 characters)", "é".repeat(500));
     assert!(cut.contains(&said) && !cut.contains(&"é".repeat(501)), "R582: {cut}");
-    let full = place.run(&["set", "show", &thread, "--view", "chat", "--full"]).done();
+    let full = place.follow(&next, &me).done();
     assert!(full.contains(&long), "R582");
-    let json = place.run(&["change", "list", "--format", "json"]).done();
+    let json = place.run(&["log", "--all", "--format", "json"]).done();
     assert!(json.contains(&long), "R582");
 }
 
@@ -555,11 +628,15 @@ fn a_group_alone_shows_data_and_its_own_commands() {
     let place = Place::new();
     let (me, thread) = place.chat();
     place.post(&thread, "hello", &me);
-    for group in ["store", "view", "datum", "fact", "set", "change"] {
+    for group in ["store", "view", "datum", "fact", "list"] {
         let told = place.run(&[group]);
         assert_eq!(told.status, 0, "R584: {group}: {}", told.out);
         for offered in told.help() {
-            assert!(offered.contains(&format!(" {group} ")), "R584: {group}: {offered}");
+            let is_the_log = group == "fact" && offered.contains(" log ");
+            assert!(
+                is_the_log || offered.contains(&format!(" {group} ")),
+                "R584: {group}: {offered}"
+            );
         }
     }
     let service = place.run(&["service"]).done();
@@ -581,7 +658,7 @@ fn dna_alone_shows_what_the_store_holds() {
         "last:\n",
         "view: chat (",
         "views[2]",
-        "changes[",
+        "steps[5]",
         "help[",
     ] {
         assert!(home.contains(part), "R588: {part}: {home}");
@@ -589,7 +666,7 @@ fn dna_alone_shows_what_the_store_holds() {
     assert!(home.contains(&place.store().display().to_string()), "R588");
     let as_json = place.json(&[]);
     assert!(
-        as_json["store"].is_object() && as_json["views"].is_object() && as_json["changes"].is_object(),
+        as_json["store"].is_object() && as_json["views"].is_object() && as_json["steps"].is_object(),
         "R588"
     );
     assert_eq!(place.json(&["store", "show"])["last"]["id"], points, "R588");
@@ -603,14 +680,14 @@ fn what_somebody_wrote_never_runs_in_an_offered_command() {
     let name = format!("<$(touch${{IFS}}{})>", mark.display());
     let new_view = place.run(&["view", "add", &name, "--by", &me]);
     let listed = place.run(&["view", "list"]);
-    for offered in [new_view.help(), listed.help(), place.run(&["set"]).help()].concat() {
+    for offered in [new_view.help(), listed.help(), place.run(&["list"]).help()].concat() {
         place.follow(&offered, &me);
     }
     assert!(!mark.exists(), "R583");
 }
 
 #[test]
-fn what_do_sent_goes_on_with_do() {
+fn what_a_request_sent_goes_on_with_a_request() {
     let place = Place::new();
     let (me, thread) = place.chat();
     place.post(&thread, "hello", &me);
@@ -624,8 +701,11 @@ fn what_do_sent_goes_on_with_do() {
         r#"{"do":"changes","most":1}"#,
         r#"{"do":"threads","most":1,"asked":{"view":"chat"}}"#,
     ] {
-        let offered = place.run(&["do", request]).help();
-        assert!(offered.iter().any(|one| one.contains(" do '")), "R581: {offered:?}");
+        let offered = place.run(&["request", request]).help();
+        assert!(
+            offered.iter().any(|one| one.contains(" request '")),
+            "R581: {offered:?}"
+        );
         for offered in offered {
             assert_eq!(place.follow(&offered, &me).status, 0, "R583: {offered}");
         }
@@ -637,7 +717,7 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
     let place = Place::new();
     let (me, thread) = place.chat();
     let message = place.post(&thread, &"a".repeat(600), &me);
-    let recent = place.run(&["change", "recent", "--most", "1"]).done();
+    let recent = place.run(&["request", r#"{"do":"recent","most":1}"#]).done();
     assert!(!recent.contains("(540 characters"), "R582: {recent}");
     // A second included person gives the message another text.
     let added = place.json(&["datum", "add", "Ben", "--by", &me, "--view", "chat"]);
@@ -648,7 +728,7 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
     let other = format!(
         r##"{{"by":"{ben}","datums":[{{"content":"other","connects":{{"subject":"{message}","field":"dna:text"}}}}]}}"##
     );
-    place.run(&["do", &captured(&other)]).done();
+    place.run(&["request", &captured(&other)]).done();
     rule_of(&place, &me, "both", "dna:text");
     let got = place.run(&["datum", "show", &message, "--view", "both"]).done();
     assert!(
@@ -662,7 +742,7 @@ fn what_a_datum_says_is_marked_and_counted_whole() {
 #[test]
 fn every_command_that_is_offered_is_done() {
     // A store that holds nobody offers nothing that needs somebody.
-    for typed in [&[][..], &["store"], &["datum"], &["fact"], &["set"]] {
+    for typed in [&[][..], &["store"], &["datum"], &["fact"], &["list"]] {
         let empty = Place::new();
         for offered in empty.run(typed).help() {
             assert_eq!(empty.follow(&offered, "nobody").status, 0, "R583: {offered}");
@@ -680,9 +760,10 @@ fn every_command_that_is_offered_is_done() {
         &["view"],
         &["datum"],
         &["fact"],
-        &["change"],
-        &["set"],
-        &["answer", "--view", "chat"],
+        &["log", "--all"],
+        &["log", "--view", "chat"],
+        &["log", &thread, "--view", "chat"],
+        &["list"],
         &["datum", "search", "summary", "--view", "chat"],
         &["datum", "search", "--stale", "--view", "chat"],
         &["datum", "search", "--derived-from", &message, "--view", "chat"],
@@ -690,18 +771,15 @@ fn every_command_that_is_offered_is_done() {
         &["view", "list"],
         &["view", "add", "second one", "--by", &me],
         &["datum", "add", "y", "--by", &me],
-        &["set", "show", &thread, "--view", "chat"],
+        &["list", "show", &thread, "--view", "chat"],
         &["datum", "show", &thread, "--view", "chat"],
         &["datum", "show", &thread, "--view", "chat", "--history"],
-        &["set", "show", &thread, "--view", "chat"],
+        &["list", "show", &thread, "--view", "chat"],
         &["datum", "show", &message, "--view", "chat"],
         &["datum", "show", &message, "--view", "chat"],
         &["datum", "search", "none", "--view", "chat"],
-        &["answer", "list", "--view", "chat"],
-        &["change", "list"],
-        &["change", "recent"],
         &["datum", "show", "nothing/1"],
-        &["set", "show", &thread, "--view", "nobody"],
+        &["list", "show", &thread, "--view", "nobody"],
     ];
     for typed in asked {
         let offered = place.run(typed).help();
@@ -728,14 +806,14 @@ fn every_command_that_is_offered_is_done() {
         })
         .collect();
     let many = json!({ "do": "capture", "view": "chat", "by": me, "datums": facts });
-    place.run(&["do", &many.to_string()]).done();
+    place.run(&["request", &many.to_string()]).done();
     let asked: &[&[&str]] = &[
         &["fact", "show", &thread],
         &["fact", "show", &thread, "--history"],
         &["fact", "show", "--", &thread],
         &["datum", "show", &thread],
         &["datum", "search", "many"],
-        &["set", "show", &thread],
+        &["list", "show", &thread],
     ];
     for typed in asked {
         let told = place.run_in("chat", typed);
@@ -743,7 +821,7 @@ fn every_command_that_is_offered_is_done() {
         assert!(
             offered
                 .iter()
-                .any(|one| one.contains("--full") || one.contains("--part")),
+                .any(|one| one.contains("--limit all") || one.contains("--cursor")),
             "R581: {}",
             told.out
         );
@@ -765,7 +843,7 @@ fn help_lists_what_is_used_every_day_first_and_keeps_erase_short() {
     let help = place.run(&["--help"]).done();
     let at = |name: &str| help.find(&format!("\n  {name} ")).unwrap_or_else(|| panic!("{help}"));
     let listed = [
-        "datum", "fact", "set", "inbox", "change", "open", "view", "store", "mcp", "do", "service", "update",
+        "datum", "fact", "list", "log", "view", "gui", "store", "update", "service", "mcp", "request",
     ]
     .map(at);
     assert!(listed.is_sorted(), "{help}");

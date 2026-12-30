@@ -9,6 +9,7 @@ use super::{
 use crate::{
     ask::{
         is_view, newest::is_a_part, newest::is_for_itself, Including, Made, Network, Place, Reader, Refusal, Settings,
+        Toward,
     },
     capture::is_removed_view,
     datum::{vocabulary as v, Datum, Id},
@@ -647,7 +648,7 @@ fn given_by<N: Network + ?Sized>(reader: &Reader<'_, N>, what: Id, now: i64) -> 
             found.insert(one);
             if is_view(network, one, Id::AFTER_ALL)? && one != v::ERASURES {
                 let inner = Reader::new(network, &Settings::of(one, now))?;
-                found.extend(inner.newest(None, MOST_COUNTED)?);
+                found.extend(inner.newest(None, Toward::Start, MOST_COUNTED)?);
                 continue;
             }
             let on = network.ever_on(one)?;

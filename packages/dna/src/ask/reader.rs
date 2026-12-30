@@ -608,6 +608,16 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
             })
     }
 
+    /// Is it shown as the view is now, also where the question names something that was removed and so asks for what the view
+    /// had once (R1142).
+    pub fn is_shown_now(&self, id: Id) -> Result<bool, Refusal> {
+        Ok(self.is_recorded(id)?
+            && match self.sees_as(false)? {
+                Some(inside) => inside.is_seen(id)?,
+                None => true,
+            })
+    }
+
     /// Is it shown to a question for the newest things and notes that is asked in the same way. That one names the scopes and
     /// the point on a timeline that it asks about, and nothing else.
     pub(super) fn is_shown_among_newest(&self, id: Id) -> Result<bool, Refusal> {
@@ -1093,6 +1103,20 @@ impl<'n, N: Network + ?Sized> Reader<'n, N> {
         }
         self.facts.borrow_mut().insert((to, role, field), found.clone());
         Ok(found)
+    }
+
+    /// Whether something was said about a thing in a field before a fact, by whomever, whether or not it holds.
+    pub fn has_fact_before(&self, thing: Id, field: Id, fact: Id) -> Result<bool, Refusal> {
+        for one in self.all_merged(thing)?.iter() {
+            if self
+                .facts(*one, v::SUBJECT, field)?
+                .iter()
+                .any(|earlier| *earlier < fact)
+            {
+                return Ok(true);
+            }
+        }
+        Ok(false)
     }
 
     /// A correction counts whatever scope it is in (K18), and so does a removal (R1032).

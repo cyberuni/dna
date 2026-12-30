@@ -752,6 +752,8 @@ What a text is stays as it was recorded, 2026-12-29 (decisions#D301): a text or 
 
 Before release 0.2.0, 2026-12-29 (agent, assumed). The request `post` made a new person each time its author was a name, also when that person was there, and nothing said how the author is read. Two posts by "Ada" left two of that name, and `datum show Ada` was then refused. It is the rule of a new view (store#R25), so that one name means one person in both. A name that nobody has still makes the person, because the GUI lets somebody new post (browse#R648). Added.
 
+The judge at 31716f08, 2026-12-29: a post takes the view by its name too. Updated: text.
+
 ## R1404
 
 Before release 0.2.0, 2026-12-29 (agent, assumed). The key `recording` was taken, but what named it as `#recording` went to the recording of the capture, without a word. Added.

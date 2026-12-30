@@ -560,7 +560,7 @@ The platforms and the place of the files are in D106, D108 and D116. Every relea
 after seeing it. What it does: it runs the `dna` program to start the service and learn how to reach it, sends requests over HTTP on the same machine, sends a
 request again only when it is certain that nothing was done, follows changes across a restart, and has a type for every request and answer. It holds no store, no rule of the model, and no
 copy of the program, and installs no other package. Node applications, cynapse among them, get their packages from npm. Alternatives: copy it into each application, which drifts from the program; or let the
-program write it out, which has to be repeated after each update. How a client learns that the program is too old for it is in D107. It is not published yet, and is of no use before the program can be installed (D101).
+program write it out, which has to be repeated after each update. How a client learns that the program is too old for it is in D107. It is of no use without an installed program (D101).
 
 **D103. Sharing between machines (G6) is planned after the obvious gaps are closed.** Owner, on 2026-12-23. Installing and updating (D101) comes first.
 

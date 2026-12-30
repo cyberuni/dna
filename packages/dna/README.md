@@ -5,19 +5,18 @@ building block, the datum. A person is a datum, an event is a datum, and so is t
 
 ## Install
 
-The client talks to the `dna` program on the same machine, which npm does not install. Get it on Linux, or on macOS 15 or later:
+The client talks to the `dna` program on the same machine, version 0.2.0 or newer. npm does not install that program. Get it
+on Linux, or on macOS 15 or later, and run `dna update` when yours is older:
 
 ```sh
 curl -fsSL https://cyberuni.github.io/dna/install.sh | sh
 ```
 
-The client is not published yet, so install it from a copy of [the repository](https://github.com/cyberuni/dna):
+Then add the client to your application:
 
 ```sh
-npm install /path/to/dna/packages/dna
+npm install @cyberuni/dna
 ```
-
-Once npm has it, `npm install @cyberuni/dna` will do.
 
 It needs Node 22 or newer, and installs no other package. DNA starts by itself when your application first asks.
 

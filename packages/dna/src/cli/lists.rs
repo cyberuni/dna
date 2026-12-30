@@ -8,6 +8,7 @@ use super::{
     links::{all_lead, meant, Meant, Reads, MOST_OFFERED},
     names::{can_be_given, listed, Names},
     new_datum::{differing_by_case, hinted, name_is_alias_of, notes_of_name, tell_name_is_also_of, New},
+    offers::{saying, takes_no},
     paging::{Paged, EVERY},
     remove,
     run::{hides_members, tell_outside, Cli, Stop, Told},
@@ -613,7 +614,11 @@ impl Add {
     fn more_than_one(&self, names: &Names<'_>) -> Result<Stop, Stop> {
         let by = |words: Vec<Word>| with_by(words, &self.by);
         let add = |name: &str| {
-            let add = [command(&["list", "add"]), written(&[name])].concat();
+            let mut add = [command(&["list", "add"]), written(&[name])].concat();
+            for alias in &self.aliases {
+                add.push("--alias".into());
+                add.extend(written(&[alias]));
+            }
             by(add)
         };
         let there = match a_list(names, names.datum(&self.name)) {
@@ -629,8 +634,9 @@ impl Add {
                 lists
             }
         };
-        let offered = match there.is_empty() {
-            false => {
+        let is_there = !there.is_empty();
+        let offered = match is_there {
+            true => {
                 let change = |list: &String| {
                     let mut change = [command(&["list", "change"]), written(&[list])].concat();
                     for one in &self.more {
@@ -641,13 +647,19 @@ impl Add {
                 };
                 there.iter().take(MOST_OFFERED).map(change).collect()
             }
-            true => {
+            false => {
                 let all = [std::slice::from_ref(&self.name), &self.more[..]].concat().join(" ");
                 vec![add(&self.name), add(&all)]
             }
         };
         let refused = json!({ "cause": "not-understood", "message": "`list add` makes one list, and takes one name" });
-        Ok(Stop::misread(refused, Told::Commands(offered, self.view.clone())))
+        let stop = Stop::misread(refused, Told::Commands(offered, self.view.clone()));
+        Ok(saying(stop, self.without_aliases().filter(|_| is_there)))
+    }
+
+    /// What is said where the list is there already, and a change of it is offered.
+    fn without_aliases(&self) -> Option<String> {
+        (!self.aliases.is_empty()).then(|| takes_no("list change", "--alias"))
     }
 
     fn run(&self, cli: &Cli<'_>) -> Result<(), Stop> {
@@ -743,7 +755,8 @@ impl Add {
             offered.push([command(&["list", "show"]), written(&[&list])].concat());
             offered.push(with_by(change.concat(), &self.by));
         }
-        Stop::offered(refused, Told::Commands(offered, Some(view.into())))
+        let stop = Stop::offered(refused, Told::Commands(offered, Some(view.into())));
+        saying(stop, self.without_aliases())
     }
 }
 
@@ -891,9 +904,18 @@ impl Change {
             .map(|(text, _)| text.clone())
             .collect();
         let mut offered = vec![];
+        let mut note = None;
         if !rest.is_empty() || !self.removes.is_empty() {
             // Without anything to add, a place is for nothing.
-            let spot = if rest.is_empty() { vec![] } else { self.spot.words() };
+            let spot = match (rest.is_empty(), self.spot.words()) {
+                (true, spot) => {
+                    note = spot
+                        .first()
+                        .map(|flag| format!("`{flag}` is left out of what is offered, which adds nothing"));
+                    vec![]
+                }
+                (false, spot) => spot,
+            };
             offered.push(self.typed(&rest, spot));
         }
         let is_one = self.removes.is_empty() && self.spot.is_there();
@@ -903,6 +925,7 @@ impl Change {
             words.extend(written(&[&self.list]));
             words.extend(self.spot.words());
             offered.push(with_by(words, &self.by));
+            note = None;
         }
         let others: Vec<String> = read
             .others
@@ -910,7 +933,10 @@ impl Change {
             .filter(|(id, _)| found.contains(id))
             .flat_map(|(_, rest)| rest.clone())
             .collect();
-        already(cli, names, &read.list, &found, &others, offered, &self.by)
+        saying(
+            already(cli, names, &read.list, &found, &others, offered, &self.by),
+            note,
+        )
     }
 }
 

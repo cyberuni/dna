@@ -9,7 +9,7 @@ use super::{
     included::add_note,
     links::{self, Kept, Meant, Reads},
     names::{can_be_given, is_identity, listed, Names},
-    offers,
+    offers::{self, is_left_out, saying, takes_no},
     old_thread::saying_why,
     run::{Cli, Stop, Told},
     shown::{self, Shown},
@@ -19,6 +19,7 @@ use super::{
 use crate::service::{caseless, why_no_fact};
 use clap::{Args, Subcommand};
 use serde_json::{json, Map, Value};
+use std::{cell::RefCell, collections::BTreeSet};
 
 #[derive(Subcommand)]
 pub enum FactDo {
@@ -611,8 +612,15 @@ impl Add {
             cut(cli, &mut lead, ["holds", "holds_count"], &rows);
             answer["holds"] = rows.into();
         }
-        links::tell(cli, names, &kept, &self.by, &mut lead, answer, &mut steps)?;
-        let ends = |words| self.with_options(words, &self.derived_from);
+        // The offered commands that take no cause, where one was typed.
+        let lost_cause = RefCell::new(BTreeSet::new());
+        let ends = |words: Vec<Word>| {
+            if let (Some(verb), false) = (words.get(1).filter(|verb| *verb != "add"), self.because.is_empty()) {
+                lost_cause.borrow_mut().insert(format!("fact {verb}"));
+            }
+            self.with_options(words, &self.derived_from)
+        };
+        links::tell(cli, names, &kept, &ends, &mut lead, answer, &mut steps)?;
         let (said, offered) = word_beside::told(beside, names, thing, &ends)?;
         notes.extend(said);
         for words in offered {
@@ -621,6 +629,15 @@ impl Add {
         cli.tell_entered(names, &mut lead, answer);
         if !notes.is_empty() {
             add_note(&mut lead, answer, &notes.join(". "));
+        }
+        // JSON offers nothing, so it is only beside what is offered.
+        let lost: Vec<String> = lost_cause
+            .take()
+            .iter()
+            .map(|command| takes_no(command, "--because"))
+            .collect();
+        if !lost.is_empty() {
+            add_note(&mut lead, &mut answer.clone(), &lost.join(". "));
         }
         cli.tell_taken_out(names, (&[thing], &self.by), &mut lead, answer, &mut steps);
         built.lead_to_others(names, answer, &mut steps);
@@ -1117,10 +1134,14 @@ impl Change {
     fn typed_from(&self, verb: &str, words: &[&str], from: &[String]) -> Vec<Word> {
         let mut all = command(&["fact", verb]);
         all.extend(written(words));
+        self.with_options(all, from)
+    }
+
+    fn with_options(&self, mut words: Vec<Word>, from: &[String]) -> Vec<Word> {
         if let Some(since) = self.since() {
-            all.extend(command(&["--since", since]));
+            words.extend(command(&["--since", since]));
         }
-        with_by(with_sources(all, from), &self.by)
+        with_by(with_sources(words, from), &self.by)
     }
 
     fn run(&self, cli: &Cli<'_>, verb: &'static str) -> Result<(), Stop> {
@@ -1378,11 +1399,16 @@ impl Change {
         };
         for (text, value, field, facts) in found {
             let typed = |id: &str| self.typed(verb, &[id, &as_value(value)]);
+            // One fact takes one value, so what is offered has none of the others.
+            let others = || {
+                let others = pairs.iter().filter(|word| pair(word) != Some((text, value)));
+                is_left_out(&others.cloned().collect::<Vec<_>>())
+            };
             let [one] = facts.as_slice() else {
-                return Err(several(cli, names, (target, text), facts, &typed)?);
+                return Err(saying(several(cli, names, (target, text), facts, &typed)?, others()));
             };
             let id = one["fact"].as_str().unwrap_or_default().to_owned();
-            only_named(names, (target, text), &id, held, typed(&id))?;
+            only_named(names, (target, text), &id, held, typed(&id)).map_err(|stop| saying(stop, others()))?;
             if chosen.edits.iter().any(|known| known.fact == id) {
                 let message = format!("{text:?} names a fact that this command changes already. Give each field once");
                 return Err(Stop::refused("twice", message));
@@ -1478,7 +1504,8 @@ impl Change {
             })
             .collect();
         let mut linked = vec![];
-        links::tell(cli, names, &kept, &self.by, &mut linked, &mut answer, &mut steps)?;
+        let ends = |words| self.with_options(words, &self.derived_from);
+        links::tell(cli, names, &kept, &ends, &mut linked, &mut answer, &mut steps)?;
         cli.tell_entered(names, &mut linked, &mut answer);
         let things: Vec<&str> = thing.as_deref().into_iter().collect();
         cli.tell_taken_out(names, (&things, &self.by), &mut linked, &mut answer, &mut steps);

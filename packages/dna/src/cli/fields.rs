@@ -5,7 +5,7 @@ use super::{
     facts::{self, command, with_by, without_unused, written, Built},
     links::{self, Meant, Reads, MOST_OFFERED},
     names::{can_be_given, is_identity, Names},
-    offers::fits_a_field,
+    offers::{fits_a_field, saying, takes_no},
     paging::{Limited, Texts},
     run::{Cli, Stop, Told},
     shown::{self, Shown},
@@ -624,7 +624,13 @@ impl Change {
                     let words = [command(&["fact", "change", fact]), written(&[&facts::as_value(text)])];
                     with_by(words.concat(), &self.by)
                 };
-                return Err(facts::several(cli, names, (&self.field, field), held, &typed)?);
+                // A fact takes the one new value, so the other option is not in what is offered.
+                let other = match field == DESCRIPTION {
+                    true => self.name.as_ref().map(|_| "--name"),
+                    false => self.description.as_ref().map(|_| "--description"),
+                };
+                let stop = facts::several(cli, names, (&self.field, field), held, &typed)?;
+                return Err(saying(stop, other.map(|other| takes_no("fact change", other))));
             }
         }
         Ok(())

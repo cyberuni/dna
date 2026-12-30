@@ -21,6 +21,7 @@ mod fields;
 mod gone;
 mod gone_names;
 mod included;
+mod kept_options;
 mod lines;
 mod links;
 mod list_change;

@@ -394,21 +394,31 @@ fn not_made(left_out: &[String], said: &str) -> Option<String> {
     (!why.is_empty()).then(|| why.join(". "))
 }
 
-/// What the offers do not have of what was typed: values that are left out, and links that are offered as texts.
-fn not_offered(commands: &[Vec<Word>], left_out: &[String], typed: &[String], said: &str) -> Vec<String> {
-    let mut notes = vec![];
-    let left_out: Vec<String> = left_out.iter().map(|word| as_typed(word, typed)).collect();
-    let told: Vec<String> = left_out
+/// Says that these words are in no command that is offered.
+pub fn is_left_out(words: &[String]) -> Option<String> {
+    let told: Vec<String> = words
         .iter()
         .map(|one| match one.char_indices().nth(MOST_TOLD) {
             Some((end, _)) => format!("{:?}…", &one[..end]),
             None => format!("{one:?}"),
         })
         .collect();
-    if !told.is_empty() && !commands.is_empty() {
-        let are = if told.len() == 1 { "is" } else { "are" };
-        notes.push(format!("{} {are} left out of what is offered", told.join(" and ")));
-    }
+    let are = if told.len() == 1 { "is" } else { "are" };
+    (!told.is_empty()).then(|| format!("{} {are} left out of what is offered", told.join(" and ")))
+}
+
+/// Says that the offered command, which is another one than was typed, does not have this option.
+pub fn takes_no(command: &str, option: &str) -> String {
+    format!("`{command}` takes no `{option}`, so the offered one leaves it out")
+}
+
+/// What the offers do not have of what was typed: values that are left out, and links that are offered as texts.
+fn not_offered(commands: &[Vec<Word>], left_out: &[String], typed: &[String], said: &str) -> Vec<String> {
+    let left_out: Vec<String> = left_out.iter().map(|word| as_typed(word, typed)).collect();
+    let mut notes: Vec<String> = is_left_out(&left_out)
+        .filter(|_| !commands.is_empty())
+        .into_iter()
+        .collect();
     let mut links: Vec<&str> = vec![];
     for word in commands.iter().flatten().filter_map(|word| unwritten(word)) {
         let text = pair(word).map_or(word, |(_, value)| value);
@@ -433,6 +443,22 @@ fn not_offered(commands: &[Vec<Word>], left_out: &[String], typed: &[String], sa
 
 /// Where a refusal keeps what it says of its offers, until it is known whether they stay (reach#R1031).
 const OF_OFFERS: &str = "of_offers";
+
+/// The refusal that says this too, when some of its offers are left.
+pub fn saying(stop: Stop, note: Option<String>) -> Stop {
+    let Some(note) = note else { return stop };
+    let say = |mut refused: Value| {
+        let mut notes = super::views::strings(&refused[OF_OFFERS]);
+        notes.push(note);
+        refused[OF_OFFERS] = notes.into();
+        refused
+    };
+    match stop {
+        Stop::Offered(refused, next) => Stop::Offered(say(refused), next),
+        Stop::Misread(refused, next) => Stop::Misread(say(refused), next),
+        other => other,
+    }
+}
 
 /// Takes out of a refusal what it says of its offers, and says it when some are left.
 pub fn say_of_offers(refused: &mut Value, any_left: bool) {
@@ -489,7 +515,7 @@ pub fn settled_in(client: Option<&Client>, named: Option<&str>, typed: &[String]
             let mut notes = super::views::strings(&refused[OF_OFFERS]);
             notes.extend(not_offered(&all, &left_out, typed, &message));
             if lost_cause {
-                notes.push("`fact change` takes no `--because`, so the offered one leaves it out".into());
+                notes.push(takes_no("fact change", "--because"));
             }
             refused["message"] = message.into();
             if !notes.is_empty() {

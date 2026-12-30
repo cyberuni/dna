@@ -514,10 +514,10 @@ impl Add {
             &mut lead,
             &mut answer,
         ));
-        if !kept.is_empty() {
-            links::tell_could(cli, names, &kept, &self.by, &mut lead, &mut answer, &mut steps)?;
-        }
         let ends = |words| with_by(with_sources(words, &self.derived_from), &self.by);
+        if !kept.is_empty() {
+            links::tell_could(cli, names, &kept, &ends, &mut lead, &mut answer, &mut steps)?;
+        }
         let (said, offered) = word_beside::told(beside, names, &id, &ends)?;
         notes.extend(said);
         for words in offered {

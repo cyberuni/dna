@@ -452,9 +452,22 @@ impl<'a> Names<'a> {
         {
             format!("{alias:?} begins with `field:`, which is for the alias of a field. Use another text")
         } else {
-            return Ok(());
+            return self.free_on_trial(alias, datum);
         };
         Err(Stop::refused("not-an-alias", why))
+    }
+
+    /// Refuses an alias that leads to another datum. The capture does so, and a trial does not come that far.
+    fn free_on_trial(&self, alias: &str, datum: Option<&str>) -> Result<(), Stop> {
+        if !self.client.is_on_trial() {
+            return Ok(());
+        }
+        let held = self.aliases_like(alias)?;
+        let other = held.iter().find(|(_, of)| Some(of.as_str()) != datum);
+        other.map_or(Ok(()), |(held, of)| {
+            let message = format!("the alias {held:?} leads to {} already", self.typed(of));
+            Err(Stop::refused("already-there", message))
+        })
     }
 
     /// The datum that a text stands for, also by its name, which can be the name of a view.

@@ -312,12 +312,13 @@ pub fn shown(cli: &Cli<'_>, names: &Names<'_>, rows: &[Value]) -> Result<Vec<Val
     Ok(rows.into_iter().map(Value::Object).collect())
 }
 
-/// Tells to whom each new value links, and which plain word could link (reach#R1043). `by` is the author as typed.
+/// Tells to whom each new value links, and which plain word could link (reach#R1043). `ends` adds the
+/// options that were typed to a command that is offered.
 pub fn tell(
     cli: &Cli<'_>,
     names: &Names<'_>,
     all: &[Kept<'_>],
-    by: &str,
+    ends: &dyn Fn(Vec<Word>) -> Vec<Word>,
     lead: &mut Vec<(&str, Value)>,
     answer: &mut Value,
     steps: &mut Steps<'_>,
@@ -329,7 +330,7 @@ pub fn tell(
         }
     }
     put(cli, names, "links", "links_to", rows, lead, answer)?;
-    tell_could(cli, names, all, by, lead, answer, steps)
+    tell_could(cli, names, all, ends, lead, answer, steps)
 }
 
 /// Tells which values were typed as a word that could link, and how to make them links.
@@ -337,7 +338,7 @@ pub fn tell_could(
     cli: &Cli<'_>,
     names: &Names<'_>,
     all: &[Kept<'_>],
-    by: &str,
+    ends: &dyn Fn(Vec<Word>) -> Vec<Word>,
     lead: &mut Vec<(&str, Value)>,
     answer: &mut Value,
     steps: &mut Steps<'_>,
@@ -355,7 +356,7 @@ pub fn tell_could(
             let to = if found.len() == 1 { kept.typed } else { one };
             let mut words = command(&["fact", "correct", &kept.fact]);
             words.extend(written(&[&as_value(&format!("@{to}"))]));
-            steps.command(&with_by(words, by), names.view_if_any());
+            steps.command(&ends(words), names.view_if_any());
         }
     }
     // Only a hint, so a table that cannot be told is left out (reach#R1246).

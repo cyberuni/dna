@@ -927,3 +927,5 @@ The third round of the judge of step 6, 2026-12-29 (decisions#D291): J26 and J27
 The third round of the review of the lists, 2026-12-29 (decisions#D291): S1, S2, and S5: the same view or person typed twice gave a placeholder, a refusal said of a placeholder that it does not exist, and not every reason was told. Updated: text.
 
 The last round of the judge of step 6, 2026-12-29: `datum get nothing` and some others offer the help of the new command, and not a placeholder. The coordinating agent kept that: the refusal says why, and the help shows what to type. Updated: text.
+
+The table test over all that is gone, 2026-12-29: a gone option on something that leads to nothing offers the help too, as a gone command does. Updated: text.

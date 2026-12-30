@@ -1,0 +1,72 @@
+# number | store | question written in the blocks of prototype.py. A number can have several lines.
+2 | wedding | answer=yes | count
+2 | wedding | answer=yes | sum plus_ones
+3 | wedding | answer=yes | count by meal
+4 | wedding | answer=yes but not has meal
+5 | wedding | table=4 | show meal
+6 | wedding | on my-mothers-list and on his-mothers-list
+7 | wedding | has present but not has thanked
+8 | wedding | (from=family or from=work) but not (lives_in=Lima or lives_in=Oslo)
+9 | wedding | on spending | sum cost
+10 | wedding | during today..today changed answer
+11 | shop | (customer of product=@Tea and customer of product=@Cups) but not customer of product=@Pots
+12 | shop | on customers but not customer of date>=today-182d
+13 | shop | stock <= its.reorder_at but not reorders of everything
+14 | shop | date>=2026-11-01 and date<=2026-11-30 | count by product
+15 | shop | customer=@Kim | show product
+17 | shop | paid=true but not has sent
+19 | shop | on products but not product of everything
+25 | novel | place=@Harbor | sort day
+28 | novel | believes of @Mara and is_true=false
+29 | novel | on characters but not cast of everything
+32 | team | state=open and needs=(not state=done)
+33 | team | owner=@Ada and due<=today and not state=done
+34 | team | during 2026-03-01..2026-05-31 owner=@Ana
+35 | team | during 2000-01-01..today changed owner
+37 | team | (on Work or on (on Work)) but not (on Routine or on Appointments or @Routine or @Appointments)
+40 | team | needs+ of @release
+41 | health | given_to=@Lea and medicine=@Ibuprofen | sort -taken | first 1 | show taken, amount
+42 | health | has vaccine and due<=today | show for, vaccine
+43 | health | who=@Lea and symptom=fever and day>=2025-12-01 and day<=2026-02-28 | count
+44 | health | given_to=@Tom and taken>=2026-11-30 and taken<=2026-12-02 | show medicine
+46 | health | on my-medicines and on avoid-with-grapefruit
+47 | health | word knee | show doctor, dna:text
+48 | health | day>=2026-12-01 | highest pressure
+52 | school | on assignments but not handed_in of @Jonas
+53 | school | has mark | average mark by it
+54 | school | handed_in = all (on assignments)
+56 | school | has street | group by street
+57 | school | on choir or on orchestra
+58 | school | on choir and on orchestra
+59 | school | mark > its.first_test
+60 | school | (on choir or on orchestra) but not (on choir and on orchestra)
+62 | garden | on beds but not during today-1095d..today (grows=@Tomato or grows=@Potato)
+65 | garden | best_before<2026
+66 | garden | day>=2026-01-01 | sum kilos by crop
+71 | research | is_a=@Paper-kind but not on (everything)
+72 | research | is_a=@Paper-kind but not on thesis
+73 | research | on notes but not links_to of everything
+74 | research | links_to=@N1 but not links_to of @N1
+77 | research | count rests_on = 1
+81 | club | paid=2025 but not paid=2026
+82 | club | on long-list and on short-list
+82 | club | on long-list but not on short-list
+83 | club | until>=today and until<=today+31d
+84 | club | since<=2016
+85 | club | (on board or on trainers) but not on suspended
+88 | club | count office >= 2
+89 | club | count came_to >= 2
+90 | club | on rules and during today-365d..today changed dna:text
+91 | tree | on people but not parent of everything
+92 | tree | on people but not spouse of everything
+93 | tree | on people but not (parent+ of @Wes or @Wes)
+94 | tree | on people but not (has born and has died)
+95 | tree | parent+ of @Xia and parent+ of @Wes
+96 | tree | office=pope and parent of everything
+98 | tree | has discovered_by | count by discovered_by
+99 | tree | salary > its.manager.salary
+100 | tree | parent+ of @Wes | show parent
+# These three were not run. 31: each thing of a new store was recorded today. 50 and 69 need a block that is not there.
+31 | - | (not state=done) but not during today-30d..today changed anything
+50 | - | needs: where people disagree
+69 | - | needs: arithmetic, watered + water_every <= today

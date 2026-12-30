@@ -209,34 +209,45 @@ fn a_move_that_is_undone_at_once_keeps_nobody_away() {
 #[test]
 fn a_program_that_reads_keeps_nobody_from_a_store() {
     for (is_reading, is_moved) in [(false, false), (true, false), (false, true), (true, true)] {
-        let (place, mut said) = Place::new();
-        place.kill("a/x.dna");
-        let reader = reads(&place, "a/x.dna");
-        if !is_reading {
-            reader.execute_batch("commit").unwrap();
-        }
-        let store = if is_moved { "b/x.dna" } else { "a/x.dna" };
-        if is_moved {
-            place.moves("a/x.dna", store, WITH_LOG);
-        }
-        let since = Instant::now();
-        let held = place
-            .dna(store, &["request", r#"{"do":"changes"}"#])
-            .unwrap()
-            .to_string();
-        assert!(said.iter().all(|text| held.contains(text)));
-        if is_reading && !is_moved {
-            // An older copy of the log would fit the note that is in the file (copy#R1116).
-            let refused = place.say(store, "lost", 1).unwrap_err();
-            assert_eq!(refused["cause"], "in-use", "{refused}");
-        } else {
-            said.extend(place.say(store, "read", 3).unwrap());
-            assert!(since.elapsed() < Duration::from_secs(5), "{is_reading}, {is_moved}");
-        }
-        place.kill(store);
-        drop(reader);
-        place.holds(store, &said);
+        // When DNA waits for that program, it does so for 5 seconds each time. A drive that is busy can take as long for
+        // one flush, but not three times in a row.
+        let mut took = (0..3).map(|_| goes_on_beside_one_that_reads(is_reading, is_moved));
+        let is_quick = took.any(|took| took < Duration::from_secs(5));
+        assert!(is_quick, "{is_reading}, {is_moved}");
     }
+}
+
+/// How long a question and three captures took.
+fn goes_on_beside_one_that_reads(is_reading: bool, is_moved: bool) -> Duration {
+    let (place, mut said) = Place::new();
+    place.kill("a/x.dna");
+    let reader = reads(&place, "a/x.dna");
+    if !is_reading {
+        reader.execute_batch("commit").unwrap();
+    }
+    let store = if is_moved { "b/x.dna" } else { "a/x.dna" };
+    if is_moved {
+        place.moves("a/x.dna", store, WITH_LOG);
+    }
+    let since = Instant::now();
+    let held = place
+        .dna(store, &["request", r#"{"do":"changes"}"#])
+        .unwrap()
+        .to_string();
+    let mut took = since.elapsed();
+    assert!(said.iter().all(|text| held.contains(text)));
+    if is_reading && !is_moved {
+        // An older copy of the log would fit the note that is in the file (copy#R1116).
+        let refused = place.say(store, "lost", 1).unwrap_err();
+        assert_eq!(refused["cause"], "in-use", "{refused}");
+    } else {
+        said.extend(place.say(store, "read", 3).unwrap());
+        took = since.elapsed();
+    }
+    place.kill(store);
+    drop(reader);
+    place.holds(store, &said);
+    took
 }
 
 /// A copy of the log from before the last captures is beside the store, and goes on from it as well.

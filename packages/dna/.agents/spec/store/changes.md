@@ -1178,6 +1178,8 @@ Judge and review of dna#240, 2026-12-29 (decisions#D301): T5: a reason was taken
 
 Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): U4: the text of an alias can be a thing of its own. Updated: text.
 
+Merging, 2026-12-29 (decisions#D307): one rule says which datum is given. Updated: text.
+
 ## R32
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D162). The form is the agent's choice. Added.
@@ -1714,6 +1716,8 @@ Round 1 of the judge on the switch, 2026-12-28: J3: the exception is named. Upda
 
 Round 2 of the judge on the switch, 2026-12-28 (decisions#D233): J3: A merge holds in each question. Updated: text.
 
+Merging, 2026-12-29 (decisions#D309): a merge is taken back by a request to remove it. Updated: text.
+
 ## R1204
 
 The design of the new views and the plan for them, 2026-12-27 ([dna#161](https://github.com/cyberuni/dna/issues/161)). The owner agreed to a border that leaves out who recorded something (Q115: "yes"), and that corrections and removals hold for the whole store (Q131: "yes to all").
@@ -2085,3 +2089,19 @@ The commands of 0.2.0, 2026-12-28 (decisions#D293): `log` takes the place of `ch
 The commands on fields, 2026-12-28 (decisions#D275): commands#R880 had these words. The questions of ask need them too. Added.
 
 Round 1 of the judge on the commands on fields, 2026-12-28: J145: an alias that was taken away counts no more. Updated: text.
+
+## K88
+
+Merging, 2026-12-29 (decisions#{D302, D306}). What is one by merges was said in several places, each for its own answer. Added.
+
+## K89
+
+Merging, 2026-12-29 (decisions#{D303, D306}). `dna datum` and a lookup by name could give different ones. Added.
+
+## N36
+
+Merging, 2026-12-29 (decisions#D311). The owner decided on 2026-12-27 (Q161 of [dna#170](https://github.com/cyberuni/dna/issues/170)) that a merge can say from when it is known. When it is built is the agent's choice. Added.
+
+## Q71
+
+Merging, 2026-12-29 (decisions#D309): a request to remove a merge takes it back now, so the question is not about merges any more. Updated: text.

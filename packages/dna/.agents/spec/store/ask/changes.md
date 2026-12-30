@@ -478,6 +478,8 @@ Two agents can post to a thread at the same moment and take the same position. T
 
 Two people may add the same member.
 
+Merging, 2026-12-29 (decisions#D310): two items that are merged had two places. Updated: text.
+
 ## R249
 
 The specification: the message keeps its identity, its place in the thread, and its replies.
@@ -687,6 +689,8 @@ decisions#D87 Updated through the command: text.
 D58: a merge gathers facts, and nothing else. Gathering lists too would make one part of a long list depend on several datums.
 
 A question can take in what was merged, 2026-12-25 (decisions#D148). Updated: text.
+
+Merging, 2026-12-29 (decisions#{D302, D310}): lists that are merged are one list. What is left is for programs. Updated: text.
 
 ## R277
 
@@ -1000,6 +1004,8 @@ The switch, 2026-12-27 (decisions#D221): A name is found in a view when the datu
 
 Round 2 of the judge on the switch, 2026-12-28: J102: With `--all --view`, a name of a datum outside of the view was found by store#R12 and not by this. Updated: text.
 
+Merging, 2026-12-29 (decisions#D306): one rule says which datum of a merged group is given. Updated: text.
+
 ## UC10.5
 
 The extension for a name that nothing has (decisions#D145). Added.
@@ -1045,6 +1051,8 @@ Judge and review of dna#240, 2026-12-29 (decisions#D301): T1: a text of another 
 Second round of the judge on dna#240 and the rethink of the coordinating agent, 2026-12-29 (decisions#D301): U1 to U3: R1390 has the rule, and this links to it. Updated: text.
 
 Review of 6e19c902 and the decision of the coordinating agent, 2026-12-29 (decisions#D301): P2, and the rest of T4: which facts make a label a match of itself. Updated: text.
+
+Merging, 2026-12-29 (decisions#D306): one rule says which datum of a merged group is given. Updated: text.
 
 ## R1009
 
@@ -1124,6 +1132,8 @@ The judge of the built paging, 2026-12-29 (decisions#D297): F2: a point was not 
 
 The commands on fields, 2026-12-28 (decisions#D275): a field that is made before it is used was a thing among the newest. Updated: text.
 
+Merging, 2026-12-29 (decisions#D306): one rule says which datum of a merged group is given. Updated: text.
+
 ## R1052
 
 `dna datum` alone listed every datum that was stored, such as the text of an alias, and the owner approved that it shows the newest things and notes, 2026-12-25 (decisions#D148). What counts as one is the agent's choice. Added.
@@ -1185,6 +1195,8 @@ The commands followed merges with one request for each, and read each merged dat
 the judge of the specs, in the last round on dna#147 (J26) Updated through the command: text.
 
 The switch, 2026-12-27 (decisions#D221): What became of a datum is told whatever view is asked, and a removal of a view counts as any other. Updated: text.
+
+Merging, 2026-12-29 (decisions#D306): one rule says which datum of a merged group is given. Updated: text.
 
 ## UC49
 
@@ -1386,6 +1398,8 @@ Second round of the judge on dna#240 and the rethink of the coordinating agent, 
 
 Third round of the judge on dna#240, 2026-12-29 (A1): the exception is for the results of a search too, as R1064 and R1390 have it. Updated: text.
 
+Merging, 2026-12-29 (decisions#D306): one rule says which datum of a merged group is given. Updated: text.
+
 ## R1141
 
 The settled page of commands and the brief of the work, 2026-12-26 ([dna#100](https://github.com/cyberuni/dna/issues/100#issuecomment-8079273221), decisions#D151). The form is the agent's choice. Added.
@@ -1482,6 +1496,8 @@ The review of the lists, 2026-12-29 (decisions#D299): M3 and M6: what a merged l
 
 The second round of the judge of step 6, parts 3 to 5, 2026-12-29 (decisions#D299): J18: the same, said from this side. Updated: text.
 
+Merging, 2026-12-29 (decisions#{D302, D310}): lists that are merged are one list, so nothing is told beside it. Updated: text.
+
 ## R1330
 
 The commands on fields, 2026-12-28 (decisions#D277): the owner decided it (Q149 of [dna#161](https://github.com/cyberuni/dna/issues/161)). Added.
@@ -1523,3 +1539,19 @@ The review of step 8, 2026-12-28 (decisions#D275): what answers call the field i
 What comes back, 2026-12-28 (decisions#D281): the owner decided that the earlier values come back (Q231 of [dna#161](https://github.com/cyberuni/dna/issues/161#issuecomment-8166439766)). Tried in a store: without this, Eve is a pilot and a captain at once. Added.
 
 Round 2 of the judge on removing what one person recorded, 2026-12-28 (decisions#D281): J147: a fact that follows one that is passed over, and that one followed nothing, could be read as a plain one, and then end others. Updated: text.
+
+## R1391
+
+Merging, 2026-12-29 (decisions#{D302, D306, D308}). The laws that random tests check against groups worked out apart from DNA. Added.
+
+## R1392
+
+Merging, 2026-12-29 (decisions#{D303, D307}). The newest name of the group won, and the other name led nowhere. Added.
+
+## R1393
+
+Merging, 2026-12-29 (decisions#{D302, D310}). The owner decided that a merged list has the items of all its lists. Added.
+
+## R1394
+
+Merging, 2026-12-29 (decisions#D310). D58 had left the items out, so that a page of a long list stays fast. This is the limit for it. Added.
